@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "sonnet",
+  "permissions": {
+    "allow": [
+      "Bash(make setup *)",
+      "Bash(make lint *)",
+      "Bash(make types *)",
+      "Bash(make format *)",
+      "Bash(make test *)",
+      "Bash(make test-unit *)",
+      "Bash(make imports *)",
+      "Bash(make check *)",
+      "Bash(make up *)",
+      "Bash(make down *)",
+      "Bash(make smoke *)",
+      "Bash(make db-provision *)",
+      "Bash(uv run pytest *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(docker compose ps *)",
+      "Bash(docker compose logs *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr *)",
+      "Bash(make db-reset *)",
+      "Bash(uv add *)",
+      "Bash(powershell.exe *)",
+      "Bash(pwsh.exe *)",
+      "Bash(cmd.exe *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./secrets/**)",
+      "Edit(./secrets/**)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(*inventories/prod*)"
+    ]
+  }
+}

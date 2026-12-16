@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 1.
+> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 2.
 
 **Goal:** Dựng monorepo có quality gate, CI, Postgres cách ly theo schema và harness Claude Code, để từ P1 chỉ còn viết service.
 
@@ -202,7 +202,7 @@ Dùng cổng 15432 vì cổng 5432 trên máy Khánh đang bị một Postgres c
 - Consumes: các make target của Task 1.
 - Produces: agent tên `explorer`, `verifier`, `reviewer`; file trao đổi `.claude/tmp/review.diff`.
 
-- [ ] **Bước 1: Viết test trước** (đọc file thật trong repo, parse frontmatter bằng `yaml.safe_load`):
+- [x] **Bước 1: Viết test trước** (đọc file thật trong repo, parse frontmatter bằng `yaml.safe_load`):
 
 ```python
 EXPECTED_AGENTS = {
@@ -229,12 +229,12 @@ def test_agent_has_expected_model_and_tools(name: str) -> None:
 def test_settings_deny_dangerous_actions() -> None:
     permissions = load_settings()["permissions"]
     assert set(permissions["deny"]) >= REQUIRED_DENY
-    assert {"Bash(git push *)", "PowerShell(git push *)"} <= set(permissions["ask"])
+    assert {"Bash(git push *)", "Bash(powershell.exe *)"} <= set(permissions["ask"])
 ```
 
 Chạy `make test s=hub_tools`. Kỳ vọng: FAIL vì thiếu file.
 
-- [ ] **Bước 2: `CLAUDE.md`** (≤ 80 dòng), đúng các mục sau, mỗi mục là gạch đầu dòng ngắn:
+- [x] **Bước 2: `CLAUDE.md`** (≤ 80 dòng), đúng các mục sau, mỗi mục là gạch đầu dòng ngắn:
   1. **Dự án:** một câu mô tả; `docs/spec.md` là nguồn sự thật, code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
   2. **Mở và đóng phiên:** đọc `docs/progress.md` trước, cập nhật nó trước khi dừng.
   3. **Lệnh:** bảng các make target; nói rõ chỉ dùng `make`.
@@ -246,29 +246,29 @@ Chạy `make test s=hub_tools`. Kỳ vọng: FAIL vì thiếu file.
   9. **Model & token:** bảng model §11.7a rút gọn; 7 thói quen §11.7c; khi nào gọi agent nào; code chính không giao cho subagent.
   10. **Windows:** recipe make không dùng cú pháp shell; LF; cổng Postgres 15432.
 
-- [ ] **Bước 3: `.claude/settings.json`**
+- [x] **Bước 3: `.claude/settings.json`**
   - `model`: `"sonnet"`.
-  - `enabledPlugins`: `superpowers`, `code-review`, `frontend-design`, cùng hậu tố `@claude-plugins-official`, giá trị `true`.
+  - `enabledPlugins`: `superpowers`, `code-review`, `frontend-design`, cùng hậu tố `@claude-plugins-official`, giá trị `true`. *(Đã bỏ ở bước 6: plugin sync từ tài khoản, bản này báo `plugin-not-installed`.)*
   - `permissions.allow`: từng make target an toàn (`Bash(make lint *)`, `Bash(make types *)`, `Bash(make test *)`, `Bash(make test-unit *)`, `Bash(make format *)`, `Bash(make setup *)`, `Bash(make imports *)`, `Bash(make check *)`, `Bash(make up *)`, `Bash(make down *)`, `Bash(make smoke *)`, `Bash(make db-provision *)`), `Bash(uv run pytest *)`, `Bash(git status *)`, `Bash(git diff *)`, `Bash(git log *)`, `Bash(git add *)`, `Bash(git commit *)`, `Bash(docker compose ps *)`, `Bash(docker compose logs *)`. **Không** dùng `Bash(make *)`, vì sau này sẽ gồm cả lệnh deploy.
-  - `permissions.ask`: `Bash(git push *)`, `Bash(gh pr *)`, `Bash(make db-reset *)`, `Bash(uv add *)`, và `PowerShell(...)` cho `git push *`, `gh pr *`, `make db-reset *`, `Remove-Item *`.
-  - `permissions.deny`: bốn rule trong `REQUIRED_DENY`, cộng `Edit(./secrets/**)`, `Bash(rm -fr *)`, `Bash(git push * -f*)`, `Bash(git reset --hard *)`, `Bash(git clean *)`, `Bash(*inventories/prod*)`, và bản `PowerShell(...)` của các rule git cùng rule prod.
+  - `permissions.ask`: `Bash(git push *)`, `Bash(gh pr *)`, `Bash(make db-reset *)`, `Bash(uv add *)`, và `Bash(powershell.exe *)`, `Bash(pwsh.exe *)`, `Bash(cmd.exe *)` (thay cho các rule `PowerShell(...)`, vì tool đó không tồn tại trong WSL; Khánh chốt 16/12/2026).
+  - `permissions.deny`: bốn rule trong `REQUIRED_DENY`, cộng `Edit(./secrets/**)`, `Bash(rm -fr *)`, `Bash(git push -f*)`, `Bash(git push * -f*)`, `Bash(git push * +*)`, `Bash(git reset --hard *)`, `Bash(git clean *)`, `Bash(*inventories/prod*)`.
   - Thứ tự xét là deny → ask → allow. Rule chỉ khớp theo chuỗi lệnh nên là **lan can, không phải ranh giới bảo mật**; ghi điều này vào `harness.md`.
 
-- [ ] **Bước 4: Ba agent.** Frontmatter đúng như test, phần thân:
+- [x] **Bước 4: Ba agent.** Frontmatter đúng như test, phần thân:
   - `explorer`: chỉ tìm và đọc; trả về danh sách `file:dòng` kèm tóm tắt, tổng ≤ 15 dòng; không đề xuất sửa.
   - `verifier`: thêm `permissionMode: dontAsk` để lệnh nằm ngoài allowlist bị từ chối thay vì hỏi. Chỉ chạy `make lint`, `make types`, `make imports`, `make test`, `make check`, `make smoke`. Trả về `PASS` hoặc từng lỗi gồm `file:dòng`, thông báo, tên test. Không sửa code, không dán toàn bộ output.
   - `reviewer`: đọc `.claude/tmp/review.diff` trước, vì agent này không có Bash để tự chạy `git diff`. Checklist 5 nhóm: đúng spec · bảo mật (secret, quyền DB, input) · SOLID và Clean Code §10.6 · Pythonic §10.7 · test (hành vi, trường hợp lỗi, không mock thừa). Mỗi phát hiện có mức (chặn merge / nên sửa / gợi ý), `file:dòng`, lý do.
 
-- [ ] **Bước 5:** Chạy `make test s=hub_tools`. Kỳ vọng: PASS.
+- [x] **Bước 5:** Chạy `make test s=hub_tools`. Kỳ vọng: PASS.
 
-- [ ] **Bước 6: Thử thật trong phiên mới**, ghi kết quả vào `harness.md`:
+- [x] **Bước 6: Thử thật trong phiên mới**, ghi kết quả vào `harness.md`:
   - Nhờ đọc `.env` → bị chặn. Đọc `.env.example` → được.
   - Nhờ chạy `git push --dry-run` → phải hỏi.
   - Gọi `explorer` tìm nơi định nghĩa `ensure_env_file` → trả lời ≤ 15 dòng.
   - Gọi `verifier` chạy `make test` → trả lời rút gọn. Nhờ nó chạy một lệnh ngoài danh sách → bị từ chối. Nếu không bị từ chối (chế độ của phiên chính có thể lấn át `dontAsk`) thì ghi lại và chuyển thành việc cho hook ở P1.
   - Mỗi skill superpowers chỉ hiện một lần. Nếu bị trùng với plugin đã cài ở tài khoản thì bỏ `enabledPlugins`.
 
-- [ ] **Bước 7: Commit** `chore: add initial Claude Code harness`.
+- [x] **Bước 7: Commit** `chore: add initial Claude Code harness`.
 
 **Lệnh kiểm tra:** `make lint`, `make types`, `make test s=hub_tools`, cùng các phép thử ở bước 6.
 

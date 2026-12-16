@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 1
+- **Phase:** P0 Nền móng, xong Task 2
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 2 (Opus), mở phiên mới trên `~/personal-hub` trong WSL
+- **Bước tiếp theo:** Task 3 (Sonnet), mở phiên mới
 - **Đang bị chặn bởi:** không có. `gh` chưa cài trong WSL, cần trước Task 6
 
 | Phase | Trạng thái | Plan |
@@ -38,6 +38,20 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-16 · P0 / Task 2: Harness Claude Code (xong)
+- **Đã làm:** `CLAUDE.md` (75 dòng), permissions, 3 agent, test cho harness; thử thật bằng các phiên `claude -p` mới.
+- **File đã đổi:** `CLAUDE.md`, `.claude/settings.json`, `.claude/agents/`, `tools/hub_tools/tests/unit/test_harness.py`, `docs/learn/harness.md`, `docs/plan-p0.md`
+- **Lệnh để chạy / kiểm tra:** `make lint types`, `make test s=hub_tools`
+- **Bằng chứng:** trước khi có file: `6 failed, 3 passed`; sau: `All checks passed!`, `no issues found in 4 source files`, `9 passed`. Phép thử bước 6: bảng trong `docs/learn/harness.md`.
+- **Lệch so với plan:** bỏ rule `PowerShell(...)`, thay bằng `ask` cho `powershell.exe`, `pwsh.exe`, `cmd.exe` (Khánh chốt); thêm deny `git push -f*` và `git push * +*` vì rule trong plan bỏ lọt; bỏ `enabledPlugins` vì plugin đã sync từ tài khoản; mục "Windows" của `CLAUDE.md` thành "WSL2".
+- **Việc chuyển sang P1:** hook `PreToolUse` giới hạn lệnh của `verifier`, vì `dontAsk` bị bỏ qua khi phiên chính ở auto mode (đã thử).
+- **Câu hỏi mở:** spec §11.6 ghi plugin "cài ở cấp project", thực tế đang dùng bản sync từ tài khoản. Khánh sửa spec khi tiện.
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 1 | prompt mơ hồ: `verifier` ghép lệnh nên bị từ chối | prompt `verifier`: mỗi lần gọi đúng một lệnh `make` | Không |
 
 ### 2026-12-16 · P0 / Task 1: Monorepo (xong)
 - **Đã làm:** chuyển repo sang WSL2 (`~/personal-hub`); uv workspace, ruff, mypy, pytest, Makefile, `ensure_env_file`, ADR-001 và 005, `learn/p0.md`. Khánh nhờ Claude viết luôn phần `TODO(human)`.
