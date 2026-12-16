@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Chưa có code.
+> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 1.
 
 **Goal:** Dựng monorepo có quality gate, CI, Postgres cách ly theo schema và harness Claude Code, để từ P1 chỉ còn viết service.
 
@@ -21,7 +21,8 @@
 - Không có `TODO`, `pass`, `NotImplementedError`, mock hay secret thật trong code production.
 - Config qua env, tiền tố `HUB_`. `.env` không vào Git, `.env.example` luôn cập nhật.
 - Mọi container có `mem_limit`. Cổng chỉ bind vào `127.0.0.1`.
-- **Recipe trong Makefile là một lệnh đơn, không dùng cú pháp shell** (`&&`, `cp`, `test -f`, biến `$$X`): `make` gọi từ PowerShell chạy qua `cmd`, còn từ Git Bash chạy qua `sh`. Việc cần logic thì viết vào `hub_tools`.
+- **Recipe trong Makefile là một lệnh đơn, không dùng cú pháp shell** (`&&`, `cp`, `test -f`, biến `$$X`). Việc cần logic thì viết vào `hub_tools`.
+- **Môi trường dev là WSL2 Ubuntu**, repo ở `~/personal-hub` (ADR-005). Mọi lệnh trong plan chạy trong WSL; các yêu cầu "chạy từ PowerShell và Git Bash" bên dưới được thay bằng yêu cầu này.
 - Comment học tập viết tiếng Việt: `# LEARN:`, `# WATCH:`, `# JAVA≈:`. Tên biến, hàm, test và commit message viết tiếng Anh.
 - File text trong repo dùng LF (máy đang bật `core.autocrlf=true`).
 
@@ -111,17 +112,17 @@ winget install --id GitHub.cli
 - Produces: `hub_tools.env_file.ensure_env_file(example: Path, target: Path) -> bool` (True nếu vừa tạo file).
 - Produces: make target `setup`, `lint`, `format`, `types`, `test`, `test-unit`; tham số `s=<package>`.
 
-- [ ] **Bước 1: Git.** Đổi nhánh `master` thành `main` (`git branch -m main`). Tạo `.gitattributes` có `* text=auto eol=lf` và `.gitignore` (gồm `.env`, `.venv/`, `.coverage*`, `coverage.json`, các cache, `.claude/settings.local.json`, `.claude/tmp/`). Commit cùng `docs/` lên `main`, rồi tạo nhánh `p0-foundation`. Mọi task P0 commit trên nhánh này.
+- [x] **Bước 1: Git.** Đổi nhánh `master` thành `main` (`git branch -m main`). Tạo `.gitattributes` có `* text=auto eol=lf` và `.gitignore` (gồm `.env`, `.venv/`, `.coverage*`, `coverage.json`, các cache, `.claude/settings.local.json`, `.claude/tmp/`). Commit cùng `docs/` lên `main`, rồi tạo nhánh `p0-foundation`. Mọi task P0 commit trên nhánh này.
 
-- [ ] **Bước 2: Workspace.** Root `pyproject.toml` là virtual workspace (`[tool.uv] package = false`), `members = ["libs/*", "tools/*"]`. Dev dependency group: `ruff`, `mypy`, `pytest`, `pytest-asyncio`, `pytest-cov`, `import-linter`, `testcontainers`, `pre-commit`, `pyyaml`, `types-PyYAML`. Version chính xác do `uv.lock` giữ. Package dùng layout `src/`.
+- [x] **Bước 2: Workspace.** Root `pyproject.toml` là virtual workspace (`[tool.uv] package = false`), `members = ["libs/*", "tools/*"]`. Dev dependency group: `ruff`, `mypy`, `pytest`, `pytest-asyncio`, `pytest-cov`, `import-linter`, `testcontainers`, `pre-commit`, `pyyaml`, `types-PyYAML`. Version chính xác do `uv.lock` giữ. Package dùng layout `src/`.
 
-- [ ] **Bước 3: Cấu hình công cụ** trong root `pyproject.toml`:
+- [x] **Bước 3: Cấu hình công cụ** trong root `pyproject.toml`:
   - ruff: `line-length = 100`, `target-version = "py315"`, `select = ["E","F","I","B","UP","SIM","C90","PL","N","RUF","PIE","PT","RET","ARG","DTZ","ASYNC","PERF","FURB","TRY","FBT","T20"]`. Giới hạn: `max-complexity = 10`, `max-args = 4`, `max-statements = 30`.
   - ruff ignore `RUF001`, `RUF002`, `RUF003`: các rule này bắt ký tự Unicode "dễ nhầm" và có thể báo sai trên comment tiếng Việt. Riêng `tests/**` ignore thêm `PLR2004`. `exclude = ["exercises"]`.
   - mypy: `strict = true` cho toàn repo, plugin `pydantic.mypy`, exclude `exercises`.
   - pytest: `testpaths = ["libs","tools"]`, `asyncio_mode = "auto"`, `addopts = "-q --tb=short --import-mode=importlib --strict-markers -m 'not smoke'"`, khai báo marker `integration` và `smoke`.
 
-- [ ] **Bước 4: Viết test trước**
+- [x] **Bước 4: Viết test trước**
 
 ```python
 def test_creates_env_file_from_example(tmp_path: Path) -> None:
@@ -147,9 +148,9 @@ def test_never_overwrites_existing_env_file(tmp_path: Path) -> None:
 
 Chạy `uv run pytest tools/hub_tools`. Kỳ vọng: FAIL vì chưa có module `env_file`.
 
-- [ ] **Bước 5: Viết `ensure_env_file`** và `main() -> int` để gọi bằng `python -m hub_tools.env_file` (copy `.env.example` → `.env` ở thư mục hiện tại). Chạy lại test. Kỳ vọng: 2 passed.
+- [x] **Bước 5: Viết `ensure_env_file`** và `main() -> int` để gọi bằng `python -m hub_tools.env_file` (copy `.env.example` → `.env` ở thư mục hiện tại). Chạy lại test. Kỳ vọng: 2 passed.
 
-- [ ] **Bước 6: `.env.example`** (giá trị chỉ dùng cho dev local):
+- [x] **Bước 6: `.env.example`** (giá trị chỉ dùng cho dev local):
 
 ```dotenv
 HUB_POSTGRES_PORT=15432
@@ -164,7 +165,7 @@ HUB_DB_PASSWORD_OPS=dev_ops
 
 Dùng cổng 15432 vì cổng 5432 trên máy Khánh đang bị một Postgres cài sẵn chiếm.
 
-- [ ] **Bước 7: Makefile.** `help` là target mặc định.
+- [x] **Bước 7: Makefile.** `help` là target mặc định.
 
 | Target | Lệnh |
 |---|---|
@@ -177,11 +178,11 @@ Dùng cổng 15432 vì cổng 5432 trên máy Khánh đang bị một Postgres c
 
 `TEST_PATHS` rỗng khi không truyền `s`. Khi có `s` thì lấy `$(wildcard libs/$(s) tools/$(s) services/$(s))`, không thấy thì `$(error unknown package: $(s))`. Dùng hàm của make nên không phụ thuộc shell.
 
-- [ ] **Bước 8: ADR** theo mẫu Bối cảnh / Quyết định / Hệ quả / Phương án đã loại.
+- [x] **Bước 8: ADR** theo mẫu Bối cảnh / Quyết định / Hệ quả / Phương án đã loại.
   - **001:** monorepo + uv workspace, một `uv.lock` chung, layout `src/`. Loại: multi-repo (đổi `contracts` phải sửa nhiều repo), Poetry (không có workspace gốc).
   - **005:** Python 3.15 và Postgres 19 theo quy tắc "bản ổn định mới nhất mà thư viện hỗ trợ" (§6). `asyncpg` hỗ trợ Postgres tới 19, Temporal hỗ trợ từ 12 trở lên. Frontend dự kiến cho P1, đo ngày 16/12/2026: React 19.3, Vite 8.4, TypeScript 7.0, TanStack Query 5.108, TanStack Router 1.171, Vitest 5.1; chốt bằng lockfile ở P1.
 
-- [ ] **Bước 9: Commit** `chore: bootstrap uv monorepo with lint, types and tests`.
+- [x] **Bước 9: Commit** `chore: bootstrap uv monorepo with lint, types and tests`.
 
 **Lệnh kiểm tra:** `make setup`, `make lint`, `make types`, `make test`, `make test s=hub_tools`, `make test s=nope`. Chạy `make test` từ **cả** PowerShell và Git Bash.
 
