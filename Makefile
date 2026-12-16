@@ -13,7 +13,7 @@ endif
 endif
 
 help:
-	@echo "setup      install dependencies and create .env"
+	@echo "setup      install dependencies, create .env and git hooks"
 	@echo "lint       check style and formatting"
 	@echo "format     fix style and formatting"
 	@echo "types      run mypy"
@@ -31,6 +31,7 @@ help:
 setup:
 	uv sync
 	uv run python -m hub_tools.env_file
+	uv run pre-commit install
 
 lint:
 	uv run ruff check --output-format=concise .
