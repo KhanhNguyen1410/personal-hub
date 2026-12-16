@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 3
+- **Phase:** P0 Nền móng, xong Task 4
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 4 (Sonnet), mở phiên mới
+- **Bước tiếp theo:** Task 5 (Sonnet), mở phiên mới. Cần Docker đang chạy
 - **Đang bị chặn bởi:** không có. `gh` chưa cài trong WSL, cần trước Task 6
 
 | Phase | Trạng thái | Plan |
@@ -38,6 +38,21 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-16 · P0 / Task 4: `hub_common.db` (xong)
+- **Đã làm:** `DatabaseSettings`, `create_database_engine`, test, 3 dependency, biến mẫu trong `.env.example`, file lưu ý cho task.
+- **File đã đổi:** `libs/hub_common/`, `uv.lock`, `.env.example`, `CLAUDE.md`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_common`, `make check`
+- **Bằng chứng (đỏ):** `No module named 'hub_common.db'`; sau đó khi engine chưa có cấu hình pool: `4 failed, 31 passed`.
+- **Bằng chứng (xanh):** `All checks passed!`, `35 passed`, `coverage gate passed`.
+- **Lệch so với plan:** test engine tách sang `test_db_engine.py`, thêm 3 test (max_overflow, pre_ping, connect timeout); assert `isinstance(..., QueuePool)` cho mypy.
+- **Quyết định của Khánh:** từ Task 4, Claude viết toàn bộ code, không chừa phần tự viết; lưu ý ghi vào `docs/notes/`.
+- **Câu hỏi mở:** bài tập `exercises/p0/` ở Task 7 (spec §9, §10 yêu cầu) có bỏ luôn không?
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | prompt đổi ý: bỏ phần tự viết | `CLAUDE.md`, memory | Không |
 
 ### 2026-12-16 · P0 / Task 3: Coverage gate, import-linter, `make check` (xong)
 - **Đã làm:** `coverage_gate` (70% mỗi package, 85% `domain/`), package `hub_common`, contract import-linter, target `imports`, `coverage`, `check`.

@@ -9,6 +9,9 @@ Hub cá nhân (học tập, trading, ops) kiểu microservices bằng Python, d�
 - Đóng: chạy lệnh kiểm tra của task, cập nhật `docs/progress.md` (kèm bằng chứng) và `docs/learn/`,
   tick checkbox trong plan, commit. Không làm lấn sang task sau.
 
+- Claude viết toàn bộ code, không chừa phần cho Khánh tự viết. Mỗi task thêm một file
+  `docs/notes/pX/task-NN-<tên>.md` ghi những điều cần lưu ý.
+
 ## Lệnh
 
 Chỉ chạy qua `make`, không gọi thẳng `ruff`, `mypy`. Cần chạy một test lẻ thì `uv run pytest <path>`.

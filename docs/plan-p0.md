@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 3.
+> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 4.
 
 **Goal:** Dựng monorepo có quality gate, CI, Postgres cách ly theo schema và harness Claude Code, để từ P1 chỉ còn viết service.
 
@@ -370,7 +370,7 @@ Chạy `make test s=hub_tools`. Kỳ vọng: FAIL vì chưa có module.
 - `DatabaseSettings(BaseSettings)`: `env_prefix="HUB_DB_"`, `frozen=True`. Field: `host: str`, `port: int = 5432`, `name: str`, `user: str`, `password: SecretStr`, `pool_size: int = 5`, `max_overflow: int = 2`, `connect_timeout_seconds: float = 5.0`. Property `url -> sqlalchemy.URL` với driver `postgresql+asyncpg`.
 - `create_database_engine(settings: DatabaseSettings) -> AsyncEngine`, bật `pool_pre_ping`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 def test_reads_settings_from_prefixed_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -403,9 +403,9 @@ async def test_engine_uses_configured_pool_size() -> None:
 
 Thêm `test_missing_required_setting_raises_validation_error`. Chạy `make test s=hub_common`. Kỳ vọng: FAIL vì chưa có `hub_common.db`.
 
-- [ ] **Bước 2: Viết code.** Dùng `URL.create(...)`, không ghép chuỗi. Đánh dấu `# JAVA≈:` so với `@ConfigurationProperties` và HikariCP, `# WATCH:` về mật khẩu lọt ra log. Chạy lại test. Kỳ vọng: PASS.
+- [x] **Bước 2: Viết code.** Dùng `URL.create(...)`, không ghép chuỗi. Đánh dấu `# JAVA≈:` so với `@ConfigurationProperties` và HikariCP, `# WATCH:` về mật khẩu lọt ra log. Chạy lại test. Kỳ vọng: PASS.
 
-- [ ] **Bước 3: Commit** `feat(hub-common): add database settings and engine factory`.
+- [x] **Bước 3: Commit** `feat(hub-common): add database settings and engine factory`.
 
 **Lệnh kiểm tra:** `make test s=hub_common`, `make check`.
 
