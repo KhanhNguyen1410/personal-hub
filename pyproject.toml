@@ -33,7 +33,6 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py315"
-extend-exclude = ["exercises"]
 src = ["libs/*/src", "tools/*/src"]
 
 [tool.ruff.lint]
@@ -58,7 +57,6 @@ max-statements = 30
 python_version = "3.15"
 strict = true
 plugins = ["pydantic.mypy"]
-exclude = ["exercises"]
 
 [tool.pytest.ini_options]
 testpaths = ["libs", "tools"]

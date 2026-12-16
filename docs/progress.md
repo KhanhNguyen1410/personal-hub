@@ -47,7 +47,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 - **Bằng chứng (xanh):** `All checks passed!`, `35 passed`, `coverage gate passed`.
 - **Lệch so với plan:** test engine tách sang `test_db_engine.py`, thêm 3 test (max_overflow, pre_ping, connect timeout); assert `isinstance(..., QueuePool)` cho mypy.
 - **Quyết định của Khánh:** từ Task 4, Claude viết toàn bộ code, không chừa phần tự viết; lưu ý ghi vào `docs/notes/`.
-- **Câu hỏi mở:** bài tập `exercises/p0/` ở Task 7 (spec §9, §10 yêu cầu) có bỏ luôn không?
+- **Câu hỏi mở:** không có. Khánh chốt bỏ `exercises/`: spec lên v1.6, plan và `pyproject.toml` sửa theo.
 - **Bước tiếp theo:** Task 5
 
 | Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |

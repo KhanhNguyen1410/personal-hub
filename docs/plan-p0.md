@@ -10,7 +10,7 @@
 
 **Tech Stack:** Python 3.15, uv, ruff, mypy, pytest, import-linter, coverage.py, testcontainers, SQLAlchemy 2 async + asyncpg, PostgreSQL 19, Docker Compose, GNU Make, pre-commit, GitHub Actions.
 
-**Spec:** `docs/spec.md` v1.5: §9 (P0), §10.5–10.7, §11.5–11.7, §12.2.
+**Spec:** `docs/spec.md` v1.6: §9 (P0), §10.5–10.7, §11.5–11.7, §12.2.
 
 ## Global Constraints
 
@@ -44,7 +44,8 @@ Năm tình huống spec ngầm đòi hỏi và dễ gây lỗi nhất. Mỗi dò
 1. Chạy lệnh kiểm tra của task, đọc output thật (`superpowers:verification-before-completion`).
 2. Thêm một mục vào `docs/progress.md` theo mẫu, kèm output rút gọn làm bằng chứng.
 3. Thêm khái niệm vừa dùng vào `docs/learn/p0.md`: đoạn code `file:dòng`, vì sao, lỗi thường gặp.
-4. Tick checkbox trong file này, commit, rồi `/clear`.
+4. Ghi `docs/notes/p0/task-NN-<tên>.md`: cách dùng, chỗ dễ sai, giới hạn còn lại. Claude viết toàn bộ code, không chừa phần tự viết.
+5. Tick checkbox trong file này, commit, rồi `/clear`.
 
 ## Tổng quan task
 
@@ -57,7 +58,7 @@ Năm tình huống spec ngầm đòi hỏi và dễ gây lỗi nhất. Mỗi dò
 | 4 | `hub_common.db`: settings và engine | Sonnet | 3 |
 | 5 | Postgres: role và schema riêng, `make up`, smoke | Sonnet (Opus nếu fail 2 lần) | 4 |
 | 6 | pre-commit, CI, chặn merge | Sonnet | 5 |
-| 7 | Bài tập, tổng kết, review cuối phase | Sonnet viết, Opus review | 6 |
+| 7 | Tổng kết, review cuối phase | Sonnet viết, Opus review | 6 |
 
 Haiku không giữ task nào, chỉ chạy qua `explorer` và `verifier` từ sau Task 2. Nội dung các ADR đã được quyết ngay trong plan này, nên Sonnet chỉ chép lại thành file.
 
@@ -71,8 +72,7 @@ CLAUDE.md  Makefile  pyproject.toml  uv.lock  .python-version
 libs/hub_common/   pyproject.toml  src/hub_common/{__init__.py,py.typed,db/}  tests/{unit,integration,smoke}/
 tools/hub_tools/   pyproject.toml  src/hub_tools/{env_file.py,coverage_gate.py}  tests/unit/
 deploy/compose/    compose.yaml  postgres/provision-db.sh
-docs/  spec.md  plan-p0.md  progress.md  adr/{001,004,005}-*.md  learn/{p0,harness}.md
-exercises/p0/
+docs/  spec.md  plan-p0.md  progress.md  adr/{001,004,005}-*.md  learn/{p0,harness}.md  notes/p0/
 ```
 
 Thư mục `services/`, `web/`, `landing/`, `infra/`, `contracts/` **chưa tạo** ở P0 (YAGNI).
@@ -118,8 +118,8 @@ winget install --id GitHub.cli
 
 - [x] **Bước 3: Cấu hình công cụ** trong root `pyproject.toml`:
   - ruff: `line-length = 100`, `target-version = "py315"`, `select = ["E","F","I","B","UP","SIM","C90","PL","N","RUF","PIE","PT","RET","ARG","DTZ","ASYNC","PERF","FURB","TRY","FBT","T20"]`. Giới hạn: `max-complexity = 10`, `max-args = 4`, `max-statements = 30`.
-  - ruff ignore `RUF001`, `RUF002`, `RUF003`: các rule này bắt ký tự Unicode "dễ nhầm" và có thể báo sai trên comment tiếng Việt. Riêng `tests/**` ignore thêm `PLR2004`. `exclude = ["exercises"]`.
-  - mypy: `strict = true` cho toàn repo, plugin `pydantic.mypy`, exclude `exercises`.
+  - ruff ignore `RUF001`, `RUF002`, `RUF003`: các rule này bắt ký tự Unicode "dễ nhầm" và có thể báo sai trên comment tiếng Việt. Riêng `tests/**` ignore thêm `PLR2004`.
+  - mypy: `strict = true` cho toàn repo, plugin `pydantic.mypy`.
   - pytest: `testpaths = ["libs","tools"]`, `asyncio_mode = "auto"`, `addopts = "-q --tb=short --import-mode=importlib --strict-markers -m 'not smoke'"`, khai báo marker `integration` và `smoke`.
 
 - [x] **Bước 4: Viết test trước**
@@ -524,7 +524,7 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 
 **Interfaces:** Produces: job CI tên `check`, là tên dùng trong ruleset.
 
-- [ ] **Bước 1: pre-commit.** Hook local `uv run ruff check --fix --force-exclude` và `uv run ruff format --force-exclude` (`language: system`, để version luôn theo `uv.lock`; `--force-exclude` vì pre-commit truyền thẳng tên file, thiếu nó ruff sẽ quét cả `exercises/`). Hook ngoài: `gitleaks` v8.30.1; `pre-commit-hooks` v6.0.0 gồm `check-yaml`, `check-toml`, `end-of-file-fixer`, `trailing-whitespace`, `check-added-large-files`, `check-merge-conflict`. Không đưa mypy và test vào hook, để commit vẫn nhanh.
+- [ ] **Bước 1: pre-commit.** Hook local `uv run ruff check --fix` và `uv run ruff format` (`language: system`, để version luôn theo `uv.lock`). Hook ngoài: `gitleaks` v8.30.1; `pre-commit-hooks` v6.0.0 gồm `check-yaml`, `check-toml`, `end-of-file-fixer`, `trailing-whitespace`, `check-added-large-files`, `check-merge-conflict`. Không đưa mypy và test vào hook, để commit vẫn nhanh.
   Thử: commit một file có lỗi format → bị chặn. Trong thư mục tạm, cho gitleaks quét một private key giả → bị báo.
 
 - [ ] **Bước 2: `ci.yml`.** Trigger `pull_request` và `push` vào `main`; `permissions: contents: read`; `concurrency` huỷ lần chạy cũ; một job `check` trên `ubuntu-latest`, `timeout-minutes: 15`:
@@ -549,33 +549,25 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 
 ---
 
-### Task 7: Bài tập, tổng kết và review cuối phase
+### Task 7: Tổng kết và review cuối phase
 
-**Model:** Sonnet viết, Opus review qua `reviewer`. **Mục tiêu:** Khánh tự kiểm tra được mình đã hiểu P0, và phase được đóng đúng quy định.
+**Model:** Sonnet viết, Opus review qua `reviewer`. **Mục tiêu:** Khánh đọc là hiểu P0, và phase được đóng đúng quy định.
 
 **Files:**
-- Create: `exercises/p0/README.md`, `exercises/p0/01_domain_threshold/`, `02_new_service_schema/`, `03_illegal_import/`, `04_find_the_bug/` (mỗi bài có `README.md` và `test_*.py`)
-- Modify: `Makefile`, `docs/learn/p0.md`, `docs/learn/harness.md`, `docs/progress.md`
+- Modify: `docs/learn/p0.md`, `docs/learn/harness.md`, `docs/progress.md`
+- Create: `docs/notes/p0/task-*.md` cho task nào còn thiếu
 
-**Interfaces:** Produces: `make exercise n=01`, chạy `uv run pytest exercises/p0/01_*` (tìm thư mục bằng `$(wildcard)`).
+- [ ] **Bước 1: Hoàn thiện `learn/p0.md`:** sơ đồ luồng `make check` → CI → merge; 5–10 đoạn code quan trọng nhất kèm `file:dòng`; khái niệm Python mới (workspace, `src/` layout, `Protocol`, fixture, `SecretStr`, async engine) so với Maven/Spring; lỗi thường gặp; thứ tự nên đọc.
 
-- [ ] **Bước 1: Bốn bài tập.** Mỗi README có: bối cảnh, yêu cầu, gợi ý (ẩn trong `<details>`), khái niệm cần đọc lại. Test phải fail **đúng lý do** trước khi giải.
-  1. **Ngưỡng riêng cho `application/`:** thêm mức 75% vào coverage gate. Luyện dataclass và hàm thuần.
-  2. **Thêm schema `studio`:** sửa `.env.example` và `compose.yaml`, rồi `make db-provision`. Luyện provision idempotent.
-  3. **Import sai chiều:** một package mẫu có `domain` import `adapters`. Sửa bằng `Protocol`. Luyện DIP trước khi vào P1.
-  4. **Tìm bug:** trên nhánh `exercise/p0-04`, một bản sao của script provision để lộ dữ liệu giữa các service. Tìm và sửa, không xem diff.
+- [ ] **Bước 2: Đủ file lưu ý.** Mỗi task 1–7 có một file trong `docs/notes/p0/` (Task 1–3 viết bù từ `learn/p0.md` và `progress.md`).
 
-- [ ] **Bước 2:** Giải thử từng bài trên nhánh tạm để chắc là giải được, rồi bỏ lời giải. Xác nhận `make check` **không** chạy `exercises/`.
+- [ ] **Bước 3: Tổng kết harness (§11.7d)** trong `harness.md`: việc nào tốn nhất, đã chỉnh gì, lần sau làm khác thế nào, số liệu lấy từ `progress.md`.
 
-- [ ] **Bước 3: Hoàn thiện `learn/p0.md`:** sơ đồ luồng `make check` → CI → merge; 5–10 đoạn code quan trọng nhất kèm `file:dòng`; khái niệm Python mới (workspace, `src/` layout, `Protocol`, fixture, `SecretStr`, async engine) so với Maven/Spring; lỗi thường gặp; thứ tự nên đọc.
+- [ ] **Bước 4: Review.** Ghi `git diff main...p0-foundation` ra `.claude/tmp/review.diff`, gọi `reviewer`, sửa mọi phát hiện mức "chặn merge", rồi chạy `/code-review`.
 
-- [ ] **Bước 4: Tổng kết harness (§11.7d)** trong `harness.md`: việc nào tốn nhất, đã chỉnh gì, lần sau làm khác thế nào, số liệu lấy từ `progress.md`.
+- [ ] **Bước 5:** Commit `docs: close out P0 with learning notes`, chờ CI xanh, Khánh merge PR.
 
-- [ ] **Bước 5: Review.** Ghi `git diff main...p0-foundation` ra `.claude/tmp/review.diff`, gọi `reviewer`, sửa mọi phát hiện mức "chặn merge", rồi chạy `/code-review`.
-
-- [ ] **Bước 6:** Commit `docs: close out P0 with learning notes and exercises`, chờ CI xanh, Khánh merge PR.
-
-**Lệnh kiểm tra:** `make check`; `make exercise n=01` đến `n=04` (đều đỏ, đúng lý do); `gh pr checks`.
+**Lệnh kiểm tra:** `make check`; `gh pr checks`.
 
 **Tiêu chí xong:** toàn bộ bảng dưới đây được tick, có bằng chứng trong `progress.md`.
 
@@ -586,7 +578,7 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 - [ ] `make up` chạy Postgres với role riêng cho từng schema (Task 5)
 - [ ] CLAUDE.md ≤ 80 dòng, permissions, 3 subagent, plugin (Task 2)
 - [ ] ADR-001, 005 (Task 1), ADR-004 (Task 5)
-- [ ] `docs/learn/p0.md`, `docs/learn/harness.md`, `exercises/p0/` (Task 7)
+- [ ] `docs/learn/p0.md`, `docs/learn/harness.md`, `docs/notes/p0/` (Task 7)
 
 ---
 
