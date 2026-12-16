@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 2
+- **Phase:** P0 Nền móng, xong Task 3
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 3 (Sonnet), mở phiên mới
+- **Bước tiếp theo:** Task 4 (Sonnet), mở phiên mới
 - **Đang bị chặn bởi:** không có. `gh` chưa cài trong WSL, cần trước Task 6
 
 | Phase | Trạng thái | Plan |
@@ -38,6 +38,20 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-16 · P0 / Task 3: Coverage gate, import-linter, `make check` (xong)
+- **Đã làm:** `coverage_gate` (70% mỗi package, 85% `domain/`), package `hub_common`, contract import-linter, target `imports`, `coverage`, `check`.
+- **File đã đổi:** `tools/hub_tools/` (gate + 2 file test), `libs/hub_common/`, `.importlinter`, `pyproject.toml`, `uv.lock`, `Makefile`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`
+- **Bằng chứng (đỏ):** file tạm chưa test trong `hub_common`: `FAIL hub_common: 0% covered (0/6), minimum 70%` (exit 1). `import hub_tools` tạm trong `hub_common`: `hub_common -> hub_tools (l.3)`, `Contracts: 0 kept, 1 broken.`
+- **Bằng chứng (xanh):** `no issues found in 8 source files`, `Contracts: 1 kept, 0 broken.`, `26 passed`, `coverage gate passed`, `make check` exit 0.
+- **Lệch so với plan:** cấu hình theo plan để lọt file chưa được import (gate xanh giả), nên thêm `include_namespace_packages = true` và một test giữ nó; gate còn trả exit 2 khi report không có file nào dưới `src/`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-16 · P0 / Task 2: Harness Claude Code (xong)
 - **Đã làm:** `CLAUDE.md` (75 dòng), permissions, 3 agent, test cho harness; thử thật bằng các phiên `claude -p` mới.

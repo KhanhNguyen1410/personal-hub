@@ -10,10 +10,12 @@ package = false
 members = ["libs/*", "tools/*"]
 
 [tool.uv.sources]
+hub-common = { workspace = true }
 hub-tools = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "hub-common",
     "hub-tools",
     "import-linter",
     "mypy",
@@ -67,3 +69,13 @@ markers = [
     "integration: needs Docker (testcontainers)",
     "smoke: needs the Compose stack to be running",
 ]
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["libs", "tools"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+# Without this, files no test imports are left out: libs/ and src/ have no __init__.py.
+include_namespace_packages = true

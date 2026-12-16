@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format types test test-unit
+.PHONY: help setup lint format types imports coverage check test test-unit
 
 # `make test s=<package>` limits pytest to one package.
 ifdef s
@@ -15,6 +15,9 @@ help:
 	@echo "lint       check style and formatting"
 	@echo "format     fix style and formatting"
 	@echo "types      run mypy"
+	@echo "imports    check import boundaries"
+	@echo "coverage   run tests and enforce coverage thresholds"
+	@echo "check      lint, types, imports and coverage"
 	@echo "test       run tests (s=<package> for one package)"
 	@echo "test-unit  run tests that need no Docker"
 
@@ -32,6 +35,15 @@ format:
 
 types:
 	uv run mypy $(wildcard libs tools services)
+
+imports:
+	uv run lint-imports
+
+coverage:
+	uv run pytest --cov --cov-report=json:coverage.json --cov-report=
+	uv run python -m hub_tools.coverage_gate coverage.json
+
+check: lint types imports coverage
 
 test:
 	uv run pytest $(TEST_PATHS)

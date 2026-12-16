@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 2.
+> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 3.
 
 **Goal:** Dựng monorepo có quality gate, CI, Postgres cách ly theo schema và harness Claude Code, để từ P1 chỉ còn viết service.
 
@@ -294,7 +294,7 @@ Chạy `make test s=hub_tools`. Kỳ vọng: FAIL vì thiếu file.
 - `main(argv: Sequence[str]) -> int`: 0 đạt, 1 vi phạm, 2 lỗi report.
 - Hằng số: `DOMAIN_MINIMUM: Final = 85`, `PACKAGE_MINIMUM: Final = 70`.
 
-- [ ] **Bước 1: Viết test trước** (`file_coverage(path, covered, total)` là builder trong file test):
+- [x] **Bước 1: Viết test trước** (`file_coverage(path, covered, total)` là builder trong file test):
 
 ```python
 def test_passes_when_both_thresholds_are_met_exactly() -> None:
@@ -338,18 +338,18 @@ Thêm các test cho phần đọc file và CLI:
 
 Chạy `make test s=hub_tools`. Kỳ vọng: FAIL vì chưa có module.
 
-- [ ] **Bước 2: Viết `coverage_gate.py`.** Tên package là phần ngay sau `src/`; file nằm ngoài `src/` thì bỏ qua. So sánh bằng số nguyên `covered * 100 < minimum * total` để không dính sai số float ở đúng ngưỡng. In ra bằng `sys.stdout.write` (ruff `T20` cấm `print`). Chạy lại test. Kỳ vọng: PASS.
+- [x] **Bước 2: Viết `coverage_gate.py`.** Tên package là phần ngay sau `src/`; file nằm ngoài `src/` thì bỏ qua. So sánh bằng số nguyên `covered * 100 < minimum * total` để không dính sai số float ở đúng ngưỡng. In ra bằng `sys.stdout.write` (ruff `T20` cấm `print`). Chạy lại test. Kỳ vọng: PASS.
 
-- [ ] **Bước 3: Cấu hình coverage:** `branch = true`, `relative_files = true`, `source = ["libs", "tools"]`, omit `*/tests/*`. Kiểm tra bằng tay: tạo tạm một file chưa có test trong `hub_common`, xác nhận nó **xuất hiện** trong `coverage.json` với 0%, rồi xoá.
+- [x] **Bước 3: Cấu hình coverage:** `branch = true`, `relative_files = true`, `source = ["libs", "tools"]`, omit `*/tests/*`. Kiểm tra bằng tay: tạo tạm một file chưa có test trong `hub_common`, xác nhận nó **xuất hiện** trong `coverage.json` với 0%, rồi xoá.
 
-- [ ] **Bước 4: import-linter.** `.importlinter` có `root_packages = hub_common, hub_tools` và một contract `independence` giữa hai package: code production không được import công cụ dev. Contract 4 lớp (`adapters → application → domain`) thêm cùng service đầu tiên ở P1, vì chưa có package nào để kiểm tra. Thử thật: thêm tạm `import hub_tools` vào `hub_common`, chạy `make imports`, kỳ vọng `BROKEN`, rồi hoàn tác.
+- [x] **Bước 4: import-linter.** `.importlinter` có `root_packages = hub_common, hub_tools` và một contract `independence` giữa hai package: code production không được import công cụ dev. Contract 4 lớp (`adapters → application → domain`) thêm cùng service đầu tiên ở P1, vì chưa có package nào để kiểm tra. Thử thật: thêm tạm `import hub_tools` vào `hub_common`, chạy `make imports`, kỳ vọng `BROKEN`, rồi hoàn tác.
 
-- [ ] **Bước 5: Make target mới**
+- [x] **Bước 5: Make target mới**
   - `imports`: `uv run lint-imports`
   - `coverage`: `uv run pytest --cov --cov-report=json:coverage.json --cov-report=`, rồi `uv run python -m hub_tools.coverage_gate coverage.json`
   - `check`: phụ thuộc `lint types imports coverage`
 
-- [ ] **Bước 6: Commit** `feat: enforce coverage and import boundaries in make check`.
+- [x] **Bước 6: Commit** `feat: enforce coverage and import boundaries in make check`.
 
 **Lệnh kiểm tra:** `make check`.
 
@@ -581,7 +581,7 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 
 ## Nghiệm thu P0 (đối chiếu spec §9)
 
-- [ ] `make check` xanh (Task 3)
+- [x] `make check` xanh (Task 3)
 - [ ] CI chạy trên PR và chặn khi coverage thấp, có link PR đỏ (Task 6)
 - [ ] `make up` chạy Postgres với role riêng cho từng schema (Task 5)
 - [ ] CLAUDE.md ≤ 80 dòng, permissions, 3 subagent, plugin (Task 2)

@@ -1,0 +1,12 @@
+[importlinter]
+root_packages =
+    hub_common
+    hub_tools
+
+# The 4-layer contract (adapters -> application -> domain) arrives with the first service in P1.
+[importlinter:contract:tools-stay-out-of-production]
+name = Production code and developer tooling are independent
+type = independence
+modules =
+    hub_common
+    hub_tools

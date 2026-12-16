@@ -4,6 +4,7 @@ requires-python = "==3.15.*"
 
 [manifest]
 members = [
+    "hub-common",
     "hub-tools",
     "personal-hub",
 ]
@@ -255,6 +256,11 @@ wheels = [
 ]
 
 [[package]]
+name = "hub-common"
+version = "0.1.0"
+source = { editable = "libs/hub_common" }
+
+[[package]]
 name = "hub-tools"
 version = "0.1.0"
 source = { editable = "tools/hub_tools" }
@@ -435,6 +441,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "hub-common" },
     { name = "hub-tools" },
     { name = "import-linter" },
     { name = "mypy" },
@@ -453,6 +460,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "hub-common", editable = "libs/hub_common" },
     { name = "hub-tools", editable = "tools/hub_tools" },
     { name = "import-linter" },
     { name = "mypy" },
