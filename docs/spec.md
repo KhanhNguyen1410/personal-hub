@@ -1,6 +1,6 @@
-# Personal Hub — Spec v1.5
+# Personal Hub — Spec v1.7
 
-> Trạng thái: **ĐÃ CHỐT v1.5 (16/12/2026)**. Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
+> Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**. Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
 > File này là nguồn sự thật cho mọi plan và session Claude Code. Nếu code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
 
 ---
@@ -112,7 +112,6 @@ Terraform (tạo VPS 1 lần bằng tay, ghi runbook) · Molecule · mTLS nội 
 > Quyết định: **tự dựng** auth trong `core`, không dùng IdP có sẵn như Keycloak. **Claude viết toàn bộ code, Khánh học qua code đã đánh dấu.** Các service chỉ phụ thuộc vào **JWKS + claims chuẩn**, nên sau này có thể đổi sang Keycloak. Xem ADR-003.
 >
 > **Tài liệu học riêng cho auth** (vì đây là phần lõi): `docs/learn/p1-auth.md` gồm sơ đồ luồng login / refresh / verify / rotation; các đoạn code then chốt (ký và verify JWT, hash argon2, refresh rotation, `require_scope`) có `# LEARN:` / `# WATCH:` / `# JAVA≈:` (so với Spring Security); các lỗi bảo mật thường gặp và test nào đang chặn chúng.
-> **Bài tập auth** (`exercises/p1/`) ví dụ: thêm scope mới cho một endpoint · đổi thời hạn token và sửa test cho khớp · tìm bug cài sẵn: verify JWT bỏ quên kiểm tra `aud` · viết thêm test cho trường hợp `kid` không tồn tại.
 
 **Vai trò**
 - `core` = **Identity Provider**, nơi duy nhất phát hành token và công bố JWKS (nội bộ).
@@ -281,7 +280,6 @@ personal-hub/
   deploy/     compose/ (profiles)  traefik/  monitoring/  registry.yaml
   infra/ansible/  inventories/{dev,staging,prod}  roles/
   secrets/    (*.enc.yaml, mã hoá bằng SOPS)
-  exercises/
   .github/workflows/
 ```
 
@@ -313,7 +311,7 @@ personal-hub/
 
 ## 9. Lộ trình
 
-Mỗi phase xong khi: **CI xanh**, đạt tiêu chí bên dưới, có `docs/learn/pX.md` và `exercises/pX/`.
+Mỗi phase xong khi: **CI xanh**, đạt tiêu chí bên dưới, có `docs/learn/pX.md` và file lưu ý cho từng task ở `docs/notes/pX/`.
 
 | Phase | Nội dung | Tiêu chí xong (đo được) |
 |---|---|---|
@@ -348,7 +346,7 @@ Mỗi phase xong khi: **CI xanh**, đạt tiêu chí bên dưới, có `docs/lea
 - Tên test mô tả hành vi, ví dụ `test_order_rejected_when_daily_loss_limit_exceeded`.
 - **Mỗi quy tắc trong spec có ít nhất 1 test** → đọc `tests/` là hiểu hệ thống.
 
-**Bài tập (`exercises/pX/`)**: cuối mỗi phase có 3–5 bài, mỗi bài gồm README (đề) và test đang fail. Có thêm dạng "tìm bug" làm trên nhánh riêng. Làm xong thì chạy `/code-review`.
+**Lưu ý theo task (`docs/notes/pX/task-NN-<tên>.md`)**: Claude viết toàn bộ code, không chừa phần cho Khánh tự viết. Đóng mỗi task thì ghi một file gồm cách dùng, những chỗ dễ sai và giới hạn còn lại.
 
 ### 10.5 Định nghĩa "xong" cho mọi task (không code qua loa)
 Một task chỉ được coi là xong khi **tất cả** đều đúng:
@@ -458,11 +456,11 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 |---|---|---|
 | `CLAUDE.md` gốc + `CLAUDE.md` theo từng service | root, `services/<svc>/` | P0, P2 |
 | Permissions (cho phép / chặn lệnh: `git push`, migration prod, `rm -rf`, đọc `secrets/`) | `.claude/settings.json` | P0 |
-| Lệnh tắt cho các việc lặp lại: `/new-service`, `/new-endpoint`, `/phase-close` (cập nhật progress, learn, exercises) | `.claude/commands/` hoặc skills | P1–P2 |
+| Lệnh tắt cho các việc lặp lại: `/new-service`, `/new-endpoint`, `/phase-close` (cập nhật progress, learn, notes) | `.claude/commands/` hoặc skills | P1–P2 |
 | Skills riêng của dự án: quy ước FastAPI, viết test Temporal, quy ước comment `LEARN/WATCH/JAVA≈` | `.claude/skills/` | P1–P3 |
 | Subagents: `explorer`, `verifier`, `reviewer` (§11.7); thêm agent khác khi có việc lặp lại | `.claude/agents/` | **P0** |
 | Hooks: chạy `ruff`/test sau khi sửa file; chặn sửa `secrets/`; nhắc cập nhật `progress.md` khi kết thúc session | `.claude/settings.json` | P1–P3 |
-| Plugins: superpowers (plan/TDD/review), code-review, frontend-design | cài ở cấp project | P0 |
+| Plugins: superpowers (plan/TDD/review), code-review, frontend-design | đồng bộ từ tài khoản claude.ai, không khai trong repo; máy không đăng nhập tài khoản đó thì tự cài | P0 |
 | Claude Code headless trong CI (tuỳ chọn, nếu có API key) | `.github/workflows/` | Sau P6 |
 
 **Ghi lại để học**
@@ -554,7 +552,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 
 1. Duyệt spec → commit `docs/spec.md`.
 2. Mỗi phase: `/superpowers:write-plan` → `docs/plan-pX.md` → Khánh duyệt.
-3. TDD → `/code-review` → `docs/learn/pX.md` + `exercises/pX/` → merge.
+3. TDD → `/code-review` → `docs/learn/pX.md` + `docs/notes/pX/` → merge.
 4. Quyết định mới → ghi ADR.
 
 **Chế độ tăng tốc (mặc định):** Claude code liên tục. Khánh duyệt plan và các quyết định, còn ghi chú học tập thì đọc song song, không chặn tiến độ. Có **3 điểm dừng bắt buộc**, Khánh phải đọc và hỏi xong mới đi tiếp:
@@ -567,6 +565,8 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 ---
 
 ## 14. Nhật ký thay đổi
+- v1.7: plugin dùng bản đồng bộ từ tài khoản thay vì cài ở cấp project (§11.6), vì cài trong project báo `plugin-not-installed`.
+- v1.6: bỏ bài tập `exercises/`; Claude viết toàn bộ code; thêm file lưu ý theo task ở `docs/notes/pX/` (§9, §10, §13).
 - v1.5: thêm §10.7 phong cách Python senior (typing hiện đại, Protocol, dataclass ở domain / Pydantic ở ranh giới, async đúng cách, structlog, danh sách anti-pattern kiểu Java, ruff rules bổ sung).
 - v1.4: thêm §10.6 SOLID & Clean Code (hexagonal 4 lớp, bảng SOLID áp dụng, quy tắc clean code, công cụ kiểm tra tự động).
 - v1.3: thêm §11.7 tối ưu sử dụng Claude (phân công model, 3 subagent từ P0, thói quen tiết kiệm token, đo đếm, triển khai theo phase).

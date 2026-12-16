@@ -1,0 +1,36 @@
+# LEARN: tên có đuôi -dev vì máy đã có một Compose project khác tên `personal-hub`; trùng tên thì
+# `up` sẽ tạo lại container của project kia.
+name: personal-hub-dev
+
+services:
+  postgres:
+    image: postgres:19.0-alpine
+    mem_limit: 512m
+    # Ngân sách connection: xem docs/adr/004-shared-postgres.md.
+    command: ["postgres", "-c", "max_connections=150"]
+    ports:
+      - "127.0.0.1:${HUB_POSTGRES_PORT:?}:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${HUB_POSTGRES_SUPERUSER_PASSWORD:?}
+      POSTGRES_DB: ${HUB_DB_NAME:?}
+      HUB_DB_SERVICES: ${HUB_DB_SERVICES:?}
+      HUB_DB_PASSWORD_CORE: ${HUB_DB_PASSWORD_CORE:?}
+      HUB_DB_PASSWORD_LEARNING: ${HUB_DB_PASSWORD_LEARNING:?}
+      HUB_DB_PASSWORD_TRADING: ${HUB_DB_PASSWORD_TRADING:?}
+      HUB_DB_PASSWORD_OPS: ${HUB_DB_PASSWORD_OPS:?}
+    volumes:
+      # WATCH: từ Postgres 18 phải mount ở /var/lib/postgresql, không phải .../data.
+      - postgres_data:/var/lib/postgresql
+      # Chạy tự động khi volume còn trống; bản thứ hai để `make db-provision` chạy lại.
+      - ./postgres/provision-db.sh:/docker-entrypoint-initdb.d/10-provision-db.sh:ro
+      - ./postgres/provision-db.sh:/usr/local/bin/provision-db.sh:ro
+    healthcheck:
+      # WATCH: phải có -h. Lúc init, Postgres chỉ nghe Unix socket nên thiếu -h sẽ báo healthy sớm.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres_data:

@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # WATCH: the ruleset on `main` requires this job by name; renaming it blocks every merge.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      # LEARN: --locked fails when uv.lock is out of date, instead of rewriting it.
+      - run: uv sync --locked
+      - run: uv run pre-commit run --all-files --show-diff-on-failure
+      # WATCH: the gitleaks hook only reads staged changes, so it finds nothing on a checkout.
+      - name: scan history for secrets
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+      - run: make check
+      - run: uv run python -m hub_tools.env_file
+      - run: make up
+      # LEARN: chạy lại script trên DB đã có dữ liệu, đúng đường mà máy dev dùng khi thêm service.
+      - run: make db-provision
+      - run: make smoke

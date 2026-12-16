@@ -1,0 +1,14 @@
+[project]
+name = "hub-common"
+version = "0.1.0"
+description = "Production code shared by the services."
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "asyncpg>=0.32.0",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

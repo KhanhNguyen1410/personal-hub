@@ -1,0 +1,81 @@
+[project]
+name = "personal-hub"
+version = "0.1.0"
+requires-python = ">=3.15,<3.16"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["libs/*", "tools/*", "services/*"]
+
+[tool.uv.sources]
+hub-common = { workspace = true }
+hub-tools = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "hub-common",
+    "hub-tools",
+    "import-linter",
+    "mypy",
+    "pre-commit",
+    "pydantic",
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "pyyaml",
+    "ruff",
+    "testcontainers",
+    "types-pyyaml",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+src = ["libs/*/src", "tools/*/src", "services/*/src"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "I", "B", "UP", "SIM", "C90", "PL", "N", "RUF", "PIE",
+    "PT", "RET", "ARG", "DTZ", "ASYNC", "PERF", "FURB", "TRY", "FBT", "T20",
+]
+# RUF001-003 flag "confusable" Unicode and misfire on Vietnamese comments.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["PLR2004"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 4
+max-statements = 30
+
+[tool.mypy]
+python_version = "3.15"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["libs", "tools", "services"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q --tb=short --import-mode=importlib --strict-markers -m 'not smoke'"
+markers = [
+    "integration: needs Docker (testcontainers)",
+    "smoke: needs the Compose stack to be running",
+]
+
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["libs", "tools", "services"]
+omit = ["*/tests/*"]
+# services/ does not exist before P1; the gate itself fails when nothing under src/ is measured.
+disable_warnings = ["module-not-imported"]
+
+[tool.coverage.report]
+# Without this, files no test imports are left out: libs/ and src/ have no __init__.py.
+include_namespace_packages = true

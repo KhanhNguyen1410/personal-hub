@@ -5,10 +5,10 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, plan đã duyệt, chưa bắt đầu code
+- **Phase:** P0 Nền móng, xong Task 7; chờ Khánh merge PR #1
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** mở phiên mới (Sonnet) cho Task 1
-- **Đang bị chặn bởi:** không có. Task 0 đã xong (make 4.4.1, gh 2.106.1 đã đăng nhập, Docker 29.6.2). Khởi động lại app Claude trước Task 1 để phiên mới nhận PATH có `make` và `gh`
+- **Bước tiếp theo:** Khánh merge PR #1, rồi lập plan P1 (Opus)
+- **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -38,6 +38,134 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-16 · P0 / Task 7: tổng kết và review cuối phase
+- **Đã làm:** notes Task 1–3 và 7, tổng kết `learn/p0.md` và `harness.md`, sửa tham chiếu dòng bị lệch, review bằng `reviewer` và `/code-review`.
+- **File đã đổi:** `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make smoke`, `make db-provision`, `make down`, `gh pr checks`
+- **Bằng chứng:** `make check`: `50 passed`, `coverage gate passed`, exit 0; `make smoke`: `5 passed`; `make db-provision` exit 0.
+- **Bằng chứng nghiệm thu:** PR #2 `FAILURE`, `BLOCKED`; ruleset `protect-main` `active`, bắt buộc `check`, 0 bypass; `CLAUDE.md` 78 dòng; `test_harness.py` `6 passed`.
+- **Nghiệm thu chưa đạt:** dòng "CLAUDE.md, permissions, 3 subagent, plugin": ba phần đầu đạt, plugin không "cài ở cấp project" (spec §11.6) mà dùng bản sync từ tài khoản.
+- **Review, mức chặn merge:** không có lỗi code. `reviewer` nêu 2 mục quy trình: plugin (ở trên) và Task 7 chưa xong (đã làm).
+- **Đã sửa theo yêu cầu của Khánh (test đỏ trước: `13 failed, 36 passed`):**
+  - `.claude/settings.json`: `ask` thành `Bash(make *db-reset*)`; thử thật: `make test db-reset s=nope` bị hỏi, `make test s=nope` không hỏi.
+  - `pyproject.toml`: thêm `services` vào `members`, `testpaths`, ruff `src`, coverage `source`; tắt cảnh báo `module-not-imported`.
+  - `db/settings.py`: ràng buộc `port`, `pool_size`, `max_overflow`, `connect_timeout_seconds`.
+  - `ci.yml`: thêm `make db-provision`.
+  - Sau sửa: `make check` `64 passed`, `coverage gate passed`; `make db-provision` và `make smoke` `5 passed`.
+- **Review, chưa sửa:**
+  - `db/engine.py`: chưa có timeout cho query, `pool_timeout`.
+  - `ci.yml`: không chạy `make db-provision`.
+  - `provision-db.sh`: role vẫn connect được `postgres`/`template1`; không đổi owner schema có sẵn; không validate tên service.
+  - `.env.example`: mẫu `HUB_DB_PORT=5432` trỏ nhầm Postgres của Windows.
+  - `compose.yaml`: healthcheck thiếu `start_period`.
+  - Test: exec bit và CRLF (CRLF cần Docker do marker), test thiếu biến không kiểm DB còn nguyên, không có gì chặn `skip`, `subprocess.run` thiếu timeout, test dựa thuộc tính private.
+- **Đã kiểm, không phải lỗi:** gitleaks ở CI quét `9 commits`, không quét rỗng.
+- **Sau đó (Khánh chốt):** spec lên v1.7 (§11.6 plugin đồng bộ từ tài khoản), nên dòng nghiệm thu còn lại đạt; CI PR #1 xanh ở `954c3cb`.
+- **Project `personal-hub` cũ trên Windows:** không cần nữa; đã `docker compose -p personal-hub down`, hai volume còn giữ.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Khánh merge PR #1. Sau đó P1: lập plan bằng Opus.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet (review: Opus) | 1 | 0 | – | – | Không |
+
+### 2026-12-16 · P0 / Task 6: pre-commit, CI, chặn merge (xong)
+- **Đã làm:** pre-commit, workflow `ci`, repo public, ruleset `protect-main`, PR #1, PR demo #2 (đã đóng, đã xoá nhánh).
+- **File đã đổi:** `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `Makefile`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `uv run pre-commit run --all-files`, `make check`, `gh pr checks`
+- **Bằng chứng (chặn ở máy):** file sai format: `ruff format ... Failed`, `commit exit 1`; key giả trong repo tạm: `RuleID: private-key`, `exit 1`.
+- **Bằng chứng (CI xanh):** https://github.com/KhanhNguyen1410/personal-hub/pull/1 : `50 passed`, `coverage gate passed`, smoke `5 passed`.
+- **Bằng chứng (CI chặn):** https://github.com/KhanhNguyen1410/personal-hub/pull/2 : `FAIL hub_common: 23% covered (19/80), minimum 70%`, `mergeStateStatus: BLOCKED`.
+- **Lệch so với plan:** thêm bước CI quét secret toàn lịch sử (hook chỉ xem staged: key đã commit vẫn `Passed`); ruleset không cho ai bypass.
+- **Trước lần push đầu (Khánh duyệt):** viết lại lịch sử để đổi email commit sang noreply và bỏ một đường dẫn Windows; hash commit đã đổi. Bản cũ: `~/personal-hub-pre-rewrite.bundle`.
+- **Câu hỏi mở:** project `personal-hub` cũ trên Windows còn cần không?
+- **Bước tiếp theo:** Task 7
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-16 · P0 / Task 5: Postgres với role riêng (xong)
+- **Đã làm:** `compose.yaml`, `provision-db.sh`, make target `up`/`down`/`db-provision`/`db-reset`/`smoke`, integration + smoke test, ADR-004, file lưu ý.
+- **File đã đổi:** `deploy/compose/`, `Makefile`, `libs/hub_common/tests/`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make smoke`, `make db-provision`, `make down`
+- **Bằng chứng (đỏ):** `provision script is missing` (`1 failed, 9 passed, 14 errors`); smoke khi stack tắt: `5 failed`, `ConnectionRefusedError ... 15432`.
+- **Bằng chứng (xanh):** `make check`: `50 passed`, `coverage gate passed`; `make up` healthy, `make smoke` `5 passed`, `make db-provision` exit 0.
+- **Dữ liệu còn sau down/up:** ghi `written before down` vào `core.persist_proof` → `make down` (0 container, còn volume) → `make up` → `make smoke` `5 passed` → đọc lại được dòng đó (bảng thử đã drop).
+- **Docker tắt:** `make test s=hub_common`: `DockerException`, `10 passed, 14 errors`, exit 2, 0 skip.
+- **Lệch so với plan:** project `personal-hub-dev` (máy đã có project `personal-hub` khác); fixture chỉ mount script vào `initdb.d`; script kiểm đủ biến trước khi sửa DB. `make db-reset` không chạy.
+- **Câu hỏi mở:** project `personal-hub` cũ trên Windows còn cần không?
+- **Bước tiếp theo:** Task 6
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | khác: fixture mount trùng host path trong testcontainers | `# WATCH:` trong `conftest.py`, notes | Không |
+
+### 2026-12-16 · P0 / Task 4: `hub_common.db` (xong)
+- **Đã làm:** `DatabaseSettings`, `create_database_engine`, test, 3 dependency, biến mẫu trong `.env.example`, file lưu ý cho task.
+- **File đã đổi:** `libs/hub_common/`, `uv.lock`, `.env.example`, `CLAUDE.md`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_common`, `make check`
+- **Bằng chứng (đỏ):** `No module named 'hub_common.db'`; sau đó khi engine chưa có cấu hình pool: `4 failed, 31 passed`.
+- **Bằng chứng (xanh):** `All checks passed!`, `35 passed`, `coverage gate passed`.
+- **Lệch so với plan:** test engine tách sang `test_db_engine.py`, thêm 3 test (max_overflow, pre_ping, connect timeout); assert `isinstance(..., QueuePool)` cho mypy.
+- **Quyết định của Khánh:** từ Task 4, Claude viết toàn bộ code, không chừa phần tự viết; lưu ý ghi vào `docs/notes/`.
+- **Câu hỏi mở:** không có. Khánh chốt bỏ `exercises/`: spec lên v1.6, plan và `pyproject.toml` sửa theo.
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | prompt đổi ý: bỏ phần tự viết | `CLAUDE.md`, memory | Không |
+
+### 2026-12-16 · P0 / Task 3: Coverage gate, import-linter, `make check` (xong)
+- **Đã làm:** `coverage_gate` (70% mỗi package, 85% `domain/`), package `hub_common`, contract import-linter, target `imports`, `coverage`, `check`.
+- **File đã đổi:** `tools/hub_tools/` (gate + 2 file test), `libs/hub_common/`, `.importlinter`, `pyproject.toml`, `uv.lock`, `Makefile`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`
+- **Bằng chứng (đỏ):** file tạm chưa test trong `hub_common`: `FAIL hub_common: 0% covered (0/6), minimum 70%` (exit 1). `import hub_tools` tạm trong `hub_common`: `hub_common -> hub_tools (l.3)`, `Contracts: 0 kept, 1 broken.`
+- **Bằng chứng (xanh):** `no issues found in 8 source files`, `Contracts: 1 kept, 0 broken.`, `26 passed`, `coverage gate passed`, `make check` exit 0.
+- **Lệch so với plan:** cấu hình theo plan để lọt file chưa được import (gate xanh giả), nên thêm `include_namespace_packages = true` và một test giữ nó; gate còn trả exit 2 khi report không có file nào dưới `src/`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-16 · P0 / Task 2: Harness Claude Code (xong)
+- **Đã làm:** `CLAUDE.md` (75 dòng), permissions, 3 agent, test cho harness; thử thật bằng các phiên `claude -p` mới.
+- **File đã đổi:** `CLAUDE.md`, `.claude/settings.json`, `.claude/agents/`, `tools/hub_tools/tests/unit/test_harness.py`, `docs/learn/harness.md`, `docs/plan-p0.md`
+- **Lệnh để chạy / kiểm tra:** `make lint types`, `make test s=hub_tools`
+- **Bằng chứng:** trước khi có file: `6 failed, 3 passed`; sau: `All checks passed!`, `no issues found in 4 source files`, `9 passed`. Phép thử bước 6: bảng trong `docs/learn/harness.md`.
+- **Lệch so với plan:** bỏ rule `PowerShell(...)`, thay bằng `ask` cho `powershell.exe`, `pwsh.exe`, `cmd.exe` (Khánh chốt); thêm deny `git push -f*` và `git push * +*` vì rule trong plan bỏ lọt; bỏ `enabledPlugins` vì plugin đã sync từ tài khoản; mục "Windows" của `CLAUDE.md` thành "WSL2".
+- **Việc chuyển sang P1:** hook `PreToolUse` giới hạn lệnh của `verifier`, vì `dontAsk` bị bỏ qua khi phiên chính ở auto mode (đã thử).
+- **Câu hỏi mở:** spec §11.6 ghi plugin "cài ở cấp project", thực tế đang dùng bản sync từ tài khoản. Khánh sửa spec khi tiện.
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 1 | prompt mơ hồ: `verifier` ghép lệnh nên bị từ chối | prompt `verifier`: mỗi lần gọi đúng một lệnh `make` | Không |
+
+### 2026-12-16 · P0 / Task 1: Monorepo (xong)
+- **Đã làm:** chuyển repo sang WSL2 (`~/personal-hub`); uv workspace, ruff, mypy, pytest, Makefile, `ensure_env_file`, ADR-001 và 005, `learn/p0.md`. Khánh nhờ Claude viết luôn phần `TODO(human)`.
+- **File đã đổi:** `pyproject.toml`, `uv.lock`, `.python-version`, `.env.example`, `Makefile`, `tools/hub_tools/`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make setup lint types test`, `make test s=hub_tools` (trong WSL)
+- **Bằng chứng:** `All checks passed!`; `Success: no issues found in 3 source files`; `3 passed`; `make test s=nope` báo `unknown package: nope` (exit 2); `.env` được git ignore.
+- **Lệch so với plan:** chạy trong WSL thay vì PowerShell và Git Bash; dev group thêm `pydantic`, `hub-tools`; ruff thêm `src`; `make types` dùng `$(wildcard libs tools services)`; thêm test cho `main()`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | khác: Smart App Control chặn Python trên Windows | ADR-005, memory | Không |
+
+### 2026-12-16 · P0 / Task 1: Monorepo (dở dang, bị chặn)
+- **Đã làm:** đổi nhánh `main`, commit `docs/`, tạo `p0-foundation`; viết cấu hình workspace/ruff/mypy/pytest, package `hub_tools`, test `env_file`; `uv sync` chạy xong.
+- **File đã đổi:** `.gitattributes`, `.gitignore`, `.python-version`, `pyproject.toml`, `uv.lock`, `tools/hub_tools/`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest tools/hub_tools`
+- **Bằng chứng:** `Failed to query Python interpreter ... An Application Control policy has blocked this file. (os error 4551)`; event log CodeIntegrity 3077 ghi Smart App Control chặn `_socket.pyd`; `ruff.exe`, `pydantic_core`, `yaml` vẫn chạy.
+- **Lệch so với plan (giữ khi làm tiếp):** dev group thêm `pydantic` (plugin `pydantic.mypy` cần) và `hub-tools` (để `uv sync` cài package). `make types` dùng `$(wildcard libs tools services)` vì chưa có `libs/`.
+- **Câu hỏi mở:** dev trong WSL2 Ubuntu, hay tắt Smart App Control?
+- **Bước tiếp theo:** chốt câu hỏi trên
 
 ### 2026-12-16 · P0 / Lập plan
 - **Đã làm:** đọc spec v1.5, kiểm tra công cụ trên máy và version thư viện, viết plan P0 gồm Task 0 và 7 task code. Chưa viết code, chưa commit.

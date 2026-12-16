@@ -1,0 +1,10 @@
+[project]
+name = "hub-tools"
+version = "0.1.0"
+description = "Developer tooling. Production code must not import this package."
+requires-python = ">=3.15,<3.16"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
