@@ -1,6 +1,8 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format types imports coverage check test test-unit
+.PHONY: help setup lint format types imports coverage check test test-unit up down db-provision db-reset smoke
+
+COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
 # `make test s=<package>` limits pytest to one package.
 ifdef s
@@ -20,6 +22,11 @@ help:
 	@echo "check      lint, types, imports and coverage"
 	@echo "test       run tests (s=<package> for one package)"
 	@echo "test-unit  run tests that need no Docker"
+	@echo "up         start the Compose stack (profile=<name> for more services)"
+	@echo "down       stop the stack, keeping data"
+	@echo "db-provision  create missing roles and schemas, update passwords"
+	@echo "db-reset   stop the stack and DELETE its data"
+	@echo "smoke      test the running stack"
 
 setup:
 	uv sync
@@ -50,3 +57,20 @@ test:
 
 test-unit:
 	uv run pytest -m "not integration and not smoke" $(TEST_PATHS)
+
+up:
+	$(COMPOSE) $(if $(profile),--profile $(profile)) up -d --wait
+
+down:
+	$(COMPOSE) down
+
+# `up` first, so the container picks up new variables from .env.
+db-provision:
+	$(COMPOSE) up -d --wait postgres
+	$(COMPOSE) exec -T postgres bash provision-db.sh
+
+db-reset:
+	$(COMPOSE) down --volumes
+
+smoke:
+	uv run pytest -m smoke

@@ -5,10 +5,10 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 4
+- **Phase:** P0 Nền móng, xong Task 5
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 5 (Sonnet), mở phiên mới. Cần Docker đang chạy
-- **Đang bị chặn bởi:** không có. `gh` chưa cài trong WSL, cần trước Task 6
+- **Bước tiếp theo:** Task 6 (Sonnet), mở phiên mới. Cần Docker đang chạy
+- **Đang bị chặn bởi:** không có. `gh` chưa cài trong WSL, cần trước Task 6 (từ phiên trước, chưa kiểm lại)
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -38,6 +38,22 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-16 · P0 / Task 5: Postgres với role riêng (xong)
+- **Đã làm:** `compose.yaml`, `provision-db.sh`, make target `up`/`down`/`db-provision`/`db-reset`/`smoke`, integration + smoke test, ADR-004, file lưu ý.
+- **File đã đổi:** `deploy/compose/`, `Makefile`, `libs/hub_common/tests/`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make smoke`, `make db-provision`, `make down`
+- **Bằng chứng (đỏ):** `provision script is missing` (`1 failed, 9 passed, 14 errors`); smoke khi stack tắt: `5 failed`, `ConnectionRefusedError ... 15432`.
+- **Bằng chứng (xanh):** `make check`: `50 passed`, `coverage gate passed`; `make up` healthy, `make smoke` `5 passed`, `make db-provision` exit 0.
+- **Dữ liệu còn sau down/up:** ghi `written before down` vào `core.persist_proof` → `make down` (0 container, còn volume) → `make up` → `make smoke` `5 passed` → đọc lại được dòng đó (bảng thử đã drop).
+- **Docker tắt:** `make test s=hub_common`: `DockerException`, `10 passed, 14 errors`, exit 2, 0 skip.
+- **Lệch so với plan:** project `personal-hub-dev` (máy đã có project `personal-hub` khác); fixture chỉ mount script vào `initdb.d`; script kiểm đủ biến trước khi sửa DB. `make db-reset` không chạy.
+- **Câu hỏi mở:** project `personal-hub` cũ trên Windows còn cần không?
+- **Bước tiếp theo:** Task 6
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | khác: fixture mount trùng host path trong testcontainers | `# WATCH:` trong `conftest.py`, notes | Không |
 
 ### 2026-12-16 · P0 / Task 4: `hub_common.db` (xong)
 - **Đã làm:** `DatabaseSettings`, `create_database_engine`, test, 3 dependency, biến mẫu trong `.env.example`, file lưu ý cho task.

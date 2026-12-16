@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 4.
+> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 5.
 
 **Goal:** Dựng monorepo có quality gate, CI, Postgres cách ly theo schema và harness Claude Code, để từ P1 chỉ còn viết service.
 
@@ -427,7 +427,7 @@ Thêm `test_missing_required_setting_raises_validation_error`. Chạy `make test
 - Produces: với mỗi `<svc>` trong `HUB_DB_SERVICES`: schema `<svc>`, role `<svc>_svc`, mật khẩu từ `HUB_DB_PASSWORD_<SVC>`.
 - Produces: make target `up [profile=...]`, `down`, `db-provision`, `db-reset`, `smoke`.
 
-- [ ] **Bước 1: `compose.yaml`.** `name: personal-hub`, service `postgres`:
+- [x] **Bước 1: `compose.yaml`.** `name: personal-hub`, service `postgres`:
   - Image `postgres:19.0-alpine`, `mem_limit: 512m`, lệnh thêm `-c max_connections=150`.
   - Port `127.0.0.1:${HUB_POSTGRES_PORT}:5432`, volume đặt tên `postgres_data:/var/lib/postgresql`.
   - Superuser là `postgres`, `POSTGRES_DB` lấy từ `HUB_DB_NAME`. Truyền `HUB_DB_SERVICES` và từng `HUB_DB_PASSWORD_*` theo dạng `${VAR:?}` để thiếu biến là báo lỗi ngay.
@@ -435,7 +435,7 @@ Thêm `test_missing_required_setting_raises_validation_error`. Chạy `make test
   - Healthcheck `pg_isready -h 127.0.0.1 -U postgres`. Phải có `-h`, vì lúc init Postgres chỉ nghe Unix socket; thiếu `-h` sẽ báo healthy quá sớm.
   - Không gắn `profiles`: Postgres là nền nên luôn chạy. Service từ P1 mới gắn profile theo tên.
 
-- [ ] **Bước 2: Viết test integration trước.** Fixture scope session dùng testcontainers, **đọc tên image từ `compose.yaml`** và mount đúng script thật, để test không lệch với môi trường chạy. Superuser và tên DB đặt giống compose (`postgres`, `hub`). Đặt mật khẩu `core` là `p@ss/w:rd'`. Fixture chờ đến khi `core_svc` đăng nhập được, tối đa 30 giây. `connect_as(service)` trả về engine tạo bằng `create_database_engine`. Không bắt lỗi "Docker không chạy" để skip.
+- [x] **Bước 2: Viết test integration trước.** Fixture scope session dùng testcontainers, **đọc tên image từ `compose.yaml`** và mount đúng script thật, để test không lệch với môi trường chạy. Superuser và tên DB đặt giống compose (`postgres`, `hub`). Đặt mật khẩu `core` là `p@ss/w:rd'`. Fixture chờ đến khi `core_svc` đăng nhập được, tối đa 30 giây. `connect_as(service)` trả về engine tạo bằng `create_database_engine`. Không bắt lỗi "Docker không chạy" để skip.
 
 ```python
 async def test_service_role_owns_its_schema(connect_as: ConnectAs) -> None:
@@ -475,7 +475,7 @@ Thêm các test:
 
 Chạy `make test s=hub_common`. Kỳ vọng: FAIL vì chưa có script.
 
-- [ ] **Bước 3: `provision-db.sh`.** `set -euo pipefail`, lặp qua `$HUB_DB_SERVICES`. Với mỗi service, kiểm tra biến mật khẩu tồn tại, rồi gọi `psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"` với `svc`, `role`, `password_var` truyền qua `-v`. SQL cốt lõi:
+- [x] **Bước 3: `provision-db.sh`.** `set -euo pipefail`, lặp qua `$HUB_DB_SERVICES`. Với mỗi service, kiểm tra biến mật khẩu tồn tại, rồi gọi `psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"` với `svc`, `role`, `password_var` truyền qua `-v`. SQL cốt lõi:
 
 ```sql
 \getenv password :password_var
@@ -490,7 +490,7 @@ ALTER ROLE :"role" IN DATABASE :"DBNAME" SET search_path = :"svc";
 Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC` và `REVOKE ALL ON SCHEMA public FROM PUBLIC`. Dùng `\getenv` để mật khẩu không hiện trong danh sách process, `:'x'` và `:"x"` để psql tự quote. Nếu `\getenv` không nhận tên biến dạng nội suy thì export mật khẩu sang một biến tên cố định trước khi gọi `psql`.
 Đặt quyền chạy trong Git: `git update-index --chmod=+x`. Chạy lại test. Kỳ vọng: PASS.
 
-- [ ] **Bước 4: Make target.** `COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml`
+- [x] **Bước 4: Make target.** `COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml`
 
 | Target | Lệnh |
 |---|---|
@@ -502,11 +502,11 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 
 `provision-db.sh` gọi bằng tên trần, không có `/` ở đầu, để Git Bash không tự đổi thành đường dẫn Windows. `up` phải chạy trong `db-provision` để container nhận biến môi trường mới.
 
-- [ ] **Bước 5: Smoke test** trên Compose đang chạy, đọc `.env` bằng `pydantic-settings`: cả 4 role đăng nhập được, và `learning_svc` bị từ chối khi `CREATE TABLE core.x`. Postgres chưa chạy thì test fail.
+- [x] **Bước 5: Smoke test** trên Compose đang chạy, đọc `.env` bằng `pydantic-settings`: cả 4 role đăng nhập được, và `learning_svc` bị từ chối khi `CREATE TABLE core.x`. Postgres chưa chạy thì test fail.
 
-- [ ] **Bước 6: ADR-004.** Một DB `hub`, mỗi service một schema và một role là chủ schema. Ở P0, role này dùng cho cả app lẫn migration; tách role migration khi lên production (xem lại ở P6). Temporal dùng database và role riêng, thêm ở P3. Ngân sách kết nối: 8 process × (5 + 2) = 56, dự trù Temporal 40, còn lại cho admin và giám sát, `max_connections = 150`. Đo lại ở P3. Loại: mỗi service một container Postgres (tốn RAM), một role chung (mất cách ly).
+- [x] **Bước 6: ADR-004.** Một DB `hub`, mỗi service một schema và một role là chủ schema. Ở P0, role này dùng cho cả app lẫn migration; tách role migration khi lên production (xem lại ở P6). Temporal dùng database và role riêng, thêm ở P3. Ngân sách kết nối: 8 process × (5 + 2) = 56, dự trù Temporal 40, còn lại cho admin và giám sát, `max_connections = 150`. Đo lại ở P3. Loại: mỗi service một container Postgres (tốn RAM), một role chung (mất cách ly).
 
-- [ ] **Bước 7: Commit** `feat: provision isolated postgres schemas per service`.
+- [x] **Bước 7: Commit** `feat: provision isolated postgres schemas per service`.
 
 **Lệnh kiểm tra:** `make check`, `make up`, `make smoke`, `make db-provision`, `make down`, `make up`, `make smoke`.
 
@@ -575,9 +575,9 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 
 - [x] `make check` xanh (Task 3)
 - [ ] CI chạy trên PR và chặn khi coverage thấp, có link PR đỏ (Task 6)
-- [ ] `make up` chạy Postgres với role riêng cho từng schema (Task 5)
+- [x] `make up` chạy Postgres với role riêng cho từng schema (Task 5)
 - [ ] CLAUDE.md ≤ 80 dòng, permissions, 3 subagent, plugin (Task 2)
-- [ ] ADR-001, 005 (Task 1), ADR-004 (Task 5)
+- [x] ADR-001, 005 (Task 1), ADR-004 (Task 5)
 - [ ] `docs/learn/p0.md`, `docs/learn/harness.md`, `docs/notes/p0/` (Task 7)
 
 ---
