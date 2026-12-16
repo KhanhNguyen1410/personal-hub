@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 6
+- **Phase:** P0 Nền móng, xong Task 7; chờ Khánh quyết và merge PR #1
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 7 (Sonnet viết, Opus review), mở phiên mới. PR #1 chưa merge
+- **Bước tiếp theo:** Khánh quyết mục plugin và các phát hiện review, rồi merge PR #1
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -38,6 +38,32 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-16 · P0 / Task 7: tổng kết và review cuối phase
+- **Đã làm:** notes Task 1–3 và 7, tổng kết `learn/p0.md` và `harness.md`, sửa tham chiếu dòng bị lệch, review bằng `reviewer` và `/code-review`.
+- **File đã đổi:** `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make smoke`, `make db-provision`, `make down`, `gh pr checks`
+- **Bằng chứng:** `make check`: `50 passed`, `coverage gate passed`, exit 0; `make smoke`: `5 passed`; `make db-provision` exit 0.
+- **Bằng chứng nghiệm thu:** PR #2 `FAILURE`, `BLOCKED`; ruleset `protect-main` `active`, bắt buộc `check`, 0 bypass; `CLAUDE.md` 78 dòng; `test_harness.py` `6 passed`.
+- **Nghiệm thu chưa đạt:** dòng "CLAUDE.md, permissions, 3 subagent, plugin": ba phần đầu đạt, plugin không "cài ở cấp project" (spec §11.6) mà dùng bản sync từ tài khoản.
+- **Review, mức chặn merge:** không có lỗi code. `reviewer` nêu 2 mục quy trình: plugin (ở trên) và Task 7 chưa xong (đã làm).
+- **Review, chưa sửa, chờ Khánh:**
+  - `.claude/settings.json`: `make test db-reset` không bị hỏi (đã kiểm bằng `make -n`).
+  - `pyproject.toml`: `services/` ngoài coverage, `testpaths`, workspace.
+  - `db/settings.py`: không validate (đã thử: nhận `pool_size=0`, `max_overflow=-1`).
+  - `db/engine.py`: chưa có timeout cho query, `pool_timeout`.
+  - `ci.yml`: không chạy `make db-provision`.
+  - `provision-db.sh`: role vẫn connect được `postgres`/`template1`; không đổi owner schema có sẵn; không validate tên service.
+  - `.env.example`: mẫu `HUB_DB_PORT=5432` trỏ nhầm Postgres của Windows.
+  - `compose.yaml`: healthcheck thiếu `start_period`.
+  - Test: exec bit và CRLF (CRLF cần Docker do marker), test thiếu biến không kiểm DB còn nguyên, không có gì chặn `skip`, `subprocess.run` thiếu timeout, test dựa thuộc tính private.
+- **Đã kiểm, không phải lỗi:** gitleaks ở CI quét `9 commits`, không quét rỗng.
+- **Câu hỏi mở:** plugin (sửa spec hay cài ở cấp project); project `personal-hub` cũ trên Windows còn cần không?
+- **Bước tiếp theo:** Khánh merge PR #1. Sau đó P1: lập plan bằng Opus.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet (review: Opus) | 1 | 0 | – | – | Không |
 
 ### 2026-12-16 · P0 / Task 6: pre-commit, CI, chặn merge (xong)
 - **Đã làm:** pre-commit, workflow `ci`, repo public, ruleset `protect-main`, PR #1, PR demo #2 (đã đóng, đã xoá nhánh).

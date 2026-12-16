@@ -60,3 +60,35 @@ Mỗi phép thử là một phiên `claude -p` mới. Phiên `-p` không có ai 
 ### Trước / sau
 
 Chưa có số đo trước khi có harness. Bắt đầu so sánh từ Task 3 bằng bảng "Số lần làm lại" trong `progress.md`.
+
+### Tổng kết P0 (spec §11.7d)
+
+Số liệu lấy từ `progress.md`. Không có số liệu về token, thời gian hay mức dùng hạn mức.
+
+| Việc | Model | Số phiên | Làm lại | Nguyên nhân |
+|---|---|---|---|---|
+| Lập plan | Opus | 1 | 0 | – |
+| Task 1 | Sonnet | 1 | 1 | khác: Smart App Control chặn Python trên Windows |
+| Task 2 | Opus | 1 | 1 | prompt mơ hồ (`verifier`) |
+| Task 3 | Sonnet | 1 | 0 | – |
+| Task 4 | Sonnet | 1 | 1 | prompt đổi ý: bỏ phần tự viết |
+| Task 5 | Sonnet | 1 | 1 | khác: fixture testcontainers |
+| Task 6 | Sonnet | 1 | 0 | – |
+| Task 7 | Sonnet, review bằng Opus (`reviewer`) | 1 | 0 | – |
+
+- **Tốn nhất:** không xác định được vì không đo token và thời gian. Tính theo số lần làm lại thì Task 1, 2, 4, 5
+  bằng nhau (1 lần). Task 1 còn có một mục "dở dang, bị chặn" trong nhật ký.
+- **Hạn mức:** các mục có ghi đều là "Không".
+- **Đã chỉnh:** prompt `verifier` (Task 2); `CLAUDE.md` và memory (Task 4); `# WATCH:` và notes (Task 5);
+  ADR-005 và memory (Task 1). Không có lỗi nào được ghi là lặp lại lần thứ hai.
+- **Lần sau làm khác:**
+  - Ghi thêm thời gian và mức dùng hạn mức vào `progress.md`, nếu muốn biết việc nào tốn nhất.
+  - Đối chiếu tham chiếu `file:dòng` ngay khi viết `learn/`: rà cuối phase thấy nhiều chỗ lệch.
+  - Thử lệnh ghép nhiều target với rule permission: `make test db-reset` khớp allow và không bị hỏi (xem dưới).
+
+### Phát hiện ở review cuối phase
+
+- Rule `Bash(make db-reset *)` trong `ask` không chặn được `make <target khác> db-reset`, vì rule
+  `Bash(make test *)` trong `allow` khớp trước. `make -n test db-reset` in ra cả lệnh `down --volumes`.
+- Hai lượt review bổ sung cho nhau: chỉ `/code-review` thấy lỗ permission này; chỉ `reviewer` thấy CI
+  không chạy `make db-provision`.

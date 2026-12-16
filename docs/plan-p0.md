@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 6.
+> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 7, chờ merge PR #1.
 
 **Goal:** Dựng monorepo có quality gate, CI, Postgres cách ly theo schema và harness Claude Code, để từ P1 chỉ còn viết service.
 
@@ -557,13 +557,13 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 - Modify: `docs/learn/p0.md`, `docs/learn/harness.md`, `docs/progress.md`
 - Create: `docs/notes/p0/task-*.md` cho task nào còn thiếu
 
-- [ ] **Bước 1: Hoàn thiện `learn/p0.md`:** sơ đồ luồng `make check` → CI → merge; 5–10 đoạn code quan trọng nhất kèm `file:dòng`; khái niệm Python mới (workspace, `src/` layout, `Protocol`, fixture, `SecretStr`, async engine) so với Maven/Spring; lỗi thường gặp; thứ tự nên đọc.
+- [x] **Bước 1: Hoàn thiện `learn/p0.md`:** sơ đồ luồng `make check` → CI → merge; 5–10 đoạn code quan trọng nhất kèm `file:dòng`; khái niệm Python mới (workspace, `src/` layout, `Protocol`, fixture, `SecretStr`, async engine) so với Maven/Spring; lỗi thường gặp; thứ tự nên đọc.
 
-- [ ] **Bước 2: Đủ file lưu ý.** Mỗi task 1–7 có một file trong `docs/notes/p0/` (Task 1–3 viết bù từ `learn/p0.md` và `progress.md`).
+- [x] **Bước 2: Đủ file lưu ý.** Mỗi task 1–7 có một file trong `docs/notes/p0/` (Task 1–3 viết bù từ `learn/p0.md` và `progress.md`).
 
-- [ ] **Bước 3: Tổng kết harness (§11.7d)** trong `harness.md`: việc nào tốn nhất, đã chỉnh gì, lần sau làm khác thế nào, số liệu lấy từ `progress.md`.
+- [x] **Bước 3: Tổng kết harness (§11.7d)** trong `harness.md`: việc nào tốn nhất, đã chỉnh gì, lần sau làm khác thế nào, số liệu lấy từ `progress.md`.
 
-- [ ] **Bước 4: Review.** Ghi `git diff main...p0-foundation` ra `.claude/tmp/review.diff`, gọi `reviewer`, sửa mọi phát hiện mức "chặn merge", rồi chạy `/code-review`.
+- [x] **Bước 4: Review.** Ghi `git diff main...p0-foundation` ra `.claude/tmp/review.diff`, gọi `reviewer`, sửa mọi phát hiện mức "chặn merge", rồi chạy `/code-review`.
 
 - [ ] **Bước 5:** Commit `docs: close out P0 with learning notes`, chờ CI xanh, Khánh merge PR.
 
@@ -576,9 +576,9 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 - [x] `make check` xanh (Task 3)
 - [x] CI chạy trên PR và chặn khi coverage thấp, có link PR đỏ (Task 6)
 - [x] `make up` chạy Postgres với role riêng cho từng schema (Task 5)
-- [ ] CLAUDE.md ≤ 80 dòng, permissions, 3 subagent, plugin (Task 2)
+- [ ] CLAUDE.md ≤ 80 dòng, permissions, 3 subagent, plugin (Task 2). *Chưa tick: plugin không cài ở cấp project, xem `progress.md` Task 7.*
 - [x] ADR-001, 005 (Task 1), ADR-004 (Task 5)
-- [ ] `docs/learn/p0.md`, `docs/learn/harness.md`, `docs/notes/p0/` (Task 7)
+- [x] `docs/learn/p0.md`, `docs/learn/harness.md`, `docs/notes/p0/` (Task 7)
 
 ---
 
