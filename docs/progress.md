@@ -5,10 +5,10 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 5
+- **Phase:** P0 Nền móng, xong Task 6
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 6 (Sonnet), mở phiên mới. Cần Docker đang chạy
-- **Đang bị chặn bởi:** không có. `gh` chưa cài trong WSL, cần trước Task 6 (từ phiên trước, chưa kiểm lại)
+- **Bước tiếp theo:** Task 7 (Sonnet viết, Opus review), mở phiên mới. PR #1 chưa merge
+- **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -38,6 +38,22 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-16 · P0 / Task 6: pre-commit, CI, chặn merge (xong)
+- **Đã làm:** pre-commit, workflow `ci`, repo public, ruleset `protect-main`, PR #1, PR demo #2 (đã đóng, đã xoá nhánh).
+- **File đã đổi:** `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `Makefile`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `uv run pre-commit run --all-files`, `make check`, `gh pr checks`
+- **Bằng chứng (chặn ở máy):** file sai format: `ruff format ... Failed`, `commit exit 1`; key giả trong repo tạm: `RuleID: private-key`, `exit 1`.
+- **Bằng chứng (CI xanh):** https://github.com/KhanhNguyen1410/personal-hub/pull/1 : `50 passed`, `coverage gate passed`, smoke `5 passed`.
+- **Bằng chứng (CI chặn):** https://github.com/KhanhNguyen1410/personal-hub/pull/2 : `FAIL hub_common: 23% covered (19/80), minimum 70%`, `mergeStateStatus: BLOCKED`.
+- **Lệch so với plan:** thêm bước CI quét secret toàn lịch sử (hook chỉ xem staged: key đã commit vẫn `Passed`); ruleset không cho ai bypass.
+- **Trước lần push đầu (Khánh duyệt):** viết lại lịch sử để đổi email commit sang noreply và bỏ một đường dẫn Windows; hash commit đã đổi. Bản cũ: `~/personal-hub-pre-rewrite.bundle`.
+- **Câu hỏi mở:** project `personal-hub` cũ trên Windows còn cần không?
+- **Bước tiếp theo:** Task 7
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-16 · P0 / Task 5: Postgres với role riêng (xong)
 - **Đã làm:** `compose.yaml`, `provision-db.sh`, make target `up`/`down`/`db-provision`/`db-reset`/`smoke`, integration + smoke test, ADR-004, file lưu ý.

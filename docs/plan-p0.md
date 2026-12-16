@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 5.
+> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 6.
 
 **Goal:** Dựng monorepo có quality gate, CI, Postgres cách ly theo schema và harness Claude Code, để từ P1 chỉ còn viết service.
 
@@ -524,10 +524,10 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 
 **Interfaces:** Produces: job CI tên `check`, là tên dùng trong ruleset.
 
-- [ ] **Bước 1: pre-commit.** Hook local `uv run ruff check --fix` và `uv run ruff format` (`language: system`, để version luôn theo `uv.lock`). Hook ngoài: `gitleaks` v8.30.1; `pre-commit-hooks` v6.0.0 gồm `check-yaml`, `check-toml`, `end-of-file-fixer`, `trailing-whitespace`, `check-added-large-files`, `check-merge-conflict`. Không đưa mypy và test vào hook, để commit vẫn nhanh.
+- [x] **Bước 1: pre-commit.** Hook local `uv run ruff check --fix` và `uv run ruff format` (`language: system`, để version luôn theo `uv.lock`). Hook ngoài: `gitleaks` v8.30.1; `pre-commit-hooks` v6.0.0 gồm `check-yaml`, `check-toml`, `end-of-file-fixer`, `trailing-whitespace`, `check-added-large-files`, `check-merge-conflict`. Không đưa mypy và test vào hook, để commit vẫn nhanh.
   Thử: commit một file có lỗi format → bị chặn. Trong thư mục tạm, cho gitleaks quét một private key giả → bị báo.
 
-- [ ] **Bước 2: `ci.yml`.** Trigger `pull_request` và `push` vào `main`; `permissions: contents: read`; `concurrency` huỷ lần chạy cũ; một job `check` trên `ubuntu-latest`, `timeout-minutes: 15`:
+- [x] **Bước 2: `ci.yml`.** Trigger `pull_request` và `push` vào `main`; `permissions: contents: read`; `concurrency` huỷ lần chạy cũ; một job `check` trên `ubuntu-latest`, `timeout-minutes: 15`:
   1. `actions/checkout@v7.0.1`
   2. `astral-sh/setup-uv@v10.4.2`, bật cache
   3. `uv sync --locked` (lockfile lệch thì fail)
@@ -535,13 +535,13 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
   5. `make check`
   6. `uv run python -m hub_tools.env_file`, `make up`, `make smoke`
 
-- [ ] **Bước 3: Đưa lên GitHub** (cần Khánh đồng ý trước khi push). Tạo repo `personal-hub` theo mức công khai đã chốt ở Q1, push `main` và `p0-foundation`, mở PR. Kỳ vọng: job `check` xanh.
+- [x] **Bước 3: Đưa lên GitHub** (cần Khánh đồng ý trước khi push). Tạo repo `personal-hub` theo mức công khai đã chốt ở Q1, push `main` và `p0-foundation`, mở PR. Kỳ vọng: job `check` xanh.
 
-- [ ] **Bước 4: Ruleset cho `main`:** bắt buộc PR, bắt buộc status check `check`, cấm force push, cấm xoá. Không bắt buộc approval, vì repo chỉ có một người và không ai tự duyệt PR của mình được.
+- [x] **Bước 4: Ruleset cho `main`:** bắt buộc PR, bắt buộc status check `check`, cấm force push, cấm xoá. Không bắt buộc approval, vì repo chỉ có một người và không ai tự duyệt PR của mình được.
 
-- [ ] **Bước 5: Chứng minh CI chặn thật.** Tạo nhánh `demo/coverage-red` từ `p0-foundation`, thêm vào `hub_common` một module đủ nhiều dòng chưa test để package tụt dưới 70%, mở PR vào `main`. Kỳ vọng: `check` đỏ, log có `hub_common` và ngưỡng `70`, nút merge bị khoá. Lưu link vào `progress.md`, rồi đóng PR và xoá nhánh.
+- [x] **Bước 5: Chứng minh CI chặn thật.** Tạo nhánh `demo/coverage-red` từ `p0-foundation`, thêm vào `hub_common` một module đủ nhiều dòng chưa test để package tụt dưới 70%, mở PR vào `main`. Kỳ vọng: `check` đỏ, log có `hub_common` và ngưỡng `70`, nút merge bị khoá. Lưu link vào `progress.md`, rồi đóng PR và xoá nhánh.
 
-- [ ] **Bước 6: Commit** `ci: run quality gate on pull requests`.
+- [x] **Bước 6: Commit** `ci: run quality gate on pull requests`.
 
 **Lệnh kiểm tra:** `uv run pre-commit run --all-files`, `make check`, `gh pr checks`.
 
@@ -574,7 +574,7 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 ## Nghiệm thu P0 (đối chiếu spec §9)
 
 - [x] `make check` xanh (Task 3)
-- [ ] CI chạy trên PR và chặn khi coverage thấp, có link PR đỏ (Task 6)
+- [x] CI chạy trên PR và chặn khi coverage thấp, có link PR đỏ (Task 6)
 - [x] `make up` chạy Postgres với role riêng cho từng schema (Task 5)
 - [ ] CLAUDE.md ≤ 80 dòng, permissions, 3 subagent, plugin (Task 2)
 - [x] ADR-001, 005 (Task 1), ADR-004 (Task 5)
