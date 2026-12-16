@@ -27,4 +27,4 @@ Model mặc định của dự án là `sonnet`; cần Opus thì `/model opus` t
 ## Giới hạn còn lại
 
 - `test_harness.py` chỉ kiểm một số rule `deny`/`ask` bắt buộc, không kiểm toàn bộ danh sách.
-- Spec §11.6 ghi plugin "cài ở cấp project", thực tế khác (Khánh sửa spec khi tiện).
+- Danh sách plugin không được version cùng repo (spec §11.6, v1.7).

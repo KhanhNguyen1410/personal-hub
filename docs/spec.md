@@ -1,6 +1,6 @@
-# Personal Hub — Spec v1.6
+# Personal Hub — Spec v1.7
 
-> Trạng thái: **ĐÃ CHỐT v1.6 (16/12/2026)**. Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
+> Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**. Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
 > File này là nguồn sự thật cho mọi plan và session Claude Code. Nếu code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
 
 ---
@@ -460,7 +460,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 | Skills riêng của dự án: quy ước FastAPI, viết test Temporal, quy ước comment `LEARN/WATCH/JAVA≈` | `.claude/skills/` | P1–P3 |
 | Subagents: `explorer`, `verifier`, `reviewer` (§11.7); thêm agent khác khi có việc lặp lại | `.claude/agents/` | **P0** |
 | Hooks: chạy `ruff`/test sau khi sửa file; chặn sửa `secrets/`; nhắc cập nhật `progress.md` khi kết thúc session | `.claude/settings.json` | P1–P3 |
-| Plugins: superpowers (plan/TDD/review), code-review, frontend-design | cài ở cấp project | P0 |
+| Plugins: superpowers (plan/TDD/review), code-review, frontend-design | đồng bộ từ tài khoản claude.ai, không khai trong repo; máy không đăng nhập tài khoản đó thì tự cài | P0 |
 | Claude Code headless trong CI (tuỳ chọn, nếu có API key) | `.github/workflows/` | Sau P6 |
 
 **Ghi lại để học**
@@ -565,6 +565,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 ---
 
 ## 14. Nhật ký thay đổi
+- v1.7: plugin dùng bản đồng bộ từ tài khoản thay vì cài ở cấp project (§11.6), vì cài trong project báo `plugin-not-installed`.
 - v1.6: bỏ bài tập `exercises/`; Claude viết toàn bộ code; thêm file lưu ý theo task ở `docs/notes/pX/` (§9, §10, §13).
 - v1.5: thêm §10.7 phong cách Python senior (typing hiện đại, Protocol, dataclass ở domain / Pydantic ở ranh giới, async đúng cách, structlog, danh sách anti-pattern kiểu Java, ruff rules bổ sung).
 - v1.4: thêm §10.6 SOLID & Clean Code (hexagonal 4 lớp, bảng SOLID áp dụng, quy tắc clean code, công cụ kiểm tra tự động).

@@ -10,7 +10,7 @@
 
 **Tech Stack:** Python 3.15, uv, ruff, mypy, pytest, import-linter, coverage.py, testcontainers, SQLAlchemy 2 async + asyncpg, PostgreSQL 19, Docker Compose, GNU Make, pre-commit, GitHub Actions.
 
-**Spec:** `docs/spec.md` v1.6: §9 (P0), §10.5–10.7, §11.5–11.7, §12.2.
+**Spec:** `docs/spec.md` v1.7: §9 (P0), §10.5–10.7, §11.5–11.7, §12.2.
 
 ## Global Constraints
 
@@ -576,7 +576,7 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 - [x] `make check` xanh (Task 3)
 - [x] CI chạy trên PR và chặn khi coverage thấp, có link PR đỏ (Task 6)
 - [x] `make up` chạy Postgres với role riêng cho từng schema (Task 5)
-- [ ] CLAUDE.md ≤ 80 dòng, permissions, 3 subagent, plugin (Task 2). *Chưa tick: plugin không cài ở cấp project, xem `progress.md` Task 7.*
+- [x] CLAUDE.md ≤ 80 dòng, permissions, 3 subagent, plugin (Task 2).
 - [x] ADR-001, 005 (Task 1), ADR-004 (Task 5)
 - [x] `docs/learn/p0.md`, `docs/learn/harness.md`, `docs/notes/p0/` (Task 7)
 

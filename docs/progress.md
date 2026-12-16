@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 7; chờ Khánh quyết mục plugin và merge PR #1
+- **Phase:** P0 Nền móng, xong Task 7; chờ Khánh merge PR #1
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Khánh quyết mục plugin, rồi merge PR #1
+- **Bước tiếp theo:** Khánh merge PR #1, rồi lập plan P1 (Opus)
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -61,7 +61,9 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - `compose.yaml`: healthcheck thiếu `start_period`.
   - Test: exec bit và CRLF (CRLF cần Docker do marker), test thiếu biến không kiểm DB còn nguyên, không có gì chặn `skip`, `subprocess.run` thiếu timeout, test dựa thuộc tính private.
 - **Đã kiểm, không phải lỗi:** gitleaks ở CI quét `9 commits`, không quét rỗng.
-- **Câu hỏi mở:** plugin (sửa spec hay cài ở cấp project); project `personal-hub` cũ trên Windows còn cần không?
+- **Sau đó (Khánh chốt):** spec lên v1.7 (§11.6 plugin đồng bộ từ tài khoản), nên dòng nghiệm thu còn lại đạt; CI PR #1 xanh ở `954c3cb`.
+- **Project `personal-hub` cũ trên Windows:** không cần nữa; đã `docker compose -p personal-hub down`, hai volume còn giữ.
+- **Câu hỏi mở:** không có
 - **Bước tiếp theo:** Khánh merge PR #1. Sau đó P1: lập plan bằng Opus.
 
 | Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
