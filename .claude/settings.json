@@ -27,7 +27,7 @@
     "ask": [
       "Bash(git push *)",
       "Bash(gh pr *)",
-      "Bash(make db-reset *)",
+      "Bash(make *db-reset*)",
       "Bash(uv add *)",
       "Bash(powershell.exe *)",
       "Bash(pwsh.exe *)",

@@ -84,11 +84,13 @@ Số liệu lấy từ `progress.md`. Không có số liệu về token, thời 
 - **Lần sau làm khác:**
   - Ghi thêm thời gian và mức dùng hạn mức vào `progress.md`, nếu muốn biết việc nào tốn nhất.
   - Đối chiếu tham chiếu `file:dòng` ngay khi viết `learn/`: rà cuối phase thấy nhiều chỗ lệch.
-  - Thử lệnh ghép nhiều target với rule permission: `make test db-reset` khớp allow và không bị hỏi (xem dưới).
+  - Thử rule permission với lệnh ghép nhiều target, không chỉ với dạng viết đúng như rule.
 
 ### Phát hiện ở review cuối phase
 
 - Rule `Bash(make db-reset *)` trong `ask` không chặn được `make <target khác> db-reset`, vì rule
-  `Bash(make test *)` trong `allow` khớp trước. `make -n test db-reset` in ra cả lệnh `down --volumes`.
+  `Bash(make test *)` trong `allow` khớp. `make -n test db-reset` in ra cả lệnh `down --volumes`.
+  **Đã sửa:** rule `ask` thành `Bash(make *db-reset*)`. Thử thật bằng `claude -p`: `make test s=nope` chạy
+  không hỏi, `make test db-reset s=nope` bị hỏi (`s=nope` làm make dừng trước khi chạy gì).
 - Hai lượt review bổ sung cho nhau: chỉ `/code-review` thấy lỗ permission này; chỉ `reviewer` thấy CI
   không chạy `make db-provision`.

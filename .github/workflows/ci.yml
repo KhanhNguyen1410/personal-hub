@@ -33,4 +33,6 @@ jobs:
       - run: make check
       - run: uv run python -m hub_tools.env_file
       - run: make up
+      # LEARN: chạy lại script trên DB đã có dữ liệu, đúng đường mà máy dev dùng khi thêm service.
+      - run: make db-provision
       - run: make smoke

@@ -20,7 +20,8 @@ Gate trả exit 0 (đạt), 1 (thiếu coverage), 2 (report không dùng đượ
    khỏi report và gate xanh giả (đã gặp thật).
 2. **Package là thư mục ngay sau `src/`.** File ngoài `src/` không được tính.
 3. **`domain/` là thư mục bất kỳ tên `domain`** dưới package.
-4. **Cây mã mới phải thêm vào `[tool.coverage.run] source`,** nếu không gate không thấy nó.
+4. **Cây mã mới (ngoài `libs`, `tools`, `services`) phải thêm vào `[tool.coverage.run] source`,** nếu không
+   gate không thấy nó. Cảnh báo `module-not-imported` đã tắt vì `services/` chưa tồn tại; có service rồi thì bật lại.
 5. **Package mới phải thêm vào `.importlinter`** (`root_packages`, `modules`).
 6. **Contract hiện chỉ tách `hub_common` và `hub_tools`;** contract 4 lớp thêm cùng service đầu tiên ở P1.
 7. **import-linter chỉ đọc import tĩnh;** `importlib.import_module("...")` lọt qua.

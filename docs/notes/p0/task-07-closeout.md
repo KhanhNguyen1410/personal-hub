@@ -18,6 +18,5 @@ Review ở điểm dừng gồm hai lượt: ghi `git diff main...<nhánh>` ra `
 
 Các phát hiện review chưa xử lý nằm trong `progress.md`, mục Task 7. Đáng chú ý trước khi viết code P1:
 
-- `services/` chưa nằm trong coverage, `testpaths` và workspace: gate sẽ xanh giả với service mới.
-- `make test db-reset` xoá dữ liệu mà không bị hỏi.
-- `DatabaseSettings` nhận `pool_size=0` (không giới hạn) và `max_overflow=-1`.
+- Engine chưa có timeout cho query và `pool_timeout`: chốt giá trị ở P1 khi có query thật.
+- Role service vẫn connect được vào `postgres` và `template1`.

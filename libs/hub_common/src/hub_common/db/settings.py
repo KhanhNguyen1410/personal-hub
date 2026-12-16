@@ -1,6 +1,6 @@
 """Database connection settings read from the environment."""
 
-from pydantic import SecretStr
+from pydantic import Field, NonNegativeInt, PositiveFloat, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -23,14 +23,15 @@ class DatabaseSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="HUB_DB_", frozen=True)
 
     host: str
-    port: int = 5432
+    port: int = Field(default=5432, ge=1, le=65535)
     name: str
     user: str
     # WATCH: SecretStr che mật khẩu trong repr/log; chỉ get_secret_value() ở nơi thật sự cần.
     password: SecretStr
-    pool_size: int = 5
-    max_overflow: int = 2
-    connect_timeout_seconds: float = 5.0
+    # WATCH: SQLAlchemy hiểu pool_size=0 và max_overflow=-1 là "không giới hạn".
+    pool_size: PositiveInt = 5
+    max_overflow: NonNegativeInt = 2
+    connect_timeout_seconds: PositiveFloat = 5.0
 
     @property
     def url(self) -> URL:

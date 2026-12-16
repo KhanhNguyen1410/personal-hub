@@ -1,6 +1,7 @@
 """Guards the Claude Code harness files that every later session depends on."""
 
 import json
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
@@ -62,6 +63,17 @@ def test_settings_deny_dangerous_actions() -> None:
     permissions = load_settings()["permissions"]
     assert set(permissions["deny"]) >= REQUIRED_DENY
     assert set(permissions["ask"]) >= REQUIRED_ASK
+
+
+# `ask` wins over `allow`, so this holds even when another allow rule also matches.
+@pytest.mark.parametrize(
+    "command",
+    ["make db-reset", "make test db-reset", "make down db-reset", "make -C . db-reset"],
+)
+def test_settings_ask_before_any_make_command_that_resets_the_database(command: str) -> None:
+    ask = load_settings()["permissions"]["ask"]
+    patterns = [rule.removeprefix("Bash(").removesuffix(")") for rule in ask]
+    assert any(fnmatchcase(command, pattern) for pattern in patterns)
 
 
 def test_settings_do_not_allow_every_make_target() -> None:

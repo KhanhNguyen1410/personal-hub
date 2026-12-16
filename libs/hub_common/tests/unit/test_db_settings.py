@@ -49,3 +49,30 @@ def test_password_is_not_leaked_by_repr() -> None:
 
     assert "top-secret" not in repr(settings)
     assert "top-secret" not in str(settings.url)
+
+
+# SQLAlchemy reads pool_size=0 and max_overflow=-1 as "no limit", which breaks the
+# connection budget of ADR-004.
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("port", 0),
+        ("port", 65536),
+        ("pool_size", 0),
+        ("max_overflow", -1),
+        ("connect_timeout_seconds", 0),
+    ],
+)
+def test_rejects_value_outside_its_range(
+    monkeypatch: pytest.MonkeyPatch, field: str, value: int
+) -> None:
+    monkeypatch.setenv(f"HUB_DB_{field.upper()}", str(value))
+
+    with pytest.raises(ValidationError, match=field):
+        make_settings(password="pw")
+
+
+def test_accepts_a_pool_without_overflow(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HUB_DB_MAX_OVERFLOW", "0")
+
+    assert make_settings(password="pw").max_overflow == 0

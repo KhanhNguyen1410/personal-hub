@@ -13,6 +13,7 @@ await engine.dispose()  # khi tắt app
 
 Đọc `HUB_DB_HOST`, `_NAME`, `_USER`, `_PASSWORD` (bắt buộc), và `_PORT`, `_POOL_SIZE`,
 `_MAX_OVERFLOW`, `_CONNECT_TIMEOUT_SECONDS` (có mặc định). Không tự đọc file `.env`.
+Giá trị ngoài khoảng (`pool_size` < 1, `max_overflow` < 0, timeout ≤ 0, port sai) bị từ chối khi khởi tạo.
 
 ## Cần lưu ý
 

@@ -12,6 +12,8 @@ Kiểm tra: `uv run pre-commit run --all-files`, `make check`, `gh pr checks`
 | Xem CI của PR hiện tại | `gh pr checks` |
 | Xem log lỗi | `gh run view <run-id> --log-failed` |
 
+CI chạy cả `make db-provision` trên stack vừa `up`, để đường chạy lại script luôn được thử.
+
 Luồng vào `main`: nhánh → PR → job `check` xanh → merge.
 
 ## Ruleset `protect-main` (cấu hình trên GitHub, không nằm trong repo)

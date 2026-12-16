@@ -19,8 +19,8 @@ Thêm package mới: tạo `libs/<tên>/` hoặc `tools/<tên>/` theo layout `sr
 ## Cần lưu ý
 
 1. **Chạy trong WSL2,** repo ở `~/personal-hub`. Trên Windows, Smart App Control chặn binary chưa ký (ADR-005).
-2. **`members` chỉ có `libs/*` và `tools/*`.** Service đầu tiên ở P1 phải thêm `services/*`, đồng thời sửa
-   `testpaths`, `[tool.ruff] src` và `[tool.coverage.run] source`. Target `types` và `test s=` đã tính `services/`.
+2. **`services/*` đã có sẵn** trong `members`, `testpaths`, ruff `src` và coverage `source`, dù thư mục chưa
+   tồn tại. Không tạo `services/` rỗng: `make types` sẽ lỗi vì không có file `.py`.
 3. **`.env` không bao giờ bị ghi đè.** Thêm biến vào `.env.example` thì phải tự chép sang `.env` đang có.
 4. **Recipe make không dùng cú pháp shell** và phải thụt bằng tab; logic đặt ở `hub_tools`.
 5. **Dependency của package** khai trong `pyproject.toml` của package đó, không khai ở dev group của root.

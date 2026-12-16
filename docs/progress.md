@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 7; chờ Khánh quyết và merge PR #1
+- **Phase:** P0 Nền móng, xong Task 7; chờ Khánh quyết mục plugin và merge PR #1
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Khánh quyết mục plugin và các phát hiện review, rồi merge PR #1
+- **Bước tiếp theo:** Khánh quyết mục plugin, rồi merge PR #1
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -47,10 +47,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 - **Bằng chứng nghiệm thu:** PR #2 `FAILURE`, `BLOCKED`; ruleset `protect-main` `active`, bắt buộc `check`, 0 bypass; `CLAUDE.md` 78 dòng; `test_harness.py` `6 passed`.
 - **Nghiệm thu chưa đạt:** dòng "CLAUDE.md, permissions, 3 subagent, plugin": ba phần đầu đạt, plugin không "cài ở cấp project" (spec §11.6) mà dùng bản sync từ tài khoản.
 - **Review, mức chặn merge:** không có lỗi code. `reviewer` nêu 2 mục quy trình: plugin (ở trên) và Task 7 chưa xong (đã làm).
-- **Review, chưa sửa, chờ Khánh:**
-  - `.claude/settings.json`: `make test db-reset` không bị hỏi (đã kiểm bằng `make -n`).
-  - `pyproject.toml`: `services/` ngoài coverage, `testpaths`, workspace.
-  - `db/settings.py`: không validate (đã thử: nhận `pool_size=0`, `max_overflow=-1`).
+- **Đã sửa theo yêu cầu của Khánh (test đỏ trước: `13 failed, 36 passed`):**
+  - `.claude/settings.json`: `ask` thành `Bash(make *db-reset*)`; thử thật: `make test db-reset s=nope` bị hỏi, `make test s=nope` không hỏi.
+  - `pyproject.toml`: thêm `services` vào `members`, `testpaths`, ruff `src`, coverage `source`; tắt cảnh báo `module-not-imported`.
+  - `db/settings.py`: ràng buộc `port`, `pool_size`, `max_overflow`, `connect_timeout_seconds`.
+  - `ci.yml`: thêm `make db-provision`.
+  - Sau sửa: `make check` `64 passed`, `coverage gate passed`; `make db-provision` và `make smoke` `5 passed`.
+- **Review, chưa sửa:**
   - `db/engine.py`: chưa có timeout cho query, `pool_timeout`.
   - `ci.yml`: không chạy `make db-provision`.
   - `provision-db.sh`: role vẫn connect được `postgres`/`template1`; không đổi owner schema có sẵn; không validate tên service.
