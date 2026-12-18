@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 0.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 5.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -313,7 +313,7 @@ Kỳ vọng: FAIL vì thiếu module.
 - Compose: service `core-migrate` (cùng image, `command: ["alembic", "-c", "services/core/alembic.ini", "upgrade", "head"]`, `restart: "no"`), service `core` `depends_on: {postgres: service_healthy, core-migrate: service_completed_successfully}`, `mem_limit: 160m`, healthcheck gọi `/health/ready` bằng `python -c` + `urllib`, không publish cổng. Cả hai không có `profiles` (luôn chạy, như Postgres).
 - Makefile: `up` nhận nhiều profile: `$(foreach p,$(profile),--profile $(p))`; `build`: `$(COMPOSE) build`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 async def test_liveness_does_not_touch_database(app_without_db) -> None:
@@ -332,15 +332,15 @@ async def test_migrations_upgrade_and_downgrade_cleanly(core_database) -> None:
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code khung.** `migrations/env.py` async, đọc `DatabaseSettings`, `version_table_schema="core"`, `include_schemas=False`. `0001_baseline` rỗng (revision cố định `"0001"`). Dockerfile multi-stage: `ghcr.io/astral-sh/uv` copy binary, base `python:3.15.3-slim-trixie`, `uv sync --locked --no-dev --package hub-core`, user không root `app`, `CMD ["uvicorn", "core.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]`. `# WATCH:` `forwarded-allow-ips=*` chỉ an toàn vì `core` không publish cổng; Traefik ghi đè `X-Forwarded-For` (Task 5).
-- [ ] **Bước 3: import-linter.** `root_packages` thêm `core`. Contract mới:
+- [x] **Bước 2: Code khung.** `migrations/env.py` async, đọc `DatabaseSettings`, `version_table_schema="core"`, `include_schemas=False`. `0001_baseline` rỗng (revision cố định `"0001"`). Dockerfile multi-stage: `ghcr.io/astral-sh/uv` copy binary, base `python:3.15.3-slim-trixie`, `uv sync --locked --no-dev --package hub-core`, user không root `app`, `CMD ["uvicorn", "core.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]`. `# WATCH:` `forwarded-allow-ips=*` chỉ an toàn vì `core` không publish cổng; Traefik ghi đè `X-Forwarded-For` (Task 5).
+- [x] **Bước 3: import-linter.** `root_packages` thêm `core`. Contract mới:
   - `core-layers` (`type = layers`): `core.bootstrap` > `core.adapters` > `core.application` > `core.domain`.
   - `core-domain-is-pure` (`type = forbidden`, `include_external_packages = True`): `core.domain` không import `fastapi`, `starlette`, `sqlalchemy`, `httpx`, `pydantic`, `structlog`, `jwt`, `argon2`.
   - `no-test-helpers-in-production` (`forbidden`): `core`, `hub_common.web`, `hub_common.auth`, `hub_common.db` không import `hub_common.testing`, `hub_tools`.
   Thử thật: thêm tạm `import fastapi` vào `core/domain/__init__.py`, `make imports` → `BROKEN`, hoàn tác.
-- [ ] **Bước 4:** Bỏ `disable_warnings = ["module-not-imported"]`. `make coverage` không được in `module-not-imported`.
-- [ ] **Bước 5:** `make check`, `make build`, `make up`, `docker compose ... ps` thấy `core` healthy và `core-migrate` exited 0. Smoke `test_core_container.py`: chạy `docker compose exec -T core python -c ...` gọi `/health/ready` trả 200.
-- [ ] **Bước 6: Commit** `feat(core): add service skeleton with health, migrations and layer contracts`.
+- [x] **Bước 4:** Bỏ `disable_warnings = ["module-not-imported"]`. `make coverage` không được in `module-not-imported`.
+- [x] **Bước 5:** `make check`, `make build`, `make up`, `docker compose ... ps` thấy `core` healthy và `core-migrate` exited 0. Smoke `test_core_container.py`: chạy `docker compose exec -T core python -c ...` gọi `/health/ready` trả 200.
+- [x] **Bước 6: Commit** `feat(core): add service skeleton with health, migrations and layer contracts`.
 
 **Lệnh kiểm tra:** `make check`, `make build`, `make up`, `make smoke`.
 **Tiêu chí xong:** xanh; đã thấy contract đỏ thật; `make down && make up` vẫn healthy (migration idempotent).

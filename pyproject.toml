@@ -11,12 +11,14 @@ members = ["libs/*", "tools/*", "services/*"]
 
 [tool.uv.sources]
 hub-common = { workspace = true }
+hub-core = { workspace = true }
 hub-tools = { workspace = true }
 
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
     "hub-common",
+    "hub-core",
     "hub-tools",
     "import-linter",
     "mypy",
@@ -61,7 +63,7 @@ plugins = ["pydantic.mypy"]
 # LEARN: mỗi package có `tests/*/conftest.py` cùng tên; explicit_package_bases đặt tên module theo
 # đường dẫn nên không trùng. mypy_path chỉ cho nó biết thư mục `src` của từng package.
 explicit_package_bases = true
-mypy_path = ["libs/hub_common/src", "tools/hub_tools/src"]
+mypy_path = ["libs/hub_common/src", "tools/hub_tools/src", "services/core/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["libs", "tools", "services"]
@@ -78,8 +80,6 @@ branch = true
 relative_files = true
 source = ["libs", "tools", "services"]
 omit = ["*/tests/*"]
-# services/ does not exist before P1; the gate itself fails when nothing under src/ is measured.
-disable_warnings = ["module-not-imported"]
 
 [tool.coverage.report]
 # Without this, files no test imports are left out: libs/ and src/ have no __init__.py.

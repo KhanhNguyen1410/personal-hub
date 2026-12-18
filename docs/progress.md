@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** hỏi Khánh push `p1a-hardening` (Task 1–2 xong), rồi Task 3 trên nhánh `p1b-core-gateway`. Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 5 (gateway Traefik). Task 1–4 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,21 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 4: Khung service `core` (xong, chưa push)
+- **Đã làm:** package `core` (settings, `create_app`, `/health/live`, `/health/ready` 503 problem `not-ready`), Alembic async (schema `core`, baseline `0001`), Dockerfile multi-stage, `core-migrate` + `core` trong Compose, 3 contract import-linter, fixture Postgres chuyển sang `hub_tools.testing.postgres`, bỏ `disable_warnings`.
+- **File đã đổi:** `services/core/`, `tools/hub_tools/src/hub_tools/testing/`, `libs/hub_common/tests/integration/conftest.py`, `deploy/compose/compose.yaml`, `Makefile`, `.importlinter`, `.dockerignore`, `.env.example`, `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make build`, `make up`, `make smoke`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'core.bootstrap'`; thêm tạm `import fastapi` vào `core/domain/__init__.py` → `core.domain imports no framework BROKEN` (đã hoàn tác).
+- **Bằng chứng (xanh):** `make check`: `134 passed, 7 deselected`, `Contracts: 4 kept, 0 broken`, `coverage gate passed`, không còn `module-not-imported`. `ps`: `core` `Up (healthy)`, `core-migrate` `Exited (0)`; `make down && make up` lại healthy; `make smoke`: `7 passed`; `core.alembic_version` = `0001`.
+- **Lệch so với plan:** engine tạo trong `create_app` thay vì lifespan (test không chạy lifespan); thêm `readiness_timeout_seconds`; Compose có mặc định cho `HUB_CORE_*` nên `.env` không phải sửa. Chi tiết ở `docs/notes/p1/task-04-core-skeleton.md`.
+- **Dependency thêm:** `alembic`, `uvicorn` (cho `hub-core`); `pyyaml`, `testcontainers` khai báo cho `hub-tools`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 3: `hub_common.web` và `hub_common.log` (xong, chưa push)
 - **Đã làm:** `RequestIdMiddleware` (ASGI thuần), `install_problem_handlers` (RFC 9457), `configure_logging` (structlog JSON qua stdlib), 17 test.

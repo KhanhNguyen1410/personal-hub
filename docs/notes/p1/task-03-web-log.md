@@ -5,9 +5,11 @@ Kiểm tra: `make test s=hub_common`, `make check`
 
 ## Dùng thế nào (mọi service)
 ```python
-configure_logging()                       # lúc khởi động
+configure_logging()  # lúc khởi động
 app.add_middleware(RequestIdMiddleware)
-install_problem_handlers(app, {ThingNotFound: ProblemSpec(status=404, slug="thing-not-found", title="Thing not found")})
+install_problem_handlers(
+    app, {ThingNotFound: ProblemSpec(status=404, slug="thing-not-found", title="Thing not found")}
+)
 ```
 
 ## Cần lưu ý

@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format types imports coverage check test test-unit up down db-provision db-reset smoke
+.PHONY: help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -22,6 +22,7 @@ help:
 	@echo "check      lint, types, imports and coverage"
 	@echo "test       run tests (s=<package> for one package)"
 	@echo "test-unit  run tests that need no Docker"
+	@echo "build      build the service images"
 	@echo "up         start the Compose stack (profile=<name> for more services)"
 	@echo "down       stop the stack, keeping data"
 	@echo "db-provision  create missing roles and schemas, update passwords"
@@ -59,8 +60,11 @@ test:
 test-unit:
 	uv run pytest -m "not integration and not smoke" $(TEST_PATHS)
 
+build:
+	$(COMPOSE) build
+
 up:
-	$(COMPOSE) $(if $(profile),--profile $(profile)) up -d --wait
+	$(COMPOSE) $(foreach p,$(profile),--profile $(p)) up -d --wait
 
 down:
 	$(COMPOSE) down
