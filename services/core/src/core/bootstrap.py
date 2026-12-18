@@ -1,16 +1,32 @@
 """Composition root: the only place that builds concrete objects and wires them together."""
 
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.adapters.db.audit import SqlAuditLog
+from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
+from core.adapters.db.users import SqlUserRepository
+from core.adapters.http.auth import build_auth_router, install_auth_problems
 from core.adapters.http.health import build_health_router
+from core.adapters.http.me import build_me_router
+from core.adapters.http.wellknown import build_wellknown_router
+from core.adapters.keys.issuer import RsaAccessTokenIssuer
+from core.adapters.keys.keyring import load_keyring, static_key_source_keys
+from core.adapters.passwords import Argon2Passwords
+from core.application.login import Login, LoginPolicy
 from core.domain.errors import NotReadyError
 from core.settings import CoreSettings
+from hub_common.auth import StaticKeySource, install_auth
 from hub_common.db import DatabaseSettings, create_database_engine
 from hub_common.log import configure_logging
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
+
+DUMMY_PASSWORD_BYTES = 16
 
 PROBLEMS: dict[type[Exception], ProblemSpec] = {
     NotReadyError: ProblemSpec(status=503, slug="not-ready", title="Service not ready"),
@@ -46,7 +62,49 @@ def create_app(
     app.state.engine = engine
     app.add_middleware(RequestIdMiddleware)
     install_problem_handlers(app, PROBLEMS)
+    install_auth_problems(app)
     app.include_router(
         build_health_router(engine=engine, timeout_seconds=settings.readiness_timeout_seconds)
     )
+    _wire_auth(app, settings, engine)
     return app
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _wire_auth(app: FastAPI, settings: CoreSettings, engine: AsyncEngine) -> None:
+    # WATCH: thư mục khoá rỗng thì load_keyring ném lỗi ngay ở đây: dừng khi khởi động còn hơn
+    # chạy được nhưng không ký được token.
+    keyring = load_keyring(settings.keys_dir)
+    passwords = Argon2Passwords()
+    users = SqlUserRepository(engine)
+    login = Login(
+        users=users,
+        refresh_tokens=SqlRefreshTokenRepository(engine),
+        audit=SqlAuditLog(engine, _utc_now),
+        passwords=passwords,
+        issuer=RsaAccessTokenIssuer(keyring, issuer=settings.issuer, clock=_utc_now),
+        clock=_utc_now,
+        policy=LoginPolicy(
+            refresh_ttl_seconds=settings.refresh_ttl_seconds,
+            # A hash of a random password nobody knows: checking it costs as much as a real one.
+            dummy_hash=_dummy_hash(passwords),
+        ),
+    )
+    # LEARN: core tự verify token bằng khoá của chính nó, không gọi JWKS của mình qua HTTP.
+    install_auth(app, keys=StaticKeySource(static_key_source_keys(keyring)), issuer=settings.issuer)
+    app.include_router(
+        build_auth_router(login=login, refresh_ttl_seconds=settings.refresh_ttl_seconds)
+    )
+    app.include_router(build_me_router(users=users))
+    app.include_router(
+        build_wellknown_router(
+            keyring=keyring, issuer=settings.issuer, internal_url=settings.internal_url
+        )
+    )
+
+
+def _dummy_hash(passwords: Argon2Passwords) -> str:
+    return passwords.hash_blocking(secrets.token_urlsafe(DUMMY_PASSWORD_BYTES))

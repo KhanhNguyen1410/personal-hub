@@ -1,5 +1,7 @@
 """Configuration of the `core` service, read from `HUB_CORE_*` variables."""
 
+from pathlib import Path
+
 from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -10,6 +12,9 @@ class CoreSettings(BaseSettings):
     Attributes:
         public_origin: Origin users reach the hub at, e.g. `https://hub.example.com`.
         issuer: Value of the `iss` claim in the tokens `core` signs.
+        keys_dir: Folder with the RS256 signing keys (`<kid>.pem`).
+        internal_url: Address other services reach `core` at, inside the Compose network.
+        refresh_ttl_seconds: Lifetime of a refresh token.
         log_level: Root log level.
         readiness_timeout_seconds: How long `/health/ready` waits for the database.
     """
@@ -19,5 +24,8 @@ class CoreSettings(BaseSettings):
 
     public_origin: str
     issuer: str
+    keys_dir: Path = Path("/keys")
+    internal_url: str = "http://core:8000"
+    refresh_ttl_seconds: PositiveInt = 604_800  # 7 days
     log_level: str = "INFO"
     readiness_timeout_seconds: PositiveInt = 2

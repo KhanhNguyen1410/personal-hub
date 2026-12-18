@@ -1,0 +1,100 @@
+"""Log a user in: check the password, open a refresh-token family, issue an access token."""
+
+import hashlib
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import timedelta
+
+from core.application.ports import (
+    AccessTokenIssuer,
+    AuditLog,
+    Clock,
+    IssuedAccessToken,
+    PasswordVerifier,
+    RefreshTokenRepository,
+    UserRepository,
+)
+from core.domain.errors import InvalidCredentials
+from core.domain.users import RefreshRecord, User
+
+REFRESH_TOKEN_BYTES = 32
+
+
+def hash_refresh_token(token: str) -> bytes:
+    """SHA-256 of a refresh token.
+
+    LEARN: SHA-256 đủ cho refresh token vì nó là chuỗi ngẫu nhiên 256 bit (không đoán được),
+    khác mật khẩu do người đặt; mật khẩu mới cần hash chậm như argon2.
+    """
+    return hashlib.sha256(token.encode()).digest()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LoginPolicy:
+    refresh_ttl_seconds: int
+    # A valid hash of a random password: verifying against it costs the same as a real user.
+    dummy_hash: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LoginResult:
+    access: IssuedAccessToken
+    refresh_token: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Login:
+    """# JAVA≈: một @Service; các field là dependency được inject qua constructor."""
+
+    users: UserRepository
+    refresh_tokens: RefreshTokenRepository
+    audit: AuditLog
+    passwords: PasswordVerifier
+    issuer: AccessTokenIssuer
+    clock: Clock
+    policy: LoginPolicy
+
+    async def __call__(self, username: str, password: str, *, ip: str) -> LoginResult:
+        """Authenticate and start a session.
+
+        Raises:
+            InvalidCredentials: unknown user or wrong password, indistinguishable by design.
+        """
+        user = await self.users.get_by_username(username)
+        if not await self._password_is_valid(user, password):
+            await self.audit.record("login_failed", actor=username, ip=ip)
+            raise InvalidCredentials
+        # `user` is not None here: the dummy hash never matches a real password.
+        assert user is not None
+        await self._upgrade_hash_if_outdated(user, password)
+        result = await self._open_session(user)
+        await self.audit.record("login_succeeded", actor=username, ip=ip)
+        return result
+
+    async def _password_is_valid(self, user: User | None, password: str) -> bool:
+        # WATCH: user không tồn tại vẫn chạy argon2 với hash giả, để thời gian trả lời không lộ
+        # username nào có thật.
+        target = user.password_hash if user else self.policy.dummy_hash
+        matched = await self.passwords.verify(target, password)
+        return matched and user is not None
+
+    async def _upgrade_hash_if_outdated(self, user: User, password: str) -> None:
+        if self.passwords.needs_rehash(user.password_hash):
+            await self.users.update_password_hash(user.id, await self.passwords.hash(password))
+
+    async def _open_session(self, user: User) -> LoginResult:
+        now = self.clock()
+        refresh_token = secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
+        await self.refresh_tokens.add(
+            RefreshRecord(
+                id=uuid.uuid4(),
+                family_id=uuid.uuid4(),
+                user_id=user.id,
+                token_hash=hash_refresh_token(refresh_token),
+                token_version=user.token_version,
+                expires_at=now + timedelta(seconds=self.policy.refresh_ttl_seconds),
+                created_at=now,
+            )
+        )
+        return LoginResult(access=self.issuer.issue(user), refresh_token=refresh_token)

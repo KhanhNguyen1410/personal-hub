@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke
+.PHONY: help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -28,6 +28,9 @@ help:
 	@echo "db-provision  create missing roles and schemas, update passwords"
 	@echo "db-reset   stop the stack and DELETE its data"
 	@echo "smoke      test the running stack"
+	@echo "dev-keys   create the first JWT signing key if there is none"
+	@echo "rotate-keys  add a JWT signing key and restart core (see docs/runbooks/rotate-jwt-keys.md)"
+	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
 
 setup:
 	uv sync
@@ -65,6 +68,7 @@ build:
 
 up:
 	uv run python -m hub_tools.certs
+	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
 	$(COMPOSE) $(foreach p,$(profile),--profile $(p)) up -d --wait
 
 down:
@@ -80,3 +84,14 @@ db-reset:
 
 smoke:
 	uv run pytest -m smoke
+
+dev-keys:
+	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
+
+rotate-keys:
+	uv run python -m core.adapters.cli rotate-keys --dir var/keys/core
+	$(COMPOSE) restart core
+
+# Runs inside the container: it has the database settings, and the credentials come from its env.
+seed-dev-user:
+	$(COMPOSE) exec -T core python -m core.adapters.cli create-user --username-env HUB_DEV_USERNAME --password-env HUB_DEV_PASSWORD --scope hub:read

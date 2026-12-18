@@ -61,6 +61,14 @@ services:
       <<: *core-db-env
       HUB_CORE_PUBLIC_ORIGIN: ${HUB_CORE_PUBLIC_ORIGIN:-http://localhost}
       HUB_CORE_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
+      HUB_CORE_KEYS_DIR: /keys
+      # Dev only (removed in P6): `make seed-dev-user` reads these inside the container. The
+      # defaults match .env.example, so an older .env without them still works.
+      HUB_DEV_USERNAME: ${HUB_DEV_USERNAME:-khanh}
+      HUB_DEV_PASSWORD: ${HUB_DEV_PASSWORD:-dev-password-change-me}
+    volumes:
+      # WATCH: read-only. The signing keys are created on the host by `make dev-keys`.
+      - ../../var/keys/core:/keys:ro
     depends_on:
       postgres:
         condition: service_healthy

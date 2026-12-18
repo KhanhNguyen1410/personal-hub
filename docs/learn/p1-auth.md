@@ -26,3 +26,24 @@ Service không gọi `core` mỗi request: chỉ cần public key trong JWKS (ca
 | Thiếu hoặc thiếu quyền | `test_missing_bearer_is_401...`, `test_missing_scope_is_403` |
 
 `# JAVA≈:` `require_scope` ≈ `@PreAuthorize("hasAuthority('SCOPE_x')")`; `JWKSClient` ≈ `NimbusJwtDecoder.withJwkSetUri`, nhưng thêm stale-if-error và giới hạn tần suất refresh mà Nimbus mặc định không có.
+
+## Đăng nhập (Task 7)
+
+```
+POST /v1/auth/login {username, password}
+   │
+   ├─ users.get_by_username ── không có ──► vẫn chạy argon2.verify(DUMMY_HASH, password)
+   ├─ passwords.verify (thread riêng, ~50 ms) ── sai ──► audit login_failed ──► 401 (cùng body)
+   ├─ needs_rehash? ──► cập nhật hash (tham số argon2 mới hơn)
+   ├─ refresh token = token_urlsafe(32); DB chỉ lưu SHA-256, family mới
+   ├─ access token RS256 (kid = khoá mới nhất, exp 900 s)
+   └─ audit login_succeeded; Set-Cookie hub_refresh (HttpOnly; Secure; SameSite=Strict; Path=/api/core/v1/auth)
+```
+
+- **Argon2id**: hash chậm + tốn RAM, để kẻ có DB dump khó brute-force; mật khẩu do người đặt nên cần vậy.
+- **SHA-256 là đủ cho refresh token**: nó là 256 bit ngẫu nhiên, không có gì để brute-force; hash chỉ để DB dump
+  không dùng được.
+- **Chống dò username**: user lạ và sai mật khẩu cùng status, cùng body, cùng chạy argon2 (cùng thời gian).
+- **Giới hạn độ dài body** (128/1024): không để argon2 bị bắt hash chuỗi vài MB.
+- `# JAVA≈:` `Login` ≈ `@Service`; `SqlUserRepository` ≈ `@Repository` (nhưng SQLAlchemy Core giống `JdbcTemplate` hơn JPA);
+  `Argon2Passwords` ≈ `Argon2PasswordEncoder`.

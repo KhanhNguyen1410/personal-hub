@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 6 (`hub_common.auth`). Task 1–5 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 8 (refresh, logout, CSRF). Task 1–7 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,22 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 7: `core` đăng nhập (xong)
+- **Đã làm:** `User`, `Login` (argon2id, hash giả cho user lạ, rehash, family refresh mới, audit), keyring RS256 (`load_keyring`, `public_jwks`, `rotate`), `RsaAccessTokenIssuer`, repository SQLAlchemy Core (users, refresh_tokens, audit), CLI (`create-user`, `rotate-keys`, `ensure-keys`), `POST /v1/auth/login`, `GET /v1/me`, JWKS và openid-configuration; migration `0002`; make `dev-keys`, `rotate-keys`, `seed-dev-user`; ADR-003, runbook xoay khoá, `learn/p1-auth.md`.
+- **File đã đổi:** `services/core/**`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `.importlinter`, `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make seed-dev-user`, `make smoke`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'core.application.login'` (unit test chưa import được, module chưa có). Chưa quan sát từng case đỏ riêng lẻ, cùng lý do Task 6.
+- **Bằng chứng (xanh):** `make check`: `All checks passed!`, `Contracts: 4 kept, 0 broken`, `204 passed, 17 deselected`, `coverage gate passed`. `make seed-dev-user`: `user khanh is ready`. `make smoke`: `17 passed` (gồm `test_dev_user_logs_in_through_gateway`).
+- **Phát hiện khi test:** hai lần `rotate` trong cùng một giây đụng tên file `<kid>.pem` (traceback `FileExistsError`); đã đổi thành `KeyringError` rõ ràng + test.
+- **Lệch so với plan:** xem `docs/notes/p1/task-07-core-login.md` (không có `deps.py`; thêm `passwords.py`, `issuer.py`; `create_user` nhận `NewUser`; `Login` nhận `LoginPolicy`; port `async`). Thêm `argon2-cffi` vào `hub-core`.
+- **Chưa kiểm tay:** deny `Read(./var/keys/**)` chặn cả `ls var/keys` (đã gặp khi làm), nhưng chưa thử `Read` file `.pem` cụ thể.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 8
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 6: `hub_common.auth` (xong)
 - **Đã làm:** `hub_common.auth` (`verify_token`, `JWKSClient` có TTL, giới hạn refresh theo kid lạ, stale-if-error, khoá `asyncio.Lock`; `StaticKeySource`; `require_scope`, `current_claims`, `install_auth`; `AuthSettings`), `hub_common.testing.TokenFactory` (token đúng và token độc); `docs/learn/p1-auth.md`.

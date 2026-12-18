@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 7.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 8.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -517,7 +517,7 @@ Kỳ vọng: FAIL. Thêm `respx` vào dev group (hỏi Khánh trước `uv add`,
 - Mapping lỗi: `InvalidCredentials` → 401 `invalid-credentials`.
 - Argon2: `argon2.PasswordHasher()` mặc định (argon2id); chạy trong `asyncio.to_thread` (blocking).
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 # unit, fake repository trong tests/
@@ -553,10 +553,10 @@ async def test_dev_user_logs_in_through_gateway(gateway) -> None: ...
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code** theo Interfaces. `bootstrap.py` là nơi duy nhất tạo repository, hasher, keyring. `# JAVA≈:` use case ≈ `@Service`, repository SQLAlchemy ≈ `@Repository`.
-- [ ] **Bước 3: ADR-003** (tự dựng auth OIDC so với Keycloak; verify offline thay forwardAuth; PyJWT thay joserfc, Khánh chốt 18/12/2026). Runbook `rotate-jwt-keys.md`: `make rotate-keys`, chờ ≥ 15 phút + 5 phút TTL JWKS trước khi xoay lần nữa, cách kiểm bằng JWKS.
-- [ ] **Bước 4:** `make check`, `make up`, `make seed-dev-user`, `make smoke`. Ghi vào `p1-auth.md`: luồng login, argon2id, vì sao refresh token chỉ cần SHA-256 (chuỗi ngẫu nhiên 256 bit, không phải mật khẩu).
-- [ ] **Bước 5: Commit** `feat(core): log in with argon2 and issue rs256 access tokens`.
+- [x] **Bước 2: Code** theo Interfaces. `bootstrap.py` là nơi duy nhất tạo repository, hasher, keyring. `# JAVA≈:` use case ≈ `@Service`, repository SQLAlchemy ≈ `@Repository`.
+- [x] **Bước 3: ADR-003** (tự dựng auth OIDC so với Keycloak; verify offline thay forwardAuth; PyJWT thay joserfc, Khánh chốt 18/12/2026). Runbook `rotate-jwt-keys.md`: `make rotate-keys`, chờ ≥ 15 phút + 5 phút TTL JWKS trước khi xoay lần nữa, cách kiểm bằng JWKS.
+- [x] **Bước 4:** `make check`, `make up`, `make seed-dev-user`, `make smoke`. Ghi vào `p1-auth.md`: luồng login, argon2id, vì sao refresh token chỉ cần SHA-256 (chuỗi ngẫu nhiên 256 bit, không phải mật khẩu).
+- [x] **Bước 5: Commit** `feat(core): log in with argon2 and issue rs256 access tokens`.
 
 **Lệnh kiểm tra:** `make check`, `make up`, `make seed-dev-user`, `make smoke`.
 **Tiêu chí xong:** xanh; deny `Read(./var/keys/**)` (Task 2) vẫn chặn đọc key.

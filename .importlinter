@@ -45,8 +45,9 @@ source_modules =
     core
     hub_common.web
     hub_common.db
+    hub_common.auth
 forbidden_modules =
     hub_tools
+    hub_common.testing
 
-# WATCH: import-linter báo lỗi nếu module không tồn tại. Thêm `hub_common.auth` (Task 6) và
-# `hub_common.testing` (khi có) vào hai danh sách này lúc tạo chúng.
+# WATCH: import-linter báo lỗi nếu module không tồn tại; thêm module mới vào danh sách khi tạo.

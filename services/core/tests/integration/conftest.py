@@ -1,11 +1,23 @@
 """A migrated-or-empty `core` database on a real Postgres."""
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
+from core_api import ISSUER, ORIGIN, PASSWORD, Api
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.core.container import DockerContainer
 
-from hub_common.db import DatabaseSettings
+from core.adapters.cli import NewUser, create_user
+from core.adapters.keys.keyring import rotate
+from core.adapters.passwords import Argon2Passwords
+from core.bootstrap import create_app
+from core.settings import CoreSettings
+from hub_common.db import DatabaseSettings, create_database_engine
 from hub_tools.testing.postgres import (
     DATABASE_NAME,
     PASSWORDS,
@@ -39,3 +51,48 @@ def core_database(postgres: DockerContainer) -> DatabaseSettings:
             "password": PASSWORDS["core"],
         }
     )
+
+
+ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
+
+
+@pytest.fixture
+def migrated_database(core_database: DatabaseSettings) -> DatabaseSettings:
+    """Schema at head with empty tables. The container is shared, so rows are wiped per test."""
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["database"] = core_database
+    command.upgrade(config, "head")
+    return core_database
+
+
+@pytest.fixture
+async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngine]:
+    engine = create_database_engine(migrated_database)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "TRUNCATE core.audit_log, core.refresh_tokens, core.users RESTART IDENTITY CASCADE"
+            )
+        )
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+async def api(
+    engine: AsyncEngine, migrated_database: DatabaseSettings, tmp_path: Path
+) -> AsyncIterator[Api]:
+    rotate(tmp_path)
+    settings = CoreSettings(public_origin=ORIGIN, issuer=ISSUER, keys_dir=tmp_path)
+    app = create_app(settings, migrated_database)
+    passwords = Argon2Passwords()
+
+    async def add_user(username: str = "khanh", scopes: tuple[str, ...] = ("hub:read",)) -> None:
+        await create_user(
+            engine, NewUser(username=username, password=PASSWORD, scopes=scopes), passwords
+        )
+
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url=ORIGIN) as client:
+        yield Api(client=client, engine=engine, add_user=add_user)
+    await app.state.engine.dispose()

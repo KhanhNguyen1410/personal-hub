@@ -1,10 +1,12 @@
 """Health endpoints, with a database that nobody listens on."""
 
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from core.adapters.keys.keyring import rotate
 from core.bootstrap import create_app
 from core.settings import CoreSettings
 from hub_common.db import DatabaseSettings
@@ -13,8 +15,11 @@ UNREACHABLE_PORT = 1  # nothing listens here, so connecting fails at once
 
 
 @pytest.fixture
-async def client() -> AsyncIterator[AsyncClient]:
-    settings = CoreSettings(public_origin="http://hub.test", issuer="http://hub.test")
+async def client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
+    rotate(tmp_path)
+    settings = CoreSettings(
+        public_origin="http://hub.test", issuer="http://hub.test", keys_dir=tmp_path
+    )
     database = DatabaseSettings.model_validate(
         {
             "host": "127.0.0.1",
