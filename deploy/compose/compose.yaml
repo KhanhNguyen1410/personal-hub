@@ -56,7 +56,7 @@ services:
     build: *core-build
     image: personal-hub-core:dev
     mem_limit: 160m
-    # WATCH: không publish cổng. Chỉ gateway (Task 5) được gọi tới, nên X-Forwarded-For đáng tin.
+    # WATCH: không publish cổng. Chỉ gateway được gọi tới, nên X-Forwarded-For đáng tin.
     environment:
       <<: *core-db-env
       HUB_CORE_PUBLIC_ORIGIN: ${HUB_CORE_PUBLIC_ORIGIN:-http://localhost}
@@ -76,6 +76,30 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+
+  # LEARN: file provider đọc /etc/traefik/dynamic nên không cần mount Docker socket (Docker socket
+  # = quyền root trên host). Đổi lại: route khai báo tay, không tự phát hiện container.
+  gateway:
+    image: traefik:v3.8.3
+    mem_limit: 64m
+    command: ["--configFile=/etc/traefik/traefik.yaml"]
+    ports:
+      - "127.0.0.1:${HUB_GATEWAY_HTTP_PORT:?}:80"
+      - "127.0.0.1:${HUB_GATEWAY_HTTPS_PORT:?}:443"
+      - "127.0.0.1:${HUB_GATEWAY_DASHBOARD_PORT:?}:8080"
+    volumes:
+      - ../traefik/traefik.yaml:/etc/traefik/traefik.yaml:ro
+      - ../traefik/dynamic:/etc/traefik/dynamic:ro
+      - ../../var/certs:/etc/traefik/certs:ro
+    depends_on:
+      core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
 
 volumes:
   postgres_data:

@@ -64,6 +64,7 @@ build:
 	$(COMPOSE) build
 
 up:
+	uv run python -m hub_tools.certs
 	$(COMPOSE) $(foreach p,$(profile),--profile $(p)) up -d --wait
 
 down:

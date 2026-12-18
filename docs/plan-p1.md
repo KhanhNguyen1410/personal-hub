@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 5.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 6.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -372,7 +372,7 @@ Kỳ vọng: FAIL.
 - Middleware: `strip-core` (`stripPrefix: /api/core`), `auth-ratelimit` (`average: 30`, `period: 1m`, `burst: 10`, `sourceCriterion.ipStrategy.depth: 0`), `api-ratelimit` (`average: 50`, `period: 1s`, `burst: 100`), `security-headers` (`contentTypeNosniff`, `frameDeny`, `referrerPolicy: strict-origin-when-cross-origin`, `contentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'"` cho API, **không** `stsSeconds`), `cors` (`accessControlAllowOriginList: [https://localhost:8443]`, `accessControlAllowCredentials: true`, methods `GET,POST,PUT,PATCH,DELETE`, headers `Authorization,Content-Type,X-Request-Id`, `accessControlMaxAge: 600`).
 - `tls.yaml`: cert mặc định `var/certs/localhost.crt` (mount read-only), `minVersion: VersionTLS12`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 # test_certs.py
@@ -411,10 +411,10 @@ async def test_auth_paths_are_rate_limited(gateway) -> None:
 
 Đặt test rate limit ở file riêng `test_gateway_rate_limit.py` để thấy rõ nó tiêu bucket. IP giả trong `X-Forwarded-For` chưa quan sát được từ ngoài ở task này: ghi `# WATCH:` trong `traefik.yaml`, test nằm ở Task 9. Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code** cấu hình và `certs.py`. `make up` phụ thuộc cert: target `up` thêm dòng đầu `uv run python -m hub_tools.certs`. CI: không đổi bước (đã có `make up`).
-- [ ] **Bước 3: ADR-002** Traefik so với Kong / APISIX: file provider thay docker provider (không cần Docker socket), verify JWT ở service thay forwardAuth (G2), `X-Request-Id` do service tạo vì Traefik không có middleware sẵn, chỉ có plugin cộng đồng (Khánh chốt 18/12/2026), không HSTS ở dev.
-- [ ] **Bước 4:** `make check`, `make up`, `make smoke`. Mở `https://localhost:8443/api/core/v1/x` từ trình duyệt Windows: cảnh báo cert, chấp nhận, thấy problem JSON 404.
-- [ ] **Bước 5: Commit** `feat(gateway): route core through traefik with tls and rate limits`.
+- [x] **Bước 2: Code** cấu hình và `certs.py`. `make up` phụ thuộc cert: target `up` thêm dòng đầu `uv run python -m hub_tools.certs`. CI: không đổi bước (đã có `make up`).
+- [x] **Bước 3: ADR-002** Traefik so với Kong / APISIX: file provider thay docker provider (không cần Docker socket), verify JWT ở service thay forwardAuth (G2), `X-Request-Id` do service tạo vì Traefik không có middleware sẵn, chỉ có plugin cộng đồng (Khánh chốt 18/12/2026), không HSTS ở dev.
+- [x] **Bước 4:** `make check`, `make up`, `make smoke`. Mở `https://localhost:8443/api/core/v1/x` từ trình duyệt Windows: cảnh báo cert, chấp nhận, thấy problem JSON 404.
+- [x] **Bước 5: Commit** `feat(gateway): route core through traefik with tls and rate limits`.
 
 **Lệnh kiểm tra:** `make check`, `make up`, `make smoke`.
 **Tiêu chí xong:** xanh, kể cả CI; ADR-002 có trong `docs/adr/`.
