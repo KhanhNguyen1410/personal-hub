@@ -262,7 +262,7 @@ def test_settings_deny_reading_generated_secrets() -> None:
 - `install_problem_handlers(app: FastAPI, mapping: Mapping[type[Exception], ProblemSpec]) -> None`: exception có trong `mapping` (khớp theo MRO) → problem với `detail=str(exc)`; `HTTPException` → status của nó, slug `http-<status>`; `RequestValidationError` → 422, slug `validation-error`, `detail` là danh sách lỗi rút gọn (không lặp lại input); exception khác → 500, slug `internal-error`, `detail` cố định `"Unexpected error"`, log `exception` kèm stack.
 - `configure_logging(*, level: str = "INFO", json: bool = True) -> None`: structlog JSON ra stdout, có `timestamp` UTC ISO, `level`, `request_id`.
 
-- [ ] **Bước 1: Viết test trước** (app FastAPI nhỏ trong test, gọi bằng `httpx.AsyncClient(transport=ASGITransport(app))`)
+- [x] **Bước 1: Viết test trước** (app FastAPI nhỏ trong test, gọi bằng `httpx.AsyncClient(transport=ASGITransport(app))`)
 
 ```python
 async def test_generates_request_id_when_missing(client) -> None:
@@ -294,9 +294,9 @@ async def test_log_lines_carry_request_id(client, capsys) -> None: ...
 
 Kỳ vọng: FAIL vì thiếu module.
 
-- [ ] **Bước 2: Code.** `# JAVA≈:` `install_problem_handlers` ≈ `@ControllerAdvice` + `ProblemDetail` của Spring 6. `# WATCH:` không dùng `BaseHTTPMiddleware` (vỡ contextvar với streaming và chậm hơn).
-- [ ] **Bước 3:** `make check`. Kỳ vọng: xanh.
-- [ ] **Bước 4: Commit** `feat(hub-common): add request id, problem details and json logging`.
+- [x] **Bước 2: Code.** `# JAVA≈:` `install_problem_handlers` ≈ `@ControllerAdvice` + `ProblemDetail` của Spring 6. `# WATCH:` không dùng `BaseHTTPMiddleware` (vỡ contextvar với streaming và chậm hơn).
+- [x] **Bước 3:** `make check`. Kỳ vọng: xanh.
+- [x] **Bước 4: Commit** `feat(hub-common): add request id, problem details and json logging`.
 
 **Lệnh kiểm tra:** `make test s=hub_common`, `make check`.
 **Tiêu chí xong:** xanh; `learn/p1.md` có mục ASGI middleware và contextvars.

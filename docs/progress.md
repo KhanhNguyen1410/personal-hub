@@ -40,6 +40,22 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ## Nhật ký
 
+### 2026-12-18 · P1 / Task 3: `hub_common.web` và `hub_common.log` (xong, chưa push)
+- **Đã làm:** `RequestIdMiddleware` (ASGI thuần), `install_problem_handlers` (RFC 9457), `configure_logging` (structlog JSON qua stdlib), 17 test.
+- **File đã đổi:** `libs/hub_common/{src/hub_common/web/,src/hub_common/log.py,pyproject.toml,tests/unit/}`, `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_common`, `make check`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'hub_common.web'`.
+- **Bằng chứng (xanh):** `make check`: `128 passed, 5 deselected`, `coverage gate passed`, import-linter `1 kept`.
+- **Lỗi gặp khi làm:** (1) header `X-Request-Id` bị thêm hai lần ở response lỗi (test bắt được) → middleware bỏ qua nếu đã có; (2) mypy báo trùng tên `conftest` → `explicit_package_bases` + `mypy_path`.
+- **Lệch so với plan:** đăng ký handler theo từng loại exception thay vì một handler `Exception` tự tra bảng (lý do ở notes #1); thêm `scope["hub.request_id"]` vì handler lỗi 500 chạy ngoài middleware; `pyproject.toml` gốc đổi cấu hình mypy.
+- **Dependency thêm (Khánh duyệt):** `fastapi`, `structlog`, `httpx` (dev).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
 ### 2026-12-18 · P1 / Task 2: harness P1 (xong, chưa push)
 - **Đã làm:** `hub_tools.hooks.verifier_guard` (whitelist `fullmatch`), `hub_tools.hooks.after_edit` (ruff `--fix` + test unit của package, tối đa 30 dòng lỗi), hook trong frontmatter `verifier` và `PostToolUse` trong settings, deny `var/keys`, `var/certs/*.key`.
 - **File đã đổi:** `tools/hub_tools/{src/hub_tools/hooks/,tests/unit/test_hooks.py,tests/unit/test_harness.py}`, `.claude/settings.json`, `.claude/agents/verifier.md`, `docs/`

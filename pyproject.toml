@@ -15,6 +15,7 @@ hub-tools = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "hub-common",
     "hub-tools",
     "import-linter",
@@ -57,6 +58,10 @@ max-statements = 30
 python_version = "3.15"
 strict = true
 plugins = ["pydantic.mypy"]
+# LEARN: mỗi package có `tests/*/conftest.py` cùng tên; explicit_package_bases đặt tên module theo
+# đường dẫn nên không trùng. mypy_path chỉ cho nó biết thư mục `src` của từng package.
+explicit_package_bases = true
+mypy_path = ["libs/hub_common/src", "tools/hub_tools/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["libs", "tools", "services"]
