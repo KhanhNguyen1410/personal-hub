@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Khánh đọc `docs/learn/p1-auth.md` và `docs/notes/p1/task-15-review.md` (điểm dừng #1), quyết các mục "chưa sửa"; sau đó push nhánh (cần Khánh đồng ý), xem CI, `/code-review`, PR. Task 1–15 đã làm trên nhánh `p1-gateway-core-web`, chưa push xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Khánh đọc `docs/learn/p1-auth.md` và `docs/notes/p1/task-15-review.md` (điểm dừng #1), quyết các mục "chưa sửa"; sau đó push nhánh (cần Khánh đồng ý), xem CI, `/code-review`, PR. Task 1–15 đã làm trên nhánh `p1-gateway-core-web`, PR #4, CI xanh xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,11 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / CI của PR #4 (xanh)
+- **Bằng chứng:** `gh pr checks 4`: `check pass 4m38s` (≤ 25 phút); mọi bước chạy thật: `make check`, `make up profile=web`, `make smoke`, `make e2e-up`, Playwright cài `--with-deps`, `make e2e`.
+- **Ba lần đỏ trước đó:** (1) smoke test tạo SSL context từ `var/certs` ngay lúc import, CI chưa có cert → `FileNotFoundError` khi collect; (2) landing không chạy trên CI nên đường nội bộ trả 502 thay vì 404 → CI dùng `make up profile=web`; (3) `test_ci_workflow.py` còn đòi chuỗi `make up`. Lần (3) do tôi không chạy lại `make check` sau khi sửa `ci.yml`.
+- **Việc còn lại của P1:** Khánh đọc `p1-auth.md` (điểm dừng #1), quyết các mục ở `task-15-review.md`, tự thêm 4 dòng vào `.claude/settings.json`, merge PR. Chưa chạy `/code-review`.
 
 ### 2026-12-18 · P1 / Task 15: tổng kết và review bảo mật (xong ở máy; PR/CI chưa có)
 - **Đã làm:** `reviewer` (Opus) đọc diff P1: không có mục chặn merge, 6 mục "nên sửa" + 6 gợi ý. Sửa #5 (`repr` của hash) và #6 (đổi mật khẩu tăng `token_version`) kèm test; phần còn lại ghi ở `docs/notes/p1/task-15-review.md` để Khánh quyết (quan trọng: backoff check-then-act, reload đúng lúc refresh, khoá ký 0644, `--forwarded-allow-ips`). `learn/p1.md` hoàn chỉnh, `learn/harness.md` có tổng kết P1, nghiệm thu P1 đã tick các mục có bằng chứng.

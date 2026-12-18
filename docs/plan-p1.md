@@ -898,7 +898,7 @@ test("landing text is visible with javascript disabled", ...);   // context java
 ```
 
 - [x] **Bước 2:** Chạy local `make e2e-up`, `make seed-dev-user`, `make e2e`. Kỳ vọng: xanh. Cố ý đổi tên mục menu tạm thời → đỏ, hoàn tác.
-- [ ] **Bước 3:** Push nhánh (hỏi Khánh), CI xanh, thời gian job ≤ 25 phút (ghi thời gian thật).
+- [x] **Bước 3:** Push nhánh (hỏi Khánh), CI xanh, thời gian job ≤ 25 phút (ghi thời gian thật): 4m38s.
 - [x] **Bước 4: Commit** `test(e2e): cover login, menu and unavailable service in ci`.
 
 **Lệnh kiểm tra:** `make e2e`, `gh pr checks`.
@@ -935,7 +935,7 @@ test("landing text is visible with javascript disabled", ...);   // context java
 - [x] Harness P1: hook ruff + test, hook `verifier`, lần đầu dùng `reviewer` cho auth (Task 2, 15)
 - [x] Việc mang sang từ P0 đã đóng (Task 1, 2, 4)
 - [x] ADR-002, 003, 006; `docs/learn/p1.md`, `p1-auth.md`, `harness.md` mục P1, `docs/notes/p1/` (Task 15)
-- [ ] CI xanh trên PR cuối
+- [x] CI xanh trên PR cuối (PR #4, job `check` 4m38s)
 
 ---
 
