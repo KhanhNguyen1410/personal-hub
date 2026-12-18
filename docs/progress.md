@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P1 Gateway + Core + Web, plan đã duyệt (nhánh `p1-plan`)
+- **Phase:** P1 Gateway + Core + Web, đang làm mốc A (nhánh `p1a-hardening`)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 1 (Sonnet). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 2 (Opus/Sonnet theo plan), cùng nhánh `p1a-hardening`. Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,22 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 1: việc mang sang từ P0 (xong, chưa push)
+- **Đã làm:** `pool_timeout_seconds` và `statement_timeout_ms` cho engine; `provision-db.sh` kiểm tên service, thu hồi `postgres`/`template1`, đổi owner schema có sẵn; healthcheck `start_period`; `.env.example` sửa cổng; plugin `hub_tools.pytest_no_skip`; test bỏ thuộc tính private, thêm timeout cho `subprocess`, test exec bit.
+- **File đã đổi:** `libs/hub_common/`, `deploy/compose/`, `tools/hub_tools/`, `.env.example`, `pyproject.toml`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make db-provision`, `make smoke`
+- **Bằng chứng (đỏ):** `make test-unit`: `4 failed, 51 passed` (thiếu field timeout, thiếu plugin).
+- **Bằng chứng (xanh):** `make check`: `75 passed, 5 deselected`, `coverage gate passed`; `make smoke`: `5 passed`; `make db-provision` exit 0.
+- **Plugin no-skip:** thêm tạm `pytest.skip()` vào `test_env_file.py`: `skipped tests are not allowed: ...::test_tmp_skip`, `36 passed, 1 skipped`, exit khác 0; đã hoàn tác.
+- **Lệch so với plan:** test thiếu mật khẩu dùng `-u` đứng trước phép gán (`env` đòi vậy); plugin dùng danh sách riêng + `pytest_sessionfinish` thay vì `terminalreporter.stats`, để không đụng thuộc tính private.
+- **Mục review bỏ qua:** không có; đủ các mục "Review, chưa sửa" của Task 7 P0 (`ci.yml` đã sửa ở `954c3cb`).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2; hỏi Khánh trước khi push `p1a-hardening`
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Lập plan
 - **Đã làm:** đọc spec v1.7, plan P0, code hiện có; kiểm version thư viện (PyPI, npm, Docker Hub); viết `plan-p1.md` gồm Task 0 và 15 task. Tick Bước 5 Task 7 P0 (PR #1 đã merge ở `3bc1738`). Chưa viết code.

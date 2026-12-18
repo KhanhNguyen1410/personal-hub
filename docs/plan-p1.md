@@ -124,7 +124,7 @@ var/  (git ignore: certs/, keys/)
 - Produces: fixture `connect_with(**overrides) -> AsyncEngine` trong `libs/hub_common/tests/integration/conftest.py`: engine của `core_svc` trên container `postgres` (scope session), `overrides` là field của `DatabaseSettings`; engine được `dispose()` khi test xong.
 - Produces: pytest plugin `hub_tools.pytest_no_skip`: phiên test có test bị skip thì exit code 1 và in `skipped tests are not allowed: <nodeid>`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 # test_db_timeouts.py (integration, dùng fixture postgres của conftest)
@@ -171,7 +171,7 @@ Mọi `subprocess.run` trong test có `timeout=`. Bỏ các assert đọc thuộ
 
 Chạy `make test s=hub_common`, `make test s=hub_tools`. Kỳ vọng: FAIL đúng các test mới.
 
-- [ ] **Bước 2: Code.**
+- [x] **Bước 2: Code.**
   - `settings.py`, `engine.py` theo Interfaces. `# WATCH:` `statement_timeout` là phía server (Postgres huỷ query), `command_timeout` là phía client (asyncpg bỏ chờ khi mạng treo).
   - `provision-db.sh`: kiểm tên service khớp `^[a-z][a-z0-9_]{0,30}$` trong vòng lặp kiểm tra đầu tiên; thêm vào khối chạy một lần `REVOKE ALL ON DATABASE postgres FROM PUBLIC; REVOKE ALL ON DATABASE template1 FROM PUBLIC;`; sau `CREATE SCHEMA IF NOT EXISTS` thêm `ALTER SCHEMA :"svc" OWNER TO :"role";`.
   - `compose.yaml`: healthcheck thêm `start_period: 20s`.
@@ -179,9 +179,9 @@ Chạy `make test s=hub_common`, `make test s=hub_tools`. Kỳ vọng: FAIL đú
   - `pytest_no_skip.py`: hook `pytest_terminal_summary` đọc `terminalreporter.stats.get("skipped")`, có thì `session.exitstatus = 1`. Đăng ký trong `addopts`: thêm `-p hub_tools.pytest_no_skip`.
   - `pyproject.toml`: chưa bỏ `disable_warnings` (làm ở Task 4).
 
-- [ ] **Bước 3:** `make check`, `make up`, `make db-provision`, `make smoke`. Kỳ vọng: xanh. Thử thêm tạm `pytest.skip()` vào một test, chạy `make test s=hub_tools`: exit 1, rồi hoàn tác.
+- [x] **Bước 3:** `make check`, `make up`, `make db-provision`, `make smoke`. Kỳ vọng: xanh. Thử thêm tạm `pytest.skip()` vào một test, chạy `make test s=hub_tools`: exit 1, rồi hoàn tác.
 
-- [ ] **Bước 4: Commit** `fix: add query and pool timeouts, tighten db provisioning`.
+- [x] **Bước 4: Commit** `fix: add query and pool timeouts, tighten db provisioning`.
 
 **Lệnh kiểm tra:** `make check`, `make db-provision`, `make smoke`.
 **Tiêu chí xong:** các lệnh exit 0; đã thấy plugin no-skip đỏ thật; mọi mục "Review, chưa sửa" ở `progress.md` Task 7 đã được sửa hoặc ghi rõ vì sao bỏ (mục `ci.yml` đã sửa ở `954c3cb`).

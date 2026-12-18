@@ -62,7 +62,7 @@ plugins = ["pydantic.mypy"]
 testpaths = ["libs", "tools", "services"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-q --tb=short --import-mode=importlib --strict-markers -m 'not smoke'"
+addopts = "-p hub_tools.pytest_no_skip -q --tb=short --import-mode=importlib --strict-markers -m 'not smoke'"
 markers = [
     "integration: needs Docker (testcontainers)",
     "smoke: needs the Compose stack to be running",

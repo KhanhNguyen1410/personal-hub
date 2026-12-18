@@ -31,6 +31,7 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+      start_period: 20s
 
 volumes:
   postgres_data:

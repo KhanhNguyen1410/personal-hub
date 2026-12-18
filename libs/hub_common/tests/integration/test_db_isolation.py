@@ -1,7 +1,6 @@
 """Each service role owns its schema and cannot touch anything else."""
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
@@ -9,13 +8,13 @@ from sqlalchemy.exc import DBAPIError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.core.container import DockerContainer
 
+from hub_common.db import DatabaseSettings, create_database_engine
+
 pytestmark = pytest.mark.integration
 
 type ConnectAs = Callable[[str], AsyncEngine]
 type Connect = Callable[[DockerContainer, str, str], AsyncEngine]
 type Provision = Callable[..., tuple[int, str]]
-
-SCRIPT_PATH = "deploy/compose/postgres/provision-db.sh"
 
 
 @pytest.fixture
@@ -97,16 +96,88 @@ async def test_reprovisioning_adds_new_service(
         assert await conn.scalar(text("SELECT current_schema")) == "studio"
 
 
-def test_provision_fails_when_a_password_is_missing(
-    postgres: DockerContainer, provision: Provision
+async def test_provision_fails_when_a_password_is_missing(
+    fresh_postgres: DockerContainer, connect: Connect, provision: Provision
 ) -> None:
-    code, stderr = provision(postgres, "-u", "HUB_DB_PASSWORD_OPS")
+    # `newsvc` comes before the service whose password is missing: it must not be half-created.
+    code, stderr = provision(
+        fresh_postgres,
+        "-u",  # WATCH: `env` đòi option đứng trước các phép gán biến.
+        "HUB_DB_PASSWORD_OPS",
+        "HUB_DB_SERVICES=newsvc ops",
+        "HUB_DB_PASSWORD_NEWSVC=test_newsvc",
+    )
 
     assert code != 0
     assert "HUB_DB_PASSWORD_OPS" in stderr
+    assert await role_count(fresh_postgres, connect, "newsvc_svc") == 0
 
 
-def test_provision_script_has_unix_line_endings() -> None:
-    script = Path(__file__).parents[4] / SCRIPT_PATH
+async def role_count(container: DockerContainer, connect: Connect, role: str) -> int:
+    async with connect(container, "core", "p@ss/w:rd'").connect() as conn:
+        count = await conn.scalar(
+            text("SELECT count(*) FROM pg_roles WHERE rolname = :role"), {"role": role}
+        )
+    return int(count)
 
-    assert b"\r" not in script.read_bytes()
+
+async def test_provision_rejects_invalid_service_name_before_changing_anything(
+    fresh_postgres: DockerContainer, connect: Connect, provision: Provision
+) -> None:
+    code, stderr = provision(
+        fresh_postgres,
+        "HUB_DB_SERVICES=newsvc bad-name",
+        "HUB_DB_PASSWORD_NEWSVC=test_newsvc",
+    )
+
+    assert code != 0
+    assert "bad-name" in stderr
+    assert await role_count(fresh_postgres, connect, "newsvc_svc") == 0
+
+
+@pytest.mark.parametrize("database", ["postgres", "template1"])
+async def test_service_role_cannot_connect_to_maintenance_databases(
+    postgres: DockerContainer, database: str
+) -> None:
+    engine = connect_to(postgres, database)
+    try:
+        with pytest.raises(DBAPIError, match="permission denied for database"):
+            await engine.connect().start()
+    finally:
+        await engine.dispose()
+
+
+def connect_to(container: DockerContainer, database: str) -> AsyncEngine:
+    settings = DatabaseSettings.model_validate(
+        {
+            "host": container.get_container_host_ip(),
+            "port": container.get_exposed_port(5432),
+            "name": database,
+            "user": "core_svc",
+            "password": "p@ss/w:rd'",
+        }
+    )
+    return create_database_engine(settings)
+
+
+async def test_reprovisioning_hands_existing_schema_to_its_role(
+    fresh_postgres: DockerContainer, connect: Connect, provision: Provision
+) -> None:
+    # A schema made by hand (owned by the superuser) must not stay out of the role's reach.
+    exit_code, output = fresh_postgres.exec(
+        ["psql", "-U", "postgres", "-d", "hub", "-c", "CREATE SCHEMA studio"]
+    )
+    assert exit_code == 0, output
+
+    code, stderr = provision(
+        fresh_postgres,
+        "HUB_DB_SERVICES=core studio",
+        "HUB_DB_PASSWORD_STUDIO=test_studio",
+    )
+
+    assert code == 0, stderr
+    async with connect(fresh_postgres, "studio", "test_studio").connect() as conn:
+        owner = await conn.scalar(
+            text("SELECT nspowner::regrole::text FROM pg_namespace WHERE nspname = 'studio'")
+        )
+    assert owner == "studio_svc"

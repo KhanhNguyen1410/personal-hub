@@ -127,6 +127,30 @@ def connect_as(
 
 
 @pytest.fixture
+async def connect_with(postgres: DockerContainer) -> AsyncIterator[Callable[..., AsyncEngine]]:
+    """Engine of `core_svc` on the shared server; keyword arguments override its settings."""
+    engines: list[AsyncEngine] = []
+
+    def open_engine(**overrides: object) -> AsyncEngine:
+        settings = DatabaseSettings.model_validate(
+            {
+                "host": postgres.get_container_host_ip(),
+                "port": postgres.get_exposed_port(5432),
+                "name": "hub",
+                "user": "core_svc",
+                "password": PASSWORDS["core"],
+            }
+            | overrides
+        )
+        engines.append(create_database_engine(settings))
+        return engines[-1]
+
+    yield open_engine
+    for engine in engines:
+        await engine.dispose()
+
+
+@pytest.fixture
 def provision() -> Callable[..., tuple[int, str]]:
     """Run the script again; extra arguments go to `env` to change its variables."""
 

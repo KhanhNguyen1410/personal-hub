@@ -17,6 +17,8 @@ class DatabaseSettings(BaseSettings):
         pool_size: Connections the pool keeps open.
         max_overflow: Extra connections allowed during a burst.
         connect_timeout_seconds: How long to wait for a new connection.
+        pool_timeout_seconds: How long to wait to borrow a connection from a full pool.
+        statement_timeout_ms: Longest a single query may run before Postgres cancels it.
     """
 
     # JAVA≈: @ConfigurationProperties("hub.db") kèm @Validated: thiếu biến là fail lúc khởi tạo.
@@ -32,6 +34,8 @@ class DatabaseSettings(BaseSettings):
     pool_size: PositiveInt = 5
     max_overflow: NonNegativeInt = 2
     connect_timeout_seconds: PositiveFloat = 5.0
+    pool_timeout_seconds: PositiveFloat = 5.0
+    statement_timeout_ms: PositiveInt = 5000
 
     @property
     def url(self) -> URL:
