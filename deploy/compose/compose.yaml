@@ -55,7 +55,8 @@ services:
   core:
     build: *core-build
     image: personal-hub-core:dev
-    mem_limit: 160m
+    # WATCH: argon2id mặc định dùng 64 MiB mỗi lần hash; 160m bị OOM kill khi đăng nhập (e2e Task 14).
+    mem_limit: 256m
     # WATCH: không publish cổng. Chỉ gateway được gọi tới, nên X-Forwarded-For đáng tin.
     environment:
       <<: *core-db-env

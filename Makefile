@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user e2e-up
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user e2e-up e2e
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -33,6 +33,7 @@ help:
 	@echo "dev-keys   create the first JWT signing key if there is none"
 	@echo "rotate-keys  add a JWT signing key and restart core (see docs/runbooks/rotate-jwt-keys.md)"
 	@echo "e2e-up     start the stack with the fake demo service (registry.e2e.yaml)"
+	@echo "e2e        run Playwright against the running stack (after e2e-up and seed-dev-user)"
 	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
 
 setup:
@@ -113,3 +114,6 @@ web-check:
 
 web-dev:
 	npm run dev -w web
+
+e2e:
+	npm run e2e -w web

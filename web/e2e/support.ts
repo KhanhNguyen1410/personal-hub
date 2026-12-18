@@ -1,0 +1,57 @@
+import { execFileSync } from "node:child_process";
+import { expect, type Page } from "@playwright/test";
+
+const USERNAME = process.env.HUB_DEV_USERNAME ?? "khanh";
+const PASSWORD = process.env.HUB_DEV_PASSWORD ?? "dev-password-change-me";
+const COMPOSE = [
+  "compose",
+  "--env-file",
+  ".env",
+  "-f",
+  "deploy/compose/compose.yaml",
+  "--profile",
+  "e2e",
+];
+
+const MAX_RATE_LIMIT_WAITS = 3;
+const MS_PER_SECOND = 1000;
+const RETRY_MARGIN_MS = 500;
+
+export async function login(page: Page, password = PASSWORD): Promise<void> {
+  await page.goto("/hub/login");
+  await page.getByLabel("Tên đăng nhập").fill(USERNAME);
+  await page.getByLabel("Mật khẩu").fill(password);
+  const submit = page.getByRole("button", { name: "Đăng nhập" });
+  await submit.click();
+  // The whole suite shares one IP, and the gateway limits /auth to 30 requests a minute (burst
+  // 10). When it says "try again in N seconds", do what a person would: wait, then press again.
+  for (let attempt = 0; attempt < MAX_RATE_LIMIT_WAITS; attempt++) {
+    const alert = page.getByRole("alert");
+    const limited = await alert
+      .filter({ hasText: /Thử lại sau \d+ giây/ })
+      .waitFor({ timeout: RETRY_MARGIN_MS * 2 })
+      .then(() => true)
+      .catch(() => false);
+    if (!limited) return;
+    const seconds = Number(/(\d+) giây/.exec((await alert.textContent()) ?? "")?.[1] ?? 1);
+    await page.waitForTimeout(seconds * MS_PER_SECOND + RETRY_MARGIN_MS);
+    await submit.click();
+  }
+}
+
+export async function loggedIn(page: Page): Promise<void> {
+  await login(page);
+  await expect(page.getByRole("navigation", { name: "Menu" })).toBeVisible();
+}
+
+export function menuItem(page: Page, name: string) {
+  return page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name });
+}
+
+/** Docker Compose runs from the repository root, one level above `web/` where Playwright runs. */
+function compose(...args: string[]): void {
+  execFileSync("docker", [...COMPOSE, ...args], { cwd: "..", stdio: "pipe" });
+}
+
+export const stopDemo = () => compose("stop", "demo");
+export const startDemo = () => compose("start", "demo");

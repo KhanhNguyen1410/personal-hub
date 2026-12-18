@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 14 (E2E Playwright + CI). Task 1–13 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 15 (tổng kết, review bảo mật). Task 1–14 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,19 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 14: E2E Playwright và CI (xong ở máy; CI chưa chạy)
+- **Đã làm:** Playwright (chromium, 1 worker) với 7 test: login → menu → logout, reload giữ phiên, sai mật khẩu, hai tab reload cùng lúc, service dừng → `unavailable` ≤ 30 s, landing đọc được khi tắt JavaScript, landing dẫn tới Hub; `make e2e`; CI thêm `e2e-up`, `seed-dev-user`, cài Chromium, `make e2e`, upload trace khi fail.
+- **Lệnh để chạy / kiểm tra:** `make e2e-up`, `make seed-dev-user`, `make e2e`
+- **Bằng chứng (đỏ):** đổi tên mục menu mong đợi → `✘ login → menu → logout ... expect(locator).toBeVisible() failed`; hoàn tác.
+- **Bằng chứng (xanh):** `make e2e`: `7 passed` bốn lần liên tiếp (29–39 s).
+- **Phát hiện:** `core` bị OOM kill ở `mem_limit: 160m` khi đăng nhập (argon2id ~64 MiB) → nâng `256m`. E2E chạm rate limit `/auth` của gateway → helper chờ `Retry-After`.
+- **Chưa làm:** push và xem CI (hỏi Khánh); đo thời gian job CI.
+- **Bước tiếp theo:** Task 15
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 2 | khác: e2e chạm rate limit và test timeout mặc định | helper `login()` chờ Retry-After; `setTimeout` riêng | Không |
 
 ### 2026-12-18 · P1 / Task 13: Landing Astro + cảnh 3D (xong, 3D chưa xem bằng mắt)
 - **Đã làm:** Astro 7.5 + island React (`HeroScene` lazy, `Scene3D` bằng primitive three), `scene-gate.ts`, `SceneFallback`, `profile.ts` (bản nháp), SEO (title, description, OG, sitemap, robots, lang vi), `fallback.webp`/`og.png` vẽ bằng Pillow, Dockerfile + nginx, service `landing`, route Traefik `/` (priority 1) + CSP riêng, `CREDITS.md`.

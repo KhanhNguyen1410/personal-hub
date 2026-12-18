@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 14.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 15.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -874,7 +874,7 @@ Kỳ vọng: FAIL.
 - `docker compose stop demo` trong test: Playwright gọi `child_process.execFileSync("docker", ["compose", "--env-file", ".env", "-f", "deploy/compose/compose.yaml", "stop", "demo"])`, `afterAll` start lại.
 - CI (sau `make smoke`): `make e2e-up`, `make seed-dev-user`, `npx playwright install --with-deps chromium`, `make e2e`; khi fail thì `actions/upload-artifact` thư mục `web/test-results`. Thêm `make certs` và `make dev-keys` nếu chưa nằm trong `up`.
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 
 ```ts
 test("login → menu → logout", async ({ page }) => {
@@ -897,9 +897,9 @@ test("stopped service shows unavailable within 30 s", async ({ page }) => {
 test("landing text is visible with javascript disabled", ...);   // context javaScriptEnabled: false
 ```
 
-- [ ] **Bước 2:** Chạy local `make e2e-up`, `make seed-dev-user`, `make e2e`. Kỳ vọng: xanh. Cố ý đổi tên mục menu tạm thời → đỏ, hoàn tác.
+- [x] **Bước 2:** Chạy local `make e2e-up`, `make seed-dev-user`, `make e2e`. Kỳ vọng: xanh. Cố ý đổi tên mục menu tạm thời → đỏ, hoàn tác.
 - [ ] **Bước 3:** Push nhánh (hỏi Khánh), CI xanh, thời gian job ≤ 25 phút (ghi thời gian thật).
-- [ ] **Bước 4: Commit** `test(e2e): cover login, menu and unavailable service in ci`.
+- [x] **Bước 4: Commit** `test(e2e): cover login, menu and unavailable service in ci`.
 
 **Lệnh kiểm tra:** `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** xanh ở máy và CI.
