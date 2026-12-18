@@ -46,15 +46,7 @@ Giống P0 (`docs/plan-p0.md`, mục cùng tên), thêm:
 - File lưu ý: `docs/notes/p1/task-NN-<tên>.md`.
 - Chạy `verifier` sau mỗi task từ Task 3 (khi đã có hook ở Task 2).
 
-**Nhánh và PR:** mỗi mốc một nhánh từ `main`, một PR, Khánh merge khi CI xanh. **Hỏi Khánh trước mỗi lần push.**
-
-| Mốc | Task | Nhánh |
-|---|---|---|
-| A | 1–2 | `p1a-hardening` |
-| B | 3–5 | `p1b-core-gateway` |
-| C | 6–9 | `p1c-auth` |
-| D | 10–14 | `p1d-hub-web` |
-| E | 15 | `p1e-closeout` |
+**Nhánh và PR (Khánh chốt 18/12/2026, thay cho "mỗi mốc một nhánh"):** cả phase làm trên **một nhánh** `p1-gateway-core-web`, mỗi task đúng **một commit** (có thể thêm commit sửa lỗi nhỏ nếu CI đỏ), Khánh merge **một lần** cuối phase. **Hỏi Khánh trước mỗi lần push.** Các mốc A–E (Task 1–2, 3–5, 6–9, 10–14, 15) chỉ còn là điểm dừng để review, không còn là nhánh riêng.
 
 ## Tổng quan task
 

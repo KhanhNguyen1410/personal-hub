@@ -5,7 +5,7 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P1 Gateway + Core + Web, đang làm mốc A (nhánh `p1a-hardening`)
+- **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
 - **Bước tiếp theo:** hỏi Khánh push `p1a-hardening` (Task 1–2 xong), rồi Task 3 trên nhánh `p1b-core-gateway`. Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
@@ -81,7 +81,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 - **Lệch so với plan:** test thiếu mật khẩu dùng `-u` đứng trước phép gán (`env` đòi vậy); plugin dùng danh sách riêng + `pytest_sessionfinish` thay vì `terminalreporter.stats`, để không đụng thuộc tính private.
 - **Mục review bỏ qua:** không có; đủ các mục "Review, chưa sửa" của Task 7 P0 (`ci.yml` đã sửa ở `954c3cb`).
 - **Câu hỏi mở:** không có
-- **Bước tiếp theo:** Task 2; hỏi Khánh trước khi push `p1a-hardening`
+- **Bước tiếp theo:** Task 2; hỏi Khánh trước khi push
 
 | Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
 |---|---|---|---|---|---|
