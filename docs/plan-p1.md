@@ -914,10 +914,10 @@ test("landing text is visible with javascript disabled", ...);   // context java
 - Modify: `docs/learn/{p1,p1-auth,harness}.md`, `docs/progress.md`, `docs/plan-p1.md`, `.claude/agents/reviewer.md` (nếu checklist thiếu mục auth)
 - Create: `docs/notes/p1/task-*.md` còn thiếu
 
-- [ ] **Bước 1: `learn/p1.md`:** sơ đồ request đi qua gateway → core → DB; 5–10 đoạn code quan trọng (`file:dòng`, rà lại bằng `grep -n`); khái niệm mới (ASGI, contextvars, lifespan, `TaskGroup`, Alembic async, TanStack Query, Astro island) so với Spring; lỗi thường gặp; thứ tự nên đọc.
-- [ ] **Bước 2: `learn/p1-auth.md` hoàn chỉnh** theo §3.4: sơ đồ login / refresh / verify / rotation; đoạn code then chốt có `# LEARN:` / `# WATCH:` / `# JAVA≈:`; bảng lỗi bảo mật → test đang chặn; bảng 8 test bắt buộc P1.
+- [x] **Bước 1: `learn/p1.md`:** sơ đồ request đi qua gateway → core → DB; 5–10 đoạn code quan trọng (`file:dòng`, rà lại bằng `grep -n`); khái niệm mới (ASGI, contextvars, lifespan, `TaskGroup`, Alembic async, TanStack Query, Astro island) so với Spring; lỗi thường gặp; thứ tự nên đọc.
+- [x] **Bước 2: `learn/p1-auth.md` hoàn chỉnh** theo §3.4: sơ đồ login / refresh / verify / rotation; đoạn code then chốt có `# LEARN:` / `# WATCH:` / `# JAVA≈:`; bảng lỗi bảo mật → test đang chặn; bảng 8 test bắt buộc P1.
 - [ ] **Bước 3: Review bảo mật.** `git diff main...HEAD > .claude/tmp/review.diff` (gồm mọi mốc đã merge: dùng `git diff <commit trước Task 1>...HEAD`), gọi `reviewer` với yêu cầu tập trung: auth (§3.4 từng dòng), Review Focus 1–5, cấu hình Traefik, quyền DB, secret trong log. Sửa mọi mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
-- [ ] **Bước 4: Tổng kết harness** (§11.7d) trong `harness.md`: số liệu từ `progress.md`, hiệu quả hai hook mới, lần sau làm khác.
+- [x] **Bước 4: Tổng kết harness** (§11.7d) trong `harness.md`: số liệu từ `progress.md`, hiệu quả hai hook mới, lần sau làm khác.
 - [ ] **Bước 5:** Commit `docs: close out P1`, PR, CI xanh. **Dừng:** Khánh đọc `p1-auth.md` và hỏi xong mới bắt đầu P2.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
@@ -925,16 +925,16 @@ test("landing text is visible with javascript disabled", ...);   // context java
 
 ## Nghiệm thu P1 (đối chiếu spec §9)
 
-- [ ] Mọi test auth P1 §3.4 xanh: hết hạn / sai chữ ký / sai `aud` / sai `iss` (Task 6), thiếu scope → 403 (Task 6), refresh rotation, dùng lại → huỷ chuỗi, logout-all (Task 8), JWKS xoay key (Task 6, 7), backoff theo IP (Task 9), CSRF `Origin` lạ (Task 8).
-- [ ] E2E: login → thấy menu → logout (Task 14)
-- [ ] Tắt 1 service giả thì menu báo `unavailable` trong ≤ 30 s (Task 14)
-- [ ] CORS lạ bị chặn (Task 5)
-- [ ] Login vượt rate limit trả 429 (Task 5 gateway, Task 9 backoff)
-- [ ] TLS chạy local, cert tự ký (Task 5)
-- [ ] Landing có chữ và cảnh 3D đơn giản (Task 13)
+- [x] Mọi test auth P1 §3.4 xanh: hết hạn / sai chữ ký / sai `aud` / sai `iss` (Task 6), thiếu scope → 403 (Task 6), refresh rotation, dùng lại → huỷ chuỗi, logout-all (Task 8), JWKS xoay key (Task 6, 7), backoff theo IP (Task 9), CSRF `Origin` lạ (Task 8).
+- [x] E2E: login → thấy menu → logout (Task 14)
+- [x] Tắt 1 service giả thì menu báo `unavailable` trong ≤ 30 s (Task 14)
+- [x] CORS lạ bị chặn (Task 5)
+- [x] Login vượt rate limit trả 429 (Task 5 gateway, Task 9 backoff)
+- [x] TLS chạy local, cert tự ký (Task 5)
+- [x] Landing có chữ và cảnh 3D đơn giản (Task 13)
 - [ ] Harness P1: hook ruff + test, hook `verifier`, lần đầu dùng `reviewer` cho auth (Task 2, 15)
-- [ ] Việc mang sang từ P0 đã đóng (Task 1, 2, 4)
-- [ ] ADR-002, 003, 006; `docs/learn/p1.md`, `p1-auth.md`, `harness.md` mục P1, `docs/notes/p1/` (Task 15)
+- [x] Việc mang sang từ P0 đã đóng (Task 1, 2, 4)
+- [x] ADR-002, 003, 006; `docs/learn/p1.md`, `p1-auth.md`, `harness.md` mục P1, `docs/notes/p1/` (Task 15)
 - [ ] CI xanh trên PR cuối
 
 ---

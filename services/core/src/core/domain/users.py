@@ -1,7 +1,7 @@
 """Users and refresh-token records. Plain data: no framework, no I/O."""
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 
@@ -9,7 +9,8 @@ from datetime import datetime
 class User:
     id: uuid.UUID
     username: str
-    password_hash: str
+    # WATCH: repr=False để hash không lọt vào log khi ai đó in cả User.
+    password_hash: str = field(repr=False)
     scopes: frozenset[str]
     # WATCH: tăng số này là cách vô hiệu hoá mọi refresh token cũ của user (logout-all, Task 8).
     token_version: int

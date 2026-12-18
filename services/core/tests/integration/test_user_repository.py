@@ -34,6 +34,7 @@ async def test_create_user_cli_is_idempotent(engine: AsyncEngine) -> None:
     assert first is not None
     assert second is not None
     assert second.id == first.id  # same row, updated
+    assert second.token_version == first.token_version + 1  # old sessions die
     assert second.scopes == {"hub:read", "hub:admin"}
     assert await passwords.verify(second.password_hash, "two")
     assert not await passwords.verify(second.password_hash, "one")

@@ -60,6 +60,8 @@ class SqlUserRepository:
             set_={
                 "password_hash": statement.excluded.password_hash,
                 "scopes": statement.excluded.scopes,
+                # Đặt lại mật khẩu (có thể vì nghi lộ) thì mọi refresh token cũ phải chết.
+                "token_version": users.c.token_version + 1,
             },
         )
         async with self._engine.begin() as conn:

@@ -134,3 +134,30 @@ Agent tạm chỉ dùng để thử rồi đã xoá. Hook ở frontmatter hoạt
 - `fullmatch` mới chặn được `make test\ntouch x`; `$` thì không.
 - pytest thoát mã 5 khi thư mục chưa có test: hook coi là đạt.
 - Hook `after_edit` bỏ qua file ngoài `libs/`, `tools/`, `services/` ở mức lint (vẫn chạy ruff) nhưng không chạy test.
+
+### Tổng kết P1 (spec §11.7d)
+
+| Số liệu (từ `progress.md`) | Giá trị |
+|---|---|
+| Task code hoàn thành | 14 (Task 1–14), Task 15 là tổng kết |
+| Phiên Claude cho Task 7–14 | **1 phiên liền** (Khánh yêu cầu làm liền các task còn lại), không `/clear` giữa task |
+| Số lần làm lại ghi nhận ở Task 7–14 | 2, cả hai ở Task 14 (e2e chạm rate limit của gateway; timeout mặc định 30 s của Playwright) |
+| Lỗi thật do e2e/test tích hợp bắt được | `core` bị OOM kill khi login (160m < argon2 64 MiB); `rotate` hai lần trong một giây đụng tên file khoá; test đếm đồng thời qua HTTP sai về logic |
+| Chạm hạn mức | Không |
+
+**Hai hook mới có hiệu quả không?** Hook `after_edit` (ruff + test unit sau khi sửa) chạy đúng trong cả phiên và
+bắt lỗi lint ngay, nhưng phiên này tôi vẫn gọi `make lint/types` bằng tay vì cần exit code của cả `make check`. Hook
+`verifier` (chỉ cho chạy lệnh `make` đã liệt kê) **không được dùng**: chạy `make` trực tiếp nhanh hơn một lượt gọi
+subagent, nên giá trị của nó là hàng rào cho `verifier`, không phải tiết kiệm token. Chưa có số liệu để nói nó đáng.
+
+**Điều làm lệch quy trình, cần nhìn thẳng:**
+- TDD không đủ chặt ở FE Task 11: `session.ts`/`api.ts` viết trước test. Task 12 làm đúng thứ tự (đỏ rồi xanh).
+  Cách chặn: thêm vào prompt Task FE dòng "chạy `npm run test` và dán dòng FAIL trước khi viết file".
+- Pha đỏ ở Python phần lớn chỉ là `ModuleNotFoundError` vì module chưa tồn tại, chưa thấy từng test đỏ riêng lẻ.
+- Auto mode chặn Claude tự sửa `.claude/settings.json` (allow `make web-check`/`make e2e`/`npm run`, ask `npm install`).
+  Đúng ý đồ: Khánh phải tự thêm. Đã ghi vào `docs/notes/p1/task-11-web-session.md`.
+- Rule deny `rm -rf` chặn cả việc dọn thư mục sinh ra (`web/test-results`); giải pháp là cho Biome bỏ qua, không
+  tìm đường khác để xoá.
+
+**Lần sau làm khác:** mỗi task một phiên như CLAUDE.md quy định (phiên dài làm ngữ cảnh phình, và nếu sai thì khó
+tách commit); gọi `verifier` ở điểm dừng thay vì sau từng task; giữ nguyên bước "ghi dòng đỏ vào progress.md".
