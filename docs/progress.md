@@ -5,15 +5,16 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P0 Nền móng, xong Task 7; chờ Khánh merge PR #1
+- **Phase:** P1 Gateway + Core + Web, plan chờ duyệt (nhánh `p1-plan`)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Khánh merge PR #1, rồi lập plan P1 (Opus)
-- **Đang bị chặn bởi:** không có
+- **Bước tiếp theo:** Khánh duyệt `plan-p1.md` và làm Task 0 (Node 26 trong WSL, deps Playwright), rồi Task 1 (Sonnet)
+- **Đang bị chặn bởi:** Khánh duyệt plan P1
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
-| P0 Nền móng | 🟢 Plan đã duyệt | [plan-p0.md](plan-p0.md) |
-| P1–P8 | ⚪ Chưa bắt đầu | – |
+| P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
+| P1 Gateway + Core + Web | 🟡 Plan chờ duyệt | [plan-p1.md](plan-p1.md) |
+| P2–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -38,6 +39,24 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Lập plan
+- **Đã làm:** đọc spec v1.7, plan P0, code hiện có; kiểm version thư viện (PyPI, npm, Docker Hub); viết `plan-p1.md` gồm Task 0 và 15 task. Tick Bước 5 Task 7 P0 (PR #1 đã merge ở `3bc1738`). Chưa viết code.
+- **File đã đổi:** `docs/plan-p1.md` (mới), `docs/plan-p0.md`, `docs/progress.md`
+- **Lệnh để chạy / kiểm tra:** chưa có, đọc `docs/plan-p1.md`
+- **Phát hiện:**
+  - WSL chưa có Node (`npm` đang trỏ sang bản Windows), nên có Task 0.
+  - Traefik v3 không có middleware tạo `X-Request-Id`, chỉ có plugin cộng đồng.
+  - `@astrojs/check` 0.9.12 chỉ nhận TypeScript 5–6, nên dùng TS 6.0.3 thay vì 7.x như ADR-005.
+  - Cache manifest 30 s (§3.3) không đạt được nghiệm thu `unavailable` ≤ 30 s (§9).
+  - HSTS trên `localhost` sẽ ép HTTPS cho mọi cổng localhost, nên tắt ở dev.
+- **Quyết định của Khánh:** PyJWT[crypto]; Astro; cache manifest 15 s + SPA hỏi lại 10 s; `X-Request-Id` do service tạo.
+- **Câu hỏi mở:** các mục 🟡 trong bảng mơ hồ của `plan-p1.md`
+- **Bước tiếp theo:** Khánh duyệt plan, làm Task 0
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-16 · P0 / Task 7: tổng kết và review cuối phase
 - **Đã làm:** notes Task 1–3 và 7, tổng kết `learn/p0.md` và `harness.md`, sửa tham chiếu dòng bị lệch, review bằng `reviewer` và `/code-review`.

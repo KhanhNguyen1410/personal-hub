@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (16/12/2026). Đang làm: xong Task 7, chờ merge PR #1.
+> Trạng thái: **XONG**. PR #1 đã merge vào `main` (`3bc1738`).
 
 **Goal:** Dựng monorepo có quality gate, CI, Postgres cách ly theo schema và harness Claude Code, để từ P1 chỉ còn viết service.
 
@@ -565,7 +565,7 @@ Chạy một lần trước vòng lặp: `REVOKE ALL ON DATABASE ... FROM PUBLIC
 
 - [x] **Bước 4: Review.** Ghi `git diff main...p0-foundation` ra `.claude/tmp/review.diff`, gọi `reviewer`, sửa mọi phát hiện mức "chặn merge", rồi chạy `/code-review`.
 
-- [ ] **Bước 5:** Commit `docs: close out P0 with learning notes`, chờ CI xanh, Khánh merge PR.
+- [x] **Bước 5:** Commit `docs: close out P0 with learning notes`, chờ CI xanh, Khánh merge PR.
 
 **Lệnh kiểm tra:** `make check`; `gh pr checks`.
 
