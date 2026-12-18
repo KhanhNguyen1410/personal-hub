@@ -88,6 +88,20 @@ services:
       retries: 10
       start_period: 10s
 
+  # The Hub SPA: static files behind nginx. `make up profile=web` starts it.
+  web:
+    build:
+      context: ../..
+      dockerfile: web/Dockerfile
+    image: personal-hub-web:dev
+    profiles: ["web"]
+    mem_limit: 32m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/hub/"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
   # Fake service for e2e: only a manifest. Not started by `make up`.
   demo:
     image: nginx:1.31-alpine

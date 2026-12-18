@@ -30,3 +30,10 @@ http:
         accessControlAllowMethods: [GET, POST, PUT, PATCH, DELETE]
         accessControlAllowHeaders: [Authorization, Content-Type, X-Request-Id]
         accessControlMaxAge: 600
+    # The SPA needs scripts and styles from itself; everything else stays closed.
+    security-headers-web:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        contentSecurityPolicy: "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"

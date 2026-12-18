@@ -23,6 +23,7 @@ Chỉ chạy qua `make`, không gọi thẳng `ruff`, `mypy`. Cần chạy một
 | `make types` | mypy strict |
 | `make test [s=<package>]` | toàn bộ test, hoặc một package |
 | `make test-unit` | test không cần Docker |
+| `make web-check` / `web-dev` | lint + tsc + vitest cho FE / dev server |
 
 `make help` là danh sách đúng nhất. `imports`, `check` có từ P0 Task 3; `up`, `down`, `smoke`, `db-*` từ Task 5.
 

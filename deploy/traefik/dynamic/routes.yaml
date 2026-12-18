@@ -14,7 +14,18 @@ http:
       middlewares: [api-ratelimit, strip-core, security-headers, cors]
       service: core
       tls: {}
+    web:
+      entryPoints: [websecure]
+      rule: "PathPrefix(`/hub`)"
+      priority: 5
+      middlewares: [security-headers-web]
+      service: web
+      tls: {}
   services:
+    web:
+      loadBalancer:
+        servers:
+          - url: "http://web:80"
     core:
       loadBalancer:
         servers:

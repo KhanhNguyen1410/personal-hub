@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 11.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 12.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -750,7 +750,7 @@ Kỳ vọng: FAIL.
 - Vitest coverage v8, `thresholds: { lines: 70, branches: 70, functions: 70, statements: 70 }`.
 - CI: thêm `actions/setup-node@v6` (`node-version-file: .nvmrc`, cache npm) và `npm ci` trước `make check`; `timeout-minutes: 25`.
 
-- [ ] **Bước 1: Viết test trước** (Vitest + Testing Library + msw)
+- [x] **Bước 1: Viết test trước** (Vitest + Testing Library + msw)
 
 ```ts
 test("access token is kept only in memory", async () => {
@@ -772,9 +772,9 @@ test("login page shows retry time on 429", async () => { ... });           // đ
 
 `make web-check`. Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** `# LEARN:` (comment TS dùng `// LEARN:`) vì sao không để token ở `localStorage` (XSS đọc được). `// WATCH:` Web Locks chỉ có trong secure context (HTTPS hoặc localhost).
-- [ ] **Bước 3:** `make check`, `make build`, `make up profile=web`, mở `https://localhost:8443/hub/`, đăng nhập bằng user dev, reload trang vẫn còn phiên, logout quay về login.
-- [ ] **Bước 4: Commit** `feat(web): add hub shell with in-memory session and refresh`.
+- [x] **Bước 2: Code.** `# LEARN:` (comment TS dùng `// LEARN:`) vì sao không để token ở `localStorage` (XSS đọc được). `// WATCH:` Web Locks chỉ có trong secure context (HTTPS hoặc localhost).
+- [x] **Bước 3:** `make check`, `make build`, `make up profile=web`, mở `https://localhost:8443/hub/`, đăng nhập bằng user dev, reload trang vẫn còn phiên, logout quay về login.
+- [x] **Bước 4: Commit** `feat(web): add hub shell with in-memory session and refresh`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`, phép thử ở bước 3.
 **Tiêu chí xong:** xanh, kể cả CI; coverage FE ≥ 70%.

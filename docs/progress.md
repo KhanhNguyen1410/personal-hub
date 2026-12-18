@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 11 (Hub SPA 1). Task 1–10 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 12 (Hub SPA 2). Task 1–11 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,18 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 11: Hub SPA 1 (xong, có điểm chưa kiểm)
+- **Đã làm:** npm workspaces + Biome + TS 6.0.3; `web/` (Vite, React 19, TanStack Router/Query); `session.ts` (token trong bộ nhớ, single-flight + Web Locks + BroadcastChannel), `apiFetch` (401 → refresh một lần), `LoginPage` (hiện detail 401, thời gian chờ 429), `ShellLayout`, `Dockerfile`+`nginx.conf`, service `web` (profile `web`), route Traefik `/hub` + CSP riêng, `make web-check`/`web-dev`, CI (setup-node, `npm ci`, `seed-dev-user`), hook biome.
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make check`, `make up profile=web`
+- **Bằng chứng:** `make check` exit 0: `278 passed`, `coverage gate passed`, `Tests 17 passed`, FE coverage `97.32% lines / 86.36% branches`. `curl https://localhost:8443/hub/` và `/hub/login` → `200`, kèm `content-security-policy: default-src 'self'; ...` và `x-frame-options: DENY`.
+- **Không có bằng chứng đỏ cho FE:** code `session.ts`/`api.ts` viết trước test (lệch TDD).
+- **Chưa làm:** mở trình duyệt thật (login, reload, logout) — để Task 14; sửa `.claude/settings.json` bị auto mode chặn (Khánh tự thêm).
+- **Bước tiếp theo:** Task 12
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 10: registry, manifest, service giả (xong)
 - **Đã làm:** `hub_common.manifest` + `contracts/manifest.v1.schema.json`; `GetRegistry` (song song bằng `TaskGroup`, cache 15 s kể cả `unavailable`), `HttpManifestFetcher` (timeout tổng 2 s, giới hạn 64 KiB), `load_registry`, `GET /v1/registry`, `GET /manifest`; `deploy/registry*.yaml`, service `demo` (profile `e2e`), `make e2e-up`; ADR-006.

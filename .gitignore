@@ -11,3 +11,9 @@ __pycache__/
 .claude/tmp/
 .superpowers/
 var/
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/

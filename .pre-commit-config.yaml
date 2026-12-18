@@ -13,6 +13,11 @@ repos:
         entry: uv run ruff format --force-exclude
         language: system
         types_or: [python, pyi]
+      - id: biome
+        name: biome check
+        entry: npx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true
+        language: system
+        types_or: [ts, tsx, javascript, json, css]
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:

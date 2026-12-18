@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user e2e-up
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user e2e-up
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -19,7 +19,9 @@ help:
 	@echo "types      run mypy"
 	@echo "imports    check import boundaries"
 	@echo "coverage   run tests and enforce coverage thresholds"
-	@echo "check      lint, types, imports and coverage"
+	@echo "check      lint, types, imports, coverage and the web checks"
+	@echo "web-check  biome, tsc and vitest for the web workspaces"
+	@echo "web-dev    Vite dev server for the Hub SPA (proxies /api to the gateway)"
 	@echo "test       run tests (s=<package> for one package)"
 	@echo "test-unit  run tests that need no Docker"
 	@echo "build      build the service images"
@@ -56,7 +58,7 @@ coverage:
 	uv run pytest --cov --cov-report=json:coverage.json --cov-report=
 	uv run python -m hub_tools.coverage_gate coverage.json
 
-check: lint types imports coverage
+check: lint types imports coverage web-check
 
 test:
 	uv run pytest $(TEST_PATHS)
@@ -103,3 +105,11 @@ e2e-up:
 	uv run python -m hub_tools.certs
 	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
 	$(COMPOSE) --profile web --profile e2e up -d --wait
+
+web-check:
+	npm run lint --workspaces --if-present
+	npm run typecheck --workspaces --if-present
+	npm run test:coverage --workspaces --if-present
+
+web-dev:
+	npm run dev -w web
