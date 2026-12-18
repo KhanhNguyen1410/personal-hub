@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **CHỜ DUYỆT** (18/12/2026).
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 0.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -949,7 +949,7 @@ test("landing text is visible with javascript disabled", ...);   // context java
 
 ## Chỗ spec còn mơ hồ cho P1
 
-✅ là Khánh đã chốt ngày 18/12/2026. 🟡 là đề xuất, áp dụng nếu Khánh không phản đối khi duyệt plan.
+Khánh chốt toàn bộ ngày 18/12/2026: #1–4 qua câu hỏi, #5–21 theo đề xuất.
 
 | # | Chỗ mơ hồ | Đề xuất |
 |---|---|---|
@@ -957,20 +957,20 @@ test("landing text is visible with javascript disabled", ...);   // context java
 | ✅ 2 | §3.1 giao gateway tạo `X-Request-Id`, nhưng Traefik v3 không có middleware sẵn (chỉ plugin cộng đồng). | Service tạo trong `hub_common.web`, Traefik chỉ ghi header vào access log. Ghi ADR-002. |
 | ✅ 3 | §6 thư viện JWT. | PyJWT[crypto]. |
 | ✅ 4 | §6 landing: Astro hay Vite SSG. | Astro. |
-| 🟡 5 | §3.2 có `/api/core/v1/public/*` (nội dung landing), nhưng §12.4 đòi chữ nằm trong HTML tĩnh. | P1 để nội dung trong source của `landing`; endpoint `public/*` hoãn đến khi có nội dung động. |
-| 🟡 6 | §3.4 "Quan sát auth": metric 401/403/backoff/reuse, nhưng Prometheus đến P5. | P1 ghi log có cấu trúc và audit; counter Prometheus thêm ở P5. |
-| 🟡 7 | Scope cho P1 chưa có tên. | `hub:read` cho `/v1/me` và `/v1/registry`; scope lưu ở cột `users.scopes`. Scope của service khác thêm theo phase. |
-| 🟡 8 | Tạo user đầu tiên thế nào (chỉ 1 người dùng). | CLI `create-user` idempotent; dev có `make seed-dev-user` đọc `HUB_DEV_*` từ `.env`. |
-| 🟡 9 | Khoá ký JWT lưu đâu trước khi có SOPS (P6). | `var/keys/core/` (git ignore, deny `Read`), mount read-only vào `core`. |
-| 🟡 10 | "TLS chạy local": cert nào, domain nào. | Cert tự ký do `make certs` tạo (thư viện `cryptography`), `localhost`, cổng 8443. Không dùng mkcert (phải cài trust store trên Windows). Trình duyệt sẽ cảnh báo. |
-| 🟡 11 | HSTS nằm trong "security headers", nhưng HSTS trên `localhost` ép HTTPS cho mọi cổng localhost của máy. | Không gửi HSTS ở dev; bật ở P6 theo môi trường. |
-| 🟡 12 | §6 không nói công cụ lint FE và trình quản lý package. | npm workspaces (không cần cài thêm), Biome cho lint + format (một công cụ, không phụ thuộc TS API). |
-| 🟡 13 | ADR-005 ghi TypeScript 7.0, nhưng `@astrojs/check` chưa hỗ trợ TS 7. | TypeScript 6.0.3 cho cả repo; cập nhật ADR-005. |
-| 🟡 14 | "Tắt 1 service giả": service nào. | `demo` = nginx trả `manifest.json`, profile `e2e`, chỉ có trong `registry.e2e.yaml`. Không phải code production. |
-| 🟡 15 | §8 "chỉ bật service đang làm": service nào luôn chạy. | Postgres, Traefik, `core`, `core-migrate` luôn chạy; `web`, `landing` ở profile `web`; `demo` ở profile `e2e`. |
-| 🟡 16 | Coverage 70% cho FE đo bằng gì. | Vitest coverage v8 với threshold 70; `coverage_gate` vẫn chỉ cho Python. |
-| 🟡 17 | "IP lạ" (§3.4 Notifier) định nghĩa thế nào. | IP không có trong 20 lần đăng nhập thành công gần nhất của user. |
-| 🟡 18 | CSRF "các endpoint dùng cookie": login có tính không. | Có: `login`, `refresh`, `logout` đều kiểm `Origin` (chặn cả login CSRF). |
-| 🟡 19 | Lighthouse ≥ 80/90/90 có là tiêu chí P1 không. | Đo một lần và ghi lại, không chặn P1 (§12.4: phần 3D không chặn P1). |
-| 🟡 20 | Tên package Python của service `core` (`src/core/`) dễ trùng tên chung. | Import package `core`, tên dist `hub-core`. |
-| 🟡 21 | Nhịp PR cho phase lớn. | 5 mốc A–E, mỗi mốc một PR (bảng ở đầu plan). |
+| ✅ 5 | §3.2 có `/api/core/v1/public/*` (nội dung landing), nhưng §12.4 đòi chữ nằm trong HTML tĩnh. | P1 để nội dung trong source của `landing`; endpoint `public/*` hoãn đến khi có nội dung động. |
+| ✅ 6 | §3.4 "Quan sát auth": metric 401/403/backoff/reuse, nhưng Prometheus đến P5. | P1 ghi log có cấu trúc và audit; counter Prometheus thêm ở P5. |
+| ✅ 7 | Scope cho P1 chưa có tên. | `hub:read` cho `/v1/me` và `/v1/registry`; scope lưu ở cột `users.scopes`. Scope của service khác thêm theo phase. |
+| ✅ 8 | Tạo user đầu tiên thế nào (chỉ 1 người dùng). | CLI `create-user` idempotent; dev có `make seed-dev-user` đọc `HUB_DEV_*` từ `.env`. |
+| ✅ 9 | Khoá ký JWT lưu đâu trước khi có SOPS (P6). | `var/keys/core/` (git ignore, deny `Read`), mount read-only vào `core`. |
+| ✅ 10 | "TLS chạy local": cert nào, domain nào. | Cert tự ký do `make certs` tạo (thư viện `cryptography`), `localhost`, cổng 8443. Không dùng mkcert (phải cài trust store trên Windows). Trình duyệt sẽ cảnh báo. |
+| ✅ 11 | HSTS nằm trong "security headers", nhưng HSTS trên `localhost` ép HTTPS cho mọi cổng localhost của máy. | Không gửi HSTS ở dev; bật ở P6 theo môi trường. |
+| ✅ 12 | §6 không nói công cụ lint FE và trình quản lý package. | npm workspaces (không cần cài thêm), Biome cho lint + format (một công cụ, không phụ thuộc TS API). |
+| ✅ 13 | ADR-005 ghi TypeScript 7.0, nhưng `@astrojs/check` chưa hỗ trợ TS 7. | TypeScript 6.0.3 cho cả repo; cập nhật ADR-005. |
+| ✅ 14 | "Tắt 1 service giả": service nào. | `demo` = nginx trả `manifest.json`, profile `e2e`, chỉ có trong `registry.e2e.yaml`. Không phải code production. |
+| ✅ 15 | §8 "chỉ bật service đang làm": service nào luôn chạy. | Postgres, Traefik, `core`, `core-migrate` luôn chạy; `web`, `landing` ở profile `web`; `demo` ở profile `e2e`. |
+| ✅ 16 | Coverage 70% cho FE đo bằng gì. | Vitest coverage v8 với threshold 70; `coverage_gate` vẫn chỉ cho Python. |
+| ✅ 17 | "IP lạ" (§3.4 Notifier) định nghĩa thế nào. | IP không có trong 20 lần đăng nhập thành công gần nhất của user. |
+| ✅ 18 | CSRF "các endpoint dùng cookie": login có tính không. | Có: `login`, `refresh`, `logout` đều kiểm `Origin` (chặn cả login CSRF). |
+| ✅ 19 | Lighthouse ≥ 80/90/90 có là tiêu chí P1 không. | Đo một lần và ghi lại, không chặn P1 (§12.4: phần 3D không chặn P1). |
+| ✅ 20 | Tên package Python của service `core` (`src/core/`) dễ trùng tên chung. | Import package `core`, tên dist `hub-core`. |
+| ✅ 21 | Nhịp PR cho phase lớn. | 5 mốc A–E, mỗi mốc một PR (bảng ở đầu plan). |

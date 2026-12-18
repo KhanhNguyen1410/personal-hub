@@ -5,15 +5,15 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P1 Gateway + Core + Web, plan chờ duyệt (nhánh `p1-plan`)
+- **Phase:** P1 Gateway + Core + Web, plan đã duyệt (nhánh `p1-plan`)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Khánh duyệt `plan-p1.md` và làm Task 0 (Node 26 trong WSL, deps Playwright), rồi Task 1 (Sonnet)
-- **Đang bị chặn bởi:** Khánh duyệt plan P1
+- **Bước tiếp theo:** Khánh làm Task 0 (Node 26 trong WSL, deps Playwright, kiểm cổng), rồi Task 1 (Sonnet)
+- **Đang bị chặn bởi:** Task 0 (Khánh làm tay)
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
-| P1 Gateway + Core + Web | 🟡 Plan chờ duyệt | [plan-p1.md](plan-p1.md) |
+| P1 Gateway + Core + Web | 🟢 Plan đã duyệt | [plan-p1.md](plan-p1.md) |
 | P2–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -51,8 +51,9 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - Cache manifest 30 s (§3.3) không đạt được nghiệm thu `unavailable` ≤ 30 s (§9).
   - HSTS trên `localhost` sẽ ép HTTPS cho mọi cổng localhost, nên tắt ở dev.
 - **Quyết định của Khánh:** PyJWT[crypto]; Astro; cache manifest 15 s + SPA hỏi lại 10 s; `X-Request-Id` do service tạo.
-- **Câu hỏi mở:** các mục 🟡 trong bảng mơ hồ của `plan-p1.md`
-- **Bước tiếp theo:** Khánh duyệt plan, làm Task 0
+- **Sau đó (Khánh chốt):** các mục còn lại (#5–21) theo đề xuất; plan đã duyệt.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Khánh làm Task 0
 
 | Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
 |---|---|---|---|---|---|
