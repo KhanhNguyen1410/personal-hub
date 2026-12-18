@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 9 (backoff). Task 1–8 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 10 (registry). Task 1–9 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,18 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 9: backoff theo IP (xong)
+- **Đã làm:** `block_duration`/`next_state` (domain thuần), `SqlLoginAttempts` (khoá dòng, đếm đủ khi đồng thời), chặn trước argon2, 429 `login-backoff` + `Retry-After`, cảnh báo IP lạ, bảng "test bắt buộc §3.4" trong `p1-auth.md`; migration `0003`.
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make seed-dev-user`, `make smoke`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'core.domain.backoff'`.
+- **Bằng chứng (xanh):** `make check`: `260 passed, 18 deselected`, `coverage gate passed`; `make smoke`: `18 passed` (gồm `test_spoofed_forwarded_for_does_not_escape_backoff`, `test_dev_user_logs_in_through_gateway`).
+- **Phát hiện:** test "5 request đồng thời đếm 5" qua HTTP sai về logic (request sau lần 3 bị chặn, không tính); chuyển sang test ở repository. Xem notes.
+- **Bước tiếp theo:** Task 10
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 8: refresh, logout, CSRF (xong)
 - **Đã làm:** `RefreshSession` (consume atomic, cùng family, phát hiện dùng lại → revoke family + audit + `Notifier` critical), `Logout`, `LogoutAll` (bump `token_version`), `LogNotifier`, kiểm `Origin` cho login/refresh/logout, endpoint `/v1/auth/{refresh,logout,logout-all}`.

@@ -47,6 +47,15 @@ refresh_tokens = Table(
     Index("ix_refresh_tokens_family_id", "family_id"),
 )
 
+login_attempts = Table(
+    "login_attempts",
+    metadata,
+    Column("ip", INET, primary_key=True),
+    Column("consecutive_failures", Integer, nullable=False),
+    Column("last_failure_at", DateTime(timezone=True), nullable=False),
+    Column("blocked_until", DateTime(timezone=True)),
+)
+
 audit_log = Table(
     "audit_log",
     metadata,

@@ -3,7 +3,7 @@
 import ipaddress
 from collections.abc import Mapping
 
-from sqlalchemy import insert
+from sqlalchemy import func, insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.adapters.db.tables import audit_log
@@ -45,3 +45,17 @@ class SqlAuditLog:
                     details=dict(details or {}),
                 )
             )
+
+    async def recent_successful_ips(self, actor: str, *, limit: int) -> list[str]:
+        statement = (
+            select(func.host(audit_log.c.ip))
+            .where(
+                audit_log.c.action == "login_succeeded",
+                audit_log.c.actor == actor,
+                audit_log.c.ip.is_not(None),
+            )
+            .order_by(audit_log.c.id.desc())
+            .limit(limit)
+        )
+        async with self._engine.connect() as conn:
+            return [row[0] for row in await conn.execute(statement)]

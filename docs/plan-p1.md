@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 9.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 10.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -640,7 +640,7 @@ Kỳ vọng: FAIL.
 - `Login` thêm bước đầu: `blocked_until > now` → audit `login_blocked`, raise `LoginBlocked(retry_after=ceil(giây còn lại))` **trước** khi chạy argon2. Thất bại: lần thất bại trước cũ hơn 24 h thì đếm lại từ 1. Thành công: `clear(ip)`; nếu IP không có trong 20 lần `login_succeeded` gần nhất của user → `notifier.notify("login_from_new_ip", severity="warning", ...)`.
 - HTTP: `LoginBlocked` → 429 slug `login-backoff`, header `Retry-After: <retry_after>`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 @pytest.mark.parametrize(("failures", "seconds"), [(0, 0), (2, 0), (3, 1), (4, 2), (5, 4), (13, 900), (50, 900)])
@@ -670,9 +670,9 @@ async def test_spoofed_forwarded_for_does_not_escape_backoff(gateway) -> None:
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** `# WATCH:` trên Docker Desktop mọi request từ máy host tới gateway có thể mang cùng một IP (IP gateway của Docker), nên backoff ở dev gộp mọi client; ghi vào notes.
-- [ ] **Bước 3:** `make check`, `make up`, `make smoke`. Cập nhật `p1-auth.md`: backoff, vì sao không khoá tài khoản, bảng tổng hợp "test bắt buộc P1 §3.4 → tên test" (đủ 8 mục).
-- [ ] **Bước 4: Commit** `feat(core): back off repeated login failures per ip`.
+- [x] **Bước 2: Code.** `# WATCH:` trên Docker Desktop mọi request từ máy host tới gateway có thể mang cùng một IP (IP gateway của Docker), nên backoff ở dev gộp mọi client; ghi vào notes.
+- [x] **Bước 3:** `make check`, `make up`, `make smoke`. Cập nhật `p1-auth.md`: backoff, vì sao không khoá tài khoản, bảng tổng hợp "test bắt buộc P1 §3.4 → tên test" (đủ 8 mục).
+- [x] **Bước 4: Commit** `feat(core): back off repeated login failures per ip`.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`.
 **Tiêu chí xong:** xanh; bảng 8 mục trong `p1-auth.md` mục nào cũng trỏ được tới test đang xanh.

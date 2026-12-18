@@ -64,3 +64,25 @@ POST /v1/auth/refresh (cookie hub_refresh, Origin phải khớp)
 - **Reuse và token sai trả cùng một body** (`invalid-refresh-token`, xoá cookie), để kẻ trộm không biết đã bị phát hiện.
 - **logout-all** = `token_version + 1` + revoke mọi token của user. Access token đang sống vẫn dùng được tới khi hết hạn (≤ 15 phút, spec §3.4).
 - **CSRF**: `Origin` phải bằng đúng `public_origin` (so sánh nguyên văn) cho login, refresh, logout; thiếu hoặc khác → 403.
+
+## Backoff theo IP và cảnh báo IP lạ (Task 9)
+
+- Sai 3 lần liên tiếp từ một IP thì IP đó bị chặn `1 s`, rồi gấp đôi mỗi lần (`1, 2, 4, … ≤ 15 phút`). Thất bại cũ hơn 24 h bị quên.
+- **Không khoá tài khoản**: khoá tài khoản cho người lạ cách khoá chính chủ ra ngoài; chặn theo IP chỉ cản người đoán mật khẩu. Test: `test_third_failure_blocks_ip_without_locking_account`.
+- **Kiểm chặn trước argon2**: IP đang bị chặn không tốn CPU của ta, và lần bị chặn không tính thêm vào bộ đếm.
+- **Đếm đúng khi đồng thời**: `INSERT ... ON CONFLICT DO NOTHING` rồi `SELECT ... FOR UPDATE`, các request thất bại xếp hàng trên dòng đó.
+- **IP thật**: Traefik ghi đè `X-Forwarded-For` của client (ADR-002), nên giả header không né được backoff (smoke test).
+- Đăng nhập thành công từ IP không nằm trong 20 lần thành công gần nhất → `notify("login_from_new_ip", warning)`.
+
+### Test bắt buộc P1 (spec §3.4) → test đang chặn
+
+| # | Yêu cầu | Test |
+|---|---|---|
+| 1 | Token hết hạn / sai chữ ký / sai `aud` / sai `iss` bị từ chối | `libs/hub_common/tests/unit/test_verify_token.py::test_rejects_bad_token` |
+| 2 | Thiếu scope thì 403 | `test_require_scope.py::test_missing_scope_is_403`, `test_auth_api.py::test_me_requires_hub_read_scope` |
+| 3 | Refresh rotation | `test_refresh_api.py::test_refresh_rotates_token_and_old_one_stops_working` |
+| 4 | Dùng lại refresh cũ thì huỷ cả chuỗi | `test_refresh_api.py::test_reusing_rotated_token_revokes_whole_family`, `test_refresh_concurrency.py` |
+| 5 | logout-all | `test_refresh_api.py::test_logout_all_rejects_every_existing_refresh_token` |
+| 6 | JWKS xoay key, khoá cũ và mới đều verify | `test_verify_token.py::test_tokens_from_old_and_new_key_both_verify_after_rotation`, `test_keyring.py::test_newest_key_signs_and_all_keys_are_published` |
+| 7 | Backoff theo IP | `test_login_backoff.py`, `test_login_attempts.py`, smoke `test_spoofed_forwarded_for_does_not_escape_backoff` |
+| 8 | CSRF: `Origin` lạ bị chặn | `test_refresh_api.py::test_cookie_endpoints_reject_foreign_origin` |

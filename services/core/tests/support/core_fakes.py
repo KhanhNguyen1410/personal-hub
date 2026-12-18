@@ -6,9 +6,10 @@ Lives outside `tests/unit` so unit and integration tests can import it (`pythonp
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from core.application.ports import IssuedAccessToken
+from core.domain.backoff import AttemptState, next_state
 from core.domain.users import RefreshRecord, User
 
 NOW = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
@@ -94,6 +95,11 @@ class FakeAudit:
     ) -> None:
         self.entries.append(AuditEntry(action, actor, ip, details or {}))
 
+    async def recent_successful_ips(self, actor: str, *, limit: int) -> list[str]:
+        wanted = [e for e in reversed(self.entries) if e.action == "login_succeeded"]
+        ips = [e.ip for e in wanted if e.actor == actor]
+        return [ip for ip in ips if ip][:limit]
+
 
 @dataclass
 class PasswordsSpy:
@@ -118,6 +124,34 @@ class PasswordsSpy:
 class FakeIssuer:
     def issue(self, user: User) -> IssuedAccessToken:
         return IssuedAccessToken(token=f"access-for-{user.username}", expires_in=900)
+
+
+class FakeAttempts:
+    def __init__(self) -> None:
+        self.states: dict[str, AttemptState] = {}
+
+    async def get(self, ip: str) -> AttemptState | None:
+        return self.states.get(ip)
+
+    async def record_failure(self, ip: str, *, now: datetime) -> AttemptState:
+        self.states[ip] = next_state(self.states.get(ip), now)
+        return self.states[ip]
+
+    async def clear(self, ip: str) -> None:
+        self.states.pop(ip, None)
+
+
+class Clock:
+    """A clock tests can move."""
+
+    def __init__(self, now: datetime = NOW) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)
 
 
 class FakeNotifier:

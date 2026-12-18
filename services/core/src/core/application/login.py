@@ -1,6 +1,7 @@
 """Log a user in: check the password, open a refresh-token family, issue an access token."""
 
 import hashlib
+import math
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -11,14 +12,17 @@ from core.application.ports import (
     AuditLog,
     Clock,
     IssuedAccessToken,
+    LoginAttempts,
+    Notifier,
     PasswordVerifier,
     RefreshTokenRepository,
     UserRepository,
 )
-from core.domain.errors import InvalidCredentials
+from core.domain.errors import InvalidCredentials, LoginBlocked
 from core.domain.users import RefreshRecord, User
 
 REFRESH_TOKEN_BYTES = 32
+KNOWN_IP_WINDOW = 20
 
 
 def hash_refresh_token(token: str) -> bytes:
@@ -70,6 +74,8 @@ class Login:
     passwords: PasswordVerifier
     issuer: AccessTokenIssuer
     clock: Clock
+    attempts: LoginAttempts
+    notifier: Notifier
     policy: LoginPolicy
 
     async def __call__(self, username: str, password: str, *, ip: str) -> LoginResult:
@@ -78,16 +84,36 @@ class Login:
         Raises:
             InvalidCredentials: unknown user or wrong password, indistinguishable by design.
         """
+        await self._refuse_if_blocked(username, ip)
         user = await self.users.get_by_username(username)
         if not await self._password_is_valid(user, password):
+            await self.attempts.record_failure(ip, now=self.clock())
             await self.audit.record("login_failed", actor=username, ip=ip)
             raise InvalidCredentials
         # `user` is not None here: the dummy hash never matches a real password.
         assert user is not None
         await self._upgrade_hash_if_outdated(user, password)
         result = await self._open_session(user)
+        await self.attempts.clear(ip)
+        await self._warn_if_new_ip(username, ip)
         await self.audit.record("login_succeeded", actor=username, ip=ip)
         return result
+
+    async def _refuse_if_blocked(self, username: str, ip: str) -> None:
+        # WATCH: chạy TRƯỚC argon2, để một IP bị chặn không còn tốn CPU của ta.
+        state = await self.attempts.get(ip)
+        now = self.clock()
+        if state and state.blocked_until and state.blocked_until > now:
+            await self.audit.record("login_blocked", actor=username, ip=ip)
+            remaining = (state.blocked_until - now).total_seconds()
+            raise LoginBlocked(retry_after=math.ceil(remaining))
+
+    async def _warn_if_new_ip(self, username: str, ip: str) -> None:
+        known = await self.audit.recent_successful_ips(username, limit=KNOWN_IP_WINDOW)
+        if ip not in known:
+            await self.notifier.notify(
+                "login_from_new_ip", severity="warning", details={"username": username, "ip": ip}
+            )
 
     async def _password_is_valid(self, user: User | None, password: str) -> bool:
         # WATCH: user không tồn tại vẫn chạy argon2 với hash giả, để thời gian trả lời không lộ

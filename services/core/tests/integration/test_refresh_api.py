@@ -58,7 +58,8 @@ async def test_reusing_rotated_token_revokes_whole_family(api: Api) -> None:
 
     assert (await refresh(api, first)).status_code == 401  # reuse
     assert (await refresh(api, second)).status_code == 401  # the newest token died too
-    assert api.notifier.events == [("refresh_token_reused", "critical")]
+    alerts = [e for e in api.notifier.events if e[0] != "login_from_new_ip"]
+    assert alerts == [("refresh_token_reused", "critical")]
 
 
 async def test_reuse_response_is_indistinguishable_from_invalid_token(api: Api) -> None:

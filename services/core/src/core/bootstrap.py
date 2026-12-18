@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.adapters.db.audit import SqlAuditLog
+from core.adapters.db.login_attempts import SqlLoginAttempts
 from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
 from core.adapters.db.users import SqlUserRepository
 from core.adapters.http.auth import CookiePolicy, build_auth_router, install_auth_problems
@@ -95,6 +96,8 @@ def _wire_auth(
         passwords=passwords,
         issuer=RsaAccessTokenIssuer(keyring, issuer=settings.issuer, clock=_utc_now),
         clock=_utc_now,
+        attempts=SqlLoginAttempts(engine),
+        notifier=notifier,
         policy=LoginPolicy(
             refresh_ttl_seconds=settings.refresh_ttl_seconds,
             # A hash of a random password nobody knows: checking it costs as much as a real one.

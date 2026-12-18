@@ -10,7 +10,13 @@ from pydantic import BaseModel, Field
 from core.adapters.http.csrf import require_allowed_origin
 from core.application.login import Login, LoginResult
 from core.application.refresh import Logout, LogoutAll, RefreshSession
-from core.domain.errors import InvalidCredentials, OriginNotAllowed, RefreshRejected, RefreshReused
+from core.domain.errors import (
+    InvalidCredentials,
+    LoginBlocked,
+    OriginNotAllowed,
+    RefreshRejected,
+    RefreshReused,
+)
 from hub_common.auth import InvalidToken, TokenClaims, current_claims
 from hub_common.web import ProblemSpec
 from hub_common.web.problems import problem_response
@@ -58,6 +64,7 @@ INVALID_REFRESH = ProblemSpec(
 ORIGIN_NOT_ALLOWED = ProblemSpec(status=403, slug="origin-not-allowed", title="Origin not allowed")
 INVALID_REFRESH_DETAIL = "Invalid refresh token"
 
+LOGIN_BACKOFF = ProblemSpec(status=429, slug="login-backoff", title="Too many attempts")
 INVALID_CREDENTIALS = ProblemSpec(
     status=401, slug="invalid-credentials", title="Invalid credentials"
 )
@@ -80,6 +87,14 @@ def install_auth_problems(app: FastAPI) -> None:
     async def handle_origin(request: Request, exc: Exception) -> JSONResponse:
         return problem_response(request, spec=ORIGIN_NOT_ALLOWED, detail=str(exc))
 
+    async def handle_blocked(request: Request, exc: Exception) -> JSONResponse:
+        assert isinstance(exc, LoginBlocked)
+        response = problem_response(request, spec=LOGIN_BACKOFF, detail=str(exc))
+        response.headers["Retry-After"] = str(exc.retry_after)
+        response.headers["Cache-Control"] = NO_STORE
+        return response
+
+    app.add_exception_handler(LoginBlocked, handle_blocked)
     app.add_exception_handler(InvalidCredentials, handle_invalid_credentials)
     app.add_exception_handler(RefreshRejected, handle_invalid_refresh)
     app.add_exception_handler(RefreshReused, handle_invalid_refresh)

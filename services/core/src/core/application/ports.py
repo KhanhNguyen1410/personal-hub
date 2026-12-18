@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
+from core.domain.backoff import AttemptState
 from core.domain.users import RefreshRecord, User
 
 Clock = Callable[[], datetime]
@@ -47,6 +48,19 @@ class RefreshTokenRepository(Protocol):
     async def revoke_all_for_user(self, user_id: uuid.UUID, *, now: datetime) -> None: ...
 
 
+class LoginAttempts(Protocol):
+    async def get(self, ip: str) -> AttemptState | None: ...
+
+    async def record_failure(self, ip: str, *, now: datetime) -> AttemptState:
+        """Count one more failure and return the new state.
+
+        WATCH: phải đếm đủ khi nhiều request thất bại cùng lúc (khoá dòng, không đọc rồi ghi).
+        """
+        ...
+
+    async def clear(self, ip: str) -> None: ...
+
+
 class AuditLog(Protocol):
     async def record(
         self,
@@ -56,6 +70,8 @@ class AuditLog(Protocol):
         ip: str | None,
         details: Mapping[str, object] | None = None,
     ) -> None: ...
+
+    async def recent_successful_ips(self, actor: str, *, limit: int) -> list[str]: ...
 
 
 class PasswordVerifier(Protocol):
