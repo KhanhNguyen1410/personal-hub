@@ -932,7 +932,7 @@ test("landing text is visible with javascript disabled", ...);   // context java
 - [x] Login vượt rate limit trả 429 (Task 5 gateway, Task 9 backoff)
 - [x] TLS chạy local, cert tự ký (Task 5)
 - [x] Landing có chữ và cảnh 3D đơn giản (Task 13)
-- [ ] Harness P1: hook ruff + test, hook `verifier`, lần đầu dùng `reviewer` cho auth (Task 2, 15)
+- [x] Harness P1: hook ruff + test, hook `verifier`, lần đầu dùng `reviewer` cho auth (Task 2, 15)
 - [x] Việc mang sang từ P0 đã đóng (Task 1, 2, 4)
 - [x] ADR-002, 003, 006; `docs/learn/p1.md`, `p1-auth.md`, `harness.md` mục P1, `docs/notes/p1/` (Task 15)
 - [ ] CI xanh trên PR cuối

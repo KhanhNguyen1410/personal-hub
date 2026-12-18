@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 15 (tổng kết, review bảo mật). Task 1–14 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Khánh đọc `docs/learn/p1-auth.md` và `docs/notes/p1/task-15-review.md` (điểm dừng #1), quyết các mục "chưa sửa"; sau đó push nhánh (cần Khánh đồng ý), xem CI, `/code-review`, PR. Task 1–15 đã làm trên nhánh `p1-gateway-core-web`, chưa push xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,16 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 15: tổng kết và review bảo mật (xong ở máy; PR/CI chưa có)
+- **Đã làm:** `reviewer` (Opus) đọc diff P1: không có mục chặn merge, 6 mục "nên sửa" + 6 gợi ý. Sửa #5 (`repr` của hash) và #6 (đổi mật khẩu tăng `token_version`) kèm test; phần còn lại ghi ở `docs/notes/p1/task-15-review.md` để Khánh quyết (quan trọng: backoff check-then-act, reload đúng lúc refresh, khoá ký 0644, `--forwarded-allow-ips`). `learn/p1.md` hoàn chỉnh, `learn/harness.md` có tổng kết P1, nghiệm thu P1 đã tick các mục có bằng chứng.
+- **Bằng chứng:** `make check` exit 0: `279 passed, 19 deselected`, `coverage gate passed`, web `27 passed`, landing `12 passed`; `make smoke` `19 passed` và `make e2e` `7 passed` (chạy ở Task 10–14, trước hai sửa nhỏ này).
+- **Chưa làm:** `make smoke`/`make e2e` sau hai sửa cuối; `/code-review`; push, PR, CI (và thời gian job ≤ 25 phút); Task 0 Bước 3 (ccài thư viện hệ thống Playwright, hoá ra chưa cần); sửa `.claude/settings.json` (4 dòng allow/ask, auto mode chặn); xem cảnh 3D bằng trình duyệt thật.
+- **Bước tiếp theo:** điểm dừng #1, Khánh đọc `p1-auth.md`.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet viết, Opus review | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 14: E2E Playwright và CI (xong ở máy; CI chưa chạy)
 - **Đã làm:** Playwright (chromium, 1 worker) với 7 test: login → menu → logout, reload giữ phiên, sai mật khẩu, hai tab reload cùng lúc, service dừng → `unavailable` ≤ 30 s, landing đọc được khi tắt JavaScript, landing dẫn tới Hub; `make e2e`; CI thêm `e2e-up`, `seed-dev-user`, cài Chromium, `make e2e`, upload trace khi fail.
