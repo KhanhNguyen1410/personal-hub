@@ -37,7 +37,8 @@ jobs:
         run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
       - run: make check
       - run: uv run python -m hub_tools.env_file
-      - run: make up
+      # `web` profile: the landing router catches every unrouted path, so smoke needs it running.
+      - run: make up profile=web
       - run: make seed-dev-user
       # LEARN: chạy lại script trên DB đã có dữ liệu, đúng đường mà máy dev dùng khi thêm service.
       - run: make db-provision
