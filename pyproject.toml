@@ -28,6 +28,7 @@ dev = [
     "pytest-asyncio",
     "pytest-cov",
     "pyyaml",
+    "respx>=0.23.1",
     "ruff",
     "testcontainers",
     "types-pyyaml",

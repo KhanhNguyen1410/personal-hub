@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 6.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 7.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -444,7 +444,7 @@ async def test_auth_paths_are_rate_limited(gateway) -> None:
 - `hub_common.testing.tokens.TokenFactory(issuer: str = "https://test/api/core")`: `issue(*, subject="user-1", scopes=("hub:read",), ttl=timedelta(minutes=15), **overrides) -> str`, `rotate() -> None` (thêm key mới, giữ key cũ), `jwks() -> dict`, `key_source() -> StaticKeySource`, `sign_raw(header: dict, payload: dict, key=...) -> str` để dựng token độc.
 - `# JAVA≈:` `require_scope` ≈ `@PreAuthorize("hasAuthority('SCOPE_x')")`; `JWKSClient` ≈ `NimbusJwtDecoder.withJwkSetUri`.
 
-- [ ] **Bước 1: Viết test trước** (spec §3.4 "Test bắt buộc P1", phần resource server)
+- [x] **Bước 1: Viết test trước** (spec §3.4 "Test bắt buộc P1", phần resource server)
 
 ```python
 async def test_accepts_valid_token(factory) -> None:
@@ -477,9 +477,9 @@ async def test_matching_scope_passes_claims_to_handler(...) -> None: ...
 
 Kỳ vọng: FAIL. Thêm `respx` vào dev group (hỏi Khánh trước `uv add`, vì nằm trong `ask`).
 
-- [ ] **Bước 2: Code.** `# WATCH:` không bao giờ lấy `alg` từ header để chọn thuật toán; danh sách `algorithms` cố định (chặn alg confusion). `# LEARN:` stale-if-error giữ G2.
-- [ ] **Bước 3:** `make check`. Viết mục `p1-auth.md`: sơ đồ verify, bảng "lỗi bảo mật → test chặn".
-- [ ] **Bước 4: Commit** `feat(hub-common): verify jwt offline with cached jwks and scopes`.
+- [x] **Bước 2: Code.** `# WATCH:` không bao giờ lấy `alg` từ header để chọn thuật toán; danh sách `algorithms` cố định (chặn alg confusion). `# LEARN:` stale-if-error giữ G2.
+- [x] **Bước 3:** `make check`. Viết mục `p1-auth.md`: sơ đồ verify, bảng "lỗi bảo mật → test chặn".
+- [x] **Bước 4: Commit** `feat(hub-common): verify jwt offline with cached jwks and scopes`.
 
 **Lệnh kiểm tra:** `make test s=hub_common`, `make check`.
 **Tiêu chí xong:** xanh; mỗi case trong `test_rejects_bad_token` đã thấy đỏ trước khi code.

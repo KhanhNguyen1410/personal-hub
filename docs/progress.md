@@ -40,6 +40,21 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ## Nhật ký
 
+### 2026-12-18 · P1 / Task 6: `hub_common.auth` (xong)
+- **Đã làm:** `hub_common.auth` (`verify_token`, `JWKSClient` có TTL, giới hạn refresh theo kid lạ, stale-if-error, khoá `asyncio.Lock`; `StaticKeySource`; `require_scope`, `current_claims`, `install_auth`; `AuthSettings`), `hub_common.testing.TokenFactory` (token đúng và token độc); `docs/learn/p1-auth.md`.
+- **File đã đổi:** `libs/hub_common/src/hub_common/{auth,testing}/`, `libs/hub_common/tests/unit/{conftest,test_verify_token,test_jwks_client,test_require_scope}.py`, `libs/hub_common/pyproject.toml`, `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_common`, `make check`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'hub_common.auth.keys'` (cả 3 file test chưa import được). Chưa quan sát từng case đỏ riêng lẻ vì module chưa tồn tại lúc đó.
+- **Bằng chứng (xanh):** `make check`: `All checks passed!`, `Success: no issues found in 67 source files`, `Contracts: 4 kept, 0 broken`, `164 passed, 16 deselected`, `coverage gate passed`.
+- **Lệch so với plan:** thêm `install_auth(app, keys=, issuer=)` (đặt `app.state.auth` và handler 401/403 có `WWW-Authenticate`, vì `install_problem_handlers` không gắn được header); `current_claims` là dependency thường, không phải factory; `InvalidToken()` không nhận message (một detail cố định `Invalid token`); `TokenFactory.payload()` thêm vào; mọi lần refresh (kể cả khi cache rỗng) đều bị giới hạn 30 s.
+- **Dependency thêm:** `pyjwt[crypto]`, `httpx` (cho `hub-common`), `respx` (dev, test giả HTTP).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 7
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
 ### 2026-12-18 · P1 / Task 5: Gateway Traefik (xong)
 - **Đã làm:** Traefik v3.8.3 (file provider, không Docker socket) route `/api/core/v1` tới `core` qua TLS tự ký; rate limit, CORS, security headers, không HSTS; `hub_tools.certs`; `make up` tự tạo cert; ADR-002.
 - **File đã đổi:** `deploy/traefik/`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `.gitignore`, `tools/hub_tools/src/hub_tools/certs.py` (+ test), `services/core/tests/smoke/test_gateway*.py`, `docs/adr/002-traefik.md`, `docs/notes/p1/task-05-gateway.md`, `docs/learn/p1.md`

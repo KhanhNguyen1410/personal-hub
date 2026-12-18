@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
 
+from hub_common.testing.tokens import DEFAULT_ISSUER, TokenFactory
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
 
 
@@ -75,3 +76,8 @@ async def client() -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=build_app(), raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as http:
         yield http
+
+
+@pytest.fixture
+def factory() -> TokenFactory:
+    return TokenFactory(issuer=DEFAULT_ISSUER)
