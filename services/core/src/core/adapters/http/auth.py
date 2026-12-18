@@ -1,11 +1,17 @@
 """`/v1/auth/*`: thin; it parses input, calls a use case, shapes the output."""
 
-from fastapi import APIRouter, FastAPI, Request, Response
+import uuid
+from dataclasses import dataclass
+
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from core.adapters.http.csrf import require_allowed_origin
 from core.application.login import Login, LoginResult
-from core.domain.errors import InvalidCredentials
+from core.application.refresh import Logout, LogoutAll, RefreshSession
+from core.domain.errors import InvalidCredentials, OriginNotAllowed, RefreshRejected, RefreshReused
+from hub_common.auth import InvalidToken, TokenClaims, current_claims
 from hub_common.web import ProblemSpec
 from hub_common.web.problems import problem_response
 
@@ -40,6 +46,18 @@ def refresh_cookie(value: str, *, max_age: int) -> str:
     )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CookiePolicy:
+    public_origin: str
+    max_age: int
+
+
+INVALID_REFRESH = ProblemSpec(
+    status=401, slug="invalid-refresh-token", title="Invalid refresh token"
+)
+ORIGIN_NOT_ALLOWED = ProblemSpec(status=403, slug="origin-not-allowed", title="Origin not allowed")
+INVALID_REFRESH_DETAIL = "Invalid refresh token"
+
 INVALID_CREDENTIALS = ProblemSpec(
     status=401, slug="invalid-credentials", title="Invalid credentials"
 )
@@ -52,24 +70,77 @@ def install_auth_problems(app: FastAPI) -> None:
         response.headers["Cache-Control"] = NO_STORE
         return response
 
+    async def handle_invalid_refresh(request: Request, _: Exception) -> JSONResponse:
+        # WATCH: cùng một body cho "sai" và "dùng lại", để kẻ trộm không biết mình bị phát hiện.
+        response = problem_response(request, spec=INVALID_REFRESH, detail=INVALID_REFRESH_DETAIL)
+        response.headers["Cache-Control"] = NO_STORE
+        response.headers.append("Set-Cookie", refresh_cookie("", max_age=0))
+        return response
+
+    async def handle_origin(request: Request, exc: Exception) -> JSONResponse:
+        return problem_response(request, spec=ORIGIN_NOT_ALLOWED, detail=str(exc))
+
     app.add_exception_handler(InvalidCredentials, handle_invalid_credentials)
+    app.add_exception_handler(RefreshRejected, handle_invalid_refresh)
+    app.add_exception_handler(RefreshReused, handle_invalid_refresh)
+    app.add_exception_handler(OriginNotAllowed, handle_origin)
 
 
-def build_auth_router(*, login: Login, refresh_ttl_seconds: int) -> APIRouter:
+def build_auth_router(  # noqa: PLR0913 - one use case per endpoint, wired by bootstrap
+    *,
+    login: Login,
+    refresh: RefreshSession,
+    logout: Logout,
+    logout_all: LogoutAll,
+    cookies: CookiePolicy,
+) -> APIRouter:
+    guard = [Depends(require_allowed_origin(cookies.public_origin))]
     router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
-    @router.post("/login")
-    async def login_endpoint(
-        body: LoginRequest, request: Request, response: Response
-    ) -> AccessTokenResponse:
-        ip = request.client.host if request.client else ""
-        result: LoginResult = await login(body.username, body.password, ip=ip)
+    def respond(result: LoginResult, response: Response) -> AccessTokenResponse:
         response.headers["Cache-Control"] = NO_STORE
         response.headers.append(
-            "Set-Cookie", refresh_cookie(result.refresh_token, max_age=refresh_ttl_seconds)
+            "Set-Cookie", refresh_cookie(result.refresh_token, max_age=cookies.max_age)
         )
         return AccessTokenResponse(
             access_token=result.access.token, expires_in=result.access.expires_in
         )
 
+    @router.post("/login", dependencies=guard)
+    async def login_endpoint(
+        body: LoginRequest, request: Request, response: Response
+    ) -> AccessTokenResponse:
+        return respond(await login(body.username, body.password, ip=client_ip(request)), response)
+
+    @router.post("/refresh", dependencies=guard)
+    async def refresh_endpoint(request: Request, response: Response) -> AccessTokenResponse:
+        token = request.cookies.get(REFRESH_COOKIE)
+        if not token:
+            raise RefreshRejected
+        return respond(await refresh(token, ip=client_ip(request)), response)
+
+    @router.post("/logout", status_code=204, dependencies=guard)
+    async def logout_endpoint(request: Request) -> Response:
+        await logout(request.cookies.get(REFRESH_COOKIE))
+        return cleared_response()
+
+    @router.post("/logout-all", status_code=204)
+    async def logout_all_endpoint(claims: TokenClaims = Depends(current_claims)) -> Response:  # noqa: B008
+        try:
+            user_id = uuid.UUID(claims.subject)
+        except ValueError as err:
+            raise InvalidToken() from err
+        await logout_all(user_id)
+        return cleared_response()
+
     return router
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else ""
+
+
+def cleared_response() -> Response:
+    response = Response(status_code=204, headers={"Cache-Control": NO_STORE})
+    response.headers.append("Set-Cookie", refresh_cookie("", max_age=0))
+    return response

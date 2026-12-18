@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 8 (refresh, logout, CSRF). Task 1–7 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 9 (backoff). Task 1–8 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,19 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 8: refresh, logout, CSRF (xong)
+- **Đã làm:** `RefreshSession` (consume atomic, cùng family, phát hiện dùng lại → revoke family + audit + `Notifier` critical), `Logout`, `LogoutAll` (bump `token_version`), `LogNotifier`, kiểm `Origin` cho login/refresh/logout, endpoint `/v1/auth/{refresh,logout,logout-all}`.
+- **File đã đổi:** `services/core/src/core/**`, `services/core/tests/**`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=core` (3 lần), `make check`
+- **Bằng chứng (đỏ):** `ERROR services/core/tests/unit/test_refresh.py ... Interrupted: 1 error during collection` (module `core.application.refresh` chưa có).
+- **Bằng chứng (xanh):** `80 passed, 12 deselected` ba lần liên tiếp (gồm 5 lần test đồng thời); `make check`: `238 passed`, `coverage gate passed`.
+- **Chưa làm:** `make smoke` (image chưa build lại), gộp ở Task 9.
+- **Bước tiếp theo:** Task 9
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 7: `core` đăng nhập (xong)
 - **Đã làm:** `User`, `Login` (argon2id, hash giả cho user lạ, rehash, family refresh mới, audit), keyring RS256 (`load_keyring`, `public_jwks`, `rotate`), `RsaAccessTokenIssuer`, repository SQLAlchemy Core (users, refresh_tokens, audit), CLI (`create-user`, `rotate-keys`, `ensure-keys`), `POST /v1/auth/login`, `GET /v1/me`, JWKS và openid-configuration; migration `0002`; make `dev-keys`, `rotate-keys`, `seed-dev-user`; ADR-003, runbook xoay khoá, `learn/p1-auth.md`.

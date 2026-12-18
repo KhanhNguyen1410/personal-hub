@@ -1,0 +1,115 @@
+"""RefreshSession, Logout and LogoutAll with in-memory fakes."""
+
+import uuid
+from datetime import timedelta
+
+import pytest
+from core_fakes import NOW, FakeAudit, FakeNotifier, FakeRefreshStore, FakeUsers
+
+from core.application.login import hash_refresh_token
+from core.application.refresh import LogoutAll, RefreshSession
+from core.domain.errors import RefreshRejected, RefreshReused
+from core.domain.users import RefreshRecord, User
+
+IP = "10.0.0.1"
+
+
+def record(user: User, token: str, *, family: uuid.UUID, **overrides: object) -> RefreshRecord:
+    values: dict[str, object] = {
+        "id": uuid.uuid4(),
+        "family_id": family,
+        "user_id": user.id,
+        "token_hash": hash_refresh_token(token),
+        "token_version": user.token_version,
+        "expires_at": NOW + timedelta(days=1),
+        "created_at": NOW,
+    }
+    values.update(overrides)
+    return RefreshRecord(**values)  # type: ignore[arg-type]
+
+
+@pytest.fixture
+def store() -> FakeRefreshStore:
+    return FakeRefreshStore()
+
+
+@pytest.fixture
+def notifier() -> FakeNotifier:
+    return FakeNotifier()
+
+
+@pytest.fixture
+def session(
+    users: FakeUsers, store: FakeRefreshStore, audit: FakeAudit, notifier: FakeNotifier
+) -> RefreshSession:
+    from core_fakes import FakeIssuer  # noqa: PLC0415
+
+    return RefreshSession(
+        users=users,
+        refresh_tokens=store,
+        audit=audit,
+        notifier=notifier,
+        issuer=FakeIssuer(),
+        clock=lambda: NOW,
+        refresh_ttl_seconds=604800,
+    )
+
+
+async def test_rotation_keeps_the_family_and_extends_expiry(
+    session: RefreshSession, store: FakeRefreshStore, user: User
+) -> None:
+    family = uuid.uuid4()
+    await store.add(record(user, "t1", family=family))
+
+    result = await session("t1", ip=IP)
+
+    new = store.records[hash_refresh_token(result.refresh_token)]
+    assert new.family_id == family
+    assert new.expires_at == NOW + timedelta(days=7)
+    assert store.records[hash_refresh_token("t1")].used_at == NOW
+
+
+async def test_reuse_revokes_family_and_raises_critical_alert(
+    session: RefreshSession, store: FakeRefreshStore, user: User, notifier: FakeNotifier
+) -> None:
+    family = uuid.uuid4()
+    await store.add(record(user, "t1", family=family))
+    await session("t1", ip=IP)
+
+    with pytest.raises(RefreshReused):
+        await session("t1", ip=IP)
+
+    assert all(r.revoked_at for r in store.records.values())
+    assert notifier.events == [("refresh_token_reused", "critical")]
+
+
+async def test_unknown_token_is_rejected_without_alert(
+    session: RefreshSession, notifier: FakeNotifier
+) -> None:
+    with pytest.raises(RefreshRejected):
+        await session("nope", ip=IP)
+
+    assert notifier.events == []
+
+
+async def test_token_issued_before_logout_all_is_rejected_and_family_revoked(
+    session: RefreshSession, store: FakeRefreshStore, user: User
+) -> None:
+    await store.add(record(user, "t1", family=uuid.uuid4(), token_version=user.token_version - 1))
+
+    with pytest.raises(RefreshRejected):
+        await session("t1", ip=IP)
+
+    assert store.records[hash_refresh_token("t1")].revoked_at is not None
+
+
+async def test_logout_all_bumps_version_and_revokes_everything(
+    store: FakeRefreshStore, users: FakeUsers, audit: FakeAudit, user: User
+) -> None:
+    await store.add(record(user, "t1", family=uuid.uuid4()))
+
+    await LogoutAll(users=users, refresh_tokens=store, audit=audit, clock=lambda: NOW)(user.id)
+
+    assert users.versions[user.id] == user.token_version + 1
+    assert all(r.revoked_at for r in store.records.values())
+    assert [e.action for e in audit.entries] == ["logout_all"]

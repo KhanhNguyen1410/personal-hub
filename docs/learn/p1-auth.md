@@ -47,3 +47,20 @@ POST /v1/auth/login {username, password}
 - **Giới hạn độ dài body** (128/1024): không để argon2 bị bắt hash chuỗi vài MB.
 - `# JAVA≈:` `Login` ≈ `@Service`; `SqlUserRepository` ≈ `@Repository` (nhưng SQLAlchemy Core giống `JdbcTemplate` hơn JPA);
   `Argon2Passwords` ≈ `Argon2PasswordEncoder`.
+
+## Refresh rotation, reuse, logout (Task 8)
+
+```
+POST /v1/auth/refresh (cookie hub_refresh, Origin phải khớp)
+   │
+   ├─ UPDATE refresh_tokens SET used_at=now WHERE hash=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now RETURNING *
+   │     ├─ có dòng ── token_version khớp user? ── không ──► revoke family ──► 401
+   │     │                                          └─ có ──► token mới CÙNG family, hạn mới 7 ngày ──► 200
+   │     └─ không có dòng ── find(hash) có used_at? ── có ──► REUSE: revoke family + audit + notify(critical) ──► 401
+   │                                                └─ không ──► 401 (không có / hết hạn / đã revoke)
+```
+
+- **Một câu UPDATE** thay vì SELECT rồi UPDATE: hai request đồng thời chỉ một cái thấy `used_at IS NULL`. Cái thua bị coi là dùng lại và huỷ cả family (an toàn trên hết); FE tránh bằng Web Locks (Task 11).
+- **Reuse và token sai trả cùng một body** (`invalid-refresh-token`, xoá cookie), để kẻ trộm không biết đã bị phát hiện.
+- **logout-all** = `token_version + 1` + revoke mọi token của user. Access token đang sống vẫn dùng được tới khi hết hạn (≤ 15 phút, spec §3.4).
+- **CSRF**: `Origin` phải bằng đúng `public_origin` (so sánh nguyên văn) cho login, refresh, logout; thiếu hoặc khác → 403.

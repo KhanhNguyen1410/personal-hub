@@ -7,7 +7,7 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 
 from core.domain.users import RefreshRecord, User
 
@@ -27,9 +27,24 @@ class UserRepository(Protocol):
 
     async def update_password_hash(self, user_id: uuid.UUID, password_hash: str) -> None: ...
 
+    async def bump_token_version(self, user_id: uuid.UUID) -> int: ...
+
 
 class RefreshTokenRepository(Protocol):
     async def add(self, record: RefreshRecord) -> None: ...
+
+    async def consume(self, token_hash: bytes, *, now: datetime) -> RefreshRecord | None:
+        """Mark a live token as used and return it; None if unknown, used, revoked or expired.
+
+        WATCH: phải là MỘT thao tác atomic; SELECT rồi UPDATE sẽ để hai request cùng thắng.
+        """
+        ...
+
+    async def find(self, token_hash: bytes) -> RefreshRecord | None: ...
+
+    async def revoke_family(self, family_id: uuid.UUID, *, now: datetime) -> None: ...
+
+    async def revoke_all_for_user(self, user_id: uuid.UUID, *, now: datetime) -> None: ...
 
 
 class AuditLog(Protocol):
@@ -50,6 +65,16 @@ class PasswordVerifier(Protocol):
     def needs_rehash(self, password_hash: str) -> bool: ...
 
     async def hash(self, password: str) -> str: ...
+
+
+class Notifier(Protocol):
+    async def notify(
+        self,
+        event: str,
+        *,
+        severity: Literal["info", "warning", "critical"],
+        details: Mapping[str, object],
+    ) -> None: ...
 
 
 class AccessTokenIssuer(Protocol):

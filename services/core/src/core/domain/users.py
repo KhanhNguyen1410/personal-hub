@@ -26,3 +26,5 @@ class RefreshRecord:
     token_version: int
     expires_at: datetime
     created_at: datetime
+    used_at: datetime | None = None
+    revoked_at: datetime | None = None

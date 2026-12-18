@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 8.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 9.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -589,7 +589,7 @@ Kỳ vọng: FAIL.
   - `POST /v1/auth/logout-all` (Bearer, `current_claims`) → 204, xoá cookie.
 - CSRF (`csrf.py`): dependency `require_allowed_origin` cho `login`, `refresh`, `logout`: header `Origin` phải bằng `settings.public_origin`; thiếu hoặc khác → 403 slug `origin-not-allowed`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 async def test_refresh_rotates_token_and_old_one_stops_working(api) -> None: ...
@@ -615,9 +615,9 @@ async def test_concurrent_refresh_with_same_token_has_exactly_one_winner(api, at
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** `# WATCH:` không tách thành SELECT rồi UPDATE (race: hai request cùng thấy token chưa dùng). `# LEARN:` request thua ở test đồng thời bị coi là dùng lại và huỷ cả chuỗi; FE tránh bằng Web Locks (Task 11), xem Review Focus #1.
-- [ ] **Bước 3:** `make check`, `make up`, `make smoke`. Cập nhật `p1-auth.md`: sơ đồ refresh rotation, reuse detection, logout-all.
-- [ ] **Bước 4: Commit** `feat(core): rotate refresh tokens and detect reuse`.
+- [x] **Bước 2: Code.** `# WATCH:` không tách thành SELECT rồi UPDATE (race: hai request cùng thấy token chưa dùng). `# LEARN:` request thua ở test đồng thời bị coi là dùng lại và huỷ cả chuỗi; FE tránh bằng Web Locks (Task 11), xem Review Focus #1.
+- [x] **Bước 3:** `make check`, `make up`, `make smoke`. Cập nhật `p1-auth.md`: sơ đồ refresh rotation, reuse detection, logout-all.
+- [x] **Bước 4: Commit** `feat(core): rotate refresh tokens and detect reuse`.
 
 **Lệnh kiểm tra:** `make test s=core`, `make check`.
 **Tiêu chí xong:** xanh; chạy `make test s=core` 3 lần liên tiếp, test đồng thời không lần nào đỏ.

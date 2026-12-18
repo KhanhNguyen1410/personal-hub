@@ -40,6 +40,16 @@ class SqlUserRepository:
                 update(users).where(users.c.id == user_id).values(password_hash=password_hash)
             )
 
+    async def bump_token_version(self, user_id: uuid.UUID) -> int:
+        async with self._engine.begin() as conn:
+            result = await conn.execute(
+                update(users)
+                .where(users.c.id == user_id)
+                .values(token_version=users.c.token_version + 1)
+                .returning(users.c.token_version)
+            )
+            return int(result.scalar_one())
+
     async def upsert(self, *, username: str, password_hash: str, scopes: frozenset[str]) -> None:
         """Create the user, or replace password and scopes of the existing one."""
         statement = insert(users).values(

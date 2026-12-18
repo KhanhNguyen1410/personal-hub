@@ -5,7 +5,7 @@ Lives outside `tests/unit` so unit and integration tests can import it (`pythonp
 
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 from core.application.ports import IssuedAccessToken
@@ -20,6 +20,7 @@ class FakeUsers:
     def __init__(self, *users: User) -> None:
         self.by_name = {user.username: user for user in users}
         self.new_hashes: dict[uuid.UUID, str] = {}
+        self.versions: dict[uuid.UUID, int] = {}
 
     async def get_by_username(self, username: str) -> User | None:
         return self.by_name.get(username)
@@ -27,16 +28,48 @@ class FakeUsers:
     async def get(self, user_id: uuid.UUID) -> User | None:
         return next((u for u in self.by_name.values() if u.id == user_id), None)
 
+    async def bump_token_version(self, user_id: uuid.UUID) -> int:
+        current = next(u for u in self.by_name.values() if u.id == user_id)
+        self.versions[user_id] = current.token_version + 1
+        return self.versions[user_id]
+
     async def update_password_hash(self, user_id: uuid.UUID, password_hash: str) -> None:
         self.new_hashes[user_id] = password_hash
 
 
 class FakeRefreshTokens:
+    """Same rules as the SQL repository: `consume` marks a live token used exactly once."""
+
     def __init__(self) -> None:
         self.added: list[RefreshRecord] = []
+        self.records: dict[bytes, RefreshRecord] = {}
 
     async def add(self, record: RefreshRecord) -> None:
         self.added.append(record)
+        self.records[record.token_hash] = record
+
+    async def consume(self, token_hash: bytes, *, now: datetime) -> RefreshRecord | None:
+        found = self.records.get(token_hash)
+        if found is None or found.used_at or found.revoked_at or found.expires_at <= now:
+            return None
+        self.records[token_hash] = replace(found, used_at=now)
+        return found
+
+    async def find(self, token_hash: bytes) -> RefreshRecord | None:
+        return self.records.get(token_hash)
+
+    async def revoke_family(self, family_id: uuid.UUID, *, now: datetime) -> None:
+        for key, value in self.records.items():
+            if value.family_id == family_id and value.revoked_at is None:
+                self.records[key] = replace(value, revoked_at=now)
+
+    async def revoke_all_for_user(self, user_id: uuid.UUID, *, now: datetime) -> None:
+        for key, value in self.records.items():
+            if value.user_id == user_id and value.revoked_at is None:
+                self.records[key] = replace(value, revoked_at=now)
+
+
+FakeRefreshStore = FakeRefreshTokens
 
 
 @dataclass
@@ -85,3 +118,19 @@ class PasswordsSpy:
 class FakeIssuer:
     def issue(self, user: User) -> IssuedAccessToken:
         return IssuedAccessToken(token=f"access-for-{user.username}", expires_in=900)
+
+
+class FakeNotifier:
+    """Records `(event, severity)` of every notification."""
+
+    def __init__(self) -> None:
+        self.events: list[tuple[str, str]] = []
+
+    async def notify(
+        self,
+        event: str,
+        *,
+        severity: str,
+        details: Mapping[str, object],  # noqa: ARG002
+    ) -> None:
+        self.events.append((event, severity))  # `details` is ignored on purpose

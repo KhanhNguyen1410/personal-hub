@@ -7,6 +7,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from core_api import ISSUER, ORIGIN, PASSWORD, Api
+from core_fakes import FakeNotifier
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -84,7 +85,8 @@ async def api(
 ) -> AsyncIterator[Api]:
     rotate(tmp_path)
     settings = CoreSettings(public_origin=ORIGIN, issuer=ISSUER, keys_dir=tmp_path)
-    app = create_app(settings, migrated_database)
+    notifier = FakeNotifier()
+    app = create_app(settings, migrated_database, notifier)
     passwords = Argon2Passwords()
 
     async def add_user(username: str = "khanh", scopes: tuple[str, ...] = ("hub:read",)) -> None:
@@ -93,6 +95,8 @@ async def api(
         )
 
     transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(transport=transport, base_url=ORIGIN) as client:
-        yield Api(client=client, engine=engine, add_user=add_user)
+    async with AsyncClient(
+        transport=transport, base_url=ORIGIN, headers={"Origin": ORIGIN}
+    ) as client:
+        yield Api(client=client, engine=engine, add_user=add_user, notifier=notifier)
     await app.state.engine.dispose()

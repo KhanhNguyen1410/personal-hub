@@ -11,14 +11,17 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.adapters.db.audit import SqlAuditLog
 from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
 from core.adapters.db.users import SqlUserRepository
-from core.adapters.http.auth import build_auth_router, install_auth_problems
+from core.adapters.http.auth import CookiePolicy, build_auth_router, install_auth_problems
 from core.adapters.http.health import build_health_router
 from core.adapters.http.me import build_me_router
 from core.adapters.http.wellknown import build_wellknown_router
 from core.adapters.keys.issuer import RsaAccessTokenIssuer
 from core.adapters.keys.keyring import load_keyring, static_key_source_keys
+from core.adapters.notify.log import LogNotifier
 from core.adapters.passwords import Argon2Passwords
 from core.application.login import Login, LoginPolicy
+from core.application.ports import Notifier
+from core.application.refresh import Logout, LogoutAll, RefreshSession
 from core.domain.errors import NotReadyError
 from core.settings import CoreSettings
 from hub_common.auth import StaticKeySource, install_auth
@@ -34,13 +37,16 @@ PROBLEMS: dict[type[Exception], ProblemSpec] = {
 
 
 def create_app(
-    settings: CoreSettings | None = None, database: DatabaseSettings | None = None
+    settings: CoreSettings | None = None,
+    database: DatabaseSettings | None = None,
+    notifier: Notifier | None = None,
 ) -> FastAPI:
     """Build the FastAPI app; uvicorn calls this with `--factory`.
 
     Args:
         settings: Service settings; read from `HUB_CORE_*` when omitted.
         database: Database settings; read from `HUB_DB_*` when omitted.
+        notifier: Where security alerts go; logs them when omitted (Telegram arrives in P3).
 
     Returns:
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
@@ -66,7 +72,7 @@ def create_app(
     app.include_router(
         build_health_router(engine=engine, timeout_seconds=settings.readiness_timeout_seconds)
     )
-    _wire_auth(app, settings, engine)
+    _wire_auth(app, settings, engine, notifier or LogNotifier())
     return app
 
 
@@ -74,7 +80,9 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _wire_auth(app: FastAPI, settings: CoreSettings, engine: AsyncEngine) -> None:
+def _wire_auth(
+    app: FastAPI, settings: CoreSettings, engine: AsyncEngine, notifier: Notifier
+) -> None:
     # WATCH: thư mục khoá rỗng thì load_keyring ném lỗi ngay ở đây: dừng khi khởi động còn hơn
     # chạy được nhưng không ký được token.
     keyring = load_keyring(settings.keys_dir)
@@ -93,10 +101,32 @@ def _wire_auth(app: FastAPI, settings: CoreSettings, engine: AsyncEngine) -> Non
             dummy_hash=_dummy_hash(passwords),
         ),
     )
+    refresh_tokens = SqlRefreshTokenRepository(engine)
+    audit = SqlAuditLog(engine, _utc_now)
+    issuer = RsaAccessTokenIssuer(keyring, issuer=settings.issuer, clock=_utc_now)
+    refresh = RefreshSession(
+        users=users,
+        refresh_tokens=refresh_tokens,
+        audit=audit,
+        notifier=notifier,
+        issuer=issuer,
+        clock=_utc_now,
+        refresh_ttl_seconds=settings.refresh_ttl_seconds,
+    )
+    logout = Logout(refresh_tokens=refresh_tokens, clock=_utc_now)
+    logout_all = LogoutAll(users=users, refresh_tokens=refresh_tokens, audit=audit, clock=_utc_now)
     # LEARN: core tự verify token bằng khoá của chính nó, không gọi JWKS của mình qua HTTP.
     install_auth(app, keys=StaticKeySource(static_key_source_keys(keyring)), issuer=settings.issuer)
     app.include_router(
-        build_auth_router(login=login, refresh_ttl_seconds=settings.refresh_ttl_seconds)
+        build_auth_router(
+            login=login,
+            refresh=refresh,
+            logout=logout,
+            logout_all=logout_all,
+            cookies=CookiePolicy(
+                public_origin=settings.public_origin, max_age=settings.refresh_ttl_seconds
+            ),
+        )
     )
     app.include_router(build_me_router(users=users))
     app.include_router(

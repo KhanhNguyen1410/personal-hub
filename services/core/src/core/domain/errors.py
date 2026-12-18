@@ -33,3 +33,10 @@ class RefreshRejected(CoreError):  # noqa: N818
 
 class RefreshReused(CoreError):  # noqa: N818
     """A refresh token that was already rotated came back: the family is compromised (Task 8)."""
+
+
+class OriginNotAllowed(CoreError):  # noqa: N818
+    """A cookie-based request came from an origin other than the Hub's own (CSRF defence)."""
+
+    def __init__(self) -> None:
+        super().__init__("Origin not allowed")

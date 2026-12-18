@@ -4,7 +4,7 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from core.application.ports import (
     AccessTokenIssuer,
@@ -28,6 +28,23 @@ def hash_refresh_token(token: str) -> bytes:
     khác mật khẩu do người đặt; mật khẩu mới cần hash chậm như argon2.
     """
     return hashlib.sha256(token.encode()).digest()
+
+
+def start_refresh_token(
+    user: User, family_id: uuid.UUID, now: datetime, ttl_seconds: int
+) -> tuple[str, RefreshRecord]:
+    """A fresh refresh token and the record to store (hash only) for it."""
+    token = secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
+    record = RefreshRecord(
+        id=uuid.uuid4(),
+        family_id=family_id,
+        user_id=user.id,
+        token_hash=hash_refresh_token(token),
+        token_version=user.token_version,
+        expires_at=now + timedelta(seconds=ttl_seconds),
+        created_at=now,
+    )
+    return token, record
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -84,17 +101,8 @@ class Login:
             await self.users.update_password_hash(user.id, await self.passwords.hash(password))
 
     async def _open_session(self, user: User) -> LoginResult:
-        now = self.clock()
-        refresh_token = secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
-        await self.refresh_tokens.add(
-            RefreshRecord(
-                id=uuid.uuid4(),
-                family_id=uuid.uuid4(),
-                user_id=user.id,
-                token_hash=hash_refresh_token(refresh_token),
-                token_version=user.token_version,
-                expires_at=now + timedelta(seconds=self.policy.refresh_ttl_seconds),
-                created_at=now,
-            )
+        token, record = start_refresh_token(
+            user, uuid.uuid4(), self.clock(), self.policy.refresh_ttl_seconds
         )
-        return LoginResult(access=self.issuer.issue(user), refresh_token=refresh_token)
+        await self.refresh_tokens.add(record)
+        return LoginResult(access=self.issuer.issue(user), refresh_token=token)

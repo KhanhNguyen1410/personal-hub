@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from core_fakes import FakeNotifier
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -16,3 +17,4 @@ class Api:
     client: AsyncClient
     engine: AsyncEngine
     add_user: Callable[..., Awaitable[None]]
+    notifier: FakeNotifier
