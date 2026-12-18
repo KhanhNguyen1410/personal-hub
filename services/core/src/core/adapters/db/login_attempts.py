@@ -10,13 +10,13 @@ from core.adapters.db.audit import valid_ip
 from core.adapters.db.tables import login_attempts
 from core.domain.backoff import AttemptState, next_state
 
-# Addresses we cannot parse (should not happen behind Traefik) share one bucket instead of
-# crashing the login; a fixed documentation-range address keeps the column a valid `inet`.
-UNKNOWN_IP = "0.0.0.0"
-
 
 def _key(ip: str) -> str:
-    return valid_ip(ip) or UNKNOWN_IP
+    # WATCH: không có bucket chung cho địa chỉ lạ; `client_ip` đã từ chối chúng ở ranh giới HTTP.
+    canonical = valid_ip(ip)
+    if canonical is None:
+        raise ValueError(ip)
+    return canonical
 
 
 class SqlLoginAttempts:

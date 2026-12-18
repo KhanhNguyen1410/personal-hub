@@ -1,7 +1,9 @@
 """`/v1/auth/*`: thin; it parses input, calls a use case, shapes the output."""
 
+import ipaddress
 import uuid
 from dataclasses import dataclass
+from typing import cast
 
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -11,6 +13,7 @@ from core.adapters.http.csrf import require_allowed_origin
 from core.application.login import Login, LoginResult
 from core.application.refresh import Logout, LogoutAll, RefreshSession
 from core.domain.errors import (
+    ClientAddressUnknown,
     InvalidCredentials,
     LoginBlocked,
     OriginNotAllowed,
@@ -64,6 +67,9 @@ INVALID_REFRESH = ProblemSpec(
 ORIGIN_NOT_ALLOWED = ProblemSpec(status=403, slug="origin-not-allowed", title="Origin not allowed")
 INVALID_REFRESH_DETAIL = "Invalid refresh token"
 
+CLIENT_ADDRESS_UNKNOWN = ProblemSpec(
+    status=400, slug="client-address-unknown", title="Client address unknown"
+)
 LOGIN_BACKOFF = ProblemSpec(status=429, slug="login-backoff", title="Too many attempts")
 INVALID_CREDENTIALS = ProblemSpec(
     status=401, slug="invalid-credentials", title="Invalid credentials"
@@ -88,12 +94,17 @@ def install_auth_problems(app: FastAPI) -> None:
         return problem_response(request, spec=ORIGIN_NOT_ALLOWED, detail=str(exc))
 
     async def handle_blocked(request: Request, exc: Exception) -> JSONResponse:
-        assert isinstance(exc, LoginBlocked)
+        # Starlette types handlers with `Exception`; this one is registered only for LoginBlocked.
+        blocked = cast(LoginBlocked, exc)
         response = problem_response(request, spec=LOGIN_BACKOFF, detail=str(exc))
-        response.headers["Retry-After"] = str(exc.retry_after)
+        response.headers["Retry-After"] = str(blocked.retry_after)
         response.headers["Cache-Control"] = NO_STORE
         return response
 
+    async def handle_unknown_address(request: Request, exc: Exception) -> JSONResponse:
+        return problem_response(request, spec=CLIENT_ADDRESS_UNKNOWN, detail=str(exc))
+
+    app.add_exception_handler(ClientAddressUnknown, handle_unknown_address)
     app.add_exception_handler(LoginBlocked, handle_blocked)
     app.add_exception_handler(InvalidCredentials, handle_invalid_credentials)
     app.add_exception_handler(RefreshRejected, handle_invalid_refresh)
@@ -152,7 +163,13 @@ def build_auth_router(  # noqa: PLR0913 - one use case per endpoint, wired by bo
 
 
 def client_ip(request: Request) -> str:
-    return request.client.host if request.client else ""
+    # WATCH: không gộp địa chỉ lạ vào một bucket chung, vì khi đó một kẻ tấn công chặn được mọi
+    # người trong bucket. Qua Traefik địa chỉ luôn hợp lệ, nên thiếu nghĩa là cấu hình sai.
+    host = request.client.host if request.client else ""
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError as err:
+        raise ClientAddressUnknown from err
 
 
 def cleared_response() -> Response:

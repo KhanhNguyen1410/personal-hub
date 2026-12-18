@@ -47,7 +47,8 @@ async def test_http_redirects_to_https() -> None:
         )
 
     assert response.status_code in {301, 308}
-    assert response.headers["location"].startswith("https://")
+    # The redirect must land on the published HTTPS port, not the container's 443.
+    assert response.headers["location"].startswith(f"https://localhost:{HTTPS_PORT}/")
 
 
 @pytest.mark.parametrize(

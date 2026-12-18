@@ -63,9 +63,8 @@ async def test_state_survives_between_calls_and_clears(api: Api) -> None:
     assert await attempts.get("203.0.113.9") is None
 
 
-async def test_unparseable_ip_is_not_tracked(api: Api) -> None:
+async def test_unparseable_ip_is_refused_instead_of_pooled(api: Api) -> None:
     attempts = SqlLoginAttempts(api.engine)
 
-    state = await attempts.record_failure("", now=datetime.now(UTC))
-
-    assert state.blocked_until is None
+    with pytest.raises(ValueError, match="not-an-ip"):
+        await attempts.record_failure("not-an-ip", now=datetime.now(UTC))

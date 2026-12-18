@@ -133,3 +133,23 @@ async def test_ignores_non_rsa_keys(
     with pytest.raises(InvalidToken):
         await client.get_key("ec-1")
     assert isinstance(await client.get_key(factory.current_kid), jwt.PyJWK)
+
+
+@pytest.fixture
+async def warm(
+    client: JWKSClient, jwks: respx.Route, factory: TokenFactory
+) -> tuple[JWKSClient, str]:
+    assert jwks.call_count == 0  # the route is mocked but nothing was fetched yet
+    await client.get_key(factory.current_kid)
+    return client, factory.current_kid
+
+
+@pytest.mark.parametrize("body", [{"keys": []}, {"keys": [{"kty": "oct"}]}, []])
+async def test_keeps_known_keys_when_jwks_comes_back_without_usable_keys(
+    warm: tuple[JWKSClient, str], jwks: respx.Route, clock: FakeClock, body: object
+) -> None:
+    client, kid = warm
+    jwks.respond(json=body)
+    clock.advance(TTL + 1)
+
+    assert await client.get_key(kid) is not None

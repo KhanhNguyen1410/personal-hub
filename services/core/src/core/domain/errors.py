@@ -27,6 +27,13 @@ class LoginBlocked(CoreError):  # noqa: N818 - a state, not a failure of the cod
         self.retry_after = retry_after
 
 
+class ClientAddressUnknown(CoreError):  # noqa: N818
+    """The peer address is missing or not an IP, so the per-IP backoff cannot be applied."""
+
+    def __init__(self) -> None:
+        super().__init__("Client address could not be determined")
+
+
 class RefreshRejected(CoreError):  # noqa: N818
     """The refresh token is unknown, expired or revoked (Task 8)."""
 

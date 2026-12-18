@@ -111,5 +111,9 @@ class JWKSClient:
         except (httpx.HTTPError, ValueError) as err:
             log.warning("jwks_refresh_failed", url=self._url, error=type(err).__name__)
             return
+        if not keys:
+            # WATCH: 200 mà không có khoá dùng được thì giữ khoá cũ (stale-if-error).
+            log.warning("jwks_refresh_empty", url=self._url)
+            return
         self._keys = keys
         self._fetched_at = self._clock()

@@ -85,13 +85,11 @@ class Login:
             InvalidCredentials: unknown user or wrong password, indistinguishable by design.
         """
         await self._refuse_if_blocked(username, ip)
-        user = await self.users.get_by_username(username)
-        if not await self._password_is_valid(user, password):
+        user = await self._authenticate(username, password)
+        if user is None:
             await self.attempts.record_failure(ip, now=self.clock())
             await self.audit.record("login_failed", actor=username, ip=ip)
             raise InvalidCredentials
-        # `user` is not None here: the dummy hash never matches a real password.
-        assert user is not None
         await self._upgrade_hash_if_outdated(user, password)
         result = await self._open_session(user)
         await self.attempts.clear(ip)
@@ -115,12 +113,13 @@ class Login:
                 "login_from_new_ip", severity="warning", details={"username": username, "ip": ip}
             )
 
-    async def _password_is_valid(self, user: User | None, password: str) -> bool:
+    async def _authenticate(self, username: str, password: str) -> User | None:
+        user = await self.users.get_by_username(username)
         # WATCH: user không tồn tại vẫn chạy argon2 với hash giả, để thời gian trả lời không lộ
         # username nào có thật.
         target = user.password_hash if user else self.policy.dummy_hash
         matched = await self.passwords.verify(target, password)
-        return matched and user is not None
+        return user if matched else None
 
     async def _upgrade_hash_if_outdated(self, user: User, password: str) -> None:
         if self.passwords.needs_rehash(user.password_hash):

@@ -23,7 +23,9 @@ entryPoints:
     http:
       redirections:
         entryPoint:
-          to: websecure
+          # WATCH: cổng publish ra host (8443), không phải cổng 443 trong container. Phải khớp
+          # HUB_GATEWAY_HTTPS_PORT và HUB_CORE_PUBLIC_ORIGIN; Traefik không đọc env ở file tĩnh.
+          to: ":8443"
           scheme: https
           permanent: true
   websecure:
