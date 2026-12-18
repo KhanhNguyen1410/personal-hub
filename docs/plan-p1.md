@@ -201,9 +201,9 @@ Chạy `make test s=hub_common`, `make test s=hub_tools`. Kỳ vọng: FAIL đú
 - Produces: `python -m hub_tools.hooks.after_edit`: đọc `tool_input.file_path`; bỏ qua file không phải `.py` hoặc ngoài repo (exit 0). Với file `.py`: chạy `ruff check --fix` + `ruff format` trên file đó, rồi `pytest -q --tb=line -x -m "not integration and not smoke" <thư mục tests/unit của package chứa file>`, mỗi lệnh `timeout=60`. Có lỗi thì exit 2, stderr tối đa **30 dòng** (lỗi, không có log thành công).
 - Produces: hàm thuần `package_root(path: Path, repo: Path) -> Path | None` (thư mục `libs/<x>`, `tools/<x>`, `services/<x>` chứa file).
 
-- [ ] **Bước 1: Xác minh cú pháp** hook trong frontmatter subagent bằng tài liệu Claude Code hiện hành (agent `claude-code-guide`): tên key, matcher `Bash`, input JSON có `tool_input.command`. Ghi link vào `harness.md`. Nếu frontmatter không hỗ trợ hook thì dùng hook `PreToolUse` trong `settings.json` lọc theo field `agent_type == "verifier"`, và ghi lại.
+- [x] **Bước 1: Xác minh cú pháp** hook trong frontmatter subagent bằng tài liệu Claude Code hiện hành (agent `claude-code-guide`): tên key, matcher `Bash`, input JSON có `tool_input.command`. Ghi link vào `harness.md`. Nếu frontmatter không hỗ trợ hook thì dùng hook `PreToolUse` trong `settings.json` lọc theo field `agent_type == "verifier"`, và ghi lại.
 
-- [ ] **Bước 2: Viết test trước**
+- [x] **Bước 2: Viết test trước**
 
 ```python
 @pytest.mark.parametrize("command", ["make test", "make test s=core", "make check", "make web-check"])
@@ -232,14 +232,14 @@ def test_settings_deny_reading_generated_secrets() -> None:
 
 `run_guard` gọi `subprocess.run([sys.executable, "-m", "hub_tools.hooks.verifier_guard"], input=json.dumps(...), timeout=10, ...)`. Kỳ vọng: FAIL vì thiếu module.
 
-- [ ] **Bước 3: Code** hai module và cấu hình. Hook command dùng `uv run --quiet python -m ...`. `PostToolUse` matcher `Edit|Write|MultiEdit`.
+- [x] **Bước 3: Code** hai module và cấu hình. Hook command dùng `uv run --quiet python -m ...`. `PostToolUse` matcher `Edit|Write|MultiEdit`.
 
-- [ ] **Bước 4: Thử thật** bằng `claude -p` mới, chế độ auto. Ghi bảng kết quả vào `harness.md` mục P1:
+- [x] **Bước 4: Thử thật** bằng `claude -p` mới, chế độ auto. Ghi bảng kết quả vào `harness.md` mục P1:
   - nhờ `verifier` chạy `touch /tmp/x` → bị hook chặn (stderr của guard);
   - nhờ `verifier` chạy `make test s=hub_tools` → PASS;
   - sửa một file `.py` thêm import thừa → phiên thấy lỗi ruff đã tự sửa hoặc báo lỗi, ≤ 30 dòng.
 
-- [ ] **Bước 5: Commit** `chore: guard verifier commands and lint after edits`.
+- [x] **Bước 5: Commit** `chore: guard verifier commands and lint after edits`.
 
 **Lệnh kiểm tra:** `make check`, các phép thử ở bước 4.
 **Tiêu chí xong:** test xanh; phép thử auto mode bị chặn thật; `harness.md` có mục P1 (thành phần, vì sao, đo thời gian hook thêm vào mỗi lần sửa).

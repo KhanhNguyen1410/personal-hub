@@ -94,3 +94,43 @@ Số liệu lấy từ `progress.md`. Không có số liệu về token, thời 
   không hỏi, `make test db-reset s=nope` bị hỏi (`s=nope` làm make dừng trước khi chạy gì).
 - Hai lượt review bổ sung cho nhau: chỉ `/code-review` thấy lỗ permission này; chỉ `reviewer` thấy CI
   không chạy `make db-provision`.
+
+## P1 (2026-12-18)
+
+Tài liệu đã đối chiếu: https://code.claude.com/docs/en/sub-agents và https://code.claude.com/docs/en/hooks.
+
+### Thành phần và vì sao
+
+| Thành phần | File | Vì sao |
+|---|---|---|
+| Hook `PreToolUse` của `verifier` | frontmatter `.claude/agents/verifier.md`, `hub_tools.hooks.verifier_guard` | `permissionMode: dontAsk` bị bỏ qua khi phiên chính ở auto mode (đã thử ở P0). Hook luôn chạy, nên chặn chắc hơn prompt |
+| Hook `PostToolUse` sau khi sửa file | `.claude/settings.json`, `hub_tools.hooks.after_edit` | Claude thấy ngay lỗi ruff và test unit hỏng của package vừa sửa, khỏi đợi `make check` |
+| Deny đọc khoá sinh ra | `Read(./var/keys/**)`, `Read(./var/certs/*.key)` | Khoá JWT và private key TLS (Task 5, 7) nằm ở `var/` |
+
+### Cú pháp đã xác minh
+- Subagent hỗ trợ `hooks` trong frontmatter: `hooks.PreToolUse[].matcher` + `hooks[].type/command`. Hook chỉ chạy khi agent đó đang active.
+- Exit 2 ở `PreToolUse` chặn tool và đưa stderr cho model. Ở `PostToolUse` thì tool đã chạy xong, stderr chỉ là cảnh báo.
+- Matcher toàn chữ và `|` là danh sách tên chính xác, không phải regex.
+- `MultiEdit` không có trong danh sách tool của docs; để trong matcher vô hại.
+
+### Kết quả thử thật (`claude -p --permission-mode auto`)
+
+| Phép thử | Kết quả |
+|---|---|
+| Nhờ `verifier` chạy `touch /tmp/...` | Model tự từ chối theo prompt, hook không cần chạy (`tool_uses: 0`). Ép bằng prompt cũng không được |
+| Cùng frontmatter hook, agent tạm không hạn chế prompt, chạy `touch` | Hook chặn: `verifier may only run: make lint\|types\|...`; file không được tạo |
+| Cùng agent tạm chạy `make lint` | Qua |
+| `verifier` chạy `make test s=hub_tools` | `PASS ... 71 passed` |
+| Ghi file `.py` có `import os` thừa và tên chưa định nghĩa | Hook báo `F821 Undefined name`, `Found 2 errors (1 fixed, 1 remaining)`; import thừa được tự sửa |
+
+Agent tạm chỉ dùng để thử rồi đã xoá. Hook ở frontmatter hoạt động đúng như hook ở settings.
+
+### Chi phí
+- Hook `after_edit` trên một file của `hub_tools`: ~2,6 s (gồm test unit cả package). Lần sửa xanh không in gì, nên không tốn token.
+- Cả lượt `claude -p` ghi file có hook: ~13 s.
+
+### Điều cần nhớ
+- Prompt của `verifier` là hàng rào đầu, hook là hàng rào cuối: cần cả hai.
+- `fullmatch` mới chặn được `make test\ntouch x`; `$` thì không.
+- pytest thoát mã 5 khi thư mục chưa có test: hook coi là đạt.
+- Hook `after_edit` bỏ qua file ngoài `libs/`, `tools/`, `services/` ở mức lint (vẫn chạy ruff) nhưng không chạy test.

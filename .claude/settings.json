@@ -45,7 +45,22 @@
       "Bash(git push * +*)",
       "Bash(git reset --hard *)",
       "Bash(git clean *)",
-      "Bash(*inventories/prod*)"
+      "Bash(*inventories/prod*)",
+      "Read(./var/keys/**)",
+      "Read(./var/certs/*.key)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet python -m hub_tools.hooks.after_edit"
+          }
+        ]
+      }
     ]
   }
 }

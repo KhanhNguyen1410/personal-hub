@@ -78,3 +78,31 @@ def test_settings_ask_before_any_make_command_that_resets_the_database(command: 
 
 def test_settings_do_not_allow_every_make_target() -> None:
     assert "Bash(make *)" not in load_settings()["permissions"]["allow"]
+
+
+def test_verifier_has_command_guard_hook() -> None:
+    frontmatter = load_frontmatter(REPO_ROOT / ".claude/agents/verifier.md")
+
+    [group] = frontmatter["hooks"]["PreToolUse"]
+    assert group["matcher"] == "Bash"
+    assert "hub_tools.hooks.verifier_guard" in group["hooks"][0]["command"]
+
+
+def test_verifier_body_lists_the_commands_the_guard_allows() -> None:
+    body = (REPO_ROOT / ".claude/agents/verifier.md").read_text(encoding="utf-8")
+
+    assert "`make test-unit`" in body
+    assert "`make web-check`" in body
+
+
+def test_settings_run_after_edit_hook_on_python_edits() -> None:
+    [group] = load_settings()["hooks"]["PostToolUse"]
+
+    assert group["matcher"] == "Edit|Write|MultiEdit"
+    assert "hub_tools.hooks.after_edit" in group["hooks"][0]["command"]
+
+
+def test_settings_deny_reading_generated_secrets() -> None:
+    deny = set(load_settings()["permissions"]["deny"])
+
+    assert {"Read(./var/keys/**)", "Read(./var/certs/*.key)"} <= deny

@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, đang làm mốc A (nhánh `p1a-hardening`)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 2 (Opus/Sonnet theo plan), cùng nhánh `p1a-hardening`. Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** hỏi Khánh push `p1a-hardening` (Task 1–2 xong), rồi Task 3 trên nhánh `p1b-core-gateway`. Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,21 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 2: harness P1 (xong, chưa push)
+- **Đã làm:** `hub_tools.hooks.verifier_guard` (whitelist `fullmatch`), `hub_tools.hooks.after_edit` (ruff `--fix` + test unit của package, tối đa 30 dòng lỗi), hook trong frontmatter `verifier` và `PostToolUse` trong settings, deny `var/keys`, `var/certs/*.key`.
+- **File đã đổi:** `tools/hub_tools/{src/hub_tools/hooks/,tests/unit/test_hooks.py,tests/unit/test_harness.py}`, `.claude/settings.json`, `.claude/agents/verifier.md`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, các phép thử `claude -p --permission-mode auto` (bảng ở `docs/learn/harness.md`)
+- **Bằng chứng (đỏ):** `make test s=hub_tools`: lỗi collect, `No module named hub_tools.hooks`.
+- **Bằng chứng (xanh):** `make check`: `110 passed, 5 deselected`, `coverage gate passed` (lần đầu `FAIL hub_tools: 59%` vì hook chạy qua subprocess không được đo; thêm test cùng process).
+- **Bằng chứng (auto mode):** agent tạm cùng hook chạy `touch`: `verifier may only run: make lint|types|...`, file không được tạo; `make lint` qua; ghi file có `F821`: `Found 2 errors (1 fixed, 1 remaining)`.
+- **Lệch so với plan:** bước 4 thử bằng agent tạm (đã xoá), vì `verifier` thật tự từ chối theo prompt nên hook không bao giờ bị kích; pytest mã 5 (không có test) coi là đạt.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | khác: coverage không đo được code chạy qua subprocess | test cùng process, notes | Không |
 
 ### 2026-12-18 · P1 / Task 1: việc mang sang từ P0 (xong, chưa push)
 - **Đã làm:** `pool_timeout_seconds` và `statement_timeout_ms` cho engine; `provision-db.sh` kiểm tên service, thu hồi `postgres`/`template1`, đổi owner schema có sẵn; healthcheck `start_period`; `.env.example` sửa cổng; plugin `hub_tools.pytest_no_skip`; test bỏ thuộc tính private, thêm timeout cho `subprocess`, test exec bit.
