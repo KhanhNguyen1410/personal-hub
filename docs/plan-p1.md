@@ -101,9 +101,9 @@ var/  (git ignore: certs/, keys/)
 ### Task 0: Chuẩn bị (Khánh làm bằng tay)
 
 - [x] **Bước 1:** Sửa sổ sách P0: tick Bước 5 Task 7 trong `plan-p0.md`, sửa trạng thái "chờ merge" trong `progress.md` (PR #1 đã merge ở `3bc1738`). *(Làm trong phiên lập plan này.)*
-- [ ] **Bước 2:** Cài Node 26 LTS **trong WSL** (hiện `node` không có, `npm` đang trỏ sang bản Windows): cài `fnm` rồi `fnm install 26 && fnm default 26`. Kiểm tra `which node npm` đều nằm trong `~`, không phải `/mnt/c/`.
+- [x] **Bước 2:** Cài Node 26 LTS **trong WSL** (hiện `node` không có, `npm` đang trỏ sang bản Windows): cài `fnm` rồi `fnm install 26 && fnm default 26`. Kiểm tra `which node npm` đều nằm trong `~`, không phải `/mnt/c/`. *(Đã làm 18/12/2026: máy thiếu `unzip` nên script cài fnm dừng; đã tải binary fnm 1.39.0 vào `~/.local/share/fnm`, thêm vào `~/.bashrc`, Node v26.15.1, npm 11.21.3.)*
 - [ ] **Bước 3:** Thư viện hệ thống cho Playwright (cần sudo): `npx -y playwright@1.66.1 install-deps chromium`.
-- [ ] **Bước 4:** Kiểm tra cổng 8080, 8443, 18080 trên Windows còn trống: `netstat -ano | findstr ":8443 :8080 :18080"` trong PowerShell. Bị chiếm thì báo Claude để đổi trong `.env.example`.
+- [x] **Bước 4:** Kiểm tra cổng 8080, 8443, 18080 trên Windows còn trống: `netstat -ano | findstr ":8443 :8080 :18080"` trong PowerShell. Bị chiếm thì báo Claude để đổi trong `.env.example`. *(18/12/2026: cả ba cổng trống.)*
 
 **Tiêu chí xong:** `node --version` ra `v26.x`, `npm --version` chạy trong WSL, lệnh ở bước 3 exit 0.
 

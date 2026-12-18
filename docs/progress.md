@@ -7,8 +7,8 @@
 
 - **Phase:** P1 Gateway + Core + Web, plan đã duyệt (nhánh `p1-plan`)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Khánh làm Task 0 (Node 26 trong WSL, deps Playwright, kiểm cổng), rồi Task 1 (Sonnet)
-- **Đang bị chặn bởi:** Task 0 (Khánh làm tay)
+- **Bước tiếp theo:** Task 1 (Sonnet). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
