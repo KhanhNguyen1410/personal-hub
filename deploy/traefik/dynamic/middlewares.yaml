@@ -1,0 +1,47 @@
+http:
+  middlewares:
+    strip-core:
+      stripPrefix:
+        prefixes: ["/api/core"]
+    auth-ratelimit:
+      rateLimit:
+        average: 30
+        period: 1m
+        burst: 10
+        sourceCriterion:
+          ipStrategy:
+            depth: 0
+    api-ratelimit:
+      rateLimit:
+        average: 50
+        period: 1s
+        burst: 100
+    security-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        contentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'"
+        # WATCH: không đặt stsSeconds. HSTS trên localhost ép HTTPS cho mọi cổng localhost của máy.
+    cors:
+      headers:
+        accessControlAllowOriginList: ["https://localhost:8443"]
+        accessControlAllowCredentials: true
+        accessControlAllowMethods: [GET, POST, PUT, PATCH, DELETE]
+        accessControlAllowHeaders: [Authorization, Content-Type, X-Request-Id]
+        accessControlMaxAge: 600
+    # The SPA needs scripts and styles from itself; everything else stays closed.
+    security-headers-web:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        contentSecurityPolicy: "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+    # WATCH: Astro chèn một script nội tuyến để "đánh thức" island React nên cần 'unsafe-inline' cho
+    # script. Chấp nhận được vì trang công khai này tĩnh, không có form, cookie hay dữ liệu người dùng.
+    security-headers-landing:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"

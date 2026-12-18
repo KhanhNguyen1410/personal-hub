@@ -1,0 +1,12 @@
+{
+  "name": "personal-hub",
+  "private": true,
+  "workspaces": [
+    "web",
+    "landing"
+  ],
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "typescript": "^6.0.3"
+  }
+}

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 0.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 15.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -46,15 +46,7 @@ Giống P0 (`docs/plan-p0.md`, mục cùng tên), thêm:
 - File lưu ý: `docs/notes/p1/task-NN-<tên>.md`.
 - Chạy `verifier` sau mỗi task từ Task 3 (khi đã có hook ở Task 2).
 
-**Nhánh và PR:** mỗi mốc một nhánh từ `main`, một PR, Khánh merge khi CI xanh. **Hỏi Khánh trước mỗi lần push.**
-
-| Mốc | Task | Nhánh |
-|---|---|---|
-| A | 1–2 | `p1a-hardening` |
-| B | 3–5 | `p1b-core-gateway` |
-| C | 6–9 | `p1c-auth` |
-| D | 10–14 | `p1d-hub-web` |
-| E | 15 | `p1e-closeout` |
+**Nhánh và PR (Khánh chốt 18/12/2026, thay cho "mỗi mốc một nhánh"):** cả phase làm trên **một nhánh** `p1-gateway-core-web`, mỗi task đúng **một commit** (có thể thêm commit sửa lỗi nhỏ nếu CI đỏ), Khánh merge **một lần** cuối phase. **Hỏi Khánh trước mỗi lần push.** Các mốc A–E (Task 1–2, 3–5, 6–9, 10–14, 15) chỉ còn là điểm dừng để review, không còn là nhánh riêng.
 
 ## Tổng quan task
 
@@ -124,7 +116,7 @@ var/  (git ignore: certs/, keys/)
 - Produces: fixture `connect_with(**overrides) -> AsyncEngine` trong `libs/hub_common/tests/integration/conftest.py`: engine của `core_svc` trên container `postgres` (scope session), `overrides` là field của `DatabaseSettings`; engine được `dispose()` khi test xong.
 - Produces: pytest plugin `hub_tools.pytest_no_skip`: phiên test có test bị skip thì exit code 1 và in `skipped tests are not allowed: <nodeid>`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 # test_db_timeouts.py (integration, dùng fixture postgres của conftest)
@@ -171,7 +163,7 @@ Mọi `subprocess.run` trong test có `timeout=`. Bỏ các assert đọc thuộ
 
 Chạy `make test s=hub_common`, `make test s=hub_tools`. Kỳ vọng: FAIL đúng các test mới.
 
-- [ ] **Bước 2: Code.**
+- [x] **Bước 2: Code.**
   - `settings.py`, `engine.py` theo Interfaces. `# WATCH:` `statement_timeout` là phía server (Postgres huỷ query), `command_timeout` là phía client (asyncpg bỏ chờ khi mạng treo).
   - `provision-db.sh`: kiểm tên service khớp `^[a-z][a-z0-9_]{0,30}$` trong vòng lặp kiểm tra đầu tiên; thêm vào khối chạy một lần `REVOKE ALL ON DATABASE postgres FROM PUBLIC; REVOKE ALL ON DATABASE template1 FROM PUBLIC;`; sau `CREATE SCHEMA IF NOT EXISTS` thêm `ALTER SCHEMA :"svc" OWNER TO :"role";`.
   - `compose.yaml`: healthcheck thêm `start_period: 20s`.
@@ -179,9 +171,9 @@ Chạy `make test s=hub_common`, `make test s=hub_tools`. Kỳ vọng: FAIL đú
   - `pytest_no_skip.py`: hook `pytest_terminal_summary` đọc `terminalreporter.stats.get("skipped")`, có thì `session.exitstatus = 1`. Đăng ký trong `addopts`: thêm `-p hub_tools.pytest_no_skip`.
   - `pyproject.toml`: chưa bỏ `disable_warnings` (làm ở Task 4).
 
-- [ ] **Bước 3:** `make check`, `make up`, `make db-provision`, `make smoke`. Kỳ vọng: xanh. Thử thêm tạm `pytest.skip()` vào một test, chạy `make test s=hub_tools`: exit 1, rồi hoàn tác.
+- [x] **Bước 3:** `make check`, `make up`, `make db-provision`, `make smoke`. Kỳ vọng: xanh. Thử thêm tạm `pytest.skip()` vào một test, chạy `make test s=hub_tools`: exit 1, rồi hoàn tác.
 
-- [ ] **Bước 4: Commit** `fix: add query and pool timeouts, tighten db provisioning`.
+- [x] **Bước 4: Commit** `fix: add query and pool timeouts, tighten db provisioning`.
 
 **Lệnh kiểm tra:** `make check`, `make db-provision`, `make smoke`.
 **Tiêu chí xong:** các lệnh exit 0; đã thấy plugin no-skip đỏ thật; mọi mục "Review, chưa sửa" ở `progress.md` Task 7 đã được sửa hoặc ghi rõ vì sao bỏ (mục `ci.yml` đã sửa ở `954c3cb`).
@@ -201,9 +193,9 @@ Chạy `make test s=hub_common`, `make test s=hub_tools`. Kỳ vọng: FAIL đú
 - Produces: `python -m hub_tools.hooks.after_edit`: đọc `tool_input.file_path`; bỏ qua file không phải `.py` hoặc ngoài repo (exit 0). Với file `.py`: chạy `ruff check --fix` + `ruff format` trên file đó, rồi `pytest -q --tb=line -x -m "not integration and not smoke" <thư mục tests/unit của package chứa file>`, mỗi lệnh `timeout=60`. Có lỗi thì exit 2, stderr tối đa **30 dòng** (lỗi, không có log thành công).
 - Produces: hàm thuần `package_root(path: Path, repo: Path) -> Path | None` (thư mục `libs/<x>`, `tools/<x>`, `services/<x>` chứa file).
 
-- [ ] **Bước 1: Xác minh cú pháp** hook trong frontmatter subagent bằng tài liệu Claude Code hiện hành (agent `claude-code-guide`): tên key, matcher `Bash`, input JSON có `tool_input.command`. Ghi link vào `harness.md`. Nếu frontmatter không hỗ trợ hook thì dùng hook `PreToolUse` trong `settings.json` lọc theo field `agent_type == "verifier"`, và ghi lại.
+- [x] **Bước 1: Xác minh cú pháp** hook trong frontmatter subagent bằng tài liệu Claude Code hiện hành (agent `claude-code-guide`): tên key, matcher `Bash`, input JSON có `tool_input.command`. Ghi link vào `harness.md`. Nếu frontmatter không hỗ trợ hook thì dùng hook `PreToolUse` trong `settings.json` lọc theo field `agent_type == "verifier"`, và ghi lại.
 
-- [ ] **Bước 2: Viết test trước**
+- [x] **Bước 2: Viết test trước**
 
 ```python
 @pytest.mark.parametrize("command", ["make test", "make test s=core", "make check", "make web-check"])
@@ -232,14 +224,14 @@ def test_settings_deny_reading_generated_secrets() -> None:
 
 `run_guard` gọi `subprocess.run([sys.executable, "-m", "hub_tools.hooks.verifier_guard"], input=json.dumps(...), timeout=10, ...)`. Kỳ vọng: FAIL vì thiếu module.
 
-- [ ] **Bước 3: Code** hai module và cấu hình. Hook command dùng `uv run --quiet python -m ...`. `PostToolUse` matcher `Edit|Write|MultiEdit`.
+- [x] **Bước 3: Code** hai module và cấu hình. Hook command dùng `uv run --quiet python -m ...`. `PostToolUse` matcher `Edit|Write|MultiEdit`.
 
-- [ ] **Bước 4: Thử thật** bằng `claude -p` mới, chế độ auto. Ghi bảng kết quả vào `harness.md` mục P1:
+- [x] **Bước 4: Thử thật** bằng `claude -p` mới, chế độ auto. Ghi bảng kết quả vào `harness.md` mục P1:
   - nhờ `verifier` chạy `touch /tmp/x` → bị hook chặn (stderr của guard);
   - nhờ `verifier` chạy `make test s=hub_tools` → PASS;
   - sửa một file `.py` thêm import thừa → phiên thấy lỗi ruff đã tự sửa hoặc báo lỗi, ≤ 30 dòng.
 
-- [ ] **Bước 5: Commit** `chore: guard verifier commands and lint after edits`.
+- [x] **Bước 5: Commit** `chore: guard verifier commands and lint after edits`.
 
 **Lệnh kiểm tra:** `make check`, các phép thử ở bước 4.
 **Tiêu chí xong:** test xanh; phép thử auto mode bị chặn thật; `harness.md` có mục P1 (thành phần, vì sao, đo thời gian hook thêm vào mỗi lần sửa).
@@ -262,7 +254,7 @@ def test_settings_deny_reading_generated_secrets() -> None:
 - `install_problem_handlers(app: FastAPI, mapping: Mapping[type[Exception], ProblemSpec]) -> None`: exception có trong `mapping` (khớp theo MRO) → problem với `detail=str(exc)`; `HTTPException` → status của nó, slug `http-<status>`; `RequestValidationError` → 422, slug `validation-error`, `detail` là danh sách lỗi rút gọn (không lặp lại input); exception khác → 500, slug `internal-error`, `detail` cố định `"Unexpected error"`, log `exception` kèm stack.
 - `configure_logging(*, level: str = "INFO", json: bool = True) -> None`: structlog JSON ra stdout, có `timestamp` UTC ISO, `level`, `request_id`.
 
-- [ ] **Bước 1: Viết test trước** (app FastAPI nhỏ trong test, gọi bằng `httpx.AsyncClient(transport=ASGITransport(app))`)
+- [x] **Bước 1: Viết test trước** (app FastAPI nhỏ trong test, gọi bằng `httpx.AsyncClient(transport=ASGITransport(app))`)
 
 ```python
 async def test_generates_request_id_when_missing(client) -> None:
@@ -294,9 +286,9 @@ async def test_log_lines_carry_request_id(client, capsys) -> None: ...
 
 Kỳ vọng: FAIL vì thiếu module.
 
-- [ ] **Bước 2: Code.** `# JAVA≈:` `install_problem_handlers` ≈ `@ControllerAdvice` + `ProblemDetail` của Spring 6. `# WATCH:` không dùng `BaseHTTPMiddleware` (vỡ contextvar với streaming và chậm hơn).
-- [ ] **Bước 3:** `make check`. Kỳ vọng: xanh.
-- [ ] **Bước 4: Commit** `feat(hub-common): add request id, problem details and json logging`.
+- [x] **Bước 2: Code.** `# JAVA≈:` `install_problem_handlers` ≈ `@ControllerAdvice` + `ProblemDetail` của Spring 6. `# WATCH:` không dùng `BaseHTTPMiddleware` (vỡ contextvar với streaming và chậm hơn).
+- [x] **Bước 3:** `make check`. Kỳ vọng: xanh.
+- [x] **Bước 4: Commit** `feat(hub-common): add request id, problem details and json logging`.
 
 **Lệnh kiểm tra:** `make test s=hub_common`, `make check`.
 **Tiêu chí xong:** xanh; `learn/p1.md` có mục ASGI middleware và contextvars.
@@ -321,7 +313,7 @@ Kỳ vọng: FAIL vì thiếu module.
 - Compose: service `core-migrate` (cùng image, `command: ["alembic", "-c", "services/core/alembic.ini", "upgrade", "head"]`, `restart: "no"`), service `core` `depends_on: {postgres: service_healthy, core-migrate: service_completed_successfully}`, `mem_limit: 160m`, healthcheck gọi `/health/ready` bằng `python -c` + `urllib`, không publish cổng. Cả hai không có `profiles` (luôn chạy, như Postgres).
 - Makefile: `up` nhận nhiều profile: `$(foreach p,$(profile),--profile $(p))`; `build`: `$(COMPOSE) build`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 async def test_liveness_does_not_touch_database(app_without_db) -> None:
@@ -340,15 +332,15 @@ async def test_migrations_upgrade_and_downgrade_cleanly(core_database) -> None:
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code khung.** `migrations/env.py` async, đọc `DatabaseSettings`, `version_table_schema="core"`, `include_schemas=False`. `0001_baseline` rỗng (revision cố định `"0001"`). Dockerfile multi-stage: `ghcr.io/astral-sh/uv` copy binary, base `python:3.15.3-slim-trixie`, `uv sync --locked --no-dev --package hub-core`, user không root `app`, `CMD ["uvicorn", "core.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]`. `# WATCH:` `forwarded-allow-ips=*` chỉ an toàn vì `core` không publish cổng; Traefik ghi đè `X-Forwarded-For` (Task 5).
-- [ ] **Bước 3: import-linter.** `root_packages` thêm `core`. Contract mới:
+- [x] **Bước 2: Code khung.** `migrations/env.py` async, đọc `DatabaseSettings`, `version_table_schema="core"`, `include_schemas=False`. `0001_baseline` rỗng (revision cố định `"0001"`). Dockerfile multi-stage: `ghcr.io/astral-sh/uv` copy binary, base `python:3.15.3-slim-trixie`, `uv sync --locked --no-dev --package hub-core`, user không root `app`, `CMD ["uvicorn", "core.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]`. `# WATCH:` `forwarded-allow-ips=*` chỉ an toàn vì `core` không publish cổng; Traefik ghi đè `X-Forwarded-For` (Task 5).
+- [x] **Bước 3: import-linter.** `root_packages` thêm `core`. Contract mới:
   - `core-layers` (`type = layers`): `core.bootstrap` > `core.adapters` > `core.application` > `core.domain`.
   - `core-domain-is-pure` (`type = forbidden`, `include_external_packages = True`): `core.domain` không import `fastapi`, `starlette`, `sqlalchemy`, `httpx`, `pydantic`, `structlog`, `jwt`, `argon2`.
   - `no-test-helpers-in-production` (`forbidden`): `core`, `hub_common.web`, `hub_common.auth`, `hub_common.db` không import `hub_common.testing`, `hub_tools`.
   Thử thật: thêm tạm `import fastapi` vào `core/domain/__init__.py`, `make imports` → `BROKEN`, hoàn tác.
-- [ ] **Bước 4:** Bỏ `disable_warnings = ["module-not-imported"]`. `make coverage` không được in `module-not-imported`.
-- [ ] **Bước 5:** `make check`, `make build`, `make up`, `docker compose ... ps` thấy `core` healthy và `core-migrate` exited 0. Smoke `test_core_container.py`: chạy `docker compose exec -T core python -c ...` gọi `/health/ready` trả 200.
-- [ ] **Bước 6: Commit** `feat(core): add service skeleton with health, migrations and layer contracts`.
+- [x] **Bước 4:** Bỏ `disable_warnings = ["module-not-imported"]`. `make coverage` không được in `module-not-imported`.
+- [x] **Bước 5:** `make check`, `make build`, `make up`, `docker compose ... ps` thấy `core` healthy và `core-migrate` exited 0. Smoke `test_core_container.py`: chạy `docker compose exec -T core python -c ...` gọi `/health/ready` trả 200.
+- [x] **Bước 6: Commit** `feat(core): add service skeleton with health, migrations and layer contracts`.
 
 **Lệnh kiểm tra:** `make check`, `make build`, `make up`, `make smoke`.
 **Tiêu chí xong:** xanh; đã thấy contract đỏ thật; `make down && make up` vẫn healthy (migration idempotent).
@@ -380,7 +372,7 @@ Kỳ vọng: FAIL.
 - Middleware: `strip-core` (`stripPrefix: /api/core`), `auth-ratelimit` (`average: 30`, `period: 1m`, `burst: 10`, `sourceCriterion.ipStrategy.depth: 0`), `api-ratelimit` (`average: 50`, `period: 1s`, `burst: 100`), `security-headers` (`contentTypeNosniff`, `frameDeny`, `referrerPolicy: strict-origin-when-cross-origin`, `contentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'"` cho API, **không** `stsSeconds`), `cors` (`accessControlAllowOriginList: [https://localhost:8443]`, `accessControlAllowCredentials: true`, methods `GET,POST,PUT,PATCH,DELETE`, headers `Authorization,Content-Type,X-Request-Id`, `accessControlMaxAge: 600`).
 - `tls.yaml`: cert mặc định `var/certs/localhost.crt` (mount read-only), `minVersion: VersionTLS12`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 # test_certs.py
@@ -419,10 +411,10 @@ async def test_auth_paths_are_rate_limited(gateway) -> None:
 
 Đặt test rate limit ở file riêng `test_gateway_rate_limit.py` để thấy rõ nó tiêu bucket. IP giả trong `X-Forwarded-For` chưa quan sát được từ ngoài ở task này: ghi `# WATCH:` trong `traefik.yaml`, test nằm ở Task 9. Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code** cấu hình và `certs.py`. `make up` phụ thuộc cert: target `up` thêm dòng đầu `uv run python -m hub_tools.certs`. CI: không đổi bước (đã có `make up`).
-- [ ] **Bước 3: ADR-002** Traefik so với Kong / APISIX: file provider thay docker provider (không cần Docker socket), verify JWT ở service thay forwardAuth (G2), `X-Request-Id` do service tạo vì Traefik không có middleware sẵn, chỉ có plugin cộng đồng (Khánh chốt 18/12/2026), không HSTS ở dev.
-- [ ] **Bước 4:** `make check`, `make up`, `make smoke`. Mở `https://localhost:8443/api/core/v1/x` từ trình duyệt Windows: cảnh báo cert, chấp nhận, thấy problem JSON 404.
-- [ ] **Bước 5: Commit** `feat(gateway): route core through traefik with tls and rate limits`.
+- [x] **Bước 2: Code** cấu hình và `certs.py`. `make up` phụ thuộc cert: target `up` thêm dòng đầu `uv run python -m hub_tools.certs`. CI: không đổi bước (đã có `make up`).
+- [x] **Bước 3: ADR-002** Traefik so với Kong / APISIX: file provider thay docker provider (không cần Docker socket), verify JWT ở service thay forwardAuth (G2), `X-Request-Id` do service tạo vì Traefik không có middleware sẵn, chỉ có plugin cộng đồng (Khánh chốt 18/12/2026), không HSTS ở dev.
+- [x] **Bước 4:** `make check`, `make up`, `make smoke`. Mở `https://localhost:8443/api/core/v1/x` từ trình duyệt Windows: cảnh báo cert, chấp nhận, thấy problem JSON 404.
+- [x] **Bước 5: Commit** `feat(gateway): route core through traefik with tls and rate limits`.
 
 **Lệnh kiểm tra:** `make check`, `make up`, `make smoke`.
 **Tiêu chí xong:** xanh, kể cả CI; ADR-002 có trong `docs/adr/`.
@@ -452,7 +444,7 @@ async def test_auth_paths_are_rate_limited(gateway) -> None:
 - `hub_common.testing.tokens.TokenFactory(issuer: str = "https://test/api/core")`: `issue(*, subject="user-1", scopes=("hub:read",), ttl=timedelta(minutes=15), **overrides) -> str`, `rotate() -> None` (thêm key mới, giữ key cũ), `jwks() -> dict`, `key_source() -> StaticKeySource`, `sign_raw(header: dict, payload: dict, key=...) -> str` để dựng token độc.
 - `# JAVA≈:` `require_scope` ≈ `@PreAuthorize("hasAuthority('SCOPE_x')")`; `JWKSClient` ≈ `NimbusJwtDecoder.withJwkSetUri`.
 
-- [ ] **Bước 1: Viết test trước** (spec §3.4 "Test bắt buộc P1", phần resource server)
+- [x] **Bước 1: Viết test trước** (spec §3.4 "Test bắt buộc P1", phần resource server)
 
 ```python
 async def test_accepts_valid_token(factory) -> None:
@@ -485,9 +477,9 @@ async def test_matching_scope_passes_claims_to_handler(...) -> None: ...
 
 Kỳ vọng: FAIL. Thêm `respx` vào dev group (hỏi Khánh trước `uv add`, vì nằm trong `ask`).
 
-- [ ] **Bước 2: Code.** `# WATCH:` không bao giờ lấy `alg` từ header để chọn thuật toán; danh sách `algorithms` cố định (chặn alg confusion). `# LEARN:` stale-if-error giữ G2.
-- [ ] **Bước 3:** `make check`. Viết mục `p1-auth.md`: sơ đồ verify, bảng "lỗi bảo mật → test chặn".
-- [ ] **Bước 4: Commit** `feat(hub-common): verify jwt offline with cached jwks and scopes`.
+- [x] **Bước 2: Code.** `# WATCH:` không bao giờ lấy `alg` từ header để chọn thuật toán; danh sách `algorithms` cố định (chặn alg confusion). `# LEARN:` stale-if-error giữ G2.
+- [x] **Bước 3:** `make check`. Viết mục `p1-auth.md`: sơ đồ verify, bảng "lỗi bảo mật → test chặn".
+- [x] **Bước 4: Commit** `feat(hub-common): verify jwt offline with cached jwks and scopes`.
 
 **Lệnh kiểm tra:** `make test s=hub_common`, `make check`.
 **Tiêu chí xong:** xanh; mỗi case trong `test_rejects_bad_token` đã thấy đỏ trước khi code.
@@ -525,7 +517,7 @@ Kỳ vọng: FAIL. Thêm `respx` vào dev group (hỏi Khánh trước `uv add`,
 - Mapping lỗi: `InvalidCredentials` → 401 `invalid-credentials`.
 - Argon2: `argon2.PasswordHasher()` mặc định (argon2id); chạy trong `asyncio.to_thread` (blocking).
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 # unit, fake repository trong tests/
@@ -561,10 +553,10 @@ async def test_dev_user_logs_in_through_gateway(gateway) -> None: ...
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code** theo Interfaces. `bootstrap.py` là nơi duy nhất tạo repository, hasher, keyring. `# JAVA≈:` use case ≈ `@Service`, repository SQLAlchemy ≈ `@Repository`.
-- [ ] **Bước 3: ADR-003** (tự dựng auth OIDC so với Keycloak; verify offline thay forwardAuth; PyJWT thay joserfc, Khánh chốt 18/12/2026). Runbook `rotate-jwt-keys.md`: `make rotate-keys`, chờ ≥ 15 phút + 5 phút TTL JWKS trước khi xoay lần nữa, cách kiểm bằng JWKS.
-- [ ] **Bước 4:** `make check`, `make up`, `make seed-dev-user`, `make smoke`. Ghi vào `p1-auth.md`: luồng login, argon2id, vì sao refresh token chỉ cần SHA-256 (chuỗi ngẫu nhiên 256 bit, không phải mật khẩu).
-- [ ] **Bước 5: Commit** `feat(core): log in with argon2 and issue rs256 access tokens`.
+- [x] **Bước 2: Code** theo Interfaces. `bootstrap.py` là nơi duy nhất tạo repository, hasher, keyring. `# JAVA≈:` use case ≈ `@Service`, repository SQLAlchemy ≈ `@Repository`.
+- [x] **Bước 3: ADR-003** (tự dựng auth OIDC so với Keycloak; verify offline thay forwardAuth; PyJWT thay joserfc, Khánh chốt 18/12/2026). Runbook `rotate-jwt-keys.md`: `make rotate-keys`, chờ ≥ 15 phút + 5 phút TTL JWKS trước khi xoay lần nữa, cách kiểm bằng JWKS.
+- [x] **Bước 4:** `make check`, `make up`, `make seed-dev-user`, `make smoke`. Ghi vào `p1-auth.md`: luồng login, argon2id, vì sao refresh token chỉ cần SHA-256 (chuỗi ngẫu nhiên 256 bit, không phải mật khẩu).
+- [x] **Bước 5: Commit** `feat(core): log in with argon2 and issue rs256 access tokens`.
 
 **Lệnh kiểm tra:** `make check`, `make up`, `make seed-dev-user`, `make smoke`.
 **Tiêu chí xong:** xanh; deny `Read(./var/keys/**)` (Task 2) vẫn chặn đọc key.
@@ -597,7 +589,7 @@ Kỳ vọng: FAIL.
   - `POST /v1/auth/logout-all` (Bearer, `current_claims`) → 204, xoá cookie.
 - CSRF (`csrf.py`): dependency `require_allowed_origin` cho `login`, `refresh`, `logout`: header `Origin` phải bằng `settings.public_origin`; thiếu hoặc khác → 403 slug `origin-not-allowed`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 async def test_refresh_rotates_token_and_old_one_stops_working(api) -> None: ...
@@ -623,9 +615,9 @@ async def test_concurrent_refresh_with_same_token_has_exactly_one_winner(api, at
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** `# WATCH:` không tách thành SELECT rồi UPDATE (race: hai request cùng thấy token chưa dùng). `# LEARN:` request thua ở test đồng thời bị coi là dùng lại và huỷ cả chuỗi; FE tránh bằng Web Locks (Task 11), xem Review Focus #1.
-- [ ] **Bước 3:** `make check`, `make up`, `make smoke`. Cập nhật `p1-auth.md`: sơ đồ refresh rotation, reuse detection, logout-all.
-- [ ] **Bước 4: Commit** `feat(core): rotate refresh tokens and detect reuse`.
+- [x] **Bước 2: Code.** `# WATCH:` không tách thành SELECT rồi UPDATE (race: hai request cùng thấy token chưa dùng). `# LEARN:` request thua ở test đồng thời bị coi là dùng lại và huỷ cả chuỗi; FE tránh bằng Web Locks (Task 11), xem Review Focus #1.
+- [x] **Bước 3:** `make check`, `make up`, `make smoke`. Cập nhật `p1-auth.md`: sơ đồ refresh rotation, reuse detection, logout-all.
+- [x] **Bước 4: Commit** `feat(core): rotate refresh tokens and detect reuse`.
 
 **Lệnh kiểm tra:** `make test s=core`, `make check`.
 **Tiêu chí xong:** xanh; chạy `make test s=core` 3 lần liên tiếp, test đồng thời không lần nào đỏ.
@@ -648,7 +640,7 @@ Kỳ vọng: FAIL.
 - `Login` thêm bước đầu: `blocked_until > now` → audit `login_blocked`, raise `LoginBlocked(retry_after=ceil(giây còn lại))` **trước** khi chạy argon2. Thất bại: lần thất bại trước cũ hơn 24 h thì đếm lại từ 1. Thành công: `clear(ip)`; nếu IP không có trong 20 lần `login_succeeded` gần nhất của user → `notifier.notify("login_from_new_ip", severity="warning", ...)`.
 - HTTP: `LoginBlocked` → 429 slug `login-backoff`, header `Retry-After: <retry_after>`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 @pytest.mark.parametrize(("failures", "seconds"), [(0, 0), (2, 0), (3, 1), (4, 2), (5, 4), (13, 900), (50, 900)])
@@ -678,9 +670,9 @@ async def test_spoofed_forwarded_for_does_not_escape_backoff(gateway) -> None:
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** `# WATCH:` trên Docker Desktop mọi request từ máy host tới gateway có thể mang cùng một IP (IP gateway của Docker), nên backoff ở dev gộp mọi client; ghi vào notes.
-- [ ] **Bước 3:** `make check`, `make up`, `make smoke`. Cập nhật `p1-auth.md`: backoff, vì sao không khoá tài khoản, bảng tổng hợp "test bắt buộc P1 §3.4 → tên test" (đủ 8 mục).
-- [ ] **Bước 4: Commit** `feat(core): back off repeated login failures per ip`.
+- [x] **Bước 2: Code.** `# WATCH:` trên Docker Desktop mọi request từ máy host tới gateway có thể mang cùng một IP (IP gateway của Docker), nên backoff ở dev gộp mọi client; ghi vào notes.
+- [x] **Bước 3:** `make check`, `make up`, `make smoke`. Cập nhật `p1-auth.md`: backoff, vì sao không khoá tài khoản, bảng tổng hợp "test bắt buộc P1 §3.4 → tên test" (đủ 8 mục).
+- [x] **Bước 4: Commit** `feat(core): back off repeated login failures per ip`.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`.
 **Tiêu chí xong:** xanh; bảng 8 mục trong `p1-auth.md` mục nào cũng trỏ được tới test đang xanh.
@@ -707,7 +699,7 @@ Kỳ vọng: FAIL.
 - `HUB_CORE_REGISTRY_FILE`: compose truyền `/registry/${HUB_REGISTRY_FILE:-registry.yaml}`, mount `../registry*.yaml` read-only vào `/registry/`.
 - Service giả `demo`: `nginx:1.31-alpine`, `profiles: ["e2e"]`, `mem_limit: 32m`, `location = /manifest` trả `deploy/demo/manifest.json`. Make: `e2e-up` với biến target-specific `e2e-up: export HUB_REGISTRY_FILE := registry.e2e.yaml`, recipe `$(COMPOSE) --profile web --profile e2e up -d --wait`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 def test_contract_file_matches_model() -> None: ...
@@ -725,10 +717,10 @@ async def test_registry_lists_core_as_available(gateway, token) -> None: ...
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** `# LEARN:` cache cả kết quả `unavailable` để service chết không làm mỗi request chờ 2 s.
-- [ ] **Bước 3: ADR-006** registry tĩnh (lý do ở §3.3) + cache 15 s / SPA 10 s (Khánh chốt 18/12/2026).
-- [ ] **Bước 4:** `make check`, `make up`, `make smoke`; `make e2e-up` rồi gọi registry thấy `demo` `available`; `docker compose stop demo`, ≤ 15 s sau thấy `unavailable`.
-- [ ] **Bước 5: Commit** `feat(core): serve service registry with cached manifests`.
+- [x] **Bước 2: Code.** `# LEARN:` cache cả kết quả `unavailable` để service chết không làm mỗi request chờ 2 s.
+- [x] **Bước 3: ADR-006** registry tĩnh (lý do ở §3.3) + cache 15 s / SPA 10 s (Khánh chốt 18/12/2026).
+- [x] **Bước 4:** `make check`, `make up`, `make smoke`; `make e2e-up` rồi gọi registry thấy `demo` `available`; `docker compose stop demo`, ≤ 15 s sau thấy `unavailable`.
+- [x] **Bước 5: Commit** `feat(core): serve service registry with cached manifests`.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, phép thử ở bước 4.
 **Tiêu chí xong:** xanh; phép thử ở bước 4 ghi thời gian thật vào `progress.md`.
@@ -758,7 +750,7 @@ Kỳ vọng: FAIL.
 - Vitest coverage v8, `thresholds: { lines: 70, branches: 70, functions: 70, statements: 70 }`.
 - CI: thêm `actions/setup-node@v6` (`node-version-file: .nvmrc`, cache npm) và `npm ci` trước `make check`; `timeout-minutes: 25`.
 
-- [ ] **Bước 1: Viết test trước** (Vitest + Testing Library + msw)
+- [x] **Bước 1: Viết test trước** (Vitest + Testing Library + msw)
 
 ```ts
 test("access token is kept only in memory", async () => {
@@ -780,9 +772,9 @@ test("login page shows retry time on 429", async () => { ... });           // đ
 
 `make web-check`. Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** `# LEARN:` (comment TS dùng `// LEARN:`) vì sao không để token ở `localStorage` (XSS đọc được). `// WATCH:` Web Locks chỉ có trong secure context (HTTPS hoặc localhost).
-- [ ] **Bước 3:** `make check`, `make build`, `make up profile=web`, mở `https://localhost:8443/hub/`, đăng nhập bằng user dev, reload trang vẫn còn phiên, logout quay về login.
-- [ ] **Bước 4: Commit** `feat(web): add hub shell with in-memory session and refresh`.
+- [x] **Bước 2: Code.** `# LEARN:` (comment TS dùng `// LEARN:`) vì sao không để token ở `localStorage` (XSS đọc được). `// WATCH:` Web Locks chỉ có trong secure context (HTTPS hoặc localhost).
+- [x] **Bước 3:** `make check`, `make build`, `make up profile=web`, mở `https://localhost:8443/hub/`, đăng nhập bằng user dev, reload trang vẫn còn phiên, logout quay về login.
+- [x] **Bước 4: Commit** `feat(web): add hub shell with in-memory session and refresh`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`, phép thử ở bước 3.
 **Tiêu chí xong:** xanh, kể cả CI; coverage FE ≥ 70%.
@@ -803,7 +795,7 @@ test("login page shows retry time on 429", async () => { ... });           // đ
 - `Menu`: mỗi service một mục; `status === "unavailable"` → mục có `data-status="unavailable"`, `aria-disabled="true"`, badge chữ `unavailable`, không bấm được. Service có trong registry nhưng chưa có module FE → trang "Module chưa có giao diện" (`data-testid="module-missing"`).
 - `core` module: route `/hub/core` (OverviewPage: tên user từ `/v1/me`, nút "Đăng xuất mọi thiết bị" gọi `logoutAll`).
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```ts
 test("menu follows registry order", ...);
@@ -820,8 +812,8 @@ test("every module folder is registered", ...);                     // modules.t
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** **Bước 3:** `make check`; `make e2e-up`, mở Hub thấy `Tổng quan` và `Demo`; `docker compose stop demo`, ≤ 30 s sau thấy `unavailable` (đo bằng đồng hồ, ghi vào `progress.md`).
-- [ ] **Bước 4: Commit** `feat(web): build menu from registry with module folders`.
+- [x] **Bước 2: Code.** **Bước 3:** `make check`; `make e2e-up`, mở Hub thấy `Tổng quan` và `Demo`; `docker compose stop demo`, ≤ 30 s sau thấy `unavailable` (đo bằng đồng hồ, ghi vào `progress.md`).
+- [x] **Bước 4: Commit** `feat(web): build menu from registry with module folders`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`.
 **Tiêu chí xong:** xanh; phép đo ≤ 30 s đã ghi.
@@ -843,7 +835,7 @@ Kỳ vọng: FAIL.
 - Cảnh: một "thành phố tương lai" dựng bằng primitive của three (hộp, trụ, ánh sáng), một nhân vật tự dựng bằng primitive, camera bay nhẹ theo cuộn trang. Không asset ngoài ở P1 (nên `CREDITS.md` ghi "chưa dùng asset bên ngoài"). Tổng JS + asset 3D ≤ 5 MB (test đọc `dist/`).
 - SEO: `<title>`, `<meta name="description">`, OG tags (`og.png`), `sitemap` (`@astrojs/sitemap`), `lang="vi"`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```ts
 test.each([
@@ -860,8 +852,8 @@ test("html has description and og tags", ...);
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** **Bước 3:** `make check`, `make build`, `make up profile=web`, mở `https://localhost:8443/`. Chạy Lighthouse mobile một lần (`npx -y lighthouse@latest https://localhost:8443/ --preset=perf --form-factor=mobile --chrome-flags="--ignore-certificate-errors --headless"` hoặc DevTools), ghi 3 điểm Performance / Accessibility / SEO vào `progress.md`. Mục tiêu §12.4: ≥ 80 / 90 / 90; chưa đạt thì ghi lại, không chặn P1.
-- [ ] **Bước 4: Commit** `feat(landing): add static landing with lazy 3d scene`.
+- [x] **Bước 2: Code.** **Bước 3:** `make check`, `make build`, `make up profile=web`, mở `https://localhost:8443/`. Chạy Lighthouse mobile một lần (`npx -y lighthouse@latest https://localhost:8443/ --preset=perf --form-factor=mobile --chrome-flags="--ignore-certificate-errors --headless"` hoặc DevTools), ghi 3 điểm Performance / Accessibility / SEO vào `progress.md`. Mục tiêu §12.4: ≥ 80 / 90 / 90; chưa đạt thì ghi lại, không chặn P1.
+- [x] **Bước 4: Commit** `feat(landing): add static landing with lazy 3d scene`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`.
 **Tiêu chí xong:** xanh; điểm Lighthouse đã ghi.
@@ -882,7 +874,7 @@ Kỳ vọng: FAIL.
 - `docker compose stop demo` trong test: Playwright gọi `child_process.execFileSync("docker", ["compose", "--env-file", ".env", "-f", "deploy/compose/compose.yaml", "stop", "demo"])`, `afterAll` start lại.
 - CI (sau `make smoke`): `make e2e-up`, `make seed-dev-user`, `npx playwright install --with-deps chromium`, `make e2e`; khi fail thì `actions/upload-artifact` thư mục `web/test-results`. Thêm `make certs` và `make dev-keys` nếu chưa nằm trong `up`.
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 
 ```ts
 test("login → menu → logout", async ({ page }) => {
@@ -905,9 +897,9 @@ test("stopped service shows unavailable within 30 s", async ({ page }) => {
 test("landing text is visible with javascript disabled", ...);   // context javaScriptEnabled: false
 ```
 
-- [ ] **Bước 2:** Chạy local `make e2e-up`, `make seed-dev-user`, `make e2e`. Kỳ vọng: xanh. Cố ý đổi tên mục menu tạm thời → đỏ, hoàn tác.
-- [ ] **Bước 3:** Push nhánh (hỏi Khánh), CI xanh, thời gian job ≤ 25 phút (ghi thời gian thật).
-- [ ] **Bước 4: Commit** `test(e2e): cover login, menu and unavailable service in ci`.
+- [x] **Bước 2:** Chạy local `make e2e-up`, `make seed-dev-user`, `make e2e`. Kỳ vọng: xanh. Cố ý đổi tên mục menu tạm thời → đỏ, hoàn tác.
+- [x] **Bước 3:** Push nhánh (hỏi Khánh), CI xanh, thời gian job ≤ 25 phút (ghi thời gian thật): 4m38s.
+- [x] **Bước 4: Commit** `test(e2e): cover login, menu and unavailable service in ci`.
 
 **Lệnh kiểm tra:** `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** xanh ở máy và CI.
@@ -922,10 +914,10 @@ test("landing text is visible with javascript disabled", ...);   // context java
 - Modify: `docs/learn/{p1,p1-auth,harness}.md`, `docs/progress.md`, `docs/plan-p1.md`, `.claude/agents/reviewer.md` (nếu checklist thiếu mục auth)
 - Create: `docs/notes/p1/task-*.md` còn thiếu
 
-- [ ] **Bước 1: `learn/p1.md`:** sơ đồ request đi qua gateway → core → DB; 5–10 đoạn code quan trọng (`file:dòng`, rà lại bằng `grep -n`); khái niệm mới (ASGI, contextvars, lifespan, `TaskGroup`, Alembic async, TanStack Query, Astro island) so với Spring; lỗi thường gặp; thứ tự nên đọc.
-- [ ] **Bước 2: `learn/p1-auth.md` hoàn chỉnh** theo §3.4: sơ đồ login / refresh / verify / rotation; đoạn code then chốt có `# LEARN:` / `# WATCH:` / `# JAVA≈:`; bảng lỗi bảo mật → test đang chặn; bảng 8 test bắt buộc P1.
+- [x] **Bước 1: `learn/p1.md`:** sơ đồ request đi qua gateway → core → DB; 5–10 đoạn code quan trọng (`file:dòng`, rà lại bằng `grep -n`); khái niệm mới (ASGI, contextvars, lifespan, `TaskGroup`, Alembic async, TanStack Query, Astro island) so với Spring; lỗi thường gặp; thứ tự nên đọc.
+- [x] **Bước 2: `learn/p1-auth.md` hoàn chỉnh** theo §3.4: sơ đồ login / refresh / verify / rotation; đoạn code then chốt có `# LEARN:` / `# WATCH:` / `# JAVA≈:`; bảng lỗi bảo mật → test đang chặn; bảng 8 test bắt buộc P1.
 - [ ] **Bước 3: Review bảo mật.** `git diff main...HEAD > .claude/tmp/review.diff` (gồm mọi mốc đã merge: dùng `git diff <commit trước Task 1>...HEAD`), gọi `reviewer` với yêu cầu tập trung: auth (§3.4 từng dòng), Review Focus 1–5, cấu hình Traefik, quyền DB, secret trong log. Sửa mọi mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
-- [ ] **Bước 4: Tổng kết harness** (§11.7d) trong `harness.md`: số liệu từ `progress.md`, hiệu quả hai hook mới, lần sau làm khác.
+- [x] **Bước 4: Tổng kết harness** (§11.7d) trong `harness.md`: số liệu từ `progress.md`, hiệu quả hai hook mới, lần sau làm khác.
 - [ ] **Bước 5:** Commit `docs: close out P1`, PR, CI xanh. **Dừng:** Khánh đọc `p1-auth.md` và hỏi xong mới bắt đầu P2.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
@@ -933,17 +925,17 @@ test("landing text is visible with javascript disabled", ...);   // context java
 
 ## Nghiệm thu P1 (đối chiếu spec §9)
 
-- [ ] Mọi test auth P1 §3.4 xanh: hết hạn / sai chữ ký / sai `aud` / sai `iss` (Task 6), thiếu scope → 403 (Task 6), refresh rotation, dùng lại → huỷ chuỗi, logout-all (Task 8), JWKS xoay key (Task 6, 7), backoff theo IP (Task 9), CSRF `Origin` lạ (Task 8).
-- [ ] E2E: login → thấy menu → logout (Task 14)
-- [ ] Tắt 1 service giả thì menu báo `unavailable` trong ≤ 30 s (Task 14)
-- [ ] CORS lạ bị chặn (Task 5)
-- [ ] Login vượt rate limit trả 429 (Task 5 gateway, Task 9 backoff)
-- [ ] TLS chạy local, cert tự ký (Task 5)
-- [ ] Landing có chữ và cảnh 3D đơn giản (Task 13)
-- [ ] Harness P1: hook ruff + test, hook `verifier`, lần đầu dùng `reviewer` cho auth (Task 2, 15)
-- [ ] Việc mang sang từ P0 đã đóng (Task 1, 2, 4)
-- [ ] ADR-002, 003, 006; `docs/learn/p1.md`, `p1-auth.md`, `harness.md` mục P1, `docs/notes/p1/` (Task 15)
-- [ ] CI xanh trên PR cuối
+- [x] Mọi test auth P1 §3.4 xanh: hết hạn / sai chữ ký / sai `aud` / sai `iss` (Task 6), thiếu scope → 403 (Task 6), refresh rotation, dùng lại → huỷ chuỗi, logout-all (Task 8), JWKS xoay key (Task 6, 7), backoff theo IP (Task 9), CSRF `Origin` lạ (Task 8).
+- [x] E2E: login → thấy menu → logout (Task 14)
+- [x] Tắt 1 service giả thì menu báo `unavailable` trong ≤ 30 s (Task 14)
+- [x] CORS lạ bị chặn (Task 5)
+- [x] Login vượt rate limit trả 429 (Task 5 gateway, Task 9 backoff)
+- [x] TLS chạy local, cert tự ký (Task 5)
+- [x] Landing có chữ và cảnh 3D đơn giản (Task 13)
+- [x] Harness P1: hook ruff + test, hook `verifier`, lần đầu dùng `reviewer` cho auth (Task 2, 15)
+- [x] Việc mang sang từ P0 đã đóng (Task 1, 2, 4)
+- [x] ADR-002, 003, 006; `docs/learn/p1.md`, `p1-auth.md`, `harness.md` mục P1, `docs/notes/p1/` (Task 15)
+- [x] CI xanh trên PR cuối (PR #4, job `check` 4m38s)
 
 ---
 

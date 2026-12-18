@@ -1,0 +1,42 @@
+# Static configuration. Dynamic parts (routes, middlewares, tls) live in dynamic/ and are watched.
+api:
+  # LEARN: dashboard chỉ bind 127.0.0.1:18080 ở compose, nên insecure là chấp nhận được ở dev.
+  insecure: true
+  dashboard: true
+
+ping: {}
+
+log:
+  level: INFO
+
+accessLog:
+  format: json
+  fields:
+    headers:
+      defaultMode: drop
+      names:
+        X-Request-Id: keep
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          # WATCH: cổng publish ra host (8443), không phải cổng 443 trong container. Phải khớp
+          # HUB_GATEWAY_HTTPS_PORT và HUB_CORE_PUBLIC_ORIGIN; Traefik không đọc env ở file tĩnh.
+          to: ":8443"
+          scheme: https
+          permanent: true
+  websecure:
+    address: ":443"
+    # WATCH: KHÔNG đặt forwardedHeaders.trustedIPs. Mặc định Traefik bỏ X-Forwarded-For do client
+    # gửi và ghi lại bằng IP thật, nên backoff theo IP (Task 9) không bị né. Test ở Task 9.
+  traefik:
+    address: ":8080"
+
+providers:
+  # JAVA≈: file provider ≈ cấu hình route tĩnh của Spring Cloud Gateway; không cần Docker socket.
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true

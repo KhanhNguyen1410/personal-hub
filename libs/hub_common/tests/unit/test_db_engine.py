@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -39,18 +40,48 @@ async def test_engine_uses_configured_pool_size() -> None:
     await engine.dispose()
 
 
-async def test_engine_uses_configured_max_overflow() -> None:
-    engine = create_database_engine(make_settings(max_overflow=4))
+@pytest.fixture
+def captured_engine_kwargs(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Record what the factory hands to SQLAlchemy, so no private pool attribute is read."""
+    captured: dict[str, Any] = {}
 
-    assert queue_pool(engine)._max_overflow == 4
-    await engine.dispose()
+    def fake_create_async_engine(_url: object, **kwargs: Any) -> object:
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr("hub_common.db.engine.create_async_engine", fake_create_async_engine)
+    return captured
 
 
-async def test_engine_checks_a_connection_before_reusing_it() -> None:
-    engine = create_database_engine(make_settings())
+def test_engine_uses_configured_max_overflow(captured_engine_kwargs: dict[str, Any]) -> None:
+    create_database_engine(make_settings(max_overflow=4))
 
-    assert queue_pool(engine)._pre_ping is True
-    await engine.dispose()
+    assert captured_engine_kwargs["max_overflow"] == 4
+
+
+def test_engine_checks_a_connection_before_reusing_it(
+    captured_engine_kwargs: dict[str, Any],
+) -> None:
+    create_database_engine(make_settings())
+
+    assert captured_engine_kwargs["pool_pre_ping"] is True
+
+
+def test_engine_uses_configured_pool_timeout(captured_engine_kwargs: dict[str, Any]) -> None:
+    create_database_engine(make_settings(pool_timeout_seconds=1.5))
+
+    assert captured_engine_kwargs["pool_timeout"] == 1.5
+
+
+def test_engine_sets_statement_timeout_on_server_and_client(
+    captured_engine_kwargs: dict[str, Any],
+) -> None:
+    create_database_engine(make_settings(statement_timeout_ms=2000))
+
+    connect_args = captured_engine_kwargs["connect_args"]
+    assert connect_args["server_settings"] == {"statement_timeout": "2000"}
+    # The client gives up a little later than the server, so the server's error wins.
+    assert connect_args["command_timeout"] == 3.0
 
 
 async def test_connecting_gives_up_after_configured_timeout(silent_server_port: int) -> None:

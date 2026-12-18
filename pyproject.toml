@@ -11,11 +11,14 @@ members = ["libs/*", "tools/*", "services/*"]
 
 [tool.uv.sources]
 hub-common = { workspace = true }
+hub-core = { workspace = true }
 hub-tools = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "hub-common",
+    "hub-core",
     "hub-tools",
     "import-linter",
     "mypy",
@@ -25,6 +28,7 @@ dev = [
     "pytest-asyncio",
     "pytest-cov",
     "pyyaml",
+    "respx>=0.23.1",
     "ruff",
     "testcontainers",
     "types-pyyaml",
@@ -57,12 +61,17 @@ max-statements = 30
 python_version = "3.15"
 strict = true
 plugins = ["pydantic.mypy"]
+# LEARN: mỗi package có `tests/*/conftest.py` cùng tên; explicit_package_bases đặt tên module theo
+# đường dẫn nên không trùng. mypy_path chỉ cho nó biết thư mục `src` của từng package.
+explicit_package_bases = true
+mypy_path = ["libs/hub_common/src", "tools/hub_tools/src", "services/core/src", "services/core/tests/support"]
 
 [tool.pytest.ini_options]
 testpaths = ["libs", "tools", "services"]
+pythonpath = ["services/core/tests/support"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-q --tb=short --import-mode=importlib --strict-markers -m 'not smoke'"
+addopts = "-p hub_tools.pytest_no_skip -q --tb=short --import-mode=importlib --strict-markers -m 'not smoke'"
 markers = [
     "integration: needs Docker (testcontainers)",
     "smoke: needs the Compose stack to be running",
@@ -73,8 +82,6 @@ branch = true
 relative_files = true
 source = ["libs", "tools", "services"]
 omit = ["*/tests/*"]
-# services/ does not exist before P1; the gate itself fails when nothing under src/ is measured.
-disable_warnings = ["module-not-imported"]
 
 [tool.coverage.report]
 # Without this, files no test imports are left out: libs/ and src/ have no __init__.py.

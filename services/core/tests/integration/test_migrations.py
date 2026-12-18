@@ -1,0 +1,69 @@
+"""Alembic against a real Postgres."""
+
+import asyncio
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import text
+
+from hub_common.db import DatabaseSettings, create_database_engine
+
+ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
+
+
+def alembic_config(database: DatabaseSettings) -> Config:
+    config = Config(str(ALEMBIC_INI))
+    # Alembic's own `env.py` calls asyncio.run, so each command must run outside a running loop;
+    # these tests are sync functions for that reason.
+    config.attributes["database"] = database
+    return config
+
+
+async def version_rows(database: DatabaseSettings) -> list[tuple[str, str]]:
+    engine = create_database_engine(database)
+    try:
+        async with engine.connect() as conn:
+            result = await conn.execute(
+                text(
+                    "SELECT table_schema, table_name FROM information_schema.tables "
+                    "WHERE table_name = 'alembic_version'"
+                )
+            )
+            return [(row[0], row[1]) for row in result]
+    finally:
+        await engine.dispose()
+
+
+def test_migrations_upgrade_and_downgrade_cleanly(core_database: DatabaseSettings) -> None:
+    config = alembic_config(core_database)
+
+    command.upgrade(config, "head")
+    command.downgrade(config, "base")
+    command.upgrade(config, "head")
+
+    assert asyncio.run(version_rows(core_database)) == [("core", "alembic_version")]
+
+
+async def current_version(database: DatabaseSettings) -> str | None:
+    engine = create_database_engine(database)
+    try:
+        async with engine.connect() as conn:
+            return (
+                await conn.execute(text("SELECT max(version_num) FROM core.alembic_version"))
+            ).scalar()
+    finally:
+        await engine.dispose()
+
+
+def test_upgrade_is_committed(core_database: DatabaseSettings) -> None:
+    command.upgrade(alembic_config(core_database), "head")
+
+    assert asyncio.run(current_version(core_database)) == "0003"
+
+
+def test_upgrade_head_twice_is_a_no_op(core_database: DatabaseSettings) -> None:
+    config = alembic_config(core_database)
+
+    command.upgrade(config, "head")
+    command.upgrade(config, "head")  # `make up` runs the migration job on every start

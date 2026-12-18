@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P1 Gateway + Core + Web, plan đã duyệt (nhánh `p1-plan`)
+- **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 1 (Sonnet). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Khánh đọc `docs/learn/p1-auth.md` và `docs/notes/p1/task-15-review.md` (điểm dừng #1), quyết các mục "chưa sửa"; sau đó push nhánh (cần Khánh đồng ý), xem CI, `/code-review`, PR. Task 1–15 đã làm trên nhánh `p1-gateway-core-web`, PR #4, CI xanh xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,215 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / CI của PR #4 (xanh)
+- **Bằng chứng:** `gh pr checks 4`: `check pass 4m38s` (≤ 25 phút); mọi bước chạy thật: `make check`, `make up profile=web`, `make smoke`, `make e2e-up`, Playwright cài `--with-deps`, `make e2e`.
+- **Ba lần đỏ trước đó:** (1) smoke test tạo SSL context từ `var/certs` ngay lúc import, CI chưa có cert → `FileNotFoundError` khi collect; (2) landing không chạy trên CI nên đường nội bộ trả 502 thay vì 404 → CI dùng `make up profile=web`; (3) `test_ci_workflow.py` còn đòi chuỗi `make up`. Lần (3) do tôi không chạy lại `make check` sau khi sửa `ci.yml`.
+- **Việc còn lại của P1:** Khánh đọc `p1-auth.md` (điểm dừng #1), quyết các mục ở `task-15-review.md`, tự thêm 4 dòng vào `.claude/settings.json`, merge PR. Chưa chạy `/code-review`.
+
+### 2026-12-18 · P1 / Task 15: tổng kết và review bảo mật (xong ở máy; PR/CI chưa có)
+- **Đã làm:** `reviewer` (Opus) đọc diff P1: không có mục chặn merge, 6 mục "nên sửa" + 6 gợi ý. Sửa #5 (`repr` của hash) và #6 (đổi mật khẩu tăng `token_version`) kèm test; phần còn lại ghi ở `docs/notes/p1/task-15-review.md` để Khánh quyết (quan trọng: backoff check-then-act, reload đúng lúc refresh, khoá ký 0644, `--forwarded-allow-ips`). `learn/p1.md` hoàn chỉnh, `learn/harness.md` có tổng kết P1, nghiệm thu P1 đã tick các mục có bằng chứng.
+- **Bằng chứng:** `make check` exit 0: `279 passed, 19 deselected`, `coverage gate passed`, web `27 passed`, landing `12 passed`; `make smoke` `19 passed` và `make e2e` `7 passed` (chạy ở Task 10–14, trước hai sửa nhỏ này).
+- **Chưa làm:** `make smoke`/`make e2e` sau hai sửa cuối; `/code-review`; push, PR, CI (và thời gian job ≤ 25 phút); Task 0 Bước 3 (ccài thư viện hệ thống Playwright, hoá ra chưa cần); sửa `.claude/settings.json` (4 dòng allow/ask, auto mode chặn); xem cảnh 3D bằng trình duyệt thật.
+- **Bước tiếp theo:** điểm dừng #1, Khánh đọc `p1-auth.md`.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet viết, Opus review | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 14: E2E Playwright và CI (xong ở máy; CI chưa chạy)
+- **Đã làm:** Playwright (chromium, 1 worker) với 7 test: login → menu → logout, reload giữ phiên, sai mật khẩu, hai tab reload cùng lúc, service dừng → `unavailable` ≤ 30 s, landing đọc được khi tắt JavaScript, landing dẫn tới Hub; `make e2e`; CI thêm `e2e-up`, `seed-dev-user`, cài Chromium, `make e2e`, upload trace khi fail.
+- **Lệnh để chạy / kiểm tra:** `make e2e-up`, `make seed-dev-user`, `make e2e`
+- **Bằng chứng (đỏ):** đổi tên mục menu mong đợi → `✘ login → menu → logout ... expect(locator).toBeVisible() failed`; hoàn tác.
+- **Bằng chứng (xanh):** `make e2e`: `7 passed` bốn lần liên tiếp (29–39 s).
+- **Phát hiện:** `core` bị OOM kill ở `mem_limit: 160m` khi đăng nhập (argon2id ~64 MiB) → nâng `256m`. E2E chạm rate limit `/auth` của gateway → helper chờ `Retry-After`.
+- **Chưa làm:** push và xem CI (hỏi Khánh); đo thời gian job CI.
+- **Bước tiếp theo:** Task 15
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 2 | khác: e2e chạm rate limit và test timeout mặc định | helper `login()` chờ Retry-After; `setTimeout` riêng | Không |
+
+### 2026-12-18 · P1 / Task 13: Landing Astro + cảnh 3D (xong, 3D chưa xem bằng mắt)
+- **Đã làm:** Astro 7.5 + island React (`HeroScene` lazy, `Scene3D` bằng primitive three), `scene-gate.ts`, `SceneFallback`, `profile.ts` (bản nháp), SEO (title, description, OG, sitemap, robots, lang vi), `fallback.webp`/`og.png` vẽ bằng Pillow, Dockerfile + nginx, service `landing`, route Traefik `/` (priority 1) + CSP riêng, `CREDITS.md`.
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make up profile=web`
+- **Bằng chứng (đỏ):** `Cannot find module '../src/components/scene-gate'`.
+- **Bằng chứng (xanh):** `make web-check` exit 0: web `27 passed`, landing `12 passed`; `curl` qua gateway: `/`, `/hub/`, `/sitemap-index.xml`, `/robots.txt`, `/og.png` đều `200`; JS tổng `1.2M` (< 5 MB).
+- **Lighthouse mobile (một lần):** Performance 99 · Accessibility 100 · SEO 100 (mục tiêu 80/90/90).
+- **Chưa làm:** xem cảnh 3D bằng trình duyệt thật (headless WSL không dựng WebGL); xem notes.
+- **Bước tiếp theo:** Task 14
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 12: Hub SPA 2, menu động (xong)
+- **Đã làm:** `useRegistry` (poll 10 s, tắt khi tab ẩn), `Menu` (`unavailable` → `data-status`, `aria-disabled`, badge), `modules.ts` (`import.meta.glob`), module `core` (`OverviewPage`, "Đăng xuất mọi thiết bị"), `ModuleMissing`, CSS tối thiểu.
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make check`, `make e2e-up`
+- **Bằng chứng (đỏ):** `Menu.test.tsx (8 tests | 8 failed)`, `Failed to resolve import "../src/hub/modules"`.
+- **Bằng chứng (xanh):** `Tests 27 passed (27)`, FE coverage `97.79% lines / 86.9% branches`; `make web-check` exit 0.
+- **Phép đo:** `stop demo` → API báo `unavailable after 16.7s`; + poll SPA ≤ 10 s ⇒ ≤ ~26.7 s. Chưa đo trên trình duyệt thật (Task 14).
+- **Bước tiếp theo:** Task 13
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 11: Hub SPA 1 (xong, có điểm chưa kiểm)
+- **Đã làm:** npm workspaces + Biome + TS 6.0.3; `web/` (Vite, React 19, TanStack Router/Query); `session.ts` (token trong bộ nhớ, single-flight + Web Locks + BroadcastChannel), `apiFetch` (401 → refresh một lần), `LoginPage` (hiện detail 401, thời gian chờ 429), `ShellLayout`, `Dockerfile`+`nginx.conf`, service `web` (profile `web`), route Traefik `/hub` + CSP riêng, `make web-check`/`web-dev`, CI (setup-node, `npm ci`, `seed-dev-user`), hook biome.
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make check`, `make up profile=web`
+- **Bằng chứng:** `make check` exit 0: `278 passed`, `coverage gate passed`, `Tests 17 passed`, FE coverage `97.32% lines / 86.36% branches`. `curl https://localhost:8443/hub/` và `/hub/login` → `200`, kèm `content-security-policy: default-src 'self'; ...` và `x-frame-options: DENY`.
+- **Không có bằng chứng đỏ cho FE:** code `session.ts`/`api.ts` viết trước test (lệch TDD).
+- **Chưa làm:** mở trình duyệt thật (login, reload, logout) — để Task 14; sửa `.claude/settings.json` bị auto mode chặn (Khánh tự thêm).
+- **Bước tiếp theo:** Task 12
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 10: registry, manifest, service giả (xong)
+- **Đã làm:** `hub_common.manifest` + `contracts/manifest.v1.schema.json`; `GetRegistry` (song song bằng `TaskGroup`, cache 15 s kể cả `unavailable`), `HttpManifestFetcher` (timeout tổng 2 s, giới hạn 64 KiB), `load_registry`, `GET /v1/registry`, `GET /manifest`; `deploy/registry*.yaml`, service `demo` (profile `e2e`), `make e2e-up`; ADR-006.
+- **Lệnh để chạy / kiểm tra:** `make check`, `make smoke`, `make e2e-up` rồi dừng `demo`
+- **Bằng chứng (đỏ):** `2 errors during collection` (`hub_common.manifest`, `core.application.registry` chưa có).
+- **Bằng chứng (xanh):** `make test s=core`: `117 passed`; `make test s=hub_common`: `86 passed`; `make smoke`: `19 passed` (gồm `test_registry_lists_core_as_available`).
+- **Phép thử thật:** `e2e-up`: `{'core': 'available', 'demo': 'available'}`; `stop demo` → `unavailable after 16.7s`.
+- **Bước tiếp theo:** Task 11
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 9: backoff theo IP (xong)
+- **Đã làm:** `block_duration`/`next_state` (domain thuần), `SqlLoginAttempts` (khoá dòng, đếm đủ khi đồng thời), chặn trước argon2, 429 `login-backoff` + `Retry-After`, cảnh báo IP lạ, bảng "test bắt buộc §3.4" trong `p1-auth.md`; migration `0003`.
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make seed-dev-user`, `make smoke`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'core.domain.backoff'`.
+- **Bằng chứng (xanh):** `make check`: `260 passed, 18 deselected`, `coverage gate passed`; `make smoke`: `18 passed` (gồm `test_spoofed_forwarded_for_does_not_escape_backoff`, `test_dev_user_logs_in_through_gateway`).
+- **Phát hiện:** test "5 request đồng thời đếm 5" qua HTTP sai về logic (request sau lần 3 bị chặn, không tính); chuyển sang test ở repository. Xem notes.
+- **Bước tiếp theo:** Task 10
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 8: refresh, logout, CSRF (xong)
+- **Đã làm:** `RefreshSession` (consume atomic, cùng family, phát hiện dùng lại → revoke family + audit + `Notifier` critical), `Logout`, `LogoutAll` (bump `token_version`), `LogNotifier`, kiểm `Origin` cho login/refresh/logout, endpoint `/v1/auth/{refresh,logout,logout-all}`.
+- **File đã đổi:** `services/core/src/core/**`, `services/core/tests/**`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=core` (3 lần), `make check`
+- **Bằng chứng (đỏ):** `ERROR services/core/tests/unit/test_refresh.py ... Interrupted: 1 error during collection` (module `core.application.refresh` chưa có).
+- **Bằng chứng (xanh):** `80 passed, 12 deselected` ba lần liên tiếp (gồm 5 lần test đồng thời); `make check`: `238 passed`, `coverage gate passed`.
+- **Chưa làm:** `make smoke` (image chưa build lại), gộp ở Task 9.
+- **Bước tiếp theo:** Task 9
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 7: `core` đăng nhập (xong)
+- **Đã làm:** `User`, `Login` (argon2id, hash giả cho user lạ, rehash, family refresh mới, audit), keyring RS256 (`load_keyring`, `public_jwks`, `rotate`), `RsaAccessTokenIssuer`, repository SQLAlchemy Core (users, refresh_tokens, audit), CLI (`create-user`, `rotate-keys`, `ensure-keys`), `POST /v1/auth/login`, `GET /v1/me`, JWKS và openid-configuration; migration `0002`; make `dev-keys`, `rotate-keys`, `seed-dev-user`; ADR-003, runbook xoay khoá, `learn/p1-auth.md`.
+- **File đã đổi:** `services/core/**`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `.importlinter`, `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make seed-dev-user`, `make smoke`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'core.application.login'` (unit test chưa import được, module chưa có). Chưa quan sát từng case đỏ riêng lẻ, cùng lý do Task 6.
+- **Bằng chứng (xanh):** `make check`: `All checks passed!`, `Contracts: 4 kept, 0 broken`, `204 passed, 17 deselected`, `coverage gate passed`. `make seed-dev-user`: `user khanh is ready`. `make smoke`: `17 passed` (gồm `test_dev_user_logs_in_through_gateway`).
+- **Phát hiện khi test:** hai lần `rotate` trong cùng một giây đụng tên file `<kid>.pem` (traceback `FileExistsError`); đã đổi thành `KeyringError` rõ ràng + test.
+- **Lệch so với plan:** xem `docs/notes/p1/task-07-core-login.md` (không có `deps.py`; thêm `passwords.py`, `issuer.py`; `create_user` nhận `NewUser`; `Login` nhận `LoginPolicy`; port `async`). Thêm `argon2-cffi` vào `hub-core`.
+- **Chưa kiểm tay:** deny `Read(./var/keys/**)` chặn cả `ls var/keys` (đã gặp khi làm), nhưng chưa thử `Read` file `.pem` cụ thể.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 8
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 6: `hub_common.auth` (xong)
+- **Đã làm:** `hub_common.auth` (`verify_token`, `JWKSClient` có TTL, giới hạn refresh theo kid lạ, stale-if-error, khoá `asyncio.Lock`; `StaticKeySource`; `require_scope`, `current_claims`, `install_auth`; `AuthSettings`), `hub_common.testing.TokenFactory` (token đúng và token độc); `docs/learn/p1-auth.md`.
+- **File đã đổi:** `libs/hub_common/src/hub_common/{auth,testing}/`, `libs/hub_common/tests/unit/{conftest,test_verify_token,test_jwks_client,test_require_scope}.py`, `libs/hub_common/pyproject.toml`, `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_common`, `make check`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'hub_common.auth.keys'` (cả 3 file test chưa import được). Chưa quan sát từng case đỏ riêng lẻ vì module chưa tồn tại lúc đó.
+- **Bằng chứng (xanh):** `make check`: `All checks passed!`, `Success: no issues found in 67 source files`, `Contracts: 4 kept, 0 broken`, `164 passed, 16 deselected`, `coverage gate passed`.
+- **Lệch so với plan:** thêm `install_auth(app, keys=, issuer=)` (đặt `app.state.auth` và handler 401/403 có `WWW-Authenticate`, vì `install_problem_handlers` không gắn được header); `current_claims` là dependency thường, không phải factory; `InvalidToken()` không nhận message (một detail cố định `Invalid token`); `TokenFactory.payload()` thêm vào; mọi lần refresh (kể cả khi cache rỗng) đều bị giới hạn 30 s.
+- **Dependency thêm:** `pyjwt[crypto]`, `httpx` (cho `hub-common`), `respx` (dev, test giả HTTP).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 7
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 5: Gateway Traefik (xong)
+- **Đã làm:** Traefik v3.8.3 (file provider, không Docker socket) route `/api/core/v1` tới `core` qua TLS tự ký; rate limit, CORS, security headers, không HSTS; `hub_tools.certs`; `make up` tự tạo cert; ADR-002.
+- **File đã đổi:** `deploy/traefik/`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `.gitignore`, `tools/hub_tools/src/hub_tools/certs.py` (+ test), `services/core/tests/smoke/test_gateway*.py`, `docs/adr/002-traefik.md`, `docs/notes/p1/task-05-gateway.md`, `docs/learn/p1.md`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make smoke`
+- **Bằng chứng:** `test_certs.py` fail `No module named 'hub_tools.certs'` rồi `4 passed`; `make check`: `Contracts: 4 kept`, `138 passed, 16 deselected`, `coverage gate passed`; `make smoke`: `16 passed`; `curl --cacert var/certs/localhost.crt https://localhost:8443/api/core/v1/x` trả `HTTP/2 404`, `content-type: application/problem+json`, có `x-request-id`, không có HSTS.
+- **Lệch so với plan:** thêm `priority` cho hai router; thêm dependency `cryptography` cho `hub-tools`; `.env` có sẵn phải thêm tay 5 biến mới (ghi trong notes). Smoke chạy sau khi code xong nên chưa quan sát được lần fail đầu của smoke (stack chưa có gateway).
+- **Mở trình duyệt Windows:** Khánh đã mở `https://localhost:8443/api/core/v1/x`, chấp nhận cảnh báo cert, thấy problem JSON 404 (18/12/2026).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 6
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 4: Khung service `core` (xong, chưa push)
+- **Đã làm:** package `core` (settings, `create_app`, `/health/live`, `/health/ready` 503 problem `not-ready`), Alembic async (schema `core`, baseline `0001`), Dockerfile multi-stage, `core-migrate` + `core` trong Compose, 3 contract import-linter, fixture Postgres chuyển sang `hub_tools.testing.postgres`, bỏ `disable_warnings`.
+- **File đã đổi:** `services/core/`, `tools/hub_tools/src/hub_tools/testing/`, `libs/hub_common/tests/integration/conftest.py`, `deploy/compose/compose.yaml`, `Makefile`, `.importlinter`, `.dockerignore`, `.env.example`, `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make build`, `make up`, `make smoke`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'core.bootstrap'`; thêm tạm `import fastapi` vào `core/domain/__init__.py` → `core.domain imports no framework BROKEN` (đã hoàn tác).
+- **Bằng chứng (xanh):** `make check`: `134 passed, 7 deselected`, `Contracts: 4 kept, 0 broken`, `coverage gate passed`, không còn `module-not-imported`. `ps`: `core` `Up (healthy)`, `core-migrate` `Exited (0)`; `make down && make up` lại healthy; `make smoke`: `7 passed`; `core.alembic_version` = `0001`.
+- **Lệch so với plan:** engine tạo trong `create_app` thay vì lifespan (test không chạy lifespan); thêm `readiness_timeout_seconds`; Compose có mặc định cho `HUB_CORE_*` nên `.env` không phải sửa. Chi tiết ở `docs/notes/p1/task-04-core-skeleton.md`.
+- **Dependency thêm:** `alembic`, `uvicorn` (cho `hub-core`); `pyyaml`, `testcontainers` khai báo cho `hub-tools`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 3: `hub_common.web` và `hub_common.log` (xong, chưa push)
+- **Đã làm:** `RequestIdMiddleware` (ASGI thuần), `install_problem_handlers` (RFC 9457), `configure_logging` (structlog JSON qua stdlib), 17 test.
+- **File đã đổi:** `libs/hub_common/{src/hub_common/web/,src/hub_common/log.py,pyproject.toml,tests/unit/}`, `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_common`, `make check`
+- **Bằng chứng (đỏ):** `ModuleNotFoundError: No module named 'hub_common.web'`.
+- **Bằng chứng (xanh):** `make check`: `128 passed, 5 deselected`, `coverage gate passed`, import-linter `1 kept`.
+- **Lỗi gặp khi làm:** (1) header `X-Request-Id` bị thêm hai lần ở response lỗi (test bắt được) → middleware bỏ qua nếu đã có; (2) mypy báo trùng tên `conftest` → `explicit_package_bases` + `mypy_path`.
+- **Lệch so với plan:** đăng ký handler theo từng loại exception thay vì một handler `Exception` tự tra bảng (lý do ở notes #1); thêm `scope["hub.request_id"]` vì handler lỗi 500 chạy ngoài middleware; `pyproject.toml` gốc đổi cấu hình mypy.
+- **Dependency thêm (Khánh duyệt):** `fastapi`, `structlog`, `httpx` (dev).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-18 · P1 / Task 2: harness P1 (xong, chưa push)
+- **Đã làm:** `hub_tools.hooks.verifier_guard` (whitelist `fullmatch`), `hub_tools.hooks.after_edit` (ruff `--fix` + test unit của package, tối đa 30 dòng lỗi), hook trong frontmatter `verifier` và `PostToolUse` trong settings, deny `var/keys`, `var/certs/*.key`.
+- **File đã đổi:** `tools/hub_tools/{src/hub_tools/hooks/,tests/unit/test_hooks.py,tests/unit/test_harness.py}`, `.claude/settings.json`, `.claude/agents/verifier.md`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, các phép thử `claude -p --permission-mode auto` (bảng ở `docs/learn/harness.md`)
+- **Bằng chứng (đỏ):** `make test s=hub_tools`: lỗi collect, `No module named hub_tools.hooks`.
+- **Bằng chứng (xanh):** `make check`: `110 passed, 5 deselected`, `coverage gate passed` (lần đầu `FAIL hub_tools: 59%` vì hook chạy qua subprocess không được đo; thêm test cùng process).
+- **Bằng chứng (auto mode):** agent tạm cùng hook chạy `touch`: `verifier may only run: make lint|types|...`, file không được tạo; `make lint` qua; ghi file có `F821`: `Found 2 errors (1 fixed, 1 remaining)`.
+- **Lệch so với plan:** bước 4 thử bằng agent tạm (đã xoá), vì `verifier` thật tự từ chối theo prompt nên hook không bao giờ bị kích; pytest mã 5 (không có test) coi là đạt.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | khác: coverage không đo được code chạy qua subprocess | test cùng process, notes | Không |
+
+### 2026-12-18 · P1 / Task 1: việc mang sang từ P0 (xong, chưa push)
+- **Đã làm:** `pool_timeout_seconds` và `statement_timeout_ms` cho engine; `provision-db.sh` kiểm tên service, thu hồi `postgres`/`template1`, đổi owner schema có sẵn; healthcheck `start_period`; `.env.example` sửa cổng; plugin `hub_tools.pytest_no_skip`; test bỏ thuộc tính private, thêm timeout cho `subprocess`, test exec bit.
+- **File đã đổi:** `libs/hub_common/`, `deploy/compose/`, `tools/hub_tools/`, `.env.example`, `pyproject.toml`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make up`, `make db-provision`, `make smoke`
+- **Bằng chứng (đỏ):** `make test-unit`: `4 failed, 51 passed` (thiếu field timeout, thiếu plugin).
+- **Bằng chứng (xanh):** `make check`: `75 passed, 5 deselected`, `coverage gate passed`; `make smoke`: `5 passed`; `make db-provision` exit 0.
+- **Plugin no-skip:** thêm tạm `pytest.skip()` vào `test_env_file.py`: `skipped tests are not allowed: ...::test_tmp_skip`, `36 passed, 1 skipped`, exit khác 0; đã hoàn tác.
+- **Lệch so với plan:** test thiếu mật khẩu dùng `-u` đứng trước phép gán (`env` đòi vậy); plugin dùng danh sách riêng + `pytest_sessionfinish` thay vì `terminalreporter.stats`, để không đụng thuộc tính private.
+- **Mục review bỏ qua:** không có; đủ các mục "Review, chưa sửa" của Task 7 P0 (`ci.yml` đã sửa ở `954c3cb`).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2; hỏi Khánh trước khi push
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Lập plan
 - **Đã làm:** đọc spec v1.7, plan P0, code hiện có; kiểm version thư viện (PyPI, npm, Docker Hub); viết `plan-p1.md` gồm Task 0 và 15 task. Tick Bước 5 Task 7 P0 (PR #1 đã merge ở `3bc1738`). Chưa viết code.

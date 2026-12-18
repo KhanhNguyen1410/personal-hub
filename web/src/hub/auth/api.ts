@@ -1,0 +1,34 @@
+import { problemFrom } from "./problem";
+import { getAccessToken, refresh } from "./session";
+
+let onSessionLost: () => void = () => {
+  window.location.assign("/hub/login");
+};
+
+/** The router sets this so losing the session navigates inside the SPA instead of reloading. */
+export function setSessionLostHandler(handler: () => void): void {
+  onSessionLost = handler;
+}
+
+function send(path: string, init: RequestInit, token: string | null): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return fetch(path, { ...init, headers, credentials: "same-origin" });
+}
+
+/** fetch with the bearer token; on 401 refreshes once and retries. Throws ProblemError on errors. */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const tokenUsed = getAccessToken();
+  let response = await send(path, init, tokenUsed);
+  if (response.status === 401) {
+    // Hai request cùng 401: request đến sau thấy token đã đổi thì chỉ thử lại, không refresh nữa.
+    const alreadyRefreshed = getAccessToken() !== tokenUsed && getAccessToken() !== null;
+    if (!alreadyRefreshed && !(await refresh())) {
+      onSessionLost();
+      throw await problemFrom(response);
+    }
+    response = await send(path, init, getAccessToken());
+  }
+  if (!response.ok) throw await problemFrom(response);
+  return response;
+}

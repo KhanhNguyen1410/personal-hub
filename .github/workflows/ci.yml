@@ -16,7 +16,7 @@ jobs:
   # WATCH: the ruleset on `main` requires this job by name; renaming it blocks every merge.
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -24,6 +24,11 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       # LEARN: --locked fails when uv.lock is out of date, instead of rewriting it.
       - run: uv sync --locked
       - run: uv run pre-commit run --all-files --show-diff-on-failure
@@ -32,7 +37,21 @@ jobs:
         run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
       - run: make check
       - run: uv run python -m hub_tools.env_file
-      - run: make up
+      # `web` profile: the landing router catches every unrouted path, so smoke needs it running.
+      - run: make up profile=web
+      - run: make seed-dev-user
       # LEARN: chạy lại script trên DB đã có dữ liệu, đúng đường mà máy dev dùng khi thêm service.
       - run: make db-provision
       - run: make smoke
+      # E2E on the real stack. `e2e-up` restarts core with registry.e2e.yaml (adds the fake demo).
+      - run: make e2e-up
+      - run: make seed-dev-user
+      - run: npx playwright install --with-deps chromium
+      - run: make e2e
+      - name: upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-results
+          path: web/test-results
+          if-no-files-found: ignore

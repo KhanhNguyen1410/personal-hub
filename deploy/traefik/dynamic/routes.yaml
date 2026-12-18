@@ -1,0 +1,43 @@
+http:
+  routers:
+    core-auth:
+      entryPoints: [websecure]
+      rule: "PathPrefix(`/api/core/v1/auth`)"
+      priority: 20
+      middlewares: [auth-ratelimit, strip-core, security-headers, cors]
+      service: core
+      tls: {}
+    core-api:
+      entryPoints: [websecure]
+      rule: "PathPrefix(`/api/core/v1`)"
+      priority: 10
+      middlewares: [api-ratelimit, strip-core, security-headers, cors]
+      service: core
+      tls: {}
+    web:
+      entryPoints: [websecure]
+      rule: "PathPrefix(`/hub`)"
+      priority: 5
+      middlewares: [security-headers-web]
+      service: web
+      tls: {}
+    landing:
+      entryPoints: [websecure]
+      rule: "PathPrefix(`/`)"
+      priority: 1
+      middlewares: [security-headers-landing]
+      service: landing
+      tls: {}
+  services:
+    landing:
+      loadBalancer:
+        servers:
+          - url: "http://landing:80"
+    web:
+      loadBalancer:
+        servers:
+          - url: "http://web:80"
+    core:
+      loadBalancer:
+        servers:
+          - url: "http://core:8000"
