@@ -3,6 +3,7 @@ FROM node:26.15.1-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY web/package.json web/package.json
+COPY landing/package.json landing/package.json
 RUN npm ci --workspace web --include-workspace-root
 COPY web web
 RUN npm run build --workspace web

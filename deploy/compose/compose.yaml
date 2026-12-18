@@ -102,6 +102,20 @@ services:
       timeout: 2s
       retries: 10
 
+  # The public landing page: static files behind nginx. Starts with the `web` profile.
+  landing:
+    build:
+      context: ../..
+      dockerfile: landing/Dockerfile
+    image: personal-hub-landing:dev
+    profiles: ["web"]
+    mem_limit: 32m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
   # Fake service for e2e: only a manifest. Not started by `make up`.
   demo:
     image: nginx:1.31-alpine

@@ -37,3 +37,11 @@ http:
         frameDeny: true
         referrerPolicy: strict-origin-when-cross-origin
         contentSecurityPolicy: "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+    # WATCH: Astro chèn một script nội tuyến để "đánh thức" island React nên cần 'unsafe-inline' cho
+    # script. Chấp nhận được vì trang công khai này tĩnh, không có form, cookie hay dữ liệu người dùng.
+    security-headers-landing:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"

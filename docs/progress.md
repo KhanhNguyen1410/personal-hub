@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 13 (Landing Astro). Task 1–12 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 14 (E2E Playwright + CI). Task 1–13 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,19 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 13: Landing Astro + cảnh 3D (xong, 3D chưa xem bằng mắt)
+- **Đã làm:** Astro 7.5 + island React (`HeroScene` lazy, `Scene3D` bằng primitive three), `scene-gate.ts`, `SceneFallback`, `profile.ts` (bản nháp), SEO (title, description, OG, sitemap, robots, lang vi), `fallback.webp`/`og.png` vẽ bằng Pillow, Dockerfile + nginx, service `landing`, route Traefik `/` (priority 1) + CSP riêng, `CREDITS.md`.
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make up profile=web`
+- **Bằng chứng (đỏ):** `Cannot find module '../src/components/scene-gate'`.
+- **Bằng chứng (xanh):** `make web-check` exit 0: web `27 passed`, landing `12 passed`; `curl` qua gateway: `/`, `/hub/`, `/sitemap-index.xml`, `/robots.txt`, `/og.png` đều `200`; JS tổng `1.2M` (< 5 MB).
+- **Lighthouse mobile (một lần):** Performance 99 · Accessibility 100 · SEO 100 (mục tiêu 80/90/90).
+- **Chưa làm:** xem cảnh 3D bằng trình duyệt thật (headless WSL không dựng WebGL); xem notes.
+- **Bước tiếp theo:** Task 14
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 12: Hub SPA 2, menu động (xong)
 - **Đã làm:** `useRegistry` (poll 10 s, tắt khi tab ẩn), `Menu` (`unavailable` → `data-status`, `aria-disabled`, badge), `modules.ts` (`import.meta.glob`), module `core` (`OverviewPage`, "Đăng xuất mọi thiết bị"), `ModuleMissing`, CSS tối thiểu.

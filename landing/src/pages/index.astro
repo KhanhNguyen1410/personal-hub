@@ -1,0 +1,100 @@
+---
+import HeroScene from "../components/HeroScene";
+import SceneFallback from "../components/SceneFallback.astro";
+import { profile } from "../content/profile";
+
+const title = `${profile.name} · kỹ sư backend`;
+const site = Astro.site ?? new URL("https://localhost:8443");
+const ogImage = new URL("/og.png", site).href;
+---
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={profile.intro} />
+    <link rel="canonical" href={new URL("/", site).href} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={profile.intro} />
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="color-scheme" content="dark" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="home" href="/">{profile.name}</a>
+      <a class="enter" href="/hub/">Vào Hub</a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="art">
+          <SceneFallback />
+          <HeroScene client:visible />
+        </div>
+        <div class="words">
+          <h1>{profile.name}</h1>
+          <p class="tagline">{profile.tagline}</p>
+          <p class="intro">{profile.intro}</p>
+        </div>
+      </section>
+
+      {profile.sections.map((section) => (
+        <section class="zone" aria-labelledby={`zone-${section.title}`}>
+          <h2 id={`zone-${section.title}`}>{section.title}</h2>
+          <dl>
+            {section.items.map((item) => (
+              <>
+                <dt>{item.label}</dt>
+                <dd>{item.href ? <a href={item.href} rel="noopener">{item.text}</a> : item.text}</dd>
+              </>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --night: #0d1330; --tower: #1b2650; --amber: #ffb52e; --mist: #8ea0d6; --ink: #eef1ff;
+    font-family: ui-sans-serif, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--night); color: var(--ink); line-height: 1.6; }
+  a { color: var(--amber); text-underline-offset: 0.2em; }
+  a:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+  .top { position: fixed; inset: 0 0 auto 0; z-index: 3; display: flex; justify-content: space-between; padding: 1rem clamp(1rem, 4vw, 3rem); }
+  .home { color: var(--ink); font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
+  .enter { border: 2px solid var(--amber); border-radius: 0.3rem; padding: 0.2rem 0.8rem; text-decoration: none; font-weight: 700; }
+
+  .hero { position: relative; min-height: 100svh; display: grid; align-items: end; }
+  .art { position: absolute; inset: 0; }
+  .art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--night) 8%, #0d133000 70%); pointer-events: none; }
+  .scene { position: absolute; inset: 0; }
+  .words { position: relative; z-index: 2; padding: 0 clamp(1rem, 4vw, 3rem) clamp(3rem, 10vh, 6rem); max-width: 42rem; }
+  h1 { margin: 0; font-size: clamp(4rem, 17vw, 11rem); line-height: 0.9; font-weight: 900; letter-spacing: -0.06em; }
+  .tagline { margin: 1rem 0 0.5rem; font-size: clamp(1.25rem, 3vw, 1.75rem); font-weight: 700; letter-spacing: -0.02em; }
+  .intro { margin: 0; max-width: 34rem; color: var(--mist); }
+
+  /* Each zone is a screen tall so the camera has room to fly between them. */
+  .zone { position: relative; z-index: 2; min-height: 80svh; padding: 6rem clamp(1rem, 4vw, 3rem); max-width: 46rem; }
+  h2 { margin: 0 0 1.5rem; font-size: clamp(1.75rem, 4vw, 2.5rem); letter-spacing: -0.03em; border-bottom: 3px solid var(--amber); display: inline-block; }
+  dl { margin: 0; display: grid; grid-template-columns: minmax(6rem, 9rem) 1fr; gap: 0.75rem 1.5rem; }
+  dt { font-weight: 800; }
+  dd { margin: 0; color: var(--mist); }
+
+  @media (max-width: 40rem) {
+    dl { grid-template-columns: 1fr; gap: 0.1rem; }
+    dd { margin-bottom: 0.75rem; }
+    .art::after { background: linear-gradient(0deg, var(--night) 10%, #0d133000 80%); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .words { animation: rise 0.8s ease-out both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(1.5rem); } }
+  }
+</style>

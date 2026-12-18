@@ -21,7 +21,18 @@ http:
       middlewares: [security-headers-web]
       service: web
       tls: {}
+    landing:
+      entryPoints: [websecure]
+      rule: "PathPrefix(`/`)"
+      priority: 1
+      middlewares: [security-headers-landing]
+      service: landing
+      tls: {}
   services:
+    landing:
+      loadBalancer:
+        servers:
+          - url: "http://landing:80"
     web:
       loadBalancer:
         servers:

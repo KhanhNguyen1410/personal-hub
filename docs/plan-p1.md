@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 13.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 14.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -835,7 +835,7 @@ Kỳ vọng: FAIL.
 - Cảnh: một "thành phố tương lai" dựng bằng primitive của three (hộp, trụ, ánh sáng), một nhân vật tự dựng bằng primitive, camera bay nhẹ theo cuộn trang. Không asset ngoài ở P1 (nên `CREDITS.md` ghi "chưa dùng asset bên ngoài"). Tổng JS + asset 3D ≤ 5 MB (test đọc `dist/`).
 - SEO: `<title>`, `<meta name="description">`, OG tags (`og.png`), `sitemap` (`@astrojs/sitemap`), `lang="vi"`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```ts
 test.each([
@@ -852,8 +852,8 @@ test("html has description and og tags", ...);
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** **Bước 3:** `make check`, `make build`, `make up profile=web`, mở `https://localhost:8443/`. Chạy Lighthouse mobile một lần (`npx -y lighthouse@latest https://localhost:8443/ --preset=perf --form-factor=mobile --chrome-flags="--ignore-certificate-errors --headless"` hoặc DevTools), ghi 3 điểm Performance / Accessibility / SEO vào `progress.md`. Mục tiêu §12.4: ≥ 80 / 90 / 90; chưa đạt thì ghi lại, không chặn P1.
-- [ ] **Bước 4: Commit** `feat(landing): add static landing with lazy 3d scene`.
+- [x] **Bước 2: Code.** **Bước 3:** `make check`, `make build`, `make up profile=web`, mở `https://localhost:8443/`. Chạy Lighthouse mobile một lần (`npx -y lighthouse@latest https://localhost:8443/ --preset=perf --form-factor=mobile --chrome-flags="--ignore-certificate-errors --headless"` hoặc DevTools), ghi 3 điểm Performance / Accessibility / SEO vào `progress.md`. Mục tiêu §12.4: ≥ 80 / 90 / 90; chưa đạt thì ghi lại, không chặn P1.
+- [x] **Bước 4: Commit** `feat(landing): add static landing with lazy 3d scene`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`.
 **Tiêu chí xong:** xanh; điểm Lighthouse đã ghi.
