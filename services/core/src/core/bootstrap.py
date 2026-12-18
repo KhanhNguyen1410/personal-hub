@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -15,14 +16,18 @@ from core.adapters.db.users import SqlUserRepository
 from core.adapters.http.auth import CookiePolicy, build_auth_router, install_auth_problems
 from core.adapters.http.health import build_health_router
 from core.adapters.http.me import build_me_router
+from core.adapters.http.registry import build_registry_router
 from core.adapters.http.wellknown import build_wellknown_router
 from core.adapters.keys.issuer import RsaAccessTokenIssuer
 from core.adapters.keys.keyring import load_keyring, static_key_source_keys
 from core.adapters.notify.log import LogNotifier
 from core.adapters.passwords import Argon2Passwords
+from core.adapters.registry.file import load_registry
+from core.adapters.registry.manifests import HttpManifestFetcher
 from core.application.login import Login, LoginPolicy
-from core.application.ports import Notifier
+from core.application.ports import ManifestFetcher, Notifier
 from core.application.refresh import Logout, LogoutAll, RefreshSession
+from core.application.registry import GetRegistry
 from core.domain.errors import NotReadyError
 from core.settings import CoreSettings
 from hub_common.auth import StaticKeySource, install_auth
@@ -41,6 +46,7 @@ def create_app(
     settings: CoreSettings | None = None,
     database: DatabaseSettings | None = None,
     notifier: Notifier | None = None,
+    manifest_fetcher: ManifestFetcher | None = None,
 ) -> FastAPI:
     """Build the FastAPI app; uvicorn calls this with `--factory`.
 
@@ -48,6 +54,7 @@ def create_app(
         settings: Service settings; read from `HUB_CORE_*` when omitted.
         database: Database settings; read from `HUB_DB_*` when omitted.
         notifier: Where security alerts go; logs them when omitted (Telegram arrives in P3).
+        manifest_fetcher: Reads service manifests; HTTP with a 2 s timeout when omitted.
 
     Returns:
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
@@ -60,9 +67,13 @@ def create_app(
     # lifespan chỉ lo phần dọn dẹp.
     engine = create_database_engine(database)
 
+    # LEARN: một AsyncClient dùng chung (connection pool); đóng khi tắt service.
+    http_client = httpx.AsyncClient()
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await http_client.aclose()
         await engine.dispose()
 
     app = FastAPI(lifespan=lifespan, title="hub core")
@@ -74,6 +85,10 @@ def create_app(
         build_health_router(engine=engine, timeout_seconds=settings.readiness_timeout_seconds)
     )
     _wire_auth(app, settings, engine, notifier or LogNotifier())
+    entries = load_registry(settings.registry_file) if settings.registry_file else ()
+    fetcher = manifest_fetcher or HttpManifestFetcher(http_client)
+    registry = GetRegistry(entries=entries, fetcher=fetcher)
+    app.include_router(build_registry_router(registry=registry))
     return app
 
 

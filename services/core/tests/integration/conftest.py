@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from core_api import ISSUER, ORIGIN, PASSWORD, Api
+from core_api import ISSUER, ORIGIN, PASSWORD, REGISTRY_YAML, Api, ManifestsByName
 from core_fakes import FakeNotifier
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -84,9 +84,13 @@ async def api(
     engine: AsyncEngine, migrated_database: DatabaseSettings, tmp_path: Path
 ) -> AsyncIterator[Api]:
     rotate(tmp_path)
-    settings = CoreSettings(public_origin=ORIGIN, issuer=ISSUER, keys_dir=tmp_path)
+    registry_file = tmp_path / "registry.yaml"
+    registry_file.write_text(REGISTRY_YAML, encoding="utf-8")
+    settings = CoreSettings(
+        public_origin=ORIGIN, issuer=ISSUER, keys_dir=tmp_path, registry_file=registry_file
+    )
     notifier = FakeNotifier()
-    app = create_app(settings, migrated_database, notifier)
+    app = create_app(settings, migrated_database, notifier, ManifestsByName())
     passwords = Argon2Passwords()
 
     async def add_user(username: str = "khanh", scopes: tuple[str, ...] = ("hub:read",)) -> None:

@@ -567,6 +567,7 @@ dependencies = [
     { name = "alembic" },
     { name = "argon2-cffi" },
     { name = "hub-common" },
+    { name = "pyyaml" },
     { name = "uvicorn" },
 ]
 
@@ -575,6 +576,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.18.0" },
     { name = "argon2-cffi", specifier = ">=25.1.0" },
     { name = "hub-common", editable = "libs/hub_common" },
+    { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "uvicorn", specifier = ">=0.40.0" },
 ]
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 10.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 11.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -699,7 +699,7 @@ Kỳ vọng: FAIL.
 - `HUB_CORE_REGISTRY_FILE`: compose truyền `/registry/${HUB_REGISTRY_FILE:-registry.yaml}`, mount `../registry*.yaml` read-only vào `/registry/`.
 - Service giả `demo`: `nginx:1.31-alpine`, `profiles: ["e2e"]`, `mem_limit: 32m`, `location = /manifest` trả `deploy/demo/manifest.json`. Make: `e2e-up` với biến target-specific `e2e-up: export HUB_REGISTRY_FILE := registry.e2e.yaml`, recipe `$(COMPOSE) --profile web --profile e2e up -d --wait`.
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```python
 def test_contract_file_matches_model() -> None: ...
@@ -717,10 +717,10 @@ async def test_registry_lists_core_as_available(gateway, token) -> None: ...
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** `# LEARN:` cache cả kết quả `unavailable` để service chết không làm mỗi request chờ 2 s.
-- [ ] **Bước 3: ADR-006** registry tĩnh (lý do ở §3.3) + cache 15 s / SPA 10 s (Khánh chốt 18/12/2026).
-- [ ] **Bước 4:** `make check`, `make up`, `make smoke`; `make e2e-up` rồi gọi registry thấy `demo` `available`; `docker compose stop demo`, ≤ 15 s sau thấy `unavailable`.
-- [ ] **Bước 5: Commit** `feat(core): serve service registry with cached manifests`.
+- [x] **Bước 2: Code.** `# LEARN:` cache cả kết quả `unavailable` để service chết không làm mỗi request chờ 2 s.
+- [x] **Bước 3: ADR-006** registry tĩnh (lý do ở §3.3) + cache 15 s / SPA 10 s (Khánh chốt 18/12/2026).
+- [x] **Bước 4:** `make check`, `make up`, `make smoke`; `make e2e-up` rồi gọi registry thấy `demo` `available`; `docker compose stop demo`, ≤ 15 s sau thấy `unavailable`.
+- [x] **Bước 5: Commit** `feat(core): serve service registry with cached manifests`.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, phép thử ở bước 4.
 **Tiêu chí xong:** xanh; phép thử ở bước 4 ghi thời gian thật vào `progress.md`.

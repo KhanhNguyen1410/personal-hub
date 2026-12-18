@@ -1,0 +1,4 @@
+# registry.yaml plus a fake service, so e2e tests can stop it and watch the menu react.
+services:
+  - {name: core, url: "http://core:8000", title: "Tổng quan", icon: dashboard, order: 0}
+  - {name: demo, url: "http://demo:8000", title: "Demo", icon: flask, order: 90}

@@ -11,6 +11,7 @@ from typing import Literal, Protocol
 
 from core.domain.backoff import AttemptState
 from core.domain.users import RefreshRecord, User
+from hub_common.manifest import ServiceManifest
 
 Clock = Callable[[], datetime]
 
@@ -95,3 +96,9 @@ class Notifier(Protocol):
 
 class AccessTokenIssuer(Protocol):
     def issue(self, user: User) -> IssuedAccessToken: ...
+
+
+class ManifestFetcher(Protocol):
+    async def fetch(self, url: str) -> ServiceManifest | None:
+        """The service's manifest, or None for any failure (timeout, bad status, bad body)."""
+        ...

@@ -1,0 +1,3 @@
+# Static list of services in the Hub menu (ADR-006). Add a line when a service gets a UI.
+services:
+  - {name: core, url: "http://core:8000", title: "Tổng quan", icon: dashboard, order: 0}

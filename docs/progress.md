@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 10 (registry). Task 1–9 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 11 (Hub SPA 1). Task 1–10 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,18 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 10: registry, manifest, service giả (xong)
+- **Đã làm:** `hub_common.manifest` + `contracts/manifest.v1.schema.json`; `GetRegistry` (song song bằng `TaskGroup`, cache 15 s kể cả `unavailable`), `HttpManifestFetcher` (timeout tổng 2 s, giới hạn 64 KiB), `load_registry`, `GET /v1/registry`, `GET /manifest`; `deploy/registry*.yaml`, service `demo` (profile `e2e`), `make e2e-up`; ADR-006.
+- **Lệnh để chạy / kiểm tra:** `make check`, `make smoke`, `make e2e-up` rồi dừng `demo`
+- **Bằng chứng (đỏ):** `2 errors during collection` (`hub_common.manifest`, `core.application.registry` chưa có).
+- **Bằng chứng (xanh):** `make test s=core`: `117 passed`; `make test s=hub_common`: `86 passed`; `make smoke`: `19 passed` (gồm `test_registry_lists_core_as_available`).
+- **Phép thử thật:** `e2e-up`: `{'core': 'available', 'demo': 'available'}`; `stop demo` → `unavailable after 16.7s`.
+- **Bước tiếp theo:** Task 11
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 9: backoff theo IP (xong)
 - **Đã làm:** `block_duration`/`next_state` (domain thuần), `SqlLoginAttempts` (khoá dòng, đếm đủ khi đồng thời), chặn trước argon2, 429 `login-backoff` + `Retry-After`, cảnh báo IP lạ, bảng "test bắt buộc §3.4" trong `p1-auth.md`; migration `0003`.

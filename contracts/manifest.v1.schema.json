@@ -1,0 +1,55 @@
+{
+  "$defs": {
+    "MenuItem": {
+      "properties": {
+        "label": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 256,
+          "pattern": "^/hub/",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "path"
+      ],
+      "title": "MenuItem",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "menu": {
+      "items": {
+        "$ref": "#/$defs/MenuItem"
+      },
+      "maxItems": 32,
+      "title": "Menu",
+      "type": "array"
+    },
+    "name": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "menu"
+  ],
+  "title": "ServiceManifest",
+  "type": "object"
+}
