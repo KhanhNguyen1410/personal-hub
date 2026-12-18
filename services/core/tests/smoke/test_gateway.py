@@ -11,7 +11,13 @@ import pytest
 pytestmark = pytest.mark.smoke
 
 CERT = Path("var/certs/localhost.crt")
-TRUSTED = ssl.create_default_context(cafile=CERT)
+
+
+def trusted() -> ssl.SSLContext:
+    # WATCH: không tạo ở mức module: `make check` thu thập cả test smoke khi chưa có cert (CI).
+    return ssl.create_default_context(cafile=CERT)
+
+
 HTTPS_PORT = os.environ.get("HUB_GATEWAY_HTTPS_PORT", "8443")
 HTTP_PORT = os.environ.get("HUB_GATEWAY_HTTP_PORT", "8080")
 HUB_ORIGIN = f"https://localhost:{HTTPS_PORT}"
@@ -21,7 +27,7 @@ REQUEST_TIMEOUT_SECONDS = 5.0
 @pytest.fixture
 async def gateway() -> AsyncIterator[httpx.AsyncClient]:
     async with httpx.AsyncClient(
-        base_url=HUB_ORIGIN, verify=TRUSTED, timeout=REQUEST_TIMEOUT_SECONDS
+        base_url=HUB_ORIGIN, verify=trusted(), timeout=REQUEST_TIMEOUT_SECONDS
     ) as client:
         yield client
 
