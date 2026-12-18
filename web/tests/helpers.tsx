@@ -1,0 +1,57 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { render } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { createAppRouter } from "../src/router";
+import { server } from "./setup";
+
+export interface RegistryService {
+  name: string;
+  title: string;
+  icon?: string;
+  order: number;
+  status: "available" | "unavailable";
+  menu: { label: string; path: string }[];
+}
+
+export const CORE: RegistryService = {
+  name: "core",
+  title: "Tổng quan",
+  order: 0,
+  status: "available",
+  menu: [{ label: "Tổng quan", path: "/hub/core" }],
+};
+export const DEMO: RegistryService = {
+  name: "demo",
+  title: "Demo",
+  order: 90,
+  status: "available",
+  menu: [{ label: "Demo", path: "/hub/demo" }],
+};
+
+/** A logged-in session (refresh cookie accepted) and a registry the test can change. */
+export function serve(initial: RegistryService[]) {
+  const state = { services: initial };
+  server.use(
+    http.post("*/api/core/v1/auth/refresh", () =>
+      HttpResponse.json({ access_token: "t", expires_in: 900 }),
+    ),
+    http.get("*/api/core/v1/me", () =>
+      HttpResponse.json({ username: "khanh", scopes: ["hub:read"] }),
+    ),
+    http.get("*/api/core/v1/registry", () => HttpResponse.json({ services: state.services })),
+  );
+  return state;
+}
+
+export function renderAt(path: string) {
+  const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }));
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}

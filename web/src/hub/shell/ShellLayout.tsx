@@ -1,5 +1,6 @@
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { logout } from "../auth/session";
+import { Menu } from "../registry/Menu";
 
 export function ShellLayout() {
   const navigate = useNavigate();
@@ -17,6 +18,7 @@ export function ShellLayout() {
           Đăng xuất
         </button>
       </header>
+      <Menu />
       <main>
         <Outlet />
       </main>

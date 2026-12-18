@@ -67,6 +67,7 @@ test("successful login lands on the core page", async () => {
     http.post("*/api/core/v1/auth/login", () =>
       HttpResponse.json({ access_token: "t", expires_in: 900 }),
     ),
+    http.get("*/api/core/v1/registry", () => HttpResponse.json({ services: [] })),
     http.get("*/api/core/v1/me", () =>
       HttpResponse.json({ username: "khanh", scopes: ["hub:read"] }),
     ),
@@ -83,6 +84,7 @@ test("a reload restores the session from the refresh cookie", async () => {
     http.post("*/api/core/v1/auth/refresh", () =>
       HttpResponse.json({ access_token: "t2", expires_in: 900 }),
     ),
+    http.get("*/api/core/v1/registry", () => HttpResponse.json({ services: [] })),
     http.get("*/api/core/v1/me", () => HttpResponse.json({ username: "khanh", scopes: [] })),
   );
 
@@ -107,6 +109,7 @@ test("logout returns to the login page", async () => {
     http.post("*/api/core/v1/auth/refresh", () =>
       HttpResponse.json({ access_token: "t2", expires_in: 900 }),
     ),
+    http.get("*/api/core/v1/registry", () => HttpResponse.json({ services: [] })),
     http.get("*/api/core/v1/me", () => HttpResponse.json({ username: "khanh", scopes: [] })),
     http.post("*/api/core/v1/auth/logout", () => new HttpResponse(null, { status: 204 })),
   );

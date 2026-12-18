@@ -7,7 +7,7 @@
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 12 (Hub SPA 2). Task 1–11 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Bước tiếp theo:** Task 13 (Landing Astro). Task 1–12 xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -39,6 +39,18 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-18 · P1 / Task 12: Hub SPA 2, menu động (xong)
+- **Đã làm:** `useRegistry` (poll 10 s, tắt khi tab ẩn), `Menu` (`unavailable` → `data-status`, `aria-disabled`, badge), `modules.ts` (`import.meta.glob`), module `core` (`OverviewPage`, "Đăng xuất mọi thiết bị"), `ModuleMissing`, CSS tối thiểu.
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make check`, `make e2e-up`
+- **Bằng chứng (đỏ):** `Menu.test.tsx (8 tests | 8 failed)`, `Failed to resolve import "../src/hub/modules"`.
+- **Bằng chứng (xanh):** `Tests 27 passed (27)`, FE coverage `97.79% lines / 86.9% branches`; `make web-check` exit 0.
+- **Phép đo:** `stop demo` → API báo `unavailable after 16.7s`; + poll SPA ≤ 10 s ⇒ ≤ ~26.7 s. Chưa đo trên trình duyệt thật (Task 14).
+- **Bước tiếp theo:** Task 13
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / Task 11: Hub SPA 1 (xong, có điểm chưa kiểm)
 - **Đã làm:** npm workspaces + Biome + TS 6.0.3; `web/` (Vite, React 19, TanStack Router/Query); `session.ts` (token trong bộ nhớ, single-flight + Web Locks + BroadcastChannel), `apiFetch` (401 → refresh một lần), `LoginPage` (hiện detail 401, thời gian chờ 429), `ShellLayout`, `Dockerfile`+`nginx.conf`, service `web` (profile `web`), route Traefik `/hub` + CSP riêng, `make web-check`/`web-dev`, CI (setup-node, `npm ci`, `seed-dev-user`), hook biome.

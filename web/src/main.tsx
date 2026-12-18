@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { setSessionLostHandler } from "./hub/auth/api";
 import { createAppRouter } from "./router";
+import "./styles.css";
 
 const router = createAppRouter();
 const queryClient = new QueryClient();

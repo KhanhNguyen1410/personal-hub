@@ -7,9 +7,10 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { getAccessToken, restoreSession } from "./hub/auth/session";
+import { modules } from "./hub/modules";
 import { LoginPage } from "./hub/shell/LoginPage";
+import { ModuleMissing } from "./hub/shell/ModuleMissing";
 import { ShellLayout } from "./hub/shell/ShellLayout";
-import { CoreHome } from "./modules/core/CoreHome";
 
 const rootRoute = createRootRoute({ component: Outlet });
 
@@ -39,15 +40,17 @@ const indexRoute = createRoute({
   },
 });
 
-const coreRoute = createRoute({
+// Any /hub/<x> that no module claimed: the service is in the registry but has no UI yet.
+const missingRoute = createRoute({
   getParentRoute: () => shellRoute,
-  path: "/core",
-  component: CoreHome,
+  path: "$",
+  component: ModuleMissing,
 });
 
+const moduleRoutes = modules.flatMap((module) => module.routes(shellRoute));
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  shellRoute.addChildren([indexRoute, coreRoute]),
+  shellRoute.addChildren([indexRoute, ...moduleRoutes, missingRoute]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 12.
+> Trạng thái: **ĐÃ DUYỆT** (18/12/2026). Đang làm: Task 13.
 
 **Goal:** Có gateway TLS, service `core` cấp và xoay token theo §3.4, Hub SPA đăng nhập và dựng menu động từ registry, landing tĩnh có cảnh 3D đơn giản; e2e chạy trong CI.
 
@@ -795,7 +795,7 @@ test("login page shows retry time on 429", async () => { ... });           // đ
 - `Menu`: mỗi service một mục; `status === "unavailable"` → mục có `data-status="unavailable"`, `aria-disabled="true"`, badge chữ `unavailable`, không bấm được. Service có trong registry nhưng chưa có module FE → trang "Module chưa có giao diện" (`data-testid="module-missing"`).
 - `core` module: route `/hub/core` (OverviewPage: tên user từ `/v1/me`, nút "Đăng xuất mọi thiết bị" gọi `logoutAll`).
 
-- [ ] **Bước 1: Viết test trước**
+- [x] **Bước 1: Viết test trước**
 
 ```ts
 test("menu follows registry order", ...);
@@ -812,8 +812,8 @@ test("every module folder is registered", ...);                     // modules.t
 
 Kỳ vọng: FAIL.
 
-- [ ] **Bước 2: Code.** **Bước 3:** `make check`; `make e2e-up`, mở Hub thấy `Tổng quan` và `Demo`; `docker compose stop demo`, ≤ 30 s sau thấy `unavailable` (đo bằng đồng hồ, ghi vào `progress.md`).
-- [ ] **Bước 4: Commit** `feat(web): build menu from registry with module folders`.
+- [x] **Bước 2: Code.** **Bước 3:** `make check`; `make e2e-up`, mở Hub thấy `Tổng quan` và `Demo`; `docker compose stop demo`, ≤ 30 s sau thấy `unavailable` (đo bằng đồng hồ, ghi vào `progress.md`).
+- [x] **Bước 4: Commit** `feat(web): build menu from registry with module folders`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`.
 **Tiêu chí xong:** xanh; phép đo ≤ 30 s đã ghi.
