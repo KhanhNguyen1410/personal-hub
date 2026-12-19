@@ -5,16 +5,17 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
-- **Đang làm dở:** nhánh `p1-review-followups` (3 commit, chưa push; hỏi Khánh trước khi push)
-- **Bước tiếp theo:** Khánh duyệt và cho push nhánh `p1-review-followups`, merge; sau đó lập plan P2 đầy đủ (`docs/plan-p2.md` mới có Task 0: backoff check-then-act). Khánh tự làm: 4 dòng `.claude/settings.json`, xem cảnh 3D landing
+- **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
+- **Đang làm dở:** không có. Plan P2 chờ Khánh duyệt
+- **Bước tiếp theo:** Khánh duyệt `docs/plan-p2.md` và merge `p1-review-followups` vào `main`; sau đó P2 Task 0 (backoff check-then-act). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review ở `p1-review-followups` | [plan-p1.md](plan-p1.md) |
-| P2–P8 | ⚪ Chưa bắt đầu | – |
+| P2 Learning | 🟡 Plan chờ duyệt | [plan-p2.md](plan-p2.md) |
+| P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -39,6 +40,22 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-19 · P2 / Lập plan
+- **Đã làm:** đọc spec v1.7, plan P1, code `core`, `hub_common`, `web`; kiểm version thư viện (PyPI, npm); viết `plan-p2.md`: giữ nguyên Task 0, thêm cách làm cụ thể, và Task 1–9. Chưa viết code.
+- **File đã đổi:** `docs/plan-p2.md`, `docs/progress.md`
+- **Lệnh để chạy / kiểm tra:** chưa có, đọc `docs/plan-p2.md`
+- **Phát hiện (đọc code, chưa có test):**
+  - `SqlLoginAttempts.record_failure` có khe: `clear` xoá dòng giữa `INSERT ... DO NOTHING` và `SELECT FOR UPDATE` thì lỗi 500. Sửa cùng Task 0.
+  - Service khởi động khi `core` chưa lên sẽ trả 401 trong tới 30 s (`JWKSClient` chưa có khoá), làm SPA xoá phiên. Task 2 đổi thành 503.
+  - `make down` bỏ sót container thuộc profile. Task 2 sửa bằng `--profile "*"` (đã thử với `config --services`).
+- **Quyết định của Khánh:** các điểm spec mâu thuẫn hoặc bỏ ngỏ làm theo đề xuất hợp lý của Claude; 12 mục ở cuối plan, có hiệu lực khi duyệt plan.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Khánh duyệt plan
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-19 · P1 / Sửa theo quyết định của Khánh sau review (xong ở máy; chưa push)
 - **Đã làm:** (1) `REUSE_GRACE` 5 s cho refresh: token vừa xoay quay lại ≤ 5 s thì 401, không huỷ family, không critical; test đỏ trước (ImportError `REUSE_GRACE`), hai phía biên (đúng 5 s, 5 s + 1 µs), integration dời `used_at` ra khỏi cửa sổ cho các test reuse cũ. (3) Compose: subnet `172.28.0.0/24`, gateway ghim `172.28.0.2`, `core` đặt `FORWARDED_ALLOW_IPS` (Dockerfile bỏ cờ `--forwarded-allow-ips "*"`, vì cờ CLI thắng biến env); smoke test chạy từ container khác giả `X-Forwarded-For`. (2) backoff check-then-act → `docs/plan-p2.md` Task 0. (4) `docs/runbooks/before-going-live.md` có mục khoá 0600. (5) nhóm nhỏ giữ nguyên. Tick 3 ô plan-p1.
