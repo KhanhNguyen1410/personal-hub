@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 3 xong
-- **Bước tiếp theo:** P2 Task 4 (note BE). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 4 xong
+- **Bước tiếp theo:** P2 Task 5 (tài liệu và `Storage`). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–3 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–4 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,22 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-19 · P2 / Task 4: Note (BE) (xong)
+- **Đã làm:** `domain/notes.py` (`Note`, `NoteSummary`, `NoteChanges`, `BODY_MAX`), `NoteNotFound`, `NoteRepository`, `CreateNote`/`UpdateNote`, bảng `notes` + index `ix_notes_updated_at_id`, `SqlNoteRepository` (keyset `(updated_at, id) <`, optimistic `version`), router `/v1/notes`, migration `0003_notes`.
+- **File đã đổi:** `services/learning/` (src, migrations, tests), `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=learning` (3 lần), `make check`, `make build`, `make up profile="web learning"`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ: `ModuleNotFoundError: learning.domain.notes` khi thu thập test (test viết trước code).
+  - Xanh: `105 passed, 3 deselected` ×3; `make check` exit 0; `make smoke`: `23 passed`.
+  - `curl` qua gateway với token thật: POST 201 (body tiếng Việt, emoji, code fence giữ nguyên) → GET list không có `body` → PUT `version` 2 → PUT `version` 1 lại: 409 `version-conflict` → DELETE 204 → GET 404 `not-found`.
+- **Lệch so với plan:** (1) `BODY_MAX` ở `domain/notes.py` (đúng mục Interfaces), nên không sửa `domain/text.py`. (2) Test integration cũng chưa chạy đỏ riêng lẻ (như Task 3). (3) Chưa gọi `verifier` (plan chỉ yêu cầu ở Task 5, 8).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-19 · P2 / Task 3: Task kanban (BE) và phân trang (xong)
 - **Đã làm:** domain (`text`, `ordering`, `tasks`, lỗi mới), `application` (`paging`, `ports`, `CreateTask`, `UpdateTask`), `adapters/db` (bảng `tasks`, `SqlTaskRepository` với advisory lock, đánh số lại cột, optimistic `version`), `adapters/http` (`tasks.py`, `paging.py`, bảng `PROBLEMS`), migration `0002_tasks`. Xoá `/v1/ping`. Thêm dev dependency `hypothesis`.

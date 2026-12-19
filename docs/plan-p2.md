@@ -409,7 +409,7 @@ test_concurrent_moves_keep_positions_unique_and_lose_nothing
 - Produces: `NoteRepository`: `list_recent(*, limit, after: Keyset[datetime] | None) -> Page[NoteSummary]`, `get(id) -> Note`, `add(title, body, *, now) -> Note`, `update(id, NoteChanges, *, expected_version, now) -> Note`, `delete(id) -> None`. Use case `CreateNote`, `UpdateNote`.
 - DB: bảng `learning.notes`, index `ix_notes_updated_at_id` trên `(updated_at DESC, id DESC)`. Danh sách dùng so sánh hàng `(updated_at, id) < (:key, :id)`.
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 
 ```python
 test_create_get_update_delete_round_trip  # body tiếng Việt, emoji, khối code giữ nguyên từng ký tự
@@ -422,9 +422,9 @@ test_unknown_note_is_404_for_get_put_delete
 test_script_in_body_is_stored_verbatim  # BE không lọc HTML; FE chịu trách nhiệm render an toàn
 ```
 
-- [ ] **Bước 2:** Chạy `make test s=learning`: đỏ. Code. Xanh.
-- [ ] **Bước 3:** `make check`, dựng lại image, `make smoke`, gọi thật một vòng CRUD qua gateway bằng `curl` và ghi output.
-- [ ] **Bước 4: Commit** `feat(learning): add markdown notes`.
+- [x] **Bước 2:** Chạy `make test s=learning`: đỏ. Code. Xanh.
+- [x] **Bước 3:** `make check`, dựng lại image, `make smoke`, gọi thật một vòng CRUD qua gateway bằng `curl` và ghi output.
+- [x] **Bước 4: Commit** `feat(learning): add markdown notes`.
 
 **Lệnh kiểm tra:** `make test s=learning`, `make check`, `make smoke`.
 **Tiêu chí xong:** test xanh; `0003` lên và xuống được.

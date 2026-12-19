@@ -57,7 +57,7 @@ ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
 
 @pytest.fixture
 def migrated_database(learning_database: DatabaseSettings) -> DatabaseSettings:
-    """Schema at head. The container is shared, so tables are wiped per test (none yet)."""
+    """Schema at head. The container is shared, so tables are wiped per test."""
     config = Config(str(ALEMBIC_INI))
     config.attributes["database"] = learning_database
     command.upgrade(config, "head")
@@ -68,7 +68,7 @@ def migrated_database(learning_database: DatabaseSettings) -> DatabaseSettings:
 async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngine]:
     engine = create_database_engine(migrated_database)
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE learning.tasks"))
+        await conn.execute(text("TRUNCATE learning.tasks, learning.notes"))
     yield engine
     await engine.dispose()
 

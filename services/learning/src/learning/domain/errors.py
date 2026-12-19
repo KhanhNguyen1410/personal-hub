@@ -25,6 +25,10 @@ class TaskNotFound(NotFoundError):  # noqa: N818
     """No task has this id."""
 
 
+class NoteNotFound(NotFoundError):  # noqa: N818
+    """No note has this id."""
+
+
 class VersionConflict(LearningError):  # noqa: N818
     """The record changed since the caller read it; their edit would overwrite someone else's."""
 

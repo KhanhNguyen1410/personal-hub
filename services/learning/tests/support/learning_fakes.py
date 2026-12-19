@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime
 
 from learning.application.paging import Keyset, Page
+from learning.domain.notes import Note, NoteChanges, NoteSummary
 from learning.domain.tasks import NewTask, Task, TaskChanges, TaskStatus
 
 NOW = datetime(2026, 12, 19, 9, 0, tzinfo=UTC)
@@ -58,4 +59,37 @@ def _task(source: NewTask | TaskChanges, status: TaskStatus, now: datetime) -> T
         version=1,
         created_at=now,
         updated_at=now,
+    )
+
+
+class FakeNotes:
+    """Records what the use cases hand to the repository."""
+
+    def __init__(self) -> None:
+        self.added: list[tuple[str, str]] = []
+        self.updated: list[tuple[uuid.UUID, NoteChanges, int]] = []
+
+    async def list_recent(self, *, limit: int, after: Keyset[datetime] | None) -> Page[NoteSummary]:
+        raise NotImplementedError
+
+    async def get(self, note_id: uuid.UUID) -> Note:
+        raise NotImplementedError
+
+    async def add(self, title: str, body: str, *, now: datetime) -> Note:
+        self.added.append((title, body))
+        return _note(title, body, now)
+
+    async def update(
+        self, note_id: uuid.UUID, changes: NoteChanges, *, expected_version: int, now: datetime
+    ) -> Note:
+        self.updated.append((note_id, changes, expected_version))
+        return _note(changes.title, changes.body, now)
+
+    async def delete(self, note_id: uuid.UUID) -> None:
+        raise NotImplementedError
+
+
+def _note(title: str, body: str, now: datetime) -> Note:
+    return Note(
+        id=uuid.UUID(int=1), title=title, body=body, version=1, created_at=now, updated_at=now
     )

@@ -8,6 +8,7 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    Index,
     Integer,
     MetaData,
     Table,
@@ -42,4 +43,20 @@ tasks = Table(
         deferrable=True,
         initially="IMMEDIATE",
     ),
+)
+
+notes = Table(
+    "notes",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4),
+    Column("title", Text, nullable=False),
+    Column("body", Text, nullable=False),
+    Column("version", Integer, nullable=False, server_default=text("1")),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+)
+Index(
+    "ix_notes_updated_at_id",
+    notes.c.updated_at.desc(),
+    notes.c.id.desc(),
 )
