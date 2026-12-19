@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: **CHỜ KHÁNH DUYỆT** (lập 19/12/2026).
+> Trạng thái: lập 19/12/2026, 12 điểm spec bỏ ngỏ đã chốt (cuối file). Chưa bắt đầu code.
 
 **Goal:** Service `learning` chạy thật sau gateway với task kanban, note markdown và tài liệu upload, dùng được từ Hub; service thứ hai này cũng là phép thử đầu tiên cho "service lỗi độc lập" (G2).
 
@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Mọi ràng buộc ở "Global Constraints" của `docs/plan-p0.md` và `docs/plan-p1.md` vẫn áp dụng.
-- Scope: `learning:read` cho mọi GET dưới `/v1`, `learning:write` cho POST, PUT, DELETE. Không có cột owner (bảng mơ hồ #1).
+- Scope: `learning:read` cho mọi GET dưới `/v1`, `learning:write` cho POST, PUT, DELETE. Không có cột owner (quyết định #1).
 - Endpoint danh sách nhận `limit` (mặc định 50, từ 1 đến 100) và `cursor`, trả `{"items": [...], "next_cursor": string | null}` (§12.1).
 - Lỗi theo RFC 9457, `type` dạng `urn:hub:problem:<slug>`. Slug của từng lỗi ở mục "Hợp đồng API".
 - Sửa bằng `PUT` thay toàn bộ field được sửa, không `PATCH`: tránh phải phân biệt "field null" với "không gửi field".
@@ -678,21 +678,21 @@ test("document: upload then download gives the same bytes", ...);
 - [ ] Backoff đăng nhập không còn check-then-act (Task 0).
 - [ ] CI xanh; `docs/learn/p2.md` và `docs/notes/p2/` đủ cho mọi task.
 
-## Chỗ spec mâu thuẫn hoặc còn mơ hồ cho P2
+## Quyết định đã chốt cho P2
 
-Khánh nói "làm theo đề xuất hợp lý" ngày 19/12/2026. Các đề xuất dưới đây có hiệu lực khi Khánh duyệt plan; spec chưa bị sửa. Bốn mục đầu là mâu thuẫn hoặc khoảng trống thật trong spec.
+Các chỗ spec mâu thuẫn hoặc bỏ ngỏ. Khánh giao Claude chọn và chốt theo đề xuất ngày 19/12/2026. Khi làm task cứ theo bảng này, không hỏi lại. Spec giữ nguyên.
 
-| # | Chỗ mơ hồ | Đề xuất |
+| # | Quyết định | Vì sao |
 |---|---|---|
-| 1 | §3.4 mức 2 đòi service kiểm quyền trên dữ liệu trong DB, nhưng §1 loại đa người dùng, và worker P3 dùng service token nên `sub` không phải Khánh. | Không có cột owner, chỉ kiểm scope. Cần thì thêm cột bằng migration (expand). |
-| 2 | §4 và §9 ghi "tài liệu" mà không định nghĩa; §12.2 nói file upload đi qua `Storage`. | Tài liệu = file upload, ≤ 20 MiB, mọi loại, luôn tải về dạng attachment. Không có link web. |
-| 3 | §4 ghi learning "sau đó RAG", §9 chỉ có "RAG nâng cao" sau P8; RAG cơ bản không thuộc phase nào. | Ngoài P2, gom vào sau P8. P2 cũng không có tìm kiếm. |
-| 4 | §0.2 và §3.3 nói thêm service chỉ cần registry và thư mục FE; thực tế cần cả route Traefik, Compose, scope (ADR-002 chọn file provider tĩnh). | Hiểu "không sửa logic lõi" là không sửa code `core` và shell. Phần còn lại là khai báo, gom vào `/new-service`. |
-| 5 | §4 ghi learning có worker từ P3. | P2 không có worker, không có Temporal. |
-| 6 | Cột kanban cố định hay tự tạo. | Ba cột cố định `todo`, `doing`, `done`. |
-| 7 | Task gồm những gì. | Tiêu đề, mô tả markdown, hạn tuỳ chọn (workflow "kế hoạch buổi sáng" ở P3 cần). Không nhãn, không ưu tiên. |
-| 8 | Xoá mềm hay xoá hẳn. | Xoá hẳn, FE hỏi lại. ⚠️ Backup tới P6 mới có, nên trước đó dữ liệu trong Hub chỉ có một bản trên máy. |
-| 9 | §8 "chỉ bật service đang làm". | `learning` ở profile `learning`. Không bật thì menu báo `unavailable`, đúng thiết kế. |
-| 10 | §11.6 xếp `/new-service`, `/new-endpoint`, `/phase-close` vào P1–P2, và §10.6 nói có skill `code-conventions`; P1 chưa làm cái nào. | Làm trong P2: hai cái đầu ở Task 9 (sau khi đã làm thật một lần), hai cái sau ở Task 1. |
-| 11 | §11.6 hook nhắc cập nhật `progress.md` (P1–P3). | Để P3: chưa có lần nào quên được ghi nhận trong `progress.md`. |
-| 12 | Service chưa có khoá JWKS thì trả gì (spec chỉ nói cache). | 503, không phải 401, vì 401 làm SPA xoá phiên. |
+| 1 | Không có cột owner, chỉ kiểm scope. | §3.4 đòi kiểm quyền trên dữ liệu, nhưng §1 loại đa người dùng, và worker P3 dùng service token nên `sub` không phải Khánh. Cần thì thêm cột bằng migration (expand). |
+| 2 | Tài liệu là file upload, ≤ 20 MiB, mọi loại, luôn tải về dạng attachment. Không có link web. | §4 và §9 không định nghĩa "tài liệu"; §12.2 nói file upload đi qua `Storage`. |
+| 3 | RAG nằm ngoài P2, gom vào sau P8. P2 cũng không có tìm kiếm. | §4 ghi "sau đó RAG" nhưng §9 không xếp RAG cơ bản vào phase nào. |
+| 4 | "Không sửa logic lõi" nghĩa là không sửa code `core` và shell. Route Traefik, Compose, scope là khai báo, gom vào `/new-service`. | §0.2 và §3.3 chỉ kể registry và thư mục FE, nhưng ADR-002 chọn file provider tĩnh. |
+| 5 | P2 không có worker, không có Temporal. | §4: worker của learning có từ P3. |
+| 6 | Ba cột kanban cố định: `todo`, `doing`, `done`. | Đủ cho một người dùng. |
+| 7 | Task gồm tiêu đề, mô tả markdown, hạn tuỳ chọn. Không nhãn, không ưu tiên. | Workflow "kế hoạch buổi sáng" ở P3 cần hạn. |
+| 8 | Xoá hẳn, FE hỏi lại trước khi xoá. | Đơn giản hơn xoá mềm. ⚠️ Backup tới P6 mới có, nên trước đó dữ liệu trong Hub chỉ có một bản trên máy. |
+| 9 | `learning` ở Compose profile `learning`. Không bật thì menu báo `unavailable`. | §8: chỉ bật service đang làm. |
+| 10 | Làm bốn skill trong P2: `code-conventions`, `/phase-close` ở Task 1; `/new-service`, `/new-endpoint` ở Task 9. | §11.6 xếp vào P1–P2 mà P1 chưa làm. Hai skill sau viết khi đã làm thật một lần. |
+| 11 | Hook nhắc cập nhật `progress.md` để P3. | §11.6 cho phép P1–P3; chưa ghi nhận lần nào quên. |
+| 12 | Service chưa từng có khoá JWKS thì trả 503. | 401 làm SPA xoá phiên. |
