@@ -26,6 +26,6 @@ COPY services/core/migrations services/core/migrations
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000
-# WATCH: forwarded-allow-ips=* chỉ an toàn vì `core` không publish cổng; Traefik ghi đè
-# X-Forwarded-For (Task 5). Publish cổng này ra ngoài thì client giả được IP.
-CMD ["uvicorn", "core.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# WATCH: không đặt --forwarded-allow-ips ở đây: cờ CLI thắng biến FORWARDED_ALLOW_IPS. Mặc định của
+# uvicorn là 127.0.0.1 (không tin ai); compose đặt biến này thành IP cố định của gateway.
+CMD ["uvicorn", "core.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
