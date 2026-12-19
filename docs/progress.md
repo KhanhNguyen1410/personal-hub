@@ -7,13 +7,13 @@
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
 - **Đang làm dở:** không có. Plan P2 đã chốt các điểm spec bỏ ngỏ, chưa bắt đầu code
-- **Bước tiếp theo:** Khánh merge `p1-review-followups` vào `main`; sau đó P2 Task 0 (backoff check-then-act). Khánh tự làm: xem cảnh 3D landing
+- **Bước tiếp theo:** P2 Task 0 (backoff check-then-act). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
-| P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review ở `p1-review-followups` | [plan-p1.md](plan-p1.md) |
+| P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | 🟡 Plan xong, chưa code | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
@@ -40,6 +40,12 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-19 · Harness / Nới quyền để bớt hỏi
+- **Đã làm:** theo lựa chọn của Khánh, cho chạy không hỏi: push nhánh `p*`, `gh pr` (kể cả merge khi CI xanh), `uv add`, `npm install`, Docker Compose của dự án, sửa file trong repo. Vẫn hỏi: push `main`, xoá nhánh trên remote, `--admin`, xoá volume, `db-reset`, sửa `.env`, `var/`, `.claude/settings*.json`. Force push vẫn bị chặn.
+- **File đã đổi:** `.claude/settings.json`, `test_harness.py`, `docs/plan-p2.md`, `docs/learn/harness.md`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest tools/hub_tools/tests/unit/test_harness.py`
+- **Bước tiếp theo:** P2 Task 0
 
 ### 2026-12-19 · P2 / Lập plan
 - **Đã làm:** đọc spec v1.7, plan P1, code `core`, `hub_common`, `web`; kiểm version thư viện (PyPI, npm); viết `plan-p2.md`: giữ nguyên Task 0, thêm cách làm cụ thể, và Task 1–9. Chưa viết code.

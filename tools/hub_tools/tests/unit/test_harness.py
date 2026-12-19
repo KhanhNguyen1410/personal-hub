@@ -26,7 +26,6 @@ REQUIRED_DENY = {
 }
 # WSL can start Windows shells, which would run commands that no other Bash rule matches.
 REQUIRED_ASK = {
-    "Bash(git push *)",
     "Bash(powershell.exe *)",
     "Bash(pwsh.exe *)",
     "Bash(cmd.exe *)",
@@ -44,6 +43,20 @@ def load_settings() -> dict[str, Any]:
         (REPO_ROOT / ".claude/settings.json").read_text(encoding="utf-8")
     )
     return settings
+
+
+def decide(command: str) -> str:
+    """Approximate Claude Code's order for a Bash command: deny, then ask, then allow."""
+    permissions = load_settings()["permissions"]
+    for outcome in ("deny", "ask", "allow"):
+        for rule in permissions[outcome]:
+            if not rule.startswith("Bash("):
+                continue
+            pattern = rule.removeprefix("Bash(").removesuffix(")")
+            # A trailing " *" also matches the bare command.
+            if fnmatchcase(command, pattern) or command == pattern.removesuffix(" *"):
+                return outcome
+    return "default"
 
 
 def test_root_claude_md_stays_within_80_lines() -> None:
@@ -78,6 +91,69 @@ def test_settings_ask_before_any_make_command_that_resets_the_database(command: 
 
 def test_settings_do_not_allow_every_make_target() -> None:
     assert "Bash(make *)" not in load_settings()["permissions"]["allow"]
+
+
+COMPOSE = "docker compose --env-file .env -f deploy/compose/compose.yaml"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push origin p2-learning",
+        "git push -u origin p2-learning",
+        "gh pr create --base main --head p2-learning",
+        "gh pr checks 6",
+        "gh pr merge 6 --merge",
+        "uv add --dev hypothesis",
+        "npm install -w web react-markdown",
+        f"{COMPOSE} --profile learning up -d --wait",
+        f"{COMPOSE} exec postgres pg_isready",
+        f"{COMPOSE} stop core",
+    ],
+)
+def test_settings_allow_routine_project_commands(command: str) -> None:
+    assert decide(command) == "allow"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push",
+        "git push origin",
+        "git push origin main",
+        "git push origin p2-learning:main",
+        "git push origin p2-learning --delete",
+        "git push origin p2-learning :p1-old",
+        "gh pr merge 6 --merge --admin",
+        "gh pr merge 6 --merge --delete-branch",
+        "npm install -g something",
+        f"{COMPOSE} down -v",
+        f"{COMPOSE} down --volumes",
+        f"{COMPOSE} run -v /:/host core sh",
+        f"{COMPOSE} config",
+        f"{COMPOSE} -p other down",
+    ],
+)
+def test_settings_ask_before_risky_variants(command: str) -> None:
+    assert decide(command) == "ask"
+
+
+def test_settings_still_deny_force_push_to_a_phase_branch() -> None:
+    assert decide("git push origin p2-learning --force") == "deny"
+    assert decide("git push origin +p2-learning") == "deny"
+
+
+def test_settings_ask_before_editing_permissions_and_secrets() -> None:
+    permissions = load_settings()["permissions"]
+
+    assert "Edit(./**)" in permissions["allow"]
+    assert "Edit(./secrets/**)" in permissions["deny"]
+    assert set(permissions["ask"]) >= {
+        "Edit(./.env)",
+        "Edit(./.git/**)",
+        "Edit(./.claude/settings*.json)",
+        "Edit(./var/**)",
+    }
 
 
 def test_verifier_has_command_guard_hook() -> None:

@@ -24,7 +24,7 @@
 - Đọc và xoá đơn giản: router gọi thẳng port của repository (như `core/adapters/http/me.py`). Ghi có quy tắc: một use case mỗi hành động.
 - Copy khung từ `core` sang `learning` (health, `env.py`, Dockerfile, fixture Postgres) là **chủ ý**: mới lặp lần 2, spec §10.6 chỉ trừu tượng hoá từ lần 3 (trading, P4).
 - `learning` không import `core` và ngược lại. Compose: `learning` **không** `depends_on: core`.
-- Thêm dependency (`uv add`, `npm install`) là lệnh `ask`: nói rõ package và lý do.
+- Thêm dependency (`uv add`, `npm install`) chạy không hỏi, nhưng **chỉ** với package ghi trong plan này. Package khác thì hỏi Khánh, nói rõ lý do.
 - `.claude/settings.json` có thể bị auto mode chặn sửa. Plan này không cần sửa file đó.
 
 ## Review Focus
@@ -44,7 +44,7 @@ Giống P1, với `docs/learn/p2.md` (viết trong lúc làm) và `docs/notes/p2
 - Task FE: chạy `npm run test -w web`, dán dòng FAIL vào `progress.md` **trước** khi viết code (bài học Task 11 P1).
 - Mỗi task một phiên, xong thì `/clear`. Gọi `verifier` ở cuối Task 2, 5, 8.
 
-**Nhánh:** cả phase trên `p2-learning`, mỗi task một commit, Khánh merge một lần cuối phase. Hỏi Khánh trước mỗi lần push. Nhánh này tách từ `p1-review-followups`, nên merge nhánh đó vào `main` trước.
+**Nhánh:** cả phase trên `p2-learning`, mỗi task một commit, merge một lần cuối phase bằng merge commit. Claude tự push nhánh này, tự mở PR và tự merge khi CI xanh trên đúng commit cuối (Khánh cho phép 19/12/2026). Không push thẳng `main`. Nhánh này tách từ `p1-review-followups`, nên merge nhánh đó vào `main` trước.
 
 ## Tổng quan task
 
@@ -197,12 +197,15 @@ async def test_reserve_racing_with_clear_never_fails(api) -> None:
 SERVICES = sorted(p.parent for p in (REPO_ROOT / "services").glob("*/pyproject.toml"))
 SKILLS = sorted((REPO_ROOT / ".claude/skills").glob("*/SKILL.md"))
 
+
 @pytest.mark.parametrize("service", SERVICES, ids=lambda p: p.name)
 def test_every_service_has_a_short_claude_md(service: Path) -> None:
     assert len((service / "CLAUDE.md").read_text(encoding="utf-8").splitlines()) <= 60
 
+
 def test_expected_skills_exist() -> None:
     assert {p.parent.name for p in SKILLS} >= {"code-conventions", "phase-close"}
+
 
 @pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)
 def test_skill_frontmatter_matches_its_folder(skill: Path) -> None:
@@ -305,12 +308,18 @@ async def test_registry_lists_learning_as_available(gateway) -> None: ...       
 
 ```python
 class TaskRepository(Protocol):
-    async def list_column(self, status: TaskStatus, *, limit: int, after: Keyset[int] | None) -> Page[Task]: ...
-    async def get(self, task_id: UUID) -> Task: ...                       # TaskNotFound
+    async def list_column(
+        self, status: TaskStatus, *, limit: int, after: Keyset[int] | None
+    ) -> Page[Task]: ...
+    async def get(self, task_id: UUID) -> Task: ...  # TaskNotFound
     async def add_on_top(self, task: NewTask, *, now: datetime) -> Task: ...
-    async def update(self, task_id: UUID, changes: TaskChanges, *, expected_version: int, now: datetime) -> Task: ...  # TaskNotFound, VersionConflict
-    async def move(self, task_id: UUID, *, to: TaskStatus, after_id: UUID | None, now: datetime) -> Task: ...          # TaskNotFound, AnchorNotInColumn
-    async def delete(self, task_id: UUID) -> None: ...                    # TaskNotFound
+    async def update(
+        self, task_id: UUID, changes: TaskChanges, *, expected_version: int, now: datetime
+    ) -> Task: ...  # TaskNotFound, VersionConflict
+    async def move(
+        self, task_id: UUID, *, to: TaskStatus, after_id: UUID | None, now: datetime
+    ) -> Task: ...  # TaskNotFound, AnchorNotInColumn
+    async def delete(self, task_id: UUID) -> None: ...  # TaskNotFound
 ```
 
 - `application/tasks.py`: `NewTask(title, description, due_date, status)`, `TaskChanges(title, description, due_date)`; use case `CreateTask(tasks, clock)` và `UpdateTask(tasks, clock)`: làm sạch chữ bằng `domain.text` rồi gọi port. Move: router gọi thẳng port, truyền `clock()`.
@@ -357,22 +366,22 @@ def test_bad_cursor_is_rejected(raw: str) -> None: ...
 # test_tasks_api.py
 test_create_then_get_returns_the_same_task
 test_new_task_goes_to_the_top_of_its_column
-test_put_replaces_fields_and_increments_version          # version 1 → 2, due_date null xoá ngày
-test_stale_version_is_409_and_changes_nothing            # slug version-conflict, GET lại còn bản cũ
-test_moving_a_card_does_not_invalidate_an_open_edit      # GET version → move → PUT version cũ → 200
-test_unknown_task_is_404_for_get_put_move_delete         # parametrize
+test_put_replaces_fields_and_increments_version  # version 1 → 2, due_date null xoá ngày
+test_stale_version_is_409_and_changes_nothing  # slug version-conflict, GET lại còn bản cũ
+test_moving_a_card_does_not_invalidate_an_open_edit  # GET version → move → PUT version cũ → 200
+test_unknown_task_is_404_for_get_put_move_delete  # parametrize
 test_nul_and_blank_titles_are_422_not_500
-test_read_scope_cannot_write                              # learning:read gọi POST, PUT, DELETE, move → 403
+test_read_scope_cannot_write  # learning:read gọi POST, PUT, DELETE, move → 403
 test_list_pages_through_a_column_without_gaps_or_repeats  # 5 task, limit 2 → 3 trang, next_cursor cuối null
-test_limit_out_of_range_is_422                            # 0 và 101
+test_limit_out_of_range_is_422  # 0 và 101
 
 # test_task_ordering.py
-test_move_places_the_card_after_the_anchor                # đầu, giữa, cuối, sang cột khác
-test_anchor_in_another_column_is_409                      # slug stale-position; task không đổi chỗ
+test_move_places_the_card_after_the_anchor  # đầu, giữa, cuối, sang cột khác
+test_anchor_in_another_column_is_409  # slug stale-position; task không đổi chỗ
 test_moving_after_itself_is_409
-test_forty_moves_into_the_same_slot_keep_the_order        # > 16 lần là hết khe → đi qua nhánh đánh số lại
+test_forty_moves_into_the_same_slot_keep_the_order  # > 16 lần là hết khe → đi qua nhánh đánh số lại
 test_concurrent_moves_keep_positions_unique_and_lose_nothing
-    # 10 task, gather 10 lần move cùng after_id → mọi response 200; đọc lại đủ 10 id, không trùng
+# 10 task, gather 10 lần move cùng after_id → mọi response 200; đọc lại đủ 10 id, không trùng
 ```
 
   Migration: `current_version == "0002"`; thêm `test_downgrade_to_base_removes_every_table` (sau `downgrade base`, schema `learning` chỉ còn `alembic_version`) và `test_each_revision_goes_down_one_step_and_up_again` (lặp `downgrade -1` / `upgrade +1` qua từng revision). Fixture `engine` thêm `TRUNCATE learning.tasks`.
@@ -403,14 +412,14 @@ test_concurrent_moves_keep_positions_unique_and_lose_nothing
 - [ ] **Bước 1: Viết test**
 
 ```python
-test_create_get_update_delete_round_trip               # body tiếng Việt, emoji, khối code giữ nguyên từng ký tự
+test_create_get_update_delete_round_trip  # body tiếng Việt, emoji, khối code giữ nguyên từng ký tự
 test_list_is_newest_edit_first_and_has_no_body
-test_notes_edited_at_the_same_instant_page_without_gaps   # chèn 5 dòng cùng updated_at bằng SQL, limit 2
+test_notes_edited_at_the_same_instant_page_without_gaps  # chèn 5 dòng cùng updated_at bằng SQL, limit 2
 test_stale_version_is_409_and_keeps_the_other_tabs_text
 test_body_over_200000_characters_is_422
 test_body_with_nul_is_422_not_500
 test_unknown_note_is_404_for_get_put_delete
-test_script_in_body_is_stored_verbatim                  # BE không lọc HTML; FE chịu trách nhiệm render an toàn
+test_script_in_body_is_stored_verbatim  # BE không lọc HTML; FE chịu trách nhiệm render an toàn
 ```
 
 - [ ] **Bước 2:** Chạy `make test s=learning`: đỏ. Code. Xanh.
@@ -439,12 +448,17 @@ test_script_in_body_is_stored_verbatim                  # BE không lọc HTML; 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StoredFile:
     size_bytes: int
-    sha256: str          # hex, tính trong lúc ghi
+    sha256: str  # hex, tính trong lúc ghi
+
 
 class Storage(Protocol):
-    async def save(self, key: str, chunks: AsyncIterator[bytes], *, max_bytes: int) -> StoredFile: ...  # DocumentTooLarge
-    async def open(self, key: str) -> AsyncIterator[bytes]: ...   # StoredFileMissing ngay khi await, trước byte đầu tiên
-    async def delete(self, key: str) -> None: ...                 # không có file thì thôi
+    async def save(
+        self, key: str, chunks: AsyncIterator[bytes], *, max_bytes: int
+    ) -> StoredFile: ...  # DocumentTooLarge
+    async def open(
+        self, key: str
+    ) -> AsyncIterator[bytes]: ...  # StoredFileMissing ngay khi await, trước byte đầu tiên
+    async def delete(self, key: str) -> None: ...  # không có file thì thôi
 ```
 
 - Produces: `LocalStorage(root: Path)`: constructor kiểm `root` là thư mục ghi được, không thì ném lỗi ngay lúc khởi động. `key` phải khớp `^[0-9a-f]{32}$`, ngược lại `ValueError`. `save` ghi vào `root/.<key>.part`, `fsync`, rồi `os.replace`; mọi lỗi **kể cả `CancelledError`** đều xoá file `.part`. Thao tác file chạy trong `asyncio.to_thread`. `open` đọc khối 64 KiB.
@@ -467,33 +481,40 @@ class Storage(Protocol):
 ```python
 # test_local_storage.py (tmp_path)
 test_saved_bytes_come_back_with_size_and_sha256
-test_too_large_stream_raises_and_leaves_no_file         # list(root.iterdir()) == []
-test_failure_in_the_middle_leaves_no_file                # generator ném lỗi sau khối đầu
+test_too_large_stream_raises_and_leaves_no_file  # list(root.iterdir()) == []
+test_failure_in_the_middle_leaves_no_file  # generator ném lỗi sau khối đầu
 test_cancelled_upload_leaves_no_file
-test_key_that_is_not_hex_is_refused                      # "../x", "a/b", ""
+test_key_that_is_not_hex_is_refused  # "../x", "a/b", ""
 test_opening_a_missing_file_fails_before_the_first_byte
 test_delete_twice_is_fine
-test_unwritable_root_fails_at_startup                    # root là file thường, không phải thư mục
+test_unwritable_root_fails_at_startup  # root là file thường, không phải thư mục
+
 
 # test_documents.py
-@pytest.mark.parametrize(("raw", "clean"), [
-    ("../../etc/passwd", "passwd"), ("C:\\tmp\\a.pdf", "a.pdf"), ("Báo cáo.pdf", "Báo cáo.pdf"),
-])
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [
+        ("../../etc/passwd", "passwd"),
+        ("C:\\tmp\\a.pdf", "a.pdf"),
+        ("Báo cáo.pdf", "Báo cáo.pdf"),
+    ],
+)
 def test_file_name_keeps_only_the_last_part(raw, clean) -> None: ...
 def test_database_failure_removes_the_stored_file() -> None: ...
 def test_storage_failure_on_delete_is_logged_not_raised() -> None: ...
 
+
 # test_documents_api.py
-test_upload_then_download_returns_identical_bytes        # 300 KiB ngẫu nhiên, nhiều hơn một khối
+test_upload_then_download_returns_identical_bytes  # 300 KiB ngẫu nhiên, nhiều hơn một khối
 test_download_is_an_attachment_with_the_vietnamese_name  # filename*=UTF-8''B%C3%A1o%20c%C3%A1o.pdf
-test_quotes_and_crlf_in_name_cannot_inject_headers       # CRLF → 422; dấu " tải về được, header vẫn một dòng
-test_declared_length_over_limit_is_413                   # app với max_upload_bytes=10
+test_quotes_and_crlf_in_name_cannot_inject_headers  # CRLF → 422; dấu " tải về được, header vẫn một dòng
+test_declared_length_over_limit_is_413  # app với max_upload_bytes=10
 test_stream_longer_than_limit_without_content_length_is_413
 test_empty_upload_is_422
 test_html_file_is_still_an_attachment
 test_rename_changes_only_the_name
 test_delete_removes_row_and_file
-test_missing_file_on_disk_is_500_stored_file_missing     # problem+json, không lộ đường dẫn
+test_missing_file_on_disk_is_500_stored_file_missing  # problem+json, không lộ đường dẫn
 test_read_scope_cannot_upload_rename_or_delete
 test_list_is_newest_first_and_pages
 ```
@@ -639,7 +660,7 @@ test("document: upload then download gives the same bytes", ...);
 
 - [ ] **Bước 3: Thấy đỏ thật:** tạm bỏ nhánh stale-if-error bằng cách cho `ttl_seconds=0` và xoá `_keys` khi refresh lỗi → smoke G2 đỏ; hoàn tác. Ghi dòng đỏ.
 - [ ] **Bước 4:** `make e2e-up`, `make seed-dev-user`, `make smoke`, `make e2e` hai lần liên tiếp. Chú ý rate limit `/auth` (helper `login` đã chờ `Retry-After`).
-- [ ] **Bước 5: Commit** `test(learning): cover core outage and the learning pages end to end`. Hỏi Khánh rồi push, mở PR nháp, đợi CI xanh, ghi thời gian job.
+- [ ] **Bước 5: Commit** `test(learning): cover core outage and the learning pages end to end`. Push, mở PR nháp, đợi CI xanh, ghi thời gian job.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** xanh ở máy hai lần và ở CI; job ≤ 25 phút.
@@ -659,7 +680,7 @@ test("document: upload then download gives the same bytes", ...);
 - [ ] **Bước 3: `learn/p2.md` hoàn chỉnh:** sơ đồ request có `learning` và JWKS; 5–10 đoạn code quan trọng (`file:dòng`, rà bằng `grep -n`): optimistic lock, thứ tự có khe, unique deferrable, keyset pagination, ghi file atomic, streaming, stale-if-error, kéo thả lạc quan; mỗi khái niệm mới so với Java; lỗi thường gặp; thứ tự nên đọc.
 - [ ] **Bước 4: Đo:** `docker stats --no-stream` khi rảnh và sau e2e (đầu vào chọn VPS ở P6); số connection thật từ `pg_stat_activity` theo role, ghi vào ADR-004.
 - [ ] **Bước 5: Review:** `mkdir -p .claude/tmp`, `git diff main...HEAD > .claude/tmp/review.diff`, gọi `reviewer`, tập trung: Review Focus 1–5, upload và tải file, quyền scope từng endpoint, transaction của `move`. Sửa mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
-- [ ] **Bước 6:** Chạy `/phase-close`. Commit `docs: close out P2`. Hỏi Khánh trước khi push; CI xanh; Khánh merge.
+- [ ] **Bước 6:** Chạy `/phase-close`. Commit `docs: close out P2`. Push; CI xanh và không còn mục "chặn merge" thì merge.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** bảng nghiệm thu dưới đây được tick, có bằng chứng trong `progress.md`.

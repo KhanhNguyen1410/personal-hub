@@ -161,3 +161,11 @@ subagent, nên giá trị của nó là hàng rào cho `verifier`, không phải
 
 **Lần sau làm khác:** mỗi task một phiên như CLAUDE.md quy định (phiên dài làm ngữ cảnh phình, và nếu sai thì khó
 tách commit); gọi `verifier` ở điểm dừng thay vì sau từng task; giữ nguyên bước "ghi dòng đỏ vào progress.md".
+
+## P2: nới quyền (2026-12-19)
+
+- `ask` thắng `allow`, kể cả khi `allow` nằm ở `settings.local.json`. Muốn bớt hỏi thì phải bỏ rule `ask` rộng
+  (`git push *`), rồi thêm `ask` hẹp cho biến thể nguy hiểm (`*main*`, `--delete`, `down -v`).
+- Có test cho cả ba nhóm (chạy thẳng, hỏi, chặn) trong `test_harness.py`. Hàm `decide` chỉ mô phỏng cách so khớp.
+- Rule không kiểm được ngữ cảnh: "CI đã xanh" và "package có trong plan" là quy ước ghi trong plan, không phải hàng rào.
+- `docker compose config` vẫn hỏi vì nó in giá trị thật từ `.env`.
