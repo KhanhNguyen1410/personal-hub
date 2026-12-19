@@ -42,3 +42,10 @@ def next_state(previous: AttemptState | None, now: datetime) -> AttemptState:
         last_failure_at=now,
         blocked_until=now + delay if delay else None,
     )
+
+
+def active_block(state: AttemptState | None, now: datetime) -> datetime | None:
+    """`blocked_until` while it is still in the future, otherwise None."""
+    if state is None or state.blocked_until is None or state.blocked_until <= now:
+        return None
+    return state.blocked_until

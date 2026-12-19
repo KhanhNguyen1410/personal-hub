@@ -38,7 +38,8 @@ jobs:
       - run: make check
       - run: uv run python -m hub_tools.env_file
       # `web` profile: the landing router catches every unrouted path, so smoke needs it running.
-      - run: make up profile=web
+      # `learning` profile: the second service the smoke tests call through the gateway.
+      - run: make up profile="web learning"
       - run: make seed-dev-user
       # LEARN: chạy lại script trên DB đã có dữ liệu, đúng đường mà máy dev dùng khi thêm service.
       - run: make db-provision

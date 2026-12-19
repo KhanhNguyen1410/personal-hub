@@ -2,13 +2,13 @@
 
 from datetime import datetime
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.adapters.db.audit import valid_ip
 from core.adapters.db.tables import login_attempts
-from core.domain.backoff import AttemptState, next_state
+from core.domain.backoff import AttemptState, active_block, next_state
 
 
 def _key(ip: str) -> str:
@@ -23,35 +23,31 @@ class SqlLoginAttempts:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def get(self, ip: str) -> AttemptState | None:
-        async with self._engine.connect() as conn:
-            row = (
-                (await conn.execute(select(login_attempts).where(login_attempts.c.ip == _key(ip))))
-                .mappings()
-                .first()
-            )
-        return _to_state(row) if row else None
-
-    async def record_failure(self, ip: str, *, now: datetime) -> AttemptState:
+    async def reserve(self, ip: str, *, now: datetime) -> datetime | None:
         key = _key(ip)
         async with self._engine.begin() as conn:
-            # Make sure the row exists, then lock it: concurrent failures queue up here, so each
-            # one reads the count the previous one wrote and none is lost.
-            await conn.execute(
-                insert(login_attempts)
-                .values(ip=key, consecutive_failures=0, last_failure_at=now)
-                .on_conflict_do_nothing(index_elements=[login_attempts.c.ip])
-            )
+            # WATCH: một câu vừa tạo vừa khoá dòng. Cách cũ `INSERT ... DO NOTHING` rồi
+            # `SELECT FOR UPDATE` có khe cho `clear` xoá dòng ở giữa → NoResultFound → 500.
+            # Dòng mới có consecutive_failures = 0, coi như chưa có trạng thái.
             row = (
                 (
                     await conn.execute(
-                        select(login_attempts).where(login_attempts.c.ip == key).with_for_update()
+                        insert(login_attempts)
+                        .values(ip=key, consecutive_failures=0, last_failure_at=now)
+                        .on_conflict_do_update(
+                            index_elements=[login_attempts.c.ip],
+                            set_={"ip": login_attempts.c.ip},
+                        )
+                        .returning(login_attempts)
                     )
                 )
                 .mappings()
                 .one()
             )
             previous = _to_state(row) if row["consecutive_failures"] else None
+            blocked_until = active_block(previous, now)
+            if blocked_until is not None:
+                return blocked_until
             state = next_state(previous, now)
             await conn.execute(
                 update(login_attempts)
@@ -62,7 +58,7 @@ class SqlLoginAttempts:
                     blocked_until=state.blocked_until,
                 )
             )
-        return state
+        return None
 
     async def clear(self, ip: str) -> None:
         async with self._engine.begin() as conn:

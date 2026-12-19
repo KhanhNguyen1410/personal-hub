@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.algorithms import ECAlgorithm
 from structlog.testing import capture_logs
 
-from hub_common.auth import InvalidToken, JWKSClient
+from hub_common.auth import InvalidToken, JWKSClient, KeysUnavailable
 from hub_common.testing.tokens import TokenFactory
 
 URL = "https://core.test/.well-known/jwks.json"
@@ -105,12 +105,12 @@ async def test_keeps_stale_keys_when_jwks_endpoint_is_down(
     assert "jwks_refresh_failed" in [entry["event"] for entry in logs]
 
 
-async def test_fails_when_endpoint_is_down_and_nothing_is_cached(
+async def test_no_keys_ever_fetched_raises_keys_unavailable(
     client: JWKSClient, jwks: respx.Route, factory: TokenFactory
 ) -> None:
     jwks.respond(503)
 
-    with pytest.raises(InvalidToken):
+    with pytest.raises(KeysUnavailable):
         await client.get_key(factory.current_kid)
 
 
@@ -133,6 +133,41 @@ async def test_ignores_non_rsa_keys(
     with pytest.raises(InvalidToken):
         await client.get_key("ec-1")
     assert isinstance(await client.get_key(factory.current_kid), jwt.PyJWK)
+
+
+async def test_cold_client_retries_after_one_second(
+    client: JWKSClient, jwks: respx.Route, factory: TokenFactory, clock: FakeClock
+) -> None:
+    jwks.respond(503)
+    with pytest.raises(KeysUnavailable):
+        await client.get_key(factory.current_kid)
+    jwks.respond(json=factory.jwks())  # core came up
+    clock.advance(1)
+
+    key = await client.get_key(factory.current_kid)
+
+    assert key.key_id == factory.current_kid
+
+
+async def test_cold_client_does_not_retry_within_one_second(
+    client: JWKSClient, jwks: respx.Route, factory: TokenFactory
+) -> None:
+    jwks.respond(503)
+    for _ in range(5):
+        with pytest.raises(KeysUnavailable):
+            await client.get_key(factory.current_kid)
+
+    assert jwks.call_count == 1
+
+
+@pytest.mark.usefixtures("jwks")
+async def test_unknown_kid_with_known_keys_is_still_invalid_token(
+    client: JWKSClient, factory: TokenFactory
+) -> None:
+    await client.get_key(factory.current_kid)
+
+    with pytest.raises(InvalidToken):
+        await client.get_key("forged")
 
 
 @pytest.fixture

@@ -5,16 +5,17 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
-- **Đang làm dở:** nhánh `p1-review-followups` (3 commit, chưa push; hỏi Khánh trước khi push)
-- **Bước tiếp theo:** Khánh duyệt và cho push nhánh `p1-review-followups`, merge; sau đó lập plan P2 đầy đủ (`docs/plan-p2.md` mới có Task 0: backoff check-then-act). Khánh tự làm: 4 dòng `.claude/settings.json`, xem cảnh 3D landing
+- **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
+- **Đang làm dở:** không có. P2 Task 3 xong
+- **Bước tiếp theo:** P2 Task 4 (note BE). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
-| P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review ở `p1-review-followups` | [plan-p1.md](plan-p1.md) |
-| P2–P8 | ⚪ Chưa bắt đầu | – |
+| P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
+| P2 Learning | 🟡 Task 0–3 xong | [plan-p2.md](plan-p2.md) |
+| P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -38,7 +39,95 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-19 · P2 / Task 3: Task kanban (BE) và phân trang (xong)
+- **Đã làm:** domain (`text`, `ordering`, `tasks`, lỗi mới), `application` (`paging`, `ports`, `CreateTask`, `UpdateTask`), `adapters/db` (bảng `tasks`, `SqlTaskRepository` với advisory lock, đánh số lại cột, optimistic `version`), `adapters/http` (`tasks.py`, `paging.py`, bảng `PROBLEMS`), migration `0002_tasks`. Xoá `/v1/ping`. Thêm dev dependency `hypothesis`.
+- **File đã đổi:** `services/learning/` (src, migrations, tests), `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=learning` (3 lần), `make check`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ: unit `ModuleNotFoundError: learning.domain.ordering` / `learning.adapters.http.paging`, `ImportError: InvalidText` (test viết trước code).
+  - Xanh: `76 passed, 3 deselected` ×3; `make check` exit 0 (`403 passed`, import-linter `7 kept, 0 broken`, coverage gate pass; `learning/domain` 100%, `adapters/db/tasks.py` 100% nên nhánh đánh số lại đã chạy).
+  - `make smoke`: `23 passed`, gồm tạo → move → xoá một task qua gateway.
+- **Lệch so với plan:** (1) `NewTask`/`TaskChanges` ở `domain/tasks.py` thay vì `application/tasks.py` (tránh vòng import với `ports.py`). (2) Test integration chưa chạy ở trạng thái đỏ riêng lẻ (viết trước, chạy lần đầu khi code đã xong); đỏ có quan sát chỉ ở unit. (3) Chưa gọi `verifier` (plan chỉ yêu cầu ở Task 2, 5, 8; Task 2 vẫn nợ).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-19 · P2 / Task 2: Khung service `learning` (xong)
+- **Đã làm:** `hub_common`: `KeysUnavailable` (503 `auth-keys-unavailable`, `Retry-After: 5`), `JWKSClient` thử lại sau 1 s khi chưa có khoá. Service `services/learning` (health, manifest 3 trang, `/v1/ping`, Alembic baseline, Dockerfile, `CLAUDE.md`). Cấu hình: compose (`learning-migrate`, `learning`, profile `learning`), Traefik (`learning-api`, `strip-learning`), registry, Makefile, CI, import-linter (`learning-*`, `services-are-independent`), ADR-003.
+- **File đã đổi:** `libs/hub_common/src/hub_common/auth/`, `services/learning/`, `pyproject.toml`, `uv.lock`, `.importlinter`, `services/core/Dockerfile`, `deploy/`, `Makefile`, `.env.example`, `.github/workflows/ci.yml`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make build`, `make up profile="web learning"`, `make seed-dev-user`, `make smoke`, `make down`
+- **Bằng chứng:**
+  - Đỏ: `ModuleNotFoundError` (learning chưa có trong workspace) khi chạy test mới; `hub_common`: `InvalidToken` thay vì `KeysUnavailable`, `KeyError: 'key-1'`.
+  - `make check` exit 0: `336 passed`, import-linter `7 kept, 0 broken`, `coverage gate passed`.
+  - `make smoke`: `22 passed` (gồm token thật của `core` vào `/api/learning/v1/ping` và registry liệt kê `learning`).
+  - `make down` rồi `docker ps | grep personal-hub` → rỗng.
+- **Lệch so với plan:** (1) viết `src/learning` **trước** test (vi phạm TDD); cái đỏ ở trên là đỏ do thiếu cấu hình workspace, không phải đỏ hành vi. (2) thêm `adapters/http/ping.py` (plan không nêu file). (3) `make build` đổi sang `--profile "*"`, nếu không không build được `learning`. (4) Chưa mở Hub bằng trình duyệt để nhìn menu "Học tập" và dòng "Module chưa có giao diện": chỉ kiểm qua API registry. (5) Chưa gọi `verifier` (plan nói "ở cuối Task 2, 5, 8").
+- **Phát hiện:** container `gateway` chạy 10 giờ ở trạng thái `unhealthy` (health check timeout 3 s), làm `make up` thất bại; `restart gateway` là hết. Chưa rõ nguyên nhân gốc.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | khác: viết code trước test | nhắc lại "đỏ trước" ở phiên sau | Không |
+
+### 2026-12-19 · P2 / Task 1: Harness P2 (xong)
+- **Đã làm:** `services/core/CLAUDE.md` (33 dòng), skill `code-conventions` (53 dòng, ví dụ `file:dòng` từ code thật), skill `phase-close` (`disable-model-invocation: true`); thêm 3 nhóm test vào `test_harness.py`; mục "P2: harness Task 1" trong `docs/learn/harness.md`.
+- **File đã đổi:** `services/core/CLAUDE.md`, `.claude/skills/{code-conventions,phase-close}/SKILL.md`, `tools/hub_tools/tests/unit/test_harness.py`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`, `make check`
+- **Bằng chứng:**
+  - Đỏ trước: `FileNotFoundError: .../services/core/CLAUDE.md` và `assert set() >= {'code-conventions', 'phase-close'}` (`2 failed, 101 passed`).
+  - Đỏ vì lỗi khác: `yaml.scanner.ScannerError: mapping values are not allowed here` (dấu `: ` trong `description` của `phase-close`), đã sửa.
+  - Xanh: `105 passed` (`hub_tools`).
+  - Thử thật `claude -p`: (a) gọi `Skill code-conventions`; (b) đọc `services/core/CLAUDE.md` và trả lời đúng bất biến.
+- **Lệch so với plan:** không có.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-19 · P2 / Task 0: Backoff đăng nhập hết check-then-act (xong)
+- **Đã làm:** `LoginAttempts` còn `reserve` (atomic, khoá dòng bằng `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`) và `clear`; `Login` đặt chỗ trước argon2; thêm `active_block`; fixture `engine` TRUNCATE thêm `login_attempts`.
+- **File đã đổi:** `services/core/src/core/{domain/backoff.py,application/{ports,login}.py,adapters/db/login_attempts.py}`, tests (`core_fakes`, `test_backoff`, `test_login_backoff`, `test_login_attempts`, `conftest`), `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=core` (3 lần), `make check`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ trước sửa: `assert Counter({401: 10}) == Counter({429: 7, 401: 3})` (HTTP, Postgres thật). Unit song song không quan sát được đỏ `verify_calls == 10` (xem notes).
+  - Xanh: `128 passed, 15 deselected` ×3; `make check` exit 0; `make smoke`: `20 passed`.
+- **Lệch so với plan:** unit song song chưa thấy đỏ đúng lý do (sửa fake cùng lúc với test). Một lần `make check` đầu trả exit 2 không rõ nguyên nhân; chạy lại 3 lần đều exit 0.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 1
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
 ## Nhật ký
+
+### 2026-12-19 · Harness / Nới quyền để bớt hỏi
+- **Đã làm:** theo lựa chọn của Khánh, cho chạy không hỏi: push nhánh `p*`, `gh pr` (kể cả merge khi CI xanh), `uv add`, `npm install`, Docker Compose của dự án, sửa file trong repo. Vẫn hỏi: push `main`, xoá nhánh trên remote, `--admin`, xoá volume, `db-reset`, sửa `.env`, `var/`, `.claude/settings*.json`. Force push vẫn bị chặn.
+- **File đã đổi:** `.claude/settings.json`, `test_harness.py`, `docs/plan-p2.md`, `docs/learn/harness.md`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest tools/hub_tools/tests/unit/test_harness.py`
+- **Bước tiếp theo:** P2 Task 0
+
+### 2026-12-19 · P2 / Lập plan
+- **Đã làm:** đọc spec v1.7, plan P1, code `core`, `hub_common`, `web`; kiểm version thư viện (PyPI, npm); viết `plan-p2.md`: giữ nguyên Task 0, thêm cách làm cụ thể, và Task 1–9. Chưa viết code.
+- **File đã đổi:** `docs/plan-p2.md`, `docs/progress.md`
+- **Lệnh để chạy / kiểm tra:** chưa có, đọc `docs/plan-p2.md`
+- **Phát hiện (đọc code, chưa có test):**
+  - `SqlLoginAttempts.record_failure` có khe: `clear` xoá dòng giữa `INSERT ... DO NOTHING` và `SELECT FOR UPDATE` thì lỗi 500. Sửa cùng Task 0.
+  - Service khởi động khi `core` chưa lên sẽ trả 401 trong tới 30 s (`JWKSClient` chưa có khoá), làm SPA xoá phiên. Task 2 đổi thành 503.
+  - `make down` bỏ sót container thuộc profile. Task 2 sửa bằng `--profile "*"` (đã thử với `config --services`).
+- **Quyết định của Khánh:** các điểm spec mâu thuẫn hoặc bỏ ngỏ chốt theo đề xuất của Claude; 12 mục ở "Quyết định đã chốt cho P2" cuối plan.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** merge `p1-review-followups`, rồi Task 0
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-19 · P1 / Sửa theo quyết định của Khánh sau review (xong ở máy; chưa push)
 - **Đã làm:** (1) `REUSE_GRACE` 5 s cho refresh: token vừa xoay quay lại ≤ 5 s thì 401, không huỷ family, không critical; test đỏ trước (ImportError `REUSE_GRACE`), hai phía biên (đúng 5 s, 5 s + 1 µs), integration dời `used_at` ra khỏi cửa sổ cho các test reuse cũ. (3) Compose: subnet `172.28.0.0/24`, gateway ghim `172.28.0.2`, `core` đặt `FORWARDED_ALLOW_IPS` (Dockerfile bỏ cờ `--forwarded-allow-ips "*"`, vì cờ CLI thắng biến env); smoke test chạy từ container khác giả `X-Forwarded-For`. (2) backoff check-then-act → `docs/plan-p2.md` Task 0. (4) `docs/runbooks/before-going-live.md` có mục khoá 0600. (5) nhóm nhỏ giữ nguyên. Tick 3 ô plan-p1.

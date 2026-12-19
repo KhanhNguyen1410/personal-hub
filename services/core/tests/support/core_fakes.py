@@ -3,13 +3,14 @@
 Lives outside `tests/unit` so unit and integration tests can import it (`pythonpath` in pyproject).
 """
 
+import asyncio
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
 from core.application.ports import IssuedAccessToken
-from core.domain.backoff import AttemptState, next_state
+from core.domain.backoff import AttemptState, active_block, next_state
 from core.domain.users import RefreshRecord, User
 
 NOW = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
@@ -110,6 +111,9 @@ class PasswordsSpy:
     verified_hashes: list[str] = field(default_factory=list)
 
     async def verify(self, password_hash: str, password: str) -> bool:
+        # Yield so parallel callers interleave; without it `gather` runs them one by one and a
+        # check-then-act race would hide behind a green test.
+        await asyncio.sleep(0)
         self.verify_calls += 1
         self.verified_hashes.append(password_hash)
         return password_hash == GOOD_HASH and password == "right-password"
@@ -130,12 +134,12 @@ class FakeAttempts:
     def __init__(self) -> None:
         self.states: dict[str, AttemptState] = {}
 
-    async def get(self, ip: str) -> AttemptState | None:
-        return self.states.get(ip)
-
-    async def record_failure(self, ip: str, *, now: datetime) -> AttemptState:
-        self.states[ip] = next_state(self.states.get(ip), now)
-        return self.states[ip]
+    async def reserve(self, ip: str, *, now: datetime) -> datetime | None:
+        # No await inside, so it is atomic on the event loop, like the SQL row lock.
+        blocked_until = active_block(self.states.get(ip), now)
+        if blocked_until is None:
+            self.states[ip] = next_state(self.states.get(ip), now)
+        return blocked_until
 
     async def clear(self, ip: str) -> None:
         self.states.pop(ip, None)

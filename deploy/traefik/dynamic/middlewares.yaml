@@ -3,6 +3,9 @@ http:
     strip-core:
       stripPrefix:
         prefixes: ["/api/core"]
+    strip-learning:
+      stripPrefix:
+        prefixes: ["/api/learning"]
     auth-ratelimit:
       rateLimit:
         average: 30

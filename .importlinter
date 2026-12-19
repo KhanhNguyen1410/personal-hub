@@ -3,6 +3,7 @@ root_packages =
     hub_common
     hub_tools
     core
+    learning
 include_external_packages = True
 
 [importlinter:contract:tools-stay-out-of-production]
@@ -38,16 +39,50 @@ forbidden_modules =
     jwt
     argon2
 
+[importlinter:contract:learning-layers]
+name = learning depends inward only
+type = layers
+layers =
+    bootstrap
+    adapters
+    application
+    domain
+containers =
+    learning
+
+[importlinter:contract:learning-domain-is-pure]
+name = learning.domain imports no framework
+type = forbidden
+source_modules =
+    learning.domain
+forbidden_modules =
+    fastapi
+    starlette
+    sqlalchemy
+    httpx
+    pydantic
+    structlog
+    jwt
+    argon2
+
 [importlinter:contract:no-test-helpers-in-production]
 name = Production code does not import test helpers
 type = forbidden
 source_modules =
     core
+    learning
     hub_common.web
     hub_common.db
     hub_common.auth
 forbidden_modules =
     hub_tools
     hub_common.testing
+
+[importlinter:contract:services-are-independent]
+name = Services do not import each other
+type = independence
+modules =
+    core
+    learning
 
 # WATCH: import-linter báo lỗi nếu module không tồn tại; thêm module mới vào danh sách khi tạo.

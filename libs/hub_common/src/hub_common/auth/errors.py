@@ -21,3 +21,14 @@ class InsufficientScope(AuthError):  # noqa: N818 - same: OAuth `insufficient_sc
     def __init__(self, required: str) -> None:
         super().__init__(f"Scope required: {required}")
         self.required = required
+
+
+class KeysUnavailable(AuthError):  # noqa: N818 - a state of the service, not a bad request
+    """No signing key has ever been fetched, so no token can be judged yet.
+
+    # WATCH: không phải 401. 401 làm SPA đá người dùng ra trang login, trong khi token không sai;
+    # lỗi nằm ở phía ta (core chưa lên).
+    """
+
+    def __init__(self) -> None:
+        super().__init__("Signing keys are not available yet")

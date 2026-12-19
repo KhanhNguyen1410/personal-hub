@@ -7,7 +7,7 @@ import pytest
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from hub_common.auth import TokenClaims, install_auth, require_scope
+from hub_common.auth import KeysUnavailable, TokenClaims, install_auth, require_scope
 from hub_common.testing.tokens import DEFAULT_ISSUER as ISSUER
 from hub_common.testing.tokens import TokenFactory
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
@@ -75,3 +75,25 @@ async def test_matching_scope_passes_claims_to_handler(
 
     assert response.status_code == 200
     assert response.json() == {"sub": "u-9"}
+
+
+async def test_missing_keys_are_503_with_retry_after(factory: TokenFactory) -> None:
+    class NoKeys:
+        async def get_key(self, kid: str) -> object:  # noqa: ARG002
+            raise KeysUnavailable
+
+    app = FastAPI()
+    app.add_middleware(RequestIdMiddleware)
+    install_problem_handlers(app, {})
+    install_auth(app, keys=NoKeys(), issuer=ISSUER)  # type: ignore[arg-type]
+
+    @app.get("/read")
+    async def read(claims: Annotated[TokenClaims, Depends(require_scope("hub:read"))]) -> str:
+        return claims.subject
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/read", headers={"Authorization": f"Bearer {factory.issue()}"})
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "5"
+    assert response.json()["type"] == "urn:hub:problem:auth-keys-unavailable"

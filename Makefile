@@ -25,7 +25,7 @@ help:
 	@echo "test       run tests (s=<package> for one package)"
 	@echo "test-unit  run tests that need no Docker"
 	@echo "build      build the service images"
-	@echo "up         start the Compose stack (profile=<name> for more services)"
+	@echo "up         start the Compose stack (profile=\"web learning\" for more services)"
 	@echo "down       stop the stack, keeping data"
 	@echo "db-provision  create missing roles and schemas, update passwords"
 	@echo "db-reset   stop the stack and DELETE its data"
@@ -68,7 +68,7 @@ test-unit:
 	uv run pytest -m "not integration and not smoke" $(TEST_PATHS)
 
 build:
-	$(COMPOSE) build
+	$(COMPOSE) --profile "*" build
 
 up:
 	uv run python -m hub_tools.certs
@@ -76,7 +76,7 @@ up:
 	$(COMPOSE) $(foreach p,$(profile),--profile $(p)) up -d --wait
 
 down:
-	$(COMPOSE) down
+	$(COMPOSE) --profile "*" down
 
 # `up` first, so the container picks up new variables from .env.
 db-provision:
@@ -84,7 +84,7 @@ db-provision:
 	$(COMPOSE) exec -T postgres bash provision-db.sh
 
 db-reset:
-	$(COMPOSE) down --volumes
+	$(COMPOSE) --profile "*" down --volumes
 
 smoke:
 	uv run pytest -m smoke
@@ -98,14 +98,14 @@ rotate-keys:
 
 # Runs inside the container: it has the database settings, and the credentials come from its env.
 seed-dev-user:
-	$(COMPOSE) exec -T core python -m core.adapters.cli create-user --username-env HUB_DEV_USERNAME --password-env HUB_DEV_PASSWORD --scope hub:read
+	$(COMPOSE) exec -T core python -m core.adapters.cli create-user --username-env HUB_DEV_USERNAME --password-env HUB_DEV_PASSWORD --scope hub:read --scope learning:read --scope learning:write
 
 # Target-specific variable: only this recipe (and `docker compose` it starts) sees it.
 e2e-up: export HUB_REGISTRY_FILE := registry.e2e.yaml
 e2e-up:
 	uv run python -m hub_tools.certs
 	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
-	$(COMPOSE) --profile web --profile e2e up -d --wait
+	$(COMPOSE) --profile web --profile learning --profile e2e up -d --wait
 
 web-check:
 	npm run lint --workspaces --if-present

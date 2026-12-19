@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
-from core.domain.backoff import AttemptState
 from core.domain.users import RefreshRecord, User
 from hub_common.manifest import ServiceManifest
 
@@ -50,12 +49,11 @@ class RefreshTokenRepository(Protocol):
 
 
 class LoginAttempts(Protocol):
-    async def get(self, ip: str) -> AttemptState | None: ...
+    async def reserve(self, ip: str, *, now: datetime) -> datetime | None:
+        """Atomically admit one login attempt from `ip`, counting it as a failure up front.
 
-    async def record_failure(self, ip: str, *, now: datetime) -> AttemptState:
-        """Count one more failure and return the new state.
-
-        WATCH: phải đếm đủ khi nhiều request thất bại cùng lúc (khoá dòng, không đọc rồi ghi).
+        Returns `blocked_until` (and counts nothing) if the address is blocked, otherwise None.
+        WATCH: kiểm tra và đếm phải là một bước nguyên tử, không đọc rồi ghi.
         """
         ...
 

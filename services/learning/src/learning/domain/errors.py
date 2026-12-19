@@ -1,0 +1,33 @@
+"""Exception tree of `learning`; every deliberate error derives from `LearningError`."""
+
+
+class LearningError(Exception):
+    """Base of all `learning` errors."""
+
+
+class NotReadyError(LearningError):
+    """The service is alive but cannot do its work yet, e.g. the database is unreachable."""
+
+
+class InvalidText(LearningError):  # noqa: N818 - reads like the problem slug `invalid-text`
+    """A title, description or body breaks the text rules. The message never echoes the content."""
+
+
+class InvalidCursor(LearningError):  # noqa: N818
+    """A paging cursor is not one this service produced."""
+
+
+class NotFoundError(LearningError):
+    """Base of every "no such record" error."""
+
+
+class TaskNotFound(NotFoundError):  # noqa: N818
+    """No task has this id."""
+
+
+class VersionConflict(LearningError):  # noqa: N818
+    """The record changed since the caller read it; their edit would overwrite someone else's."""
+
+
+class AnchorNotInColumn(LearningError):  # noqa: N818
+    """A card was dropped after a neighbour that is not in the target column any more."""

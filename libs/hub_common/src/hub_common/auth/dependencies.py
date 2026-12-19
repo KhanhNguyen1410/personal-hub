@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from hub_common.auth.claims import TokenClaims
-from hub_common.auth.errors import InsufficientScope, InvalidToken
+from hub_common.auth.errors import InsufficientScope, InvalidToken, KeysUnavailable
 from hub_common.auth.keys import KeySource
 from hub_common.auth.verify import verify_token
 from hub_common.web.problems import ProblemSpec, problem_response
@@ -15,6 +15,10 @@ from hub_common.web.problems import ProblemSpec, problem_response
 BEARER_PREFIX = "bearer"
 UNAUTHORIZED = ProblemSpec(status=401, slug="invalid-token", title="Invalid token")
 FORBIDDEN = ProblemSpec(status=403, slug="insufficient-scope", title="Insufficient scope")
+KEYS_UNAVAILABLE = ProblemSpec(
+    status=503, slug="auth-keys-unavailable", title="Signing keys unavailable"
+)
+KEYS_RETRY_AFTER_SECONDS = 5
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -40,6 +44,12 @@ def install_auth(app: FastAPI, *, keys: KeySource, issuer: str) -> None:
         )
         return response
 
+    async def handle_keys(request: Request, exc: Exception) -> JSONResponse:
+        response = problem_response(request, spec=KEYS_UNAVAILABLE, detail=str(exc))
+        response.headers["Retry-After"] = str(KEYS_RETRY_AFTER_SECONDS)
+        return response
+
+    app.add_exception_handler(KeysUnavailable, handle_keys)
     app.add_exception_handler(InvalidToken, handle_invalid)
     app.add_exception_handler(InsufficientScope, handle_scope)
 
