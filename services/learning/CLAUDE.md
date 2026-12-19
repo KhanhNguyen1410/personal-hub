@@ -5,8 +5,10 @@ Học tập: task kanban, note markdown, tài liệu upload (P2). Tự verify JW
 role Postgres riêng (`learning`, `learning_svc`). Không gọi `core` khi xử lý request, trừ tải JWKS.
 
 ## Bản đồ file
-- `domain/errors.py`: cây `LearningError`. Task 3–5 thêm `text.py`, `ordering.py`, `tasks.py`...
-- `adapters/http/`: `health.py`, `manifest.py` (menu Hub), `problems.py` (bảng exception → problem+json), `ping.py` (tạm).
+- `domain/`: `errors.py` (cây `LearningError`), `text.py` (quy tắc chữ, một chỗ), `ordering.py` (vị trí thẻ), `tasks.py`.
+- `application/`: `ports.py`, `paging.py` (keyset), `tasks.py` (`CreateTask`, `UpdateTask`).
+- `adapters/db/`: `tables.py`, `tasks.py` (SQL, advisory lock, đánh số lại cột).
+- `adapters/http/`: `health.py`, `manifest.py` (menu Hub), `problems.py` (bảng exception → problem+json).
 - `bootstrap.py` ráp object cụ thể (`create_app(settings, database, auth, keys)`); `settings.py` đọc `HUB_LEARNING_*`.
 - `migrations/versions/`: Alembic, version table nằm ở schema `learning`.
 - Test: `tests/unit`, `tests/integration` (Postgres thật), `tests/smoke` (qua gateway); helper ở `tests/support/learning_api.py`.
@@ -17,6 +19,8 @@ role Postgres riêng (`learning`, `learning_svc`). Không gọi `core` khi xử 
 - Sau khi thêm service mới vào `deploy/registry.yaml`, restart `core` (registry chỉ đọc lúc khởi động).
 
 ## Bất biến không được phá
+- Mọi thay đổi thứ tự thẻ (thêm, kéo) chạy trong transaction giữ advisory lock `TASK_ORDER_LOCK`.
+- Kéo thẻ **không** tăng `version`; sửa (PUT) thì có, lệch `version` là 409.
 - `learning` không import `core` và ngược lại (import-linter `services-are-independent`); compose không `depends_on: core`.
 - Scope: `learning:read` cho GET, `learning:write` cho POST, PUT, DELETE.
 - Chưa từng có khoá JWKS thì 503 `auth-keys-unavailable`, không phải 401.

@@ -46,9 +46,34 @@ async def bearer(gateway: httpx.AsyncClient) -> dict[str, str]:
 
 
 async def test_dev_user_token_from_core_is_accepted_by_learning(gateway: httpx.AsyncClient) -> None:
-    response = await gateway.get("/api/learning/v1/ping", headers=await bearer(gateway))
+    response = await gateway.get(
+        "/api/learning/v1/tasks", params={"status": "todo"}, headers=await bearer(gateway)
+    )
 
     assert response.status_code == 200
+
+
+async def test_task_can_be_created_moved_and_deleted_through_the_gateway(
+    gateway: httpx.AsyncClient,
+) -> None:
+    headers = await bearer(gateway)
+    base = "/api/learning/v1/tasks"
+
+    created = await gateway.post(base, json={"title": "smoke"}, headers=headers)
+    task_id = created.json()["id"]
+    moved = await gateway.post(
+        f"{base}/{task_id}/move", json={"status": "doing", "after_id": None}, headers=headers
+    )
+    deleted = await gateway.delete(f"{base}/{task_id}", headers=headers)
+    gone = await gateway.get(f"{base}/{task_id}", headers=headers)
+
+    assert (created.status_code, moved.status_code, deleted.status_code, gone.status_code) == (
+        201,
+        200,
+        204,
+        404,
+    )
+    assert moved.json()["status"] == "doing"
 
 
 async def test_registry_lists_learning_as_available(gateway: httpx.AsyncClient) -> None:

@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import httpx
 from fastapi import FastAPI
@@ -10,11 +11,17 @@ from hub_common.auth import AuthSettings, JWKSClient, KeySource, install_auth
 from hub_common.db import DatabaseSettings, create_database_engine
 from hub_common.log import configure_logging
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
+from learning.adapters.db.tasks import SqlTaskRepository
 from learning.adapters.http.health import build_health_router
 from learning.adapters.http.manifest import build_manifest_router
-from learning.adapters.http.ping import build_ping_router
 from learning.adapters.http.problems import PROBLEMS
+from learning.adapters.http.tasks import build_tasks_router
+from learning.application.tasks import CreateTask, UpdateTask
 from learning.settings import LearningSettings
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 def create_app(
@@ -59,5 +66,13 @@ def create_app(
         build_health_router(engine=engine, timeout_seconds=settings.readiness_timeout_seconds)
     )
     app.include_router(build_manifest_router())
-    app.include_router(build_ping_router())
+    tasks = SqlTaskRepository(engine)
+    app.include_router(
+        build_tasks_router(
+            tasks=tasks,
+            create=CreateTask(tasks=tasks, clock=_utc_now),
+            update=UpdateTask(tasks=tasks, clock=_utc_now),
+            clock=_utc_now,
+        )
+    )
     return app

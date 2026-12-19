@@ -22,6 +22,7 @@ dev = [
     "hub-core",
     "hub-learning",
     "hub-tools",
+    "hypothesis>=6.177",
     "import-linter",
     "mypy",
     "pre-commit",

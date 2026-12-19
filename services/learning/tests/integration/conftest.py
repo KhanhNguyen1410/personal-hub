@@ -8,6 +8,7 @@ from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
 from learning_api import DEFAULT_SCOPES, ISSUER, JWKS_URL, LearningApi
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.core.container import DockerContainer
 
@@ -66,6 +67,8 @@ def migrated_database(learning_database: DatabaseSettings) -> DatabaseSettings:
 @pytest.fixture
 async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngine]:
     engine = create_database_engine(migrated_database)
+    async with engine.begin() as conn:
+        await conn.execute(text("TRUNCATE learning.tasks"))
     yield engine
     await engine.dispose()
 

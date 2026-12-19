@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 2 xong
-- **Bước tiếp theo:** P2 Task 3 (task kanban BE). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 3 xong
+- **Bước tiếp theo:** P2 Task 4 (note BE). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–2 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–3 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,22 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-19 · P2 / Task 3: Task kanban (BE) và phân trang (xong)
+- **Đã làm:** domain (`text`, `ordering`, `tasks`, lỗi mới), `application` (`paging`, `ports`, `CreateTask`, `UpdateTask`), `adapters/db` (bảng `tasks`, `SqlTaskRepository` với advisory lock, đánh số lại cột, optimistic `version`), `adapters/http` (`tasks.py`, `paging.py`, bảng `PROBLEMS`), migration `0002_tasks`. Xoá `/v1/ping`. Thêm dev dependency `hypothesis`.
+- **File đã đổi:** `services/learning/` (src, migrations, tests), `pyproject.toml`, `uv.lock`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=learning` (3 lần), `make check`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ: unit `ModuleNotFoundError: learning.domain.ordering` / `learning.adapters.http.paging`, `ImportError: InvalidText` (test viết trước code).
+  - Xanh: `76 passed, 3 deselected` ×3; `make check` exit 0 (`403 passed`, import-linter `7 kept, 0 broken`, coverage gate pass; `learning/domain` 100%, `adapters/db/tasks.py` 100% nên nhánh đánh số lại đã chạy).
+  - `make smoke`: `23 passed`, gồm tạo → move → xoá một task qua gateway.
+- **Lệch so với plan:** (1) `NewTask`/`TaskChanges` ở `domain/tasks.py` thay vì `application/tasks.py` (tránh vòng import với `ports.py`). (2) Test integration chưa chạy ở trạng thái đỏ riêng lẻ (viết trước, chạy lần đầu khi code đã xong); đỏ có quan sát chỉ ở unit. (3) Chưa gọi `verifier` (plan chỉ yêu cầu ở Task 2, 5, 8; Task 2 vẫn nợ).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-19 · P2 / Task 2: Khung service `learning` (xong)
 - **Đã làm:** `hub_common`: `KeysUnavailable` (503 `auth-keys-unavailable`, `Retry-After: 5`), `JWKSClient` thử lại sau 1 s khi chưa có khoá. Service `services/learning` (health, manifest 3 trang, `/v1/ping`, Alembic baseline, Dockerfile, `CLAUDE.md`). Cấu hình: compose (`learning-migrate`, `learning`, profile `learning`), Traefik (`learning-api`, `strip-learning`), registry, Makefile, CI, import-linter (`learning-*`, `services-are-independent`), ADR-003.

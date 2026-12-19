@@ -335,7 +335,7 @@ class TaskRepository(Protocol):
 
 `update` dùng một câu `UPDATE ... WHERE id = :id AND version = :expected RETURNING`; 0 dòng thì kiểm tồn tại để chọn giữa `TaskNotFound` và `VersionConflict`. `# JAVA≈:` `@Version` của JPA.
 
-- [ ] **Bước 1: Viết test unit**
+- [x] **Bước 1: Viết test unit**
 
 ```python
 # test_ordering.py (hypothesis)
@@ -360,7 +360,7 @@ def test_markdown_keeps_newlines_and_drops_carriage_returns() -> None: ...
 def test_bad_cursor_is_rejected(raw: str) -> None: ...
 ```
 
-- [ ] **Bước 2: Viết test integration**
+- [x] **Bước 2: Viết test integration**
 
 ```python
 # test_tasks_api.py
@@ -386,9 +386,9 @@ test_concurrent_moves_keep_positions_unique_and_lose_nothing
 
   Migration: `current_version == "0002"`; thêm `test_downgrade_to_base_removes_every_table` (sau `downgrade base`, schema `learning` chỉ còn `alembic_version`) và `test_each_revision_goes_down_one_step_and_up_again` (lặp `downgrade -1` / `upgrade +1` qua từng revision). Fixture `engine` thêm `TRUNCATE learning.tasks`.
 
-- [ ] **Bước 3:** `make test s=learning`: đỏ. Code theo thứ tự domain → application → adapters → bootstrap, chạy lại test của từng lớp.
-- [ ] **Bước 4: Chạy thật:** build, `make up profile="web learning"`, smoke tạo → move → xoá một task qua gateway. `make check`, `make smoke`.
-- [ ] **Bước 5: Commit** `feat(learning): add kanban tasks with stable ordering`.
+- [x] **Bước 3:** `make test s=learning`: đỏ. Code theo thứ tự domain → application → adapters → bootstrap, chạy lại test của từng lớp.
+- [x] **Bước 4: Chạy thật:** build, `make up profile="web learning"`, smoke tạo → move → xoá một task qua gateway. `make check`, `make smoke`.
+- [x] **Bước 5: Commit** `feat(learning): add kanban tasks with stable ordering`.
 
 **Lệnh kiểm tra:** `make test s=learning` (3 lần liên tiếp, vì có test đồng thời), `make check`, `make smoke`.
 **Tiêu chí xong:** mọi test trên xanh; migration lên và xuống được; coverage `learning/domain` ≥ 85%; `/v1/ping` không còn trong code.
