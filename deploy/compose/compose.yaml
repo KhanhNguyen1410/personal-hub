@@ -91,6 +91,52 @@ services:
       retries: 10
       start_period: 10s
 
+  # `learning`: the second service. `make up profile="web learning"` starts it. It does not wait
+  # for `core`: with no keys yet it answers 503 and retries the JWKS (G2).
+  learning-migrate:
+    build: &learning-build
+      context: ../..
+      dockerfile: services/learning/Dockerfile
+    image: personal-hub-learning:dev
+    profiles: ["learning"]
+    command: ["alembic", "-c", "services/learning/alembic.ini", "upgrade", "head"]
+    restart: "no"
+    mem_limit: 160m
+    environment: &learning-db-env
+      HUB_DB_HOST: postgres
+      HUB_DB_PORT: "5432"
+      HUB_DB_NAME: ${HUB_DB_NAME:?}
+      HUB_DB_USER: learning_svc
+      HUB_DB_PASSWORD: ${HUB_DB_PASSWORD_LEARNING:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  learning:
+    build: *learning-build
+    image: personal-hub-learning:dev
+    profiles: ["learning"]
+    mem_limit: 160m
+    environment:
+      <<: *learning-db-env
+      HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
+      HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      learning-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
   # The Hub SPA: static files behind nginx. `make up profile=web` starts it.
   web:
     build:

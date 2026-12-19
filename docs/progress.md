@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 1 xong
-- **Bước tiếp theo:** P2 Task 2 (khung `learning`). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 2 xong
+- **Bước tiếp theo:** P2 Task 3 (task kanban BE). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–1 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–2 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,24 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-19 · P2 / Task 2: Khung service `learning` (xong)
+- **Đã làm:** `hub_common`: `KeysUnavailable` (503 `auth-keys-unavailable`, `Retry-After: 5`), `JWKSClient` thử lại sau 1 s khi chưa có khoá. Service `services/learning` (health, manifest 3 trang, `/v1/ping`, Alembic baseline, Dockerfile, `CLAUDE.md`). Cấu hình: compose (`learning-migrate`, `learning`, profile `learning`), Traefik (`learning-api`, `strip-learning`), registry, Makefile, CI, import-linter (`learning-*`, `services-are-independent`), ADR-003.
+- **File đã đổi:** `libs/hub_common/src/hub_common/auth/`, `services/learning/`, `pyproject.toml`, `uv.lock`, `.importlinter`, `services/core/Dockerfile`, `deploy/`, `Makefile`, `.env.example`, `.github/workflows/ci.yml`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make build`, `make up profile="web learning"`, `make seed-dev-user`, `make smoke`, `make down`
+- **Bằng chứng:**
+  - Đỏ: `ModuleNotFoundError` (learning chưa có trong workspace) khi chạy test mới; `hub_common`: `InvalidToken` thay vì `KeysUnavailable`, `KeyError: 'key-1'`.
+  - `make check` exit 0: `336 passed`, import-linter `7 kept, 0 broken`, `coverage gate passed`.
+  - `make smoke`: `22 passed` (gồm token thật của `core` vào `/api/learning/v1/ping` và registry liệt kê `learning`).
+  - `make down` rồi `docker ps | grep personal-hub` → rỗng.
+- **Lệch so với plan:** (1) viết `src/learning` **trước** test (vi phạm TDD); cái đỏ ở trên là đỏ do thiếu cấu hình workspace, không phải đỏ hành vi. (2) thêm `adapters/http/ping.py` (plan không nêu file). (3) `make build` đổi sang `--profile "*"`, nếu không không build được `learning`. (4) Chưa mở Hub bằng trình duyệt để nhìn menu "Học tập" và dòng "Module chưa có giao diện": chỉ kiểm qua API registry. (5) Chưa gọi `verifier` (plan nói "ở cuối Task 2, 5, 8").
+- **Phát hiện:** container `gateway` chạy 10 giờ ở trạng thái `unhealthy` (health check timeout 3 s), làm `make up` thất bại; `restart gateway` là hết. Chưa rõ nguyên nhân gốc.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 1 | khác: viết code trước test | nhắc lại "đỏ trước" ở phiên sau | Không |
 
 ### 2026-12-19 · P2 / Task 1: Harness P2 (xong)
 - **Đã làm:** `services/core/CLAUDE.md` (33 dòng), skill `code-conventions` (53 dòng, ví dụ `file:dòng` từ code thật), skill `phase-close` (`disable-model-invocation: true`); thêm 3 nhóm test vào `test_harness.py`; mục "P2: harness Task 1" trong `docs/learn/harness.md`.

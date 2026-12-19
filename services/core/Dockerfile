@@ -10,6 +10,8 @@ COPY pyproject.toml uv.lock ./
 COPY libs/hub_common/pyproject.toml libs/hub_common/pyproject.toml
 COPY tools/hub_tools/pyproject.toml tools/hub_tools/pyproject.toml
 COPY services/core/pyproject.toml services/core/pyproject.toml
+# WATCH: lockfile liệt kê mọi thành viên workspace; thiếu dòng này thì `uv sync --locked` báo lệch.
+COPY services/learning/pyproject.toml services/learning/pyproject.toml
 RUN uv sync --locked --no-dev --package hub-core --no-install-workspace
 COPY libs/hub_common libs/hub_common
 COPY services/core services/core

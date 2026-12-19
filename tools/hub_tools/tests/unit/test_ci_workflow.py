@@ -15,7 +15,7 @@ def run_commands() -> list[str]:
 def test_ci_reprovisions_the_running_stack_before_smoke_testing_it() -> None:
     commands = run_commands()
     # `profile=web` keeps the landing running, so unrouted paths answer 404 instead of 502.
-    up = "make up profile=web"
+    up = 'make up profile="web learning"'
 
     assert "make db-provision" in commands
     assert commands.index(up) < commands.index("make db-provision")

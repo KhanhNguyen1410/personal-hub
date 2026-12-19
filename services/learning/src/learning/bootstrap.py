@@ -1,0 +1,63 @@
+"""Composition root: the only place that builds concrete objects and wires them together."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI
+
+from hub_common.auth import AuthSettings, JWKSClient, KeySource, install_auth
+from hub_common.db import DatabaseSettings, create_database_engine
+from hub_common.log import configure_logging
+from hub_common.web import RequestIdMiddleware, install_problem_handlers
+from learning.adapters.http.health import build_health_router
+from learning.adapters.http.manifest import build_manifest_router
+from learning.adapters.http.ping import build_ping_router
+from learning.adapters.http.problems import PROBLEMS
+from learning.settings import LearningSettings
+
+
+def create_app(
+    settings: LearningSettings | None = None,
+    database: DatabaseSettings | None = None,
+    auth: AuthSettings | None = None,
+    keys: KeySource | None = None,
+) -> FastAPI:
+    """Build the FastAPI app; uvicorn calls this with `--factory`.
+
+    Args:
+        settings: Service settings; read from `HUB_LEARNING_*` when omitted.
+        database: Database settings; read from `HUB_DB_*` when omitted.
+        auth: Where to find the token issuer and its JWKS; read from `HUB_AUTH_*` when omitted.
+        keys: Signing-key source; a `JWKSClient` on `auth.jwks_url` when omitted.
+
+    Returns:
+        The app. Its engine is in `app.state.engine` and is disposed on shutdown.
+    """
+    settings = settings or LearningSettings()
+    database = database or DatabaseSettings()
+    auth = auth or AuthSettings()
+    configure_logging(level=settings.log_level)
+    engine = create_database_engine(database)
+    # LEARN: JWKSClient chỉ gọi core khi cần khoá, không gọi trong đường xử lý request, nên core
+    # chết thì learning vẫn phục vụ nhờ khoá đã cache (G2).
+    http_client = httpx.AsyncClient()
+    key_source = keys or JWKSClient(http_client, auth.jwks_url)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await http_client.aclose()
+        await engine.dispose()
+
+    app = FastAPI(lifespan=lifespan, title="hub learning")
+    app.state.engine = engine
+    app.add_middleware(RequestIdMiddleware)
+    install_problem_handlers(app, PROBLEMS)
+    install_auth(app, keys=key_source, issuer=auth.issuer)
+    app.include_router(
+        build_health_router(engine=engine, timeout_seconds=settings.readiness_timeout_seconds)
+    )
+    app.include_router(build_manifest_router())
+    app.include_router(build_ping_router())
+    return app

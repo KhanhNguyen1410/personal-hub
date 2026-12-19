@@ -255,7 +255,7 @@ def test_skill_frontmatter_matches_its_folder(skill: Path) -> None:
 - Makefile: `seed-dev-user` thêm `--scope learning:read --scope learning:write`; `e2e-up` thêm `--profile learning`; `down` và `db-reset` dùng `$(COMPOSE) --profile "*" down ...` (hiện `down` bỏ sót container thuộc profile). Help của `up`: ví dụ `profile="web learning"`.
 - CI: `make up profile="web learning"`; sửa hằng `up` trong `test_ci_workflow.py`.
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 
 ```python
 # hub_common/test_jwks_client.py
@@ -280,10 +280,10 @@ async def test_registry_lists_learning_as_available(gateway) -> None: ...       
 ```
 
   Đổi test JWKS cũ nào đang khẳng định "chưa có khoá → InvalidToken" sang `KeysUnavailable`. Chạy `make test s=hub_common`, `make test s=learning`: FAIL.
-- [ ] **Bước 2: Code** `hub_common` trước (xanh), rồi service, rồi cấu hình.
-- [ ] **Bước 3: Chạy thật:** `make check`, `make build`, `make up profile="web learning"`, `make seed-dev-user`, `docker compose --env-file .env -f deploy/compose/compose.yaml restart core` (registry chỉ đọc lúc khởi động), `make smoke`. Mở Hub: menu có "Học tập" và trang báo "Module chưa có giao diện". `make down` rồi `docker ps`: không còn container nào của project.
-- [ ] **Bước 4: Docs:** `services/learning/CLAUDE.md`; ADR-003 thêm đoạn vì sao 503 thay 401; `notes/p2/task-02-*.md` **liệt kê đủ mọi file phải sửa khi thêm một service** (đầu vào của skill Task 9).
-- [ ] **Bước 5: Commit** `feat(learning): add the service skeleton behind the gateway`.
+- [x] **Bước 2: Code** `hub_common` trước (xanh), rồi service, rồi cấu hình.
+- [x] **Bước 3: Chạy thật:** `make check`, `make build`, `make up profile="web learning"`, `make seed-dev-user`, `docker compose --env-file .env -f deploy/compose/compose.yaml restart core` (registry chỉ đọc lúc khởi động), `make smoke`. Mở Hub: menu có "Học tập" và trang báo "Module chưa có giao diện". `make down` rồi `docker ps`: không còn container nào của project.
+- [x] **Bước 4: Docs:** `services/learning/CLAUDE.md`; ADR-003 thêm đoạn vì sao 503 thay 401; `notes/p2/task-02-*.md` **liệt kê đủ mọi file phải sửa khi thêm một service** (đầu vào của skill Task 9).
+- [x] **Bước 5: Commit** `feat(learning): add the service skeleton behind the gateway`.
 
 **Lệnh kiểm tra:** `make check`, `make up profile="web learning"`, `make smoke`.
 **Tiêu chí xong:** token thật của `core` được `learning` chấp nhận qua gateway; import-linter báo thêm contract và 0 broken; menu hiện "Học tập"; `make down` dọn sạch.

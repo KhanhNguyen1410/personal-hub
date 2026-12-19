@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "hub-common",
     "hub-core",
+    "hub-learning",
     "hub-tools",
     "personal-hub",
 ]
@@ -581,6 +582,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "hub-learning"
+version = "0.1.0"
+source = { editable = "services/learning" }
+dependencies = [
+    { name = "alembic" },
+    { name = "hub-common" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.18.0" },
+    { name = "hub-common", editable = "libs/hub_common" },
+    { name = "uvicorn", specifier = ">=0.40.0" },
+]
+
+[[package]]
 name = "hub-tools"
 version = "0.1.0"
 source = { editable = "tools/hub_tools" }
@@ -843,6 +861,7 @@ dev = [
     { name = "httpx" },
     { name = "hub-common" },
     { name = "hub-core" },
+    { name = "hub-learning" },
     { name = "hub-tools" },
     { name = "import-linter" },
     { name = "mypy" },
@@ -865,6 +884,7 @@ dev = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "hub-common", editable = "libs/hub_common" },
     { name = "hub-core", editable = "services/core" },
+    { name = "hub-learning", editable = "services/learning" },
     { name = "hub-tools", editable = "tools/hub_tools" },
     { name = "import-linter" },
     { name = "mypy" },

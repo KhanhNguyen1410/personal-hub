@@ -21,6 +21,10 @@ và mọi service verify token mà `core` chết vẫn chạy được (G2).
   256 bit, không phải mật khẩu người đặt.
 - **Khoá ký là file PEM** trong `var/keys/core` (git ignore, deny `Read`), `kid` = thời gian tạo UTC. Xoay khoá giữ
   2 khoá mới nhất. SOPS đến P6.
+- **Chưa từng tải được khoá thì 503, không phải 401** (P2): `JWKSClient` ném `KeysUnavailable`, `install_auth` trả 503
+  `auth-keys-unavailable` kèm `Retry-After: 5`. SPA đá người dùng ra trang login khi gặp 401, mà token không sai: lỗi
+  nằm ở phía ta (service lên trước `core`). Khi chưa có khoá nào, khoảng cách thử lại JWKS là 1 s (thay vì 30 s);
+  đã có khoá mà `kid` lạ thì vẫn là 401.
 
 ## Hệ quả
 

@@ -9,7 +9,7 @@ import httpx
 import jwt
 import structlog
 
-from hub_common.auth.errors import InvalidToken
+from hub_common.auth.errors import InvalidToken, KeysUnavailable
 
 log = structlog.get_logger()
 
@@ -66,6 +66,7 @@ class JWKSClient:
         *,
         ttl_seconds: float = 300,
         min_refresh_interval_seconds: float = 30,
+        cold_retry_seconds: float = 1,
         timeout_seconds: float = 2,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -73,6 +74,7 @@ class JWKSClient:
         self._url = url
         self._ttl = ttl_seconds
         self._min_interval = min_refresh_interval_seconds
+        self._cold_interval = cold_retry_seconds
         self._timeout = timeout_seconds
         self._clock = clock
         self._keys: dict[str, jwt.PyJWK] = {}
@@ -89,6 +91,9 @@ class JWKSClient:
                 await self._refresh()
         # LEARN: stale-if-error: khoá hết TTL mà refresh lỗi thì vẫn dùng khoá cũ (G2),
         # nên `core` chết không làm các service khác từ chối token còn hạn.
+        if self._fetched_at is None:
+            # LEARN: chưa có khoá nào là lỗi phía ta (503); kid lạ khi đã có khoá mới là 401.
+            raise KeysUnavailable
         try:
             return self._keys[kid]
         except KeyError as err:
@@ -99,8 +104,11 @@ class JWKSClient:
 
     def _may_refresh(self) -> bool:
         # WATCH: kid lạ gửi liên tục không được biến thành tải JWKS liên tục.
+        # Chưa có khoá nào thì thử lại dày hơn (1 s), để service lên trước core không từ chối
+        # mọi request suốt 30 s.
         last = self._last_attempt
-        return last is None or self._clock() - last >= self._min_interval
+        interval = self._cold_interval if self._fetched_at is None else self._min_interval
+        return last is None or self._clock() - last >= interval
 
     async def _refresh(self) -> None:
         self._last_attempt = self._clock()
