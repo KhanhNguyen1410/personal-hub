@@ -1,5 +1,7 @@
 """Backoff and new-IP alerts inside the login use case."""
 
+import asyncio
+
 import pytest
 from core_fakes import Clock, FakeAttempts, FakeAudit, FakeNotifier, PasswordsSpy
 
@@ -98,3 +100,14 @@ async def test_login_from_new_ip_notifies(login: Login, login_notifier: FakeNoti
     await login("khanh", "right-password", ip=OTHER_IP)
 
     assert login_notifier.events == [("login_from_new_ip", "warning")] * 2
+
+
+async def test_parallel_guesses_run_argon2_at_most_three_times(
+    login: Login, passwords_spy: PasswordsSpy
+) -> None:
+    results = await asyncio.gather(
+        *(login("khanh", "wrong", ip=BAD_IP) for _ in range(10)), return_exceptions=True
+    )
+
+    assert passwords_spy.verify_calls == 3
+    assert sum(isinstance(r, LoginBlocked) for r in results) == 7

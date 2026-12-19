@@ -124,7 +124,7 @@ Public là `/api/learning/v1/...`; gateway strip `/api/learning`.
 
 Việc đầu tiên của phase, trước mọi task Learning.
 
-- [ ] **Bước 1: Backoff đăng nhập hết check-then-act.** Hiện `Login._refuse_if_blocked` rồi `record_failure`
+- [x] **Bước 1: Backoff đăng nhập hết check-then-act.** Hiện `Login._refuse_if_blocked` rồi `record_failure`
   (`services/core/src/core/application/login.py`): N request song song qua cổng trước lần thất bại thứ 3,
   Traefik burst 10 nên mỗi chu kỳ thử được ~10 mật khẩu thay vì 1. Viết test đỏ trước (N request song song
   vào cùng IP, đếm số lần argon2 chạy / số request không bị 429), rồi sửa: khoá dòng `login_attempts`
@@ -143,7 +143,7 @@ Việc đầu tiên của phase, trước mọi task Learning.
   - `async def reserve(self, ip: str, *, now: datetime) -> datetime | None`: atomic. Đang bị chặn thì trả `blocked_until` và **không đếm**; ngược lại ghi `next_state(previous, now)` và trả `None`.
   - `async def clear(self, ip: str) -> None`.
 
-- [ ] **Bước 1a: Viết test.** `PasswordsSpy.verify` thêm `await asyncio.sleep(0)` ở đầu (thiếu nó thì `gather` chạy tuần tự và test xanh giả).
+- [x] **Bước 1a: Viết test.** `PasswordsSpy.verify` thêm `await asyncio.sleep(0)` ở đầu (thiếu nó thì `gather` chạy tuần tự và test xanh giả).
 
 ```python
 # test_login_backoff.py
@@ -168,10 +168,10 @@ async def test_reserve_racing_with_clear_never_fails(api) -> None:
 
   `test_state_survives_between_calls_and_clears` và `test_unparseable_ip_is_refused_instead_of_pooled` chuyển sang `reserve`, đọc trạng thái bằng SQL. Thêm `core.login_attempts` vào câu `TRUNCATE` của fixture `engine`: hiện thiếu, nên IP bị chặn ở test này có thể lọt sang test sau.
 
-- [ ] **Bước 1b: Chạy** `make test s=core`. Sửa test trước, chưa sửa code: test song song ở unit phải đỏ với `verify_calls == 10`, test HTTP đỏ với số 401 > 3. Dán hai dòng đỏ vào `progress.md`.
-- [ ] **Bước 1c: Code.** `SqlLoginAttempts.reserve`: một câu `INSERT ... ON CONFLICT (ip) DO UPDATE SET ip = login_attempts.ip RETURNING ...` vừa tạo vừa khoá dòng (`# WATCH:` cách cũ `INSERT ... DO NOTHING` rồi `SELECT FOR UPDATE` có khe cho `clear` xoá dòng ở giữa, gây `NoResultFound` → 500). Dòng mới có `consecutive_failures = 0`, coi là `previous = None`. `Login.__call__`: gọi `reserve` đầu tiên; bị chặn thì audit `login_blocked` và ném `LoginBlocked`; sai mật khẩu thì chỉ audit, không đếm nữa. Comment `# LEARN:` vì sao ghi thất bại trước.
-- [ ] **Bước 1d:** `make build`, `make up`, `make seed-dev-user`, `make check`, `make smoke`. Kỳ vọng: xanh, gồm `test_spoofed_forwarded_for_does_not_escape_backoff`.
-- [ ] **Bước 2: Commit** `fix(core): count a login attempt before checking the password`.
+- [x] **Bước 1b: Chạy** `make test s=core`. Sửa test trước, chưa sửa code: test song song ở unit phải đỏ với `verify_calls == 10`, test HTTP đỏ với số 401 > 3. Dán hai dòng đỏ vào `progress.md`.
+- [x] **Bước 1c: Code.** `SqlLoginAttempts.reserve`: một câu `INSERT ... ON CONFLICT (ip) DO UPDATE SET ip = login_attempts.ip RETURNING ...` vừa tạo vừa khoá dòng (`# WATCH:` cách cũ `INSERT ... DO NOTHING` rồi `SELECT FOR UPDATE` có khe cho `clear` xoá dòng ở giữa, gây `NoResultFound` → 500). Dòng mới có `consecutive_failures = 0`, coi là `previous = None`. `Login.__call__`: gọi `reserve` đầu tiên; bị chặn thì audit `login_blocked` và ném `LoginBlocked`; sai mật khẩu thì chỉ audit, không đếm nữa. Comment `# LEARN:` vì sao ghi thất bại trước.
+- [x] **Bước 1d:** `make build`, `make up`, `make seed-dev-user`, `make check`, `make smoke`. Kỳ vọng: xanh, gồm `test_spoofed_forwarded_for_does_not_escape_backoff`.
+- [x] **Bước 2: Commit** `fix(core): count a login attempt before checking the password`.
 
 **Lệnh kiểm tra:** `make test s=core` (3 lần liên tiếp), `make check`, `make smoke`.
 **Tiêu chí xong:** 10 request song song chỉ chạy argon2 3 lần; có bằng chứng đỏ trước sửa; notes ghi lý do chọn và giới hạn (hai request đúng mật khẩu đến cùng lúc sau 2 lần sai: một cái nhận 429).

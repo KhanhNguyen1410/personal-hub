@@ -67,6 +67,8 @@ POST /v1/auth/refresh (cookie hub_refresh, Origin phải khớp)
 
 ## Backoff theo IP và cảnh báo IP lạ (Task 9)
 
+> Cập nhật P2 Task 0: không còn "kiểm tra rồi đếm sau". `LoginAttempts.reserve` vừa kiểm tra vừa ghi trước một lần thất bại (khoá dòng, transaction ngắn), argon2 chạy sau; đăng nhập đúng thì `clear`. Nhờ vậy N request song song chỉ chạy argon2 tối đa 3 lần. Xem `docs/notes/p2/task-00-backoff.md`.
+
 - Sai 3 lần liên tiếp từ một IP thì IP đó bị chặn `1 s`, rồi gấp đôi mỗi lần (`1, 2, 4, … ≤ 15 phút`). Thất bại cũ hơn 24 h bị quên.
 - **Không khoá tài khoản**: khoá tài khoản cho người lạ cách khoá chính chủ ra ngoài; chặn theo IP chỉ cản người đoán mật khẩu. Test: `test_third_failure_blocks_ip_without_locking_account`.
 - **Kiểm chặn trước argon2**: IP đang bị chặn không tốn CPU của ta, và lần bị chặn không tính thêm vào bộ đếm.

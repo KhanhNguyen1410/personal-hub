@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Plan P2 đã chốt các điểm spec bỏ ngỏ, chưa bắt đầu code
-- **Bước tiếp theo:** P2 Task 0 (backoff check-then-act). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 0 xong
+- **Bước tiếp theo:** P2 Task 1 (harness P2). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Plan xong, chưa code | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,21 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-19 · P2 / Task 0: Backoff đăng nhập hết check-then-act (xong)
+- **Đã làm:** `LoginAttempts` còn `reserve` (atomic, khoá dòng bằng `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`) và `clear`; `Login` đặt chỗ trước argon2; thêm `active_block`; fixture `engine` TRUNCATE thêm `login_attempts`.
+- **File đã đổi:** `services/core/src/core/{domain/backoff.py,application/{ports,login}.py,adapters/db/login_attempts.py}`, tests (`core_fakes`, `test_backoff`, `test_login_backoff`, `test_login_attempts`, `conftest`), `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=core` (3 lần), `make check`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ trước sửa: `assert Counter({401: 10}) == Counter({429: 7, 401: 3})` (HTTP, Postgres thật). Unit song song không quan sát được đỏ `verify_calls == 10` (xem notes).
+  - Xanh: `128 passed, 15 deselected` ×3; `make check` exit 0; `make smoke`: `20 passed`.
+- **Lệch so với plan:** unit song song chưa thấy đỏ đúng lý do (sửa fake cùng lúc với test). Một lần `make check` đầu trả exit 2 không rõ nguyên nhân; chạy lại 3 lần đều exit 0.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 1
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ## Nhật ký
 

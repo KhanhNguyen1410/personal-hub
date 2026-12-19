@@ -84,10 +84,9 @@ class Login:
         Raises:
             InvalidCredentials: unknown user or wrong password, indistinguishable by design.
         """
-        await self._refuse_if_blocked(username, ip)
+        await self._reserve_attempt(username, ip)
         user = await self._authenticate(username, password)
         if user is None:
-            await self.attempts.record_failure(ip, now=self.clock())
             await self.audit.record("login_failed", actor=username, ip=ip)
             raise InvalidCredentials
         await self._upgrade_hash_if_outdated(user, password)
@@ -97,14 +96,17 @@ class Login:
         await self.audit.record("login_succeeded", actor=username, ip=ip)
         return result
 
-    async def _refuse_if_blocked(self, username: str, ip: str) -> None:
+    async def _reserve_attempt(self, username: str, ip: str) -> None:
+        # LEARN: ghi trước một lần thất bại rồi mới chạy argon2; đăng nhập đúng thì `clear`.
+        # Nếu đếm sau argon2, N request song song cùng qua cổng "chưa bị chặn" và mỗi cái được
+        # đoán một mật khẩu. Không giữ khoá dòng qua argon2: mỗi request chờ sẽ chiếm một
+        # connection (pool nhỏ), tự nó thành đường DoS.
         # WATCH: chạy TRƯỚC argon2, để một IP bị chặn không còn tốn CPU của ta.
-        state = await self.attempts.get(ip)
         now = self.clock()
-        if state and state.blocked_until and state.blocked_until > now:
+        blocked_until = await self.attempts.reserve(ip, now=now)
+        if blocked_until is not None:
             await self.audit.record("login_blocked", actor=username, ip=ip)
-            remaining = (state.blocked_until - now).total_seconds()
-            raise LoginBlocked(retry_after=math.ceil(remaining))
+            raise LoginBlocked(retry_after=math.ceil((blocked_until - now).total_seconds()))
 
     async def _warn_if_new_ip(self, username: str, ip: str) -> None:
         known = await self.audit.recent_successful_ips(username, limit=KNOWN_IP_WINDOW)
