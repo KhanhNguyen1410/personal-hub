@@ -191,7 +191,7 @@ async def test_reserve_racing_with_clear_never_fails(api) -> None:
 - Produces: skill `code-conventions`, `description` nêu rõ "dùng khi viết hoặc sửa code Python hay React của repo này". Nội dung: cặp "nên / không nên" cho port, use case, adapter, router, test, exception, async, config (spec §10.7), **trích từ code có sẵn kèm `file:dòng`**, không bịa ví dụ; một mục FE (TDD: dán dòng FAIL trước; gọi API qua `apiFetch`; không `localStorage`). ≤ 150 dòng.
 - Produces: skill `phase-close`, frontmatter `disable-model-invocation: true`. Các bước: chạy `make check`, `make smoke`, `make e2e`; đối chiếu bảng nghiệm thu của `plan-pX.md`; rà `file:dòng` trong `learn/` bằng `grep -n`; ghi `progress.md`, `learn/pX.md`, `notes/pX/`, `harness.md`; tạo `review.diff` và gọi `reviewer`. Không push.
 
-- [ ] **Bước 1: Viết test** trong `test_harness.py`:
+- [x] **Bước 1: Viết test** trong `test_harness.py`:
 
 ```python
 SERVICES = sorted(p.parent for p in (REPO_ROOT / "services").glob("*/pyproject.toml"))
@@ -215,10 +215,10 @@ def test_skill_frontmatter_matches_its_folder(skill: Path) -> None:
 ```
 
   Chạy `make test s=hub_tools`. Kỳ vọng: FAIL vì thiếu `services/core/CLAUDE.md` và thiếu skill.
-- [ ] **Bước 2: Viết** ba file theo Interfaces. `load_frontmatter` tách bằng `---\n`, nên thân skill không dùng `---` trước phần frontmatter đóng.
-- [ ] **Bước 3: Thử thật** bằng `claude -p` mới, mỗi phép một phiên, ghi kết quả vào `harness.md` mục P2: (a) "Viết port và fake cho một repository note" → skill `code-conventions` có được gọi không; (b) hỏi về bất biến của refresh token khi đang làm với file trong `services/core/` → câu trả lời dùng `services/core/CLAUDE.md`. Skill không tự kích hoạt thì sửa `description` và thử lại một lần.
-- [ ] **Bước 4: Đọc lại số đo P0–P1** (bảng trong `harness.md`) và ghi 3–5 dòng: vấn đề lặp lại là gì, P2 chỉnh gì.
-- [ ] **Bước 5: Commit** `chore(harness): add per-service guide and project skills`.
+- [x] **Bước 2: Viết** ba file theo Interfaces. `load_frontmatter` tách bằng `---\n`, nên thân skill không dùng `---` trước phần frontmatter đóng.
+- [x] **Bước 3: Thử thật** bằng `claude -p` mới, mỗi phép một phiên, ghi kết quả vào `harness.md` mục P2: (a) "Viết port và fake cho một repository note" → skill `code-conventions` có được gọi không; (b) hỏi về bất biến của refresh token khi đang làm với file trong `services/core/` → câu trả lời dùng `services/core/CLAUDE.md`. Skill không tự kích hoạt thì sửa `description` và thử lại một lần.
+- [x] **Bước 4: Đọc lại số đo P0–P1** (bảng trong `harness.md`) và ghi 3–5 dòng: vấn đề lặp lại là gì, P2 chỉnh gì.
+- [x] **Bước 5: Commit** `chore(harness): add per-service guide and project skills`.
 
 **Lệnh kiểm tra:** `make check`.
 **Tiêu chí xong:** test xanh; hai phép thử có kết quả ghi lại thật (kể cả khi không như mong đợi).

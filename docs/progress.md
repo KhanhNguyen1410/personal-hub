@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 0 xong
-- **Bước tiếp theo:** P2 Task 1 (harness P2). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 1 xong
+- **Bước tiếp theo:** P2 Task 2 (khung `learning`). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–1 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-19 · P2 / Task 1: Harness P2 (xong)
+- **Đã làm:** `services/core/CLAUDE.md` (33 dòng), skill `code-conventions` (53 dòng, ví dụ `file:dòng` từ code thật), skill `phase-close` (`disable-model-invocation: true`); thêm 3 nhóm test vào `test_harness.py`; mục "P2: harness Task 1" trong `docs/learn/harness.md`.
+- **File đã đổi:** `services/core/CLAUDE.md`, `.claude/skills/{code-conventions,phase-close}/SKILL.md`, `tools/hub_tools/tests/unit/test_harness.py`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`, `make check`
+- **Bằng chứng:**
+  - Đỏ trước: `FileNotFoundError: .../services/core/CLAUDE.md` và `assert set() >= {'code-conventions', 'phase-close'}` (`2 failed, 101 passed`).
+  - Đỏ vì lỗi khác: `yaml.scanner.ScannerError: mapping values are not allowed here` (dấu `: ` trong `description` của `phase-close`), đã sửa.
+  - Xanh: `105 passed` (`hub_tools`).
+  - Thử thật `claude -p`: (a) gọi `Skill code-conventions`; (b) đọc `services/core/CLAUDE.md` và trả lời đúng bất biến.
+- **Lệch so với plan:** không có.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-19 · P2 / Task 0: Backoff đăng nhập hết check-then-act (xong)
 - **Đã làm:** `LoginAttempts` còn `reserve` (atomic, khoá dòng bằng `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`) và `clear`; `Login` đặt chỗ trước argon2; thêm `active_block`; fixture `engine` TRUNCATE thêm `login_attempts`.

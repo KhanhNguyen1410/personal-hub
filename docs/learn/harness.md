@@ -169,3 +169,29 @@ tách commit); gọi `verifier` ở điểm dừng thay vì sau từng task; gi�
 - Có test cho cả ba nhóm (chạy thẳng, hỏi, chặn) trong `test_harness.py`. Hàm `decide` chỉ mô phỏng cách so khớp.
 - Rule không kiểm được ngữ cảnh: "CI đã xanh" và "package có trong plan" là quy ước ghi trong plan, không phải hàng rào.
 - `docker compose config` vẫn hỏi vì nó in giá trị thật từ `.env`.
+
+## P2: harness Task 1 (2026-12-19)
+
+**Thêm gì:** `services/core/CLAUDE.md` (33 dòng, ≤ 60), skill `code-conventions` (tự kích hoạt theo `description`),
+skill `phase-close` (`disable-model-invocation: true`, chỉ chạy khi gõ `/phase-close`). `test_harness.py` kiểm: mỗi
+service có `CLAUDE.md` ≤ 60 dòng, hai skill tồn tại, frontmatter khớp tên thư mục.
+
+**Thử thật bằng `claude -p` mới (`--permission-mode plan`, mỗi phép một phiên):**
+- (a) "Viết port và fake cho một repository note" → gọi `Skill` với `code-conventions` ngay lần đầu. Đạt, không phải sửa `description`.
+- (b) Hỏi bất biến refresh token khi đang làm `services/core/.../refresh_tokens.py` → agent đọc `services/core/CLAUDE.md`
+  và trả lời đúng các bất biến (chỉ lưu hash, `consume` là một câu `UPDATE ... RETURNING`...). Đạt. Lưu ý: agent đọc
+  file trước rồi mới đọc `CLAUDE.md` bằng `Read` tường minh, nên đây là bằng chứng nó biết file tồn tại, chưa phải bằng
+  chứng nó tự nạp khi mở file.
+
+**Bài học nhỏ:** `description` chứa `: ` (dấu hai chấm + khoảng trắng) làm hỏng YAML frontmatter; test
+`test_skill_frontmatter_matches_its_folder` bắt được ngay. Bọc `description` trong dấu nháy hoặc tránh `: `.
+
+**Đọc lại số đo P0–P1 (bảng "Số lần làm lại" trong `progress.md`):**
+- Làm lại hiếm (P1: 2 lần, đều ở e2e). Lỗi tái diễn không phải do prompt mà do **môi trường**: rate limit gateway,
+  timeout mặc định, Smart App Control (P0).
+- Hai lần TDD lệch: FE viết code trước test (P1 Task 11), pha đỏ Python chỉ là `ModuleNotFoundError`. P2 đã thêm
+  quy tắc "dán dòng FAIL trước" và nhắc ở skill `code-conventions`.
+- Task 0 P2 tái diễn đúng kiểu này: sửa fake cùng lúc với viết test nên không thấy đỏ đúng lý do ở test unit song
+  song. Bài học: sửa test-support **sau** khi đã chạy được test đỏ, hoặc chạy thử đỏ trước khi đổi fake.
+- P2 chỉnh: `CLAUDE.md` theo service để phiên mới không phải đoán bất biến; `phase-close` để bước đóng phase không
+  phụ thuộc trí nhớ.

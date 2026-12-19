@@ -182,3 +182,23 @@ def test_settings_deny_reading_generated_secrets() -> None:
     deny = set(load_settings()["permissions"]["deny"])
 
     assert {"Read(./var/keys/**)", "Read(./var/certs/*.key)"} <= deny
+
+
+SERVICES = sorted(p.parent for p in (REPO_ROOT / "services").glob("*/pyproject.toml"))
+SKILLS = sorted((REPO_ROOT / ".claude/skills").glob("*/SKILL.md"))
+
+
+@pytest.mark.parametrize("service", SERVICES, ids=lambda p: p.name)
+def test_every_service_has_a_short_claude_md(service: Path) -> None:
+    assert len((service / "CLAUDE.md").read_text(encoding="utf-8").splitlines()) <= 60
+
+
+def test_expected_skills_exist() -> None:
+    assert {p.parent.name for p in SKILLS} >= {"code-conventions", "phase-close"}
+
+
+@pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)
+def test_skill_frontmatter_matches_its_folder(skill: Path) -> None:
+    meta = load_frontmatter(skill)
+    assert meta["name"] == skill.parent.name
+    assert meta["description"]
