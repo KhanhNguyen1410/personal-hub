@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -19,3 +20,4 @@ class LearningApi:
     engine: AsyncEngine
     tokens: TokenFactory
     auth: Callable[..., dict[str, str]]
+    files_dir: Path

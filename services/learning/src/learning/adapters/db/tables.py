@@ -60,3 +60,15 @@ Index(
     notes.c.updated_at.desc(),
     notes.c.id.desc(),
 )
+
+documents = Table(
+    "documents",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4),
+    Column("name", Text, nullable=False),
+    Column("content_type", Text, nullable=False),
+    Column("size_bytes", BigInteger, nullable=False),
+    Column("sha256", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+Index("ix_documents_created_at_id", documents.c.created_at.desc(), documents.c.id.desc())

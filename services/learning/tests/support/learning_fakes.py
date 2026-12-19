@@ -1,9 +1,15 @@
 """In-memory fakes of the `learning` ports, so use cases are tested without Postgres."""
 
+import hashlib
 import uuid
+from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from learning.application.paging import Keyset, Page
+from learning.application.ports import StoredFile
+from learning.domain.documents import Document
+from learning.domain.errors import DocumentNotFound, DocumentTooLarge
 from learning.domain.notes import Note, NoteChanges, NoteSummary
 from learning.domain.tasks import NewTask, Task, TaskChanges, TaskStatus
 
@@ -93,3 +99,69 @@ def _note(title: str, body: str, now: datetime) -> Note:
     return Note(
         id=uuid.UUID(int=1), title=title, body=body, version=1, created_at=now, updated_at=now
     )
+
+
+async def stream(*parts: bytes) -> AsyncIterator[bytes]:
+    for part in parts:
+        yield part
+
+
+class FakeDocuments:
+    """Documents in a dict; `fail_add` simulates the database going down."""
+
+    def __init__(self, *, fail_add: bool = False) -> None:
+        self.rows: dict[uuid.UUID, Document] = {}
+        self._fail_add = fail_add
+
+    async def list_recent(self, *, limit: int, after: Keyset[datetime] | None) -> Page[Document]:
+        raise NotImplementedError
+
+    async def get(self, document_id: uuid.UUID) -> Document:
+        try:
+            return self.rows[document_id]
+        except KeyError as err:
+            raise DocumentNotFound(str(document_id)) from err
+
+    async def add(self, document: Document) -> None:
+        if self._fail_add:
+            message = "database is down"
+            raise RuntimeError(message)
+        self.rows[document.id] = document
+
+    async def rename(self, document_id: uuid.UUID, name: str) -> Document:
+        renamed = replace(await self.get(document_id), name=name)
+        self.rows[document_id] = renamed
+        return renamed
+
+    async def delete(self, document_id: uuid.UUID) -> None:
+        await self.get(document_id)
+        del self.rows[document_id]
+
+
+class FakeStorage:
+    """Files in a dict, with the same size rule as the real storage."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+
+    async def save(self, key: str, chunks: AsyncIterator[bytes], *, max_bytes: int) -> StoredFile:
+        data = b""
+        async for chunk in chunks:
+            data += chunk
+            if len(data) > max_bytes:
+                message = "too large"
+                raise DocumentTooLarge(message)
+        self.files[key] = data
+        return StoredFile(size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+
+    async def open(self, key: str) -> AsyncIterator[bytes]:
+        return stream(self.files[key])
+
+    async def delete(self, key: str) -> None:
+        self.files.pop(key, None)
+
+
+class FailingStorageDelete(FakeStorage):
+    async def delete(self, key: str) -> None:
+        message = f"disk on fire ({key})"
+        raise OSError(message)

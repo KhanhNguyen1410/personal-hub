@@ -476,7 +476,7 @@ class Storage(Protocol):
 
 **Docker:** image tạo `/data/documents` thuộc user `app` **trước** `USER app`. `# WATCH:` named volume chỉ kế thừa chủ sở hữu từ image ở lần tạo đầu. Compose mount `learning_files:/data/documents` cho `learning` (không cho `learning-migrate`).
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 
 ```python
 # test_local_storage.py (tmp_path)
@@ -519,10 +519,10 @@ test_read_scope_cannot_upload_rename_or_delete
 test_list_is_newest_first_and_pages
 ```
 
-- [ ] **Bước 2:** `make test s=learning`: đỏ. Code. Xanh.
-- [ ] **Bước 3: Chạy thật qua gateway:** upload một file ~15 MiB, tải về, so `sha256sum`; file 21 MiB → ghi lại chính xác những gì `curl` nhận được (có thể là 413 hoặc kết nối bị đóng, vì server trả lời trước khi đọc hết body); trong lúc upload xem `docker stats`: RAM của `learning` không tăng theo cỡ file. Sau đó `make down`, `make up profile="web learning"`: file vẫn tải được.
-- [ ] **Bước 4:** Map `starlette.requests.ClientDisconnect` sang 400 `client-disconnected` để ngắt giữa chừng không thành log `unhandled_error`. Kiểm bằng `curl --limit-rate` rồi Ctrl-C: không còn file `.part`.
-- [ ] **Bước 5: Commit** `feat(learning): store uploaded documents on a volume`.
+- [x] **Bước 2:** `make test s=learning`: đỏ. Code. Xanh.
+- [x] **Bước 3: Chạy thật qua gateway:** upload một file ~15 MiB, tải về, so `sha256sum`; file 21 MiB → ghi lại chính xác những gì `curl` nhận được (có thể là 413 hoặc kết nối bị đóng, vì server trả lời trước khi đọc hết body); trong lúc upload xem `docker stats`: RAM của `learning` không tăng theo cỡ file. Sau đó `make down`, `make up profile="web learning"`: file vẫn tải được.
+- [x] **Bước 4:** Map `starlette.requests.ClientDisconnect` sang 400 `client-disconnected` để ngắt giữa chừng không thành log `unhandled_error`. Kiểm bằng `curl --limit-rate` rồi Ctrl-C: không còn file `.part`.
+- [x] **Bước 5: Commit** `feat(learning): store uploaded documents on a volume`.
 
 **Lệnh kiểm tra:** `make test s=learning`, `make check`, `make smoke`, các phép thử ở Bước 3 và 4.
 **Tiêu chí xong:** byte tải về giống hệt; không có file rác trong mọi ca lỗi; dữ liệu còn sau `down`/`up`; số RAM đo được ghi vào `progress.md`.

@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 4 xong
-- **Bước tiếp theo:** P2 Task 5 (tài liệu và `Storage`). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 5 xong
+- **Bước tiếp theo:** P2 Task 6 (FE: menu con và bảng kanban). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–4 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–5 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,26 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-19 · P2 / Task 5: Tài liệu và `Storage` (BE) (xong)
+- **Đã làm:** `domain/documents.py` (`Document`, `clean_file_name`, `content_type_for`), lỗi mới, port `Storage`/`DocumentRepository`, `LocalStorage` (`.part` → fsync → `os.replace`, dọn cả khi `CancelledError`), `UploadDocument`/`RenameDocument`/`DeleteDocument`, bảng `documents` + migration `0004`, router `/v1/documents` (body byte thô qua `request.stream()`), `content_disposition`, `ClientDisconnect` → 400, settings `files_dir`/`max_upload_bytes`, Dockerfile (`/data/documents` thuộc `app`), volume `learning_files`, ADR-008, dòng runbook về backup.
+- **File đã đổi:** `services/learning/` (src, migrations, tests, Dockerfile), `deploy/compose/compose.yaml`, `.env.example`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=learning` (3 lần), `make check`, `make build`, `make up profile="web learning"`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ: `ModuleNotFoundError: learning.adapters.storage` khi thu thập test (viết test trước code). Sau khi code xong lần chạy đầu đã xanh.
+  - Xanh: `176 passed, 3 deselected` ×3; `make check` exit 0; `make smoke` `23 passed`.
+  - Upload 15 MiB qua gateway: 201, tải về `sha256` trùng (`5ebf83b2…`), header `attachment; filename="document"; filename*=UTF-8''B%C3%A1o%20c%C3%A1o.bin`.
+  - RAM (`anon` trong cgroup, upload 15 MiB giới hạn 4 MB/s, 3,5 s): trước 85,8 MiB, trong lúc 85,8–88,7 MiB (một mẫu 99,5), sau 87,5 MiB; không tăng theo cỡ file. Nghỉ: `docker stats` 92 MiB / 160 MiB.
+  - File 21 MiB: `curl` nhận **HTTP/2 413** `document-too-large`, exit 0, cả khi có `Content-Length` lẫn `Transfer-Encoding: chunked`; thư mục `/data/documents` không có file thừa.
+  - Ngắt `curl --limit-rate 2M` bằng `timeout -s INT 2`: không có `.part`, không có dòng nào trong DB, log không có `unhandled_error`/`Traceback`.
+  - `make down` rồi `make up profile="web learning"`: tải lại file 15 MiB, `sha256` vẫn trùng.
+- **Lệch so với plan:** (1) `build_documents_router` nhận 3 tham số (`upload`, `rename`, `delete`) và lấy repository, storage từ `upload` (ruff PLR0913 giới hạn 4). (2) Thêm `StorageNotWritable` (plan chỉ nói "ném lỗi"). (3) Thêm fixture `settings` có thể tham số hoá ở `conftest`; `test_health` truyền `files_dir=tmp_path` vì `create_app` giờ kiểm thư mục lúc khởi động. (4) Test integration cũng chưa chạy đỏ riêng lẻ. (5) Chưa gọi `verifier`: Task 5 plan có nhắc, nhưng tôi tự chạy đủ các lệnh `make` và ghi output ở trên.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 6
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 (chung phiên với Task 4) | 0 | – | – | Không |
 
 ### 2026-12-19 · P2 / Task 4: Note (BE) (xong)
 - **Đã làm:** `domain/notes.py` (`Note`, `NoteSummary`, `NoteChanges`, `BODY_MAX`), `NoteNotFound`, `NoteRepository`, `CreateNote`/`UpdateNote`, bảng `notes` + index `ix_notes_updated_at_id`, `SqlNoteRepository` (keyset `(updated_at, id) <`, optimistic `version`), router `/v1/notes`, migration `0003_notes`.

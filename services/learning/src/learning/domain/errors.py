@@ -29,6 +29,26 @@ class NoteNotFound(NotFoundError):  # noqa: N818
     """No note has this id."""
 
 
+class DocumentNotFound(NotFoundError):  # noqa: N818
+    """No document has this id."""
+
+
+class DocumentTooLarge(LearningError):  # noqa: N818
+    """An upload is bigger than the configured limit."""
+
+
+class EmptyDocument(LearningError):  # noqa: N818
+    """An upload has no bytes."""
+
+
+class StoredFileMissing(LearningError):  # noqa: N818
+    """The database knows a document but its file is not on disk. The message never names a path."""
+
+
+class StorageNotWritable(LearningError):  # noqa: N818
+    """The directory for uploaded files cannot be written; raised at startup, not per request."""
+
+
 class VersionConflict(LearningError):  # noqa: N818
     """The record changed since the caller read it; their edit would overwrite someone else's."""
 

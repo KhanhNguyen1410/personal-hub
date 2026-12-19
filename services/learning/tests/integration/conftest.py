@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -68,18 +69,28 @@ def migrated_database(learning_database: DatabaseSettings) -> DatabaseSettings:
 async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngine]:
     engine = create_database_engine(migrated_database)
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE learning.tasks, learning.notes"))
+        await conn.execute(text("TRUNCATE learning.tasks, learning.notes, learning.documents"))
     yield engine
     await engine.dispose()
 
 
 @pytest.fixture
+def settings(request: pytest.FixtureRequest, tmp_path: Path) -> LearningSettings:
+    """Default settings on a private files directory.
+
+    A test changes them with `@pytest.mark.parametrize("settings", [{...}], indirect=True)`.
+    """
+    overrides: dict[str, Any] = getattr(request, "param", {})
+    return LearningSettings(files_dir=tmp_path, **overrides)
+
+
+@pytest.fixture
 async def api(
-    engine: AsyncEngine, migrated_database: DatabaseSettings
+    engine: AsyncEngine, migrated_database: DatabaseSettings, settings: LearningSettings
 ) -> AsyncIterator[LearningApi]:
     tokens = TokenFactory(ISSUER)
     app = create_app(
-        LearningSettings(),
+        settings,
         migrated_database,
         AuthSettings(jwks_url=JWKS_URL, issuer=ISSUER),
         tokens.key_source(),
@@ -90,5 +101,7 @@ async def api(
 
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        yield LearningApi(client=client, engine=engine, tokens=tokens, auth=auth)
+        yield LearningApi(
+            client=client, engine=engine, tokens=tokens, auth=auth, files_dir=settings.files_dir
+        )
     await app.state.engine.dispose()

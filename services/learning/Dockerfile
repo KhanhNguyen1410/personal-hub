@@ -25,6 +25,9 @@ COPY --from=build /app/.venv /app/.venv
 COPY services/learning/alembic.ini services/learning/alembic.ini
 COPY services/learning/migrations services/learning/migrations
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+# WATCH: tạo thư mục và chown TRƯỚC `USER app`. Named volume chỉ kế thừa chủ sở hữu từ image ở lần
+# tạo đầu tiên; volume đã tạo bởi root thì phải xoá đi tạo lại.
+RUN mkdir -p /data/documents && chown app:app /data/documents
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "learning.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

@@ -121,6 +121,8 @@ services:
       <<: *learning-db-env
       HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
       HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
+    volumes:
+      - learning_files:/data/documents
     depends_on:
       postgres:
         condition: service_healthy
@@ -216,3 +218,4 @@ networks:
 
 volumes:
   postgres_data:
+  learning_files:
