@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 
 from core.application.login import LoginResult, hash_refresh_token, start_refresh_token
 from core.application.ports import (
@@ -13,6 +14,10 @@ from core.application.ports import (
     UserRepository,
 )
 from core.domain.errors import RefreshRejected, RefreshReused
+
+# LEARN: hai tab reload cùng lúc, hoặc trình duyệt huỷ fetch /refresh trước khi nhận Set-Cookie,
+# làm token vừa xoay quay lại một cách hợp lệ. Trong khoảng này chỉ từ chối, không huỷ family.
+REUSE_GRACE = timedelta(seconds=5)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -54,6 +59,9 @@ class RefreshSession:
         """Raise `RefreshReused` if the token existed and was already used; else do nothing."""
         existing = await self.refresh_tokens.find(token_hash)
         if existing is None or existing.used_at is None:
+            return
+        # WATCH: biên là `<=`: đúng 5 giây vẫn thuộc cửa sổ ân hạn.
+        if self.clock() - existing.used_at <= REUSE_GRACE:
             return
         # WATCH: token đã đổi mà quay lại nghĩa là có hai bên cùng giữ nó (một bên là kẻ trộm):
         # huỷ cả family, người dùng thật phải đăng nhập lại.

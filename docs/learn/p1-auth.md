@@ -60,7 +60,7 @@ POST /v1/auth/refresh (cookie hub_refresh, Origin phải khớp)
    │                                                └─ không ──► 401 (không có / hết hạn / đã revoke)
 ```
 
-- **Một câu UPDATE** thay vì SELECT rồi UPDATE: hai request đồng thời chỉ một cái thấy `used_at IS NULL`. Cái thua bị coi là dùng lại và huỷ cả family (an toàn trên hết); FE tránh bằng Web Locks (Task 11).
+- **Một câu UPDATE** thay vì SELECT rồi UPDATE: hai request đồng thời chỉ một cái thấy `used_at IS NULL`. Cái thua quay lại trong `REUSE_GRACE` (5 giây) thì chỉ bị 401, không huỷ family, không báo critical; ngoài 5 giây mới coi là dùng lại và huỷ cả family. FE vẫn tránh bằng Web Locks (Task 11).
 - **Reuse và token sai trả cùng một body** (`invalid-refresh-token`, xoá cookie), để kẻ trộm không biết đã bị phát hiện.
 - **logout-all** = `token_version + 1` + revoke mọi token của user. Access token đang sống vẫn dùng được tới khi hết hạn (≤ 15 phút, spec §3.4).
 - **CSRF**: `Origin` phải bằng đúng `public_origin` (so sánh nguyên văn) cho login, refresh, logout; thiếu hoặc khác → 403.
