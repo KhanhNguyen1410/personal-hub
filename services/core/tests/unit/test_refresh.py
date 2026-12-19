@@ -1,13 +1,14 @@
 """RefreshSession, Logout and LogoutAll with in-memory fakes."""
 
 import uuid
-from datetime import timedelta
+from dataclasses import replace
+from datetime import datetime, timedelta
 
 import pytest
 from core_fakes import NOW, FakeAudit, FakeNotifier, FakeRefreshStore, FakeUsers
 
 from core.application.login import hash_refresh_token
-from core.application.refresh import LogoutAll, RefreshSession
+from core.application.refresh import REUSE_GRACE, LogoutAll, RefreshSession
 from core.domain.errors import RefreshRejected, RefreshReused
 from core.domain.users import RefreshRecord, User
 
@@ -77,7 +78,37 @@ async def test_reuse_revokes_family_and_raises_critical_alert(
     await session("t1", ip=IP)
 
     with pytest.raises(RefreshReused):
-        await session("t1", ip=IP)
+        await session_at(session, NOW + REUSE_GRACE + timedelta(seconds=1))("t1", ip=IP)
+
+    assert all(r.revoked_at for r in store.records.values())
+    assert notifier.events == [("refresh_token_reused", "critical")]
+
+
+def session_at(session: RefreshSession, when: datetime) -> RefreshSession:
+    return replace(session, clock=lambda: when)
+
+
+async def test_token_reused_within_grace_is_rejected_without_revoking_family(
+    session: RefreshSession, store: FakeRefreshStore, user: User, notifier: FakeNotifier
+) -> None:
+    await store.add(record(user, "t1", family=uuid.uuid4()))
+    result = await session("t1", ip=IP)
+
+    with pytest.raises(RefreshRejected):
+        await session_at(session, NOW + REUSE_GRACE)("t1", ip=IP)
+
+    assert store.records[hash_refresh_token(result.refresh_token)].revoked_at is None
+    assert notifier.events == []
+
+
+async def test_token_reused_just_after_grace_revokes_family_and_alerts(
+    session: RefreshSession, store: FakeRefreshStore, user: User, notifier: FakeNotifier
+) -> None:
+    await store.add(record(user, "t1", family=uuid.uuid4()))
+    await session("t1", ip=IP)
+
+    with pytest.raises(RefreshReused):
+        await session_at(session, NOW + REUSE_GRACE + timedelta(microseconds=1))("t1", ip=IP)
 
     assert all(r.revoked_at for r in store.records.values())
     assert notifier.events == [("refresh_token_reused", "critical")]

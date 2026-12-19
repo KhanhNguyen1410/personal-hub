@@ -7,10 +7,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from core_api import ORIGIN, PASSWORD, Api
 from httpx import Response
+from sqlalchemy import update
 
 from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
+from core.adapters.db.tables import refresh_tokens
 from core.adapters.db.users import SqlUserRepository
 from core.application.login import hash_refresh_token
+from core.application.refresh import REUSE_GRACE
 from core.domain.users import RefreshRecord
 
 pytestmark = pytest.mark.integration
@@ -51,10 +54,33 @@ async def test_refresh_rotates_token_and_old_one_stops_working(api: Api) -> None
     assert (await refresh(api, cookie_of(rotated))).status_code == 200
 
 
+async def age_used_token(api: Api, token: str) -> None:
+    """Move `used_at` past the reuse grace window, as if the rotation happened long ago."""
+    async with api.engine.begin() as conn:
+        await conn.execute(
+            update(refresh_tokens)
+            .where(refresh_tokens.c.token_hash == hash_refresh_token(token))
+            .values(used_at=datetime.now(UTC) - REUSE_GRACE - timedelta(seconds=1))
+        )
+
+
+async def test_reusing_rotated_token_inside_grace_is_rejected_but_family_survives(
+    api: Api,
+) -> None:
+    await api.add_user()
+    first = cookie_of(await login(api))
+    second = cookie_of(await refresh(api, first))
+
+    assert (await refresh(api, first)).status_code == 401
+    assert (await refresh(api, second)).status_code == 200
+    assert [e for e in api.notifier.events if e[0] == "refresh_token_reused"] == []
+
+
 async def test_reusing_rotated_token_revokes_whole_family(api: Api) -> None:
     await api.add_user()
     first = cookie_of(await login(api))
     second = cookie_of(await refresh(api, first))
+    await age_used_token(api, first)
 
     assert (await refresh(api, first)).status_code == 401  # reuse
     assert (await refresh(api, second)).status_code == 401  # the newest token died too
@@ -66,6 +92,7 @@ async def test_reuse_response_is_indistinguishable_from_invalid_token(api: Api) 
     await api.add_user()
     first = cookie_of(await login(api))
     await refresh(api, first)
+    await age_used_token(api, first)
 
     reused = await refresh(api, first)
     garbage = await refresh(api, "not-a-token")

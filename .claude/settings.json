@@ -14,6 +14,9 @@
       "Bash(make up *)",
       "Bash(make down *)",
       "Bash(make smoke *)",
+      "Bash(make web-check *)",
+      "Bash(make e2e *)",
+      "Bash(npm run *)",
       "Bash(make db-provision *)",
       "Bash(uv run pytest *)",
       "Bash(git status *)",
@@ -29,6 +32,7 @@
       "Bash(gh pr *)",
       "Bash(make *db-reset*)",
       "Bash(uv add *)",
+      "Bash(npm install *)",
       "Bash(powershell.exe *)",
       "Bash(pwsh.exe *)",
       "Bash(cmd.exe *)"

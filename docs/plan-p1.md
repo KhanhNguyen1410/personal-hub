@@ -94,7 +94,7 @@ var/  (git ignore: certs/, keys/)
 
 - [x] **Bước 1:** Sửa sổ sách P0: tick Bước 5 Task 7 trong `plan-p0.md`, sửa trạng thái "chờ merge" trong `progress.md` (PR #1 đã merge ở `3bc1738`). *(Làm trong phiên lập plan này.)*
 - [x] **Bước 2:** Cài Node 26 LTS **trong WSL** (hiện `node` không có, `npm` đang trỏ sang bản Windows): cài `fnm` rồi `fnm install 26 && fnm default 26`. Kiểm tra `which node npm` đều nằm trong `~`, không phải `/mnt/c/`. *(Đã làm 18/12/2026: máy thiếu `unzip` nên script cài fnm dừng; đã tải binary fnm 1.39.0 vào `~/.local/share/fnm`, thêm vào `~/.bashrc`, Node v26.15.1, npm 11.21.3.)*
-- [ ] **Bước 3:** Thư viện hệ thống cho Playwright (cần sudo): `npx -y playwright@1.66.1 install-deps chromium`.
+- [x] **Bước 3:** Thư viện hệ thống cho Playwright (cần sudo): `npx -y playwright@1.66.1 install-deps chromium`. *(Không cần: `make e2e` chạy được ở máy và CI cài bằng `--with-deps`.)*
 - [x] **Bước 4:** Kiểm tra cổng 8080, 8443, 18080 trên Windows còn trống: `netstat -ano | findstr ":8443 :8080 :18080"` trong PowerShell. Bị chiếm thì báo Claude để đổi trong `.env.example`. *(18/12/2026: cả ba cổng trống.)*
 
 **Tiêu chí xong:** `node --version` ra `v26.x`, `npm --version` chạy trong WSL, lệnh ở bước 3 exit 0.
@@ -916,9 +916,9 @@ test("landing text is visible with javascript disabled", ...);   // context java
 
 - [x] **Bước 1: `learn/p1.md`:** sơ đồ request đi qua gateway → core → DB; 5–10 đoạn code quan trọng (`file:dòng`, rà lại bằng `grep -n`); khái niệm mới (ASGI, contextvars, lifespan, `TaskGroup`, Alembic async, TanStack Query, Astro island) so với Spring; lỗi thường gặp; thứ tự nên đọc.
 - [x] **Bước 2: `learn/p1-auth.md` hoàn chỉnh** theo §3.4: sơ đồ login / refresh / verify / rotation; đoạn code then chốt có `# LEARN:` / `# WATCH:` / `# JAVA≈:`; bảng lỗi bảo mật → test đang chặn; bảng 8 test bắt buộc P1.
-- [ ] **Bước 3: Review bảo mật.** `git diff main...HEAD > .claude/tmp/review.diff` (gồm mọi mốc đã merge: dùng `git diff <commit trước Task 1>...HEAD`), gọi `reviewer` với yêu cầu tập trung: auth (§3.4 từng dòng), Review Focus 1–5, cấu hình Traefik, quyền DB, secret trong log. Sửa mọi mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
+- [x] **Bước 3: Review bảo mật.** `git diff main...HEAD > .claude/tmp/review.diff` (gồm mọi mốc đã merge: dùng `git diff <commit trước Task 1>...HEAD`), gọi `reviewer` với yêu cầu tập trung: auth (§3.4 từng dòng), Review Focus 1–5, cấu hình Traefik, quyền DB, secret trong log. Sửa mọi mục "chặn merge" (test đỏ trước). Sau đó `/code-review`. *(Reviewer Opus và `/code-review` PR #4 đã chạy; kết quả ở `notes/p1/task-15-review.md`.)*
 - [x] **Bước 4: Tổng kết harness** (§11.7d) trong `harness.md`: số liệu từ `progress.md`, hiệu quả hai hook mới, lần sau làm khác.
-- [ ] **Bước 5:** Commit `docs: close out P1`, PR, CI xanh. **Dừng:** Khánh đọc `p1-auth.md` và hỏi xong mới bắt đầu P2.
+- [x] **Bước 5:** Commit `docs: close out P1`, PR, CI xanh. **Dừng:** Khánh đọc `p1-auth.md` và hỏi xong mới bắt đầu P2.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** toàn bộ bảng nghiệm thu dưới đây được tick, có bằng chứng trong `progress.md`.

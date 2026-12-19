@@ -6,14 +6,14 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P1 Gateway + Core + Web, nhánh duy nhất `p1-gateway-core-web` (cả phase một nhánh, mỗi task một commit, Khánh merge một lần cuối phase)
-- **Đang làm dở:** không có
-- **Bước tiếp theo:** Khánh đọc `docs/learn/p1-auth.md` và `docs/notes/p1/task-15-review.md` (điểm dừng #1), quyết các mục "chưa sửa"; sau đó push nhánh (cần Khánh đồng ý), xem CI, `/code-review`, PR. Task 1–15 đã làm trên nhánh `p1-gateway-core-web`, PR #4, CI xanh xong trên nhánh `p1-gateway-core-web`, chưa push (hỏi Khánh trước khi push). Task 0 còn Bước 3 (deps Playwright, cần sudo), chỉ cần trước Task 14
+- **Đang làm dở:** nhánh `p1-review-followups` (3 commit, chưa push; hỏi Khánh trước khi push)
+- **Bước tiếp theo:** Khánh duyệt và cho push nhánh `p1-review-followups`, merge; sau đó lập plan P2 đầy đủ (`docs/plan-p2.md` mới có Task 0: backoff check-then-act). Khánh tự làm: 4 dòng `.claude/settings.json`, xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
-| P1 Gateway + Core + Web | 🟢 Plan đã duyệt | [plan-p1.md](plan-p1.md) |
+| P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review ở `p1-review-followups` | [plan-p1.md](plan-p1.md) |
 | P2–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,17 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ## Nhật ký
+
+### 2026-12-19 · P1 / Sửa theo quyết định của Khánh sau review (xong ở máy; chưa push)
+- **Đã làm:** (1) `REUSE_GRACE` 5 s cho refresh: token vừa xoay quay lại ≤ 5 s thì 401, không huỷ family, không critical; test đỏ trước (ImportError `REUSE_GRACE`), hai phía biên (đúng 5 s, 5 s + 1 µs), integration dời `used_at` ra khỏi cửa sổ cho các test reuse cũ. (3) Compose: subnet `172.28.0.0/24`, gateway ghim `172.28.0.2`, `core` đặt `FORWARDED_ALLOW_IPS` (Dockerfile bỏ cờ `--forwarded-allow-ips "*"`, vì cờ CLI thắng biến env); smoke test chạy từ container khác giả `X-Forwarded-For`. (2) backoff check-then-act → `docs/plan-p2.md` Task 0. (4) `docs/runbooks/before-going-live.md` có mục khoá 0600. (5) nhóm nhỏ giữ nguyên. Tick 3 ô plan-p1.
+- **File đã đổi:** `core/application/refresh.py`, `deploy/compose/compose.yaml`, `services/core/Dockerfile`, tests (`test_refresh.py`, `test_refresh_api.py`, `test_core_forwarded_trust.py`), `docs/` (plan-p1, plan-p2, runbook, task-15-review, learn/p1-auth, progress)
+- **Bằng chứng:** test đỏ: `ImportError: cannot import name 'REUSE_GRACE'`; smoke đỏ: `AssertionError: [401, 401, 401, 401]` (XFF giả được chấp nhận); sau sửa: `make check` exit 0, `make smoke` `20 passed`, `make e2e` `7 passed` (chạy lại ở máy sau các sửa review).
+- **Lưu ý:** đổi Dockerfile/compose cần `docker compose build core` và `down` (kể cả `--profile web --profile e2e`) vì mạng đổi subnet. Lần đầu thấy `traefik healthcheck --ping` mất ~30 s (container unhealthy) khi còn mạng cũ; sau khi tạo lại mạng thì healthy; chưa rõ nguyên nhân.
+- **Bước tiếp theo:** hỏi Khánh trước khi push.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-18 · P1 / CI của PR #4 (xanh)
 - **Bằng chứng:** `gh pr checks 4`: `check pass 4m38s` (≤ 25 phút); mọi bước chạy thật: `make check`, `make up profile=web`, `make smoke`, `make e2e-up`, Playwright cài `--with-deps`, `make e2e`.
