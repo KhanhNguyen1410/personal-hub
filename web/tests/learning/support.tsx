@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import type { Page, Task, TaskStatus } from "../../src/modules/learning/api";
+import type { Document, Note, Page, Task, TaskStatus } from "../../src/modules/learning/api";
 import { CORE, LEARNING, serve } from "../helpers";
 import { server } from "../setup";
 
@@ -40,3 +40,30 @@ export function serveBoard(columns: Partial<Record<TaskStatus, Page<Task>>>) {
   );
   return calls;
 }
+
+export function note(overrides: Partial<Note> = {}): Note {
+  return {
+    id: "00000000-0000-4000-8000-0000000000c1",
+    title: "Ghi chú SQL",
+    body: "",
+    version: 1,
+    created_at: "2026-12-19T09:00:00Z",
+    updated_at: "2026-12-19T09:00:00Z",
+    ...overrides,
+  };
+}
+
+export function doc(overrides: Partial<Document> = {}): Document {
+  return {
+    id: "00000000-0000-4000-8000-0000000000d1",
+    name: "bao-cao.pdf",
+    content_type: "application/octet-stream",
+    size_bytes: 2048,
+    sha256: "0".repeat(64),
+    created_at: "2026-12-19T09:00:00Z",
+    ...overrides,
+  };
+}
+
+export const NOTES_URL = "*/api/learning/v1/notes";
+export const DOCUMENTS_URL = "*/api/learning/v1/documents";

@@ -598,7 +598,7 @@ test("missing scope tells me to log in again", ...);
 - `NotePage`: textarea và khung xem trước cạnh nhau. Render bằng `react-markdown` + `remark-gfm`, **không** thêm `rehype-raw`. Link có `rel="noreferrer"` và mở tab mới. Nút Lưu; có thay đổi chưa lưu thì rời trang phải hỏi (`useBlocker` của TanStack Router, gồm cả `beforeunload`). 409: như `TaskPage`.
 - `DocumentsPage`: chọn file, bảng tên, cỡ (KB/MB), ngày, nút Tải về, Đổi tên, Xoá. Đang gửi thì nút bị khoá và hiện "Đang tải lên…". File quá cỡ hoặc rỗng: báo lỗi, không gọi API.
 
-- [ ] **Bước 1: Viết test**, dán dòng FAIL:
+- [x] **Bước 1: Viết test**, dán dòng FAIL:
 
 ```ts
 test("markdown preview renders headings, tables and code", ...);
@@ -612,9 +612,9 @@ test("server error during upload is shown and the button works again", ...);
 test("download asks the api with the token and uses the document name", ...);
 ```
 
-- [ ] **Bước 2: Code**, xanh.
-- [ ] **Bước 3:** Ghi cỡ bundle trước và sau (output của `npm run build -w web`). JS chính tăng quá 150 KB gzip thì tách `NotePage` bằng `lazyRouteComponent`.
-- [ ] **Bước 4: Commit** `feat(web): add notes and documents pages`.
+- [x] **Bước 2: Code**, xanh.
+- [x] **Bước 3:** Ghi cỡ bundle trước và sau (output của `npm run build -w web`). JS chính tăng quá 150 KB gzip thì tách `NotePage` bằng `lazyRouteComponent`.
+- [x] **Bước 4: Commit** `feat(web): add notes and documents pages`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`.
 **Tiêu chí xong:** test xanh; test HTML độc đỏ khi thêm tạm `rehype-raw` (thử thật nếu package đã có trong lockfile; không có thì ghi là chưa thử, không cài thêm chỉ để thử).

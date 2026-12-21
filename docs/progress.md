@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 6 xong
-- **Bước tiếp theo:** P2 Task 7 (FE: note và tài liệu). Báo cáo: [reports/2026-12-21-p2-task6.md](reports/2026-12-21-p2-task6.md) Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 7 xong (chờ `verifier` ghi `make check` và `make smoke`)
+- **Bước tiếp theo:** P2 Task 8 (smoke G2, e2e, CI). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–6 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–7 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,24 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-21 · P2 / Task 7: FE note và tài liệu (xong)
+- **Đã làm:** `NotesPage`, `NotePage` (soạn + xem trước cạnh nhau, chặn rời trang khi chưa lưu, 409 như `TaskPage`), `DocumentsPage` (upload, tải về, đổi tên, xoá), hàm API tương ứng, `MAX_UPLOAD_BYTES`, CSS, dependency `react-markdown` + `remark-gfm`.
+- **File đã đổi:** `web/src/modules/learning/{api.ts,board.ts,index.ts,NotesPage.tsx,NotePage.tsx,DocumentsPage.tsx}`, `web/src/styles.css`, `web/tests/learning/{support.tsx,NotesPage,NotePage,DocumentsPage}.test.tsx`, `web/package.json`, `package-lock.json`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make check`, `make smoke`, `make build`, `make up profile="web learning"`, kịch bản Chromium (chạy tay)
+- **Bằng chứng:**
+  - Đỏ (17/70 test, trang chưa có): `Unable to find a label with the text of: Chọn tệp` (5 test Documents), `Unable to find a label with the text of: Nội dung` (4 test Note), `Unable to find role="link" and name "Trang một"` (NotesPage), `Unable to find role="button" and name "Tải về Báo cáo.pdf"`.
+  - Xanh: vitest `70 passed` (Task 6: 53); coverage web Statements 97,07%, Lines 98,16%. `make web-check` exit 0.
+  - Bundle JS chính (gzip): trước 137,27 KB (433,37 KB thô) → sau 188,35 KB (605,33 KB thô), +51 KB, dưới ngưỡng 150 KB nên chưa tách `lazyRouteComponent`. Vite cảnh báo chunk > 500 KB (chưa xử lý, ghi ở notes).
+  - Chromium thật qua gateway: xem trước ra `h1`, bảng, `pre`; `<img onerror>` không thành `<img>`, `javascript:` thành `href=""`, link ngoài có `target=_blank rel=noreferrer`, không có `window.__xss`; `confirm` hiện khi bấm "Tài liệu" lúc chưa lưu và bấm Huỷ thì ở lại; sau khi lưu rời trang không hỏi (0 dialog); đóng tab với bản nháp bật `beforeunload`; upload 1 MiB + 123 B tên `Báo cáo #1.bin`, tải về trùng từng byte, tên gợi ý `Báo cáo #1.bin`; file 21 MiB báo "Tệp lớn hơn 20 MB." và 0 POST; đổi tên, xoá tài liệu, xoá note; không có lỗi console.
+  - Thử đỏ test HTML độc bằng `rehype-raw`: **chưa thử**, package không có trong lockfile (plan cấm cài chỉ để thử). Thay vào đó Chromium xác nhận không có `<img>` thật.
+- **Lệch so với plan:** (1) thêm `notesKey`, `noteKey`, `documentsKey` vào `board.ts`. (2) Test upload dùng `File` của `node:buffer`: Vitest không đọc được byte của `File` jsdom khi nó làm body của `fetch` (`Vitest cannot read the bytes of a jsdom Blob`); trình duyệt thật không bị, Chromium đã kiểm. (3) Thêm test file rỗng, đổi tên, xoá, lưu gửi đúng `version`, 404 của note, xoá note (ngoài danh sách 9 test của plan). (4) `make format` chỉ lo Python nên dùng `biome check --write` trong `web/` để sửa style.
+- **Câu hỏi mở:** `Content-Disposition: filename="document"` làm mất đuôi file nếu ai dùng link thẳng; FE không bị vì lấy tên từ `Document.name` (đã ghi từ review).
+- **Bước tiếp theo:** Task 8
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 2 | khác: (a) `router.navigate` bị chặn không bao giờ resolve nên test treo; (b) jsdom `File` không đọc được trong fetch | ghi hai `WATCH:` ở test | không |
 
 ### 2026-12-21 · P2 / Review nhánh `p2-learning` (`/code-review high`) và sửa (xong)
 - **Đã làm:** chạy `/code-review high` trên diff nhánh so với `main`: 10 phát hiện (1 quan trọng, 8 nit, 1 có từ trước). Kiểm từng mục; sửa 5, bác 5 (lý do bên dưới).

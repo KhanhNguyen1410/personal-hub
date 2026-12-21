@@ -14,6 +14,9 @@ export const NO_PERMISSION = "Tài khoản chưa có quyền, hãy đăng nhập
 const INSUFFICIENT_SCOPE = "insufficient-scope";
 
 export const columnKey = (status: TaskStatus) => ["learning", "tasks", status] as const;
+export const notesKey = ["learning", "notes"] as const;
+export const noteKey = (id: string) => ["learning", "note", id] as const;
+export const documentsKey = ["learning", "documents"] as const;
 export const taskKey = (id: string) => ["learning", "task", id] as const;
 
 /** The text a user sees for a failed call: a missing scope has its own advice. */
