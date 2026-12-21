@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel
 
 from hub_common.auth import require_scope
@@ -16,10 +16,28 @@ from learning.adapters.http.paging import (
 )
 from learning.application.notes import CreateNote, UpdateNote
 from learning.application.ports import NoteRepository
-from learning.domain.notes import Note, NoteChanges, NoteSummary
+from learning.domain.errors import BodyTooLarge
+from learning.domain.notes import BODY_MAX, Note, NoteChanges, NoteSummary
 
 READ = Depends(require_scope("learning:read"))
 WRITE = Depends(require_scope("learning:write"))
+
+# CRLF -> LF only shrinks the text, and JSON escapes can double it, so twice the limit never
+# refuses a valid note; the exact limits stay in `domain.text`.
+JSON_BODY_MAX = 2 * BODY_MAX + 4096
+
+
+def _limit_declared_body(request: Request) -> None:
+    # WATCH: FastAPI parses the whole body before pydantic sees it, so `Field(max_length=...)` would
+    # not protect memory. Only the header can refuse early; a client that lies is capped by the
+    # gateway and the container memory limit.
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > JSON_BODY_MAX:
+        message = f"the request body is larger than {JSON_BODY_MAX} bytes"
+        raise BodyTooLarge(message)
+
+
+SMALL_BODY = Depends(_limit_declared_body)
 
 
 class NoteSummaryOut(BaseModel):
@@ -85,7 +103,7 @@ def build_notes_router(
             next_cursor=encode_cursor(page.next) if page.next else None,
         )
 
-    @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[WRITE])
+    @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[SMALL_BODY, WRITE])
     async def create_note(body: CreateBody) -> NoteOut:
         return _out(await create(body.title, body.body))
 
@@ -93,7 +111,7 @@ def build_notes_router(
     async def get_note(note_id: uuid.UUID) -> NoteOut:
         return _out(await notes.get(note_id))
 
-    @router.put("/{note_id}", dependencies=[WRITE])
+    @router.put("/{note_id}", dependencies=[SMALL_BODY, WRITE])
     async def update_note(note_id: uuid.UUID, body: UpdateBody) -> NoteOut:
         changes = NoteChanges(title=body.title, body=body.body)
         return _out(await update(note_id, changes, expected_version=body.version))

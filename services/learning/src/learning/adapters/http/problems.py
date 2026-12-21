@@ -5,9 +5,11 @@ from starlette.requests import ClientDisconnect
 from hub_common.web import ProblemSpec
 from learning.domain.errors import (
     AnchorNotInColumn,
+    BodyTooLarge,
     DocumentTooLarge,
     EmptyDocument,
     InvalidCursor,
+    InvalidMove,
     InvalidText,
     NotFoundError,
     NotReadyError,
@@ -25,6 +27,8 @@ PROBLEMS: dict[type[Exception], ProblemSpec] = {
     DocumentTooLarge: ProblemSpec(
         status=413, slug="document-too-large", title="Document too large"
     ),
+    BodyTooLarge: ProblemSpec(status=413, slug="body-too-large", title="Body too large"),
+    InvalidMove: ProblemSpec(status=422, slug="invalid-move", title="Invalid move"),
     EmptyDocument: ProblemSpec(status=422, slug="empty-document", title="Empty document"),
     # WATCH: detail của lỗi này không được chứa đường dẫn; chỉ ném với thông điệp cố định.
     StoredFileMissing: ProblemSpec(

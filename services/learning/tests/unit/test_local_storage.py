@@ -158,3 +158,21 @@ def test_part_files_left_by_a_crash_are_removed_at_startup(tmp_path: Path) -> No
     LocalStorage(tmp_path)
 
     assert names(tmp_path) == sorted([".gitkeep", "notes.part", other_id])
+
+
+async def test_cancel_right_after_the_replace_leaves_no_orphan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    storage = LocalStorage(tmp_path)
+    real_replace = os.replace
+
+    def replace_then_cancel(src: Path, dst: Path) -> None:
+        real_replace(src, dst)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr("learning.adapters.storage.local.os.replace", replace_then_cancel)
+
+    with pytest.raises(asyncio.CancelledError):
+        await storage.save(FILE_ID, chunks(b"abc"), max_bytes=LIMIT)
+
+    assert names(tmp_path) == []

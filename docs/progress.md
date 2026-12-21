@@ -39,6 +39,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-21 · P2 / nit sau review (xong)
+- **Đã làm:** `/code-review` và `reviewer` để lại 6 nit; sửa 5, test đỏ trước: file mồ côi khi cancel đúng lúc `os.replace` (`save` xoá cả file cuối); chặn body JSON quá lớn theo `Content-Length` ở `POST/PUT /v1/notes` (413 `body-too-large`); đổi tên tài liệu tính lại `content_type`; thêm `Content-Security-Policy: sandbox` cho tải file; `after_id == task_id` trả 422 `invalid-move` thay vì 409.
+- **Không sửa, có lý do:** (1) handle của `LocalStorage.open`: generator chưa chạy bị CPython thu hồi ngay khi bị bỏ, handle đóng theo; không phải rò thật. (2) `Field(max_length)` như `/code-review` đề xuất không bảo vệ bộ nhớ, vì FastAPI đã parse cả body trước khi pydantic kiểm; nên dùng header `Content-Length`. Client nói dối được gateway và `mem_limit` chặn.
+- **Bằng chứng:** `make check`: `All checks passed!`, `Contracts: 7 kept, 0 broken`, test xanh; năm test mới đỏ trước khi sửa (`assert 409 == 422`, `KeyError: 'content-security-policy'`, `'application/octet-stream' == 'application/pdf'`, `assert 422 == 413`, file mồ côi còn trong thư mục).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** P3
+
 ### 2026-12-21 · P2 / Task 9: Skill thêm service và đóng phase (xong, đã merge)
 - **Đã làm:** skill `/new-service` (đối chiếu 50 file của commit `7d4d293`) và `/new-endpoint`; `learn/p2.md` hoàn chỉnh (sơ đồ, 9 đoạn code, lỗi thường gặp, thứ tự đọc); số đo bộ nhớ (`learn/harness.md`) và connection (ADR-004); review bằng `reviewer` và `/code-review`, sửa hết mục "nên sửa" và "important"; review lần cuối bắt thêm `TaskPage` thiếu guard bấm đúp và `onShowLatest` không bắt lỗi (đã sửa, test đỏ trước), và thứ tự bước migration trong `/new-endpoint`.
 - **File đã đổi:** `.claude/skills/{new-service,new-endpoint}/SKILL.md`, `tools/hub_tools/tests/unit/test_harness.py`, `docs/{learn/p2.md,learn/harness.md,adr/004-shared-postgres.md,plan-p2.md}`, `learning/adapters/db/tasks.py`, `web/src/modules/learning/{NotePage.tsx,api.ts}` và test tương ứng
@@ -46,7 +53,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 - **Bằng chứng:** `make check`: `All checks passed!`, `Success: no issues found in 177 source files`, `Contracts: 7 kept, 0 broken`, `517 passed`, web `74 passed`; `make smoke`: `25 passed`; `make e2e`: `11 passed`. `claude -p "/new-service trading ..."` trả đủ 5 nhóm tạo mới và mọi mục sửa ngoài service. `pg_stat_activity` sau e2e: `core_svc` 1, `learning_svc` 3, `postgres` 2 / `max_connections` 150.
 - **Review:** `reviewer`: không có mục chặn merge. Sửa: `delete` lấy `TASK_ORDER_LOCK` (trước đó `move` đua `delete` ra 500), thêm test scope write-only không đọc được (`ce9ab53`). `/code-review`: sửa 3 mục FE: bấm đúp lưu ghi chú, `onShowLatest` không bắt lỗi, thu hồi blob URL quá sớm khi tải file (`c70d57e`).
 - **Lệch so với plan:** `make e2e` đỏ ở `registry.spec.ts` khi stack dựng bằng `make up`, và cả sau `make smoke` (smoke bật lại `core` bằng registry mặc định, mất `demo`); phải `make e2e-up` rồi chạy lại. Không phải lỗi code. CI chưa chạy trên các commit mới vì chưa push.
-- **Việc tồn đọng (nit, chưa sửa):** `max_length` ở body ghi chú (HTTP boundary); file handle của `LocalStorage.open` khi client ngắt trước khi gửi body; file mồ côi khi cancel đúng lúc `os.replace`; test blob URL chờ timer thật 1 s (nên dùng fake timer); `content_type` giữ theo tên lúc upload khi đổi tên; `Content-Security-Policy: sandbox` cho response tải về; `after_id == task_id` nên là 422. Chưa kiểm tải file trên Firefox/Safari.
+- **Việc tồn đọng (nit):** đã sửa sau khi merge ở PR `p2-nits` (xem mục 2026-12-21 · P2 / nit). Còn lại: tải file trên Firefox/Safari chưa kiểm; test blob URL chờ timer thật 1 s.
 - **Câu hỏi mở:** không có
 - **CI / merge:** `gh pr checks 7`: `check pass 5m37s`; `gh pr merge 7 --merge` → `bf7646d`.
 - **Bước tiếp theo:** P3

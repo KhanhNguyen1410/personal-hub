@@ -53,5 +53,13 @@ class VersionConflict(LearningError):  # noqa: N818
     """The record changed since the caller read it; their edit would overwrite someone else's."""
 
 
+class BodyTooLarge(LearningError):  # noqa: N818
+    """A request body is bigger than the endpoint accepts; refused from its declared length."""
+
+
+class InvalidMove(LearningError):  # noqa: N818
+    """A move that makes no sense whatever the data is, e.g. a card placed after itself."""
+
+
 class AnchorNotInColumn(LearningError):  # noqa: N818
     """A card was dropped after a neighbour that is not in the target column any more."""

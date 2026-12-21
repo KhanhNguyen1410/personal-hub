@@ -82,10 +82,10 @@ async def test_unknown_anchor_is_409(api: LearningApi) -> None:
     assert await move(api, a, "todo", str(uuid.uuid4())) == 409
 
 
-async def test_moving_after_itself_is_409(api: LearningApi) -> None:
+async def test_moving_after_itself_is_422(api: LearningApi) -> None:
     a = await create(api, "a")
 
-    assert await move(api, a, "todo", a) == 409
+    assert await move(api, a, "todo", a) == 422
 
 
 async def test_forty_moves_into_the_same_slot_keep_the_order(api: LearningApi) -> None:
