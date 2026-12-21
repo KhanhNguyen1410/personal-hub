@@ -226,3 +226,12 @@ async def test_write_scope_cannot_read(api: LearningApi) -> None:
     ]
 
     assert statuses == [403, 403]
+
+
+async def test_oversized_json_body_is_refused_before_it_is_read(api: LearningApi) -> None:
+    huge = {"Content-Length": str(10 * BODY_LIMIT), "Content-Type": "application/json"}
+
+    response = await api.client.post(NOTES, content=b"{}", headers={**api.auth(), **huge})
+
+    assert response.status_code == 413
+    assert response.json()["type"] == "urn:hub:problem:body-too-large"

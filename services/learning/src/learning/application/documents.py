@@ -73,7 +73,8 @@ class RenameDocument:
     documents: DocumentRepository
 
     async def __call__(self, document_id: uuid.UUID, name: str) -> Document:
-        return await self.documents.rename(document_id, clean_file_name(name))
+        clean_name = clean_file_name(name)
+        return await self.documents.rename(document_id, clean_name, content_type_for(clean_name))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

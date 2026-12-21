@@ -362,3 +362,24 @@ async def test_write_scope_cannot_list_or_download(api: LearningApi) -> None:
     ]
 
     assert statuses == [403, 403]
+
+
+async def test_rename_recomputes_the_content_type(api: LearningApi) -> None:
+    created = await upload(api, name="report")
+    assert created["content_type"] == "application/octet-stream"
+
+    renamed = await api.client.put(
+        f"{DOCUMENTS}/{created['id']}", json={"name": "report.pdf"}, headers=api.auth()
+    )
+
+    assert renamed.json()["content_type"] == "application/pdf"
+    download = await api.client.get(f"{DOCUMENTS}/{created['id']}/content", headers=api.auth())
+    assert download.headers["content-type"].startswith("application/pdf")
+
+
+async def test_download_is_sandboxed(api: LearningApi) -> None:
+    created = await upload(api, name="page.html")
+
+    download = await api.client.get(f"{DOCUMENTS}/{created['id']}/content", headers=api.auth())
+
+    assert download.headers["content-security-policy"] == "sandbox"

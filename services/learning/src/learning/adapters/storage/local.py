@@ -90,8 +90,11 @@ class LocalStorage:
             await asyncio.to_thread(os.replace, part, final)
         except BaseException:
             # WATCH: BaseException để cả CancelledError dọn `.part`. Dùng unlink đồng bộ (vài micro
-            # giây) vì một `await` trong lúc đang bị huỷ có thể bị huỷ tiếp.
+            # giây) vì một `await` trong lúc đang bị huỷ có thể bị huỷ tiếp. Cũng xoá file cuối:
+            # `os.replace` chạy trong thread nên có thể đã xong khi task bị huỷ, và khoá là id mới
+            # nên chưa có dòng DB nào trỏ vào nó.
             part.unlink(missing_ok=True)
+            final.unlink(missing_ok=True)
             raise
         return StoredFile(size_bytes=size, sha256=digest.hexdigest())
 

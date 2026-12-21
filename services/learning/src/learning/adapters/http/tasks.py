@@ -17,6 +17,7 @@ from learning.adapters.http.paging import (
 )
 from learning.application.ports import Clock, TaskRepository
 from learning.application.tasks import CreateTask, UpdateTask
+from learning.domain.errors import InvalidMove
 from learning.domain.tasks import NewTask, Task, TaskChanges, TaskStatus
 
 READ = Depends(require_scope("learning:read"))
@@ -113,6 +114,9 @@ def build_tasks_router(
 
     @router.post("/{task_id}/move", dependencies=[WRITE])
     async def move_task(task_id: uuid.UUID, body: MoveBody) -> TaskOut:
+        if body.after_id == task_id:
+            message = "a card cannot be placed after itself"
+            raise InvalidMove(message)
         moved = await tasks.move(task_id, to=body.status, after_id=body.after_id, now=clock())
         return _out(moved)
 

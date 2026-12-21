@@ -150,8 +150,8 @@ class FakeDocuments:
             raise RuntimeError(message)
         self.rows[document.id] = document
 
-    async def rename(self, document_id: uuid.UUID, name: str) -> Document:
-        renamed = replace(await self.get(document_id), name=name)
+    async def rename(self, document_id: uuid.UUID, name: str, content_type: str) -> Document:
+        renamed = replace(await self.get(document_id), name=name, content_type=content_type)
         self.rows[document_id] = renamed
         return renamed
 

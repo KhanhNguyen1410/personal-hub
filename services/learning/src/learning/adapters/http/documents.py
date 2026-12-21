@@ -130,6 +130,8 @@ def build_documents_router(deps: DocumentsDeps) -> APIRouter:
                 "Content-Disposition": content_disposition(document.name),
                 "Content-Length": str(document.size_bytes),
                 "X-Content-Type-Options": "nosniff",
+                # Defence in depth: even if a browser opened the file inline, it runs in a sandbox.
+                "Content-Security-Policy": "sandbox",
             },
         )
 

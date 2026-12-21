@@ -104,7 +104,7 @@ class DocumentRepository(Protocol):
 
     async def add(self, document: Document) -> None: ...
 
-    async def rename(self, document_id: uuid.UUID, name: str) -> Document:
+    async def rename(self, document_id: uuid.UUID, name: str, content_type: str) -> Document:
         """Raises DocumentNotFound."""
         ...
 

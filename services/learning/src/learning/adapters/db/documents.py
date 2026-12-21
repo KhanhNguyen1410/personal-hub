@@ -65,12 +65,12 @@ class SqlDocumentRepository:
                 )
             )
 
-    async def rename(self, document_id: uuid.UUID, name: str) -> Document:
+    async def rename(self, document_id: uuid.UUID, name: str, content_type: str) -> Document:
         async with self._engine.begin() as conn:
             result = await conn.execute(
                 update(documents)
                 .where(documents.c.id == document_id)
-                .values(name=name)
+                .values(name=name, content_type=content_type)
                 .returning(*documents.c)
             )
             row = result.mappings().first()
