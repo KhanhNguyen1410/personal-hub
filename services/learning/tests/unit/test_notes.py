@@ -29,6 +29,15 @@ async def test_create_keeps_code_fences_and_emoji_in_the_body_verbatim() -> None
     assert notes.added == [("t", body)]
 
 
+async def test_body_keeps_leading_and_trailing_whitespace() -> None:
+    notes = FakeNotes()
+    body = "\n\n  indented first line\nlast line  \n\n"
+
+    await CreateNote(notes=notes, clock=clock)("t", body)
+
+    assert notes.added == [("t", body)]
+
+
 @pytest.mark.parametrize("title", ["", "   ", "a\x00b", "x" * 201])
 async def test_create_with_a_bad_title_saves_nothing(title: str) -> None:
     notes = FakeNotes()

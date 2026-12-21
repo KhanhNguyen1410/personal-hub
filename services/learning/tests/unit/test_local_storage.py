@@ -146,3 +146,15 @@ def test_unwritable_root_fails_at_startup(tmp_path: Path) -> None:
 def test_missing_root_fails_at_startup(tmp_path: Path) -> None:
     with pytest.raises(StorageNotWritable):
         LocalStorage(tmp_path / "nowhere")
+
+
+def test_part_files_left_by_a_crash_are_removed_at_startup(tmp_path: Path) -> None:
+    other_id = uuid.UUID(int=2).hex
+    (tmp_path / f".{FILE_ID}.part").write_bytes(b"half an upload")
+    (tmp_path / other_id).write_bytes(b"a finished file")
+    (tmp_path / ".gitkeep").write_bytes(b"")
+    (tmp_path / "notes.part").write_bytes(b"not ours")
+
+    LocalStorage(tmp_path)
+
+    assert names(tmp_path) == sorted([".gitkeep", "notes.part", other_id])

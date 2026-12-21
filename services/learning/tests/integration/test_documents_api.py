@@ -2,12 +2,13 @@
 
 import os
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, MutableMapping
 from datetime import UTC, datetime
 
 import pytest
 from learning_api import LearningApi
 from sqlalchemy import text
+from starlette.types import Message
 
 pytestmark = pytest.mark.integration
 
@@ -93,6 +94,27 @@ async def test_declared_length_over_limit_is_413(api: LearningApi) -> None:
     assert response.status_code == 413
     assert response.json()["type"] == "urn:hub:problem:document-too-large"
     assert stored_files(api) == []
+
+
+@pytest.mark.parametrize("settings", SMALL_LIMIT, indirect=True)
+async def test_declared_length_over_limit_is_refused_without_reading_the_body(
+    api: LearningApi,
+) -> None:
+    read: list[int] = []
+
+    async def body() -> AsyncIterator[bytes]:
+        read.append(1)  # runs only if the server asks for the body
+        yield b"x" * 11
+
+    response = await api.client.post(
+        DOCUMENTS,
+        params={"name": "big.bin"},
+        content=body(),
+        headers={**api.auth(), **OCTET, "Content-Length": "11"},
+    )
+
+    assert response.status_code == 413
+    assert read == []
 
 
 @pytest.mark.parametrize("settings", SMALL_LIMIT, indirect=True)
@@ -289,3 +311,41 @@ async def test_list_has_no_file_content_or_storage_key(api: LearningApi) -> None
         "sha256",
         "created_at",
     }
+
+
+async def test_client_that_hangs_up_mid_upload_is_400_and_leaves_nothing(api: LearningApi) -> None:
+    # httpx cannot hang up halfway, so speak ASGI directly: one block of body, then a disconnect.
+    inbox: list[Message] = [
+        {"type": "http.request", "body": b"x" * 4096, "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        return inbox.pop(0)
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    scope: MutableMapping[str, object] = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": DOCUMENTS,
+        "raw_path": DOCUMENTS.encode(),
+        "root_path": "",
+        "query_string": b"name=cut.bin",
+        "headers": [(k.lower().encode(), v.encode()) for k, v in {**api.auth(), **OCTET}.items()],
+        "client": ("127.0.0.1", 1),
+        "server": ("test", 80),
+    }
+
+    await api.app(dict(scope), receive, send)
+
+    start = next(message for message in sent if message["type"] == "http.response.start")
+    assert start["status"] == 400
+    assert stored_files(api) == []
+    async with api.engine.connect() as conn:
+        assert await conn.scalar(text("SELECT count(*) FROM learning.documents")) == 0

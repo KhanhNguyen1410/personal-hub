@@ -102,6 +102,11 @@ async def api(
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield LearningApi(
-            client=client, engine=engine, tokens=tokens, auth=auth, files_dir=settings.files_dir
+            client=client,
+            engine=engine,
+            tokens=tokens,
+            auth=auth,
+            files_dir=settings.files_dir,
+            app=app,
         )
     await app.state.engine.dispose()

@@ -13,6 +13,7 @@ from learning.domain.errors import DocumentTooLarge, StorageNotWritable, StoredF
 
 READ_CHUNK_BYTES: Final = 64 * 1024
 KEY_PATTERN: Final = re.compile(r"[0-9a-f]{32}")
+PART_PATTERN: Final = re.compile(r"\.[0-9a-f]{32}\.part")
 
 
 def _checked(key: str) -> str:
@@ -41,6 +42,17 @@ async def _read_blocks(handle: BinaryIO) -> AsyncIterator[bytes]:
         handle.close()
 
 
+def _remove_stale_parts(root: Path) -> None:
+    """Delete the `.part` files an earlier process left when it died mid-upload.
+
+    WATCH: chỉ đúng khi có một tiến trình `learning` dùng thư mục này (đúng với Compose hiện tại).
+    Chạy nhiều bản cùng một volume thì lúc khởi động sẽ xoá nhầm upload đang dở của bản kia.
+    """
+    for path in root.iterdir():
+        if PART_PATTERN.fullmatch(path.name):
+            path.unlink(missing_ok=True)
+
+
 class LocalStorage:
     def __init__(self, root: Path) -> None:
         # Fail at startup, not at the first upload.
@@ -48,6 +60,7 @@ class LocalStorage:
             message = f"{root} is not a writable directory"
             raise StorageNotWritable(message)
         self._root = root
+        _remove_stale_parts(root)
 
     def _final(self, key: str) -> Path:
         return self._root / _checked(key)

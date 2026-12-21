@@ -31,6 +31,7 @@ role Postgres riêng (`learning`, `learning_svc`). Không gọi `core` khi xử 
 - Mọi lỗi qua `PROBLEMS`, dạng `urn:hub:problem:<slug>`; list có `limit` và `cursor` (§12.1).
 
 ## Chỗ dễ sai
+- `LocalStorage` xoá `.<hex>.part` còn sót lúc khởi động: chỉ an toàn khi một tiến trình `learning` dùng volume.
 - Thư mục `files_dir` phải có và ghi được lúc khởi động, không thì `create_app` ném `StorageNotWritable`; test truyền `files_dir=tmp_path`.
 - Backup phải gồm volume `learning_files`, không chỉ `pg_dump`.
 - Khung được copy từ `core` có chủ ý (lần 2); đừng trừu tượng hoá vào `hub_common` trước P4.

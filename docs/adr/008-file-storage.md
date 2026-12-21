@@ -23,4 +23,6 @@
 
 - Volume `learning_files` chưa có backup cho tới P6 (đã ghi vào `docs/runbooks/before-going-live.md`).
 - File mồ côi có thể tồn tại sau lỗi giữa hai bước xoá; chưa có job dọn (chấp nhận ở quy mô một người dùng).
-- Một lần ngắt đúng lúc đang mở `.part` có thể để lại file `.part` (cửa sổ micro giây); chưa có job dọn khi khởi động.
+- Một lần ngắt đúng lúc đang mở `.part` có thể để lại file `.part` (cửa sổ micro giây). `LocalStorage` xoá mọi `.<32 hex>.part` lúc khởi động
+  (2026-12-21); cách này chỉ đúng khi một tiến trình `learning` dùng thư mục. Chạy nhiều bản chung volume thì phải bỏ bước dọn này
+  hoặc thêm khoá.

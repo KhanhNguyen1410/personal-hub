@@ -15,11 +15,11 @@
 
 ## Giới hạn
 - Cửa sổ rất nhỏ: nếu task bị huỷ đúng lúc `to_thread(open)` đang chạy, file `.part` có thể được tạo sau lần `unlink`
-  và nằm lại. Chưa có job dọn `.part` khi khởi động (ghi ở ADR-008).
+  và nằm lại. Đã xử lý ngày 2026-12-21: `LocalStorage.__init__` xoá `.part` còn sót lúc khởi động (giả định một tiến trình, ADR-008).
 - File mồ côi (xoá file lỗi sau khi đã xoá dòng) chỉ được log `document_file_orphaned`, chưa có công cụ dọn.
 - Giới hạn 20 MiB đặt ở ứng dụng; gateway (Traefik) không đặt giới hạn body riêng.
-- Ngắt giữa chừng bằng `curl` qua gateway: không thấy `.part` và không có `unhandled_error`, nhưng không xác nhận được
-  nhánh `ClientDisconnect` → 400 chạy thật (log không ghi dòng nào vì client đã đi).
+- Nhánh `ClientDisconnect` → 400: đã có test integration nói chuyện ASGI trực tiếp (một khối body rồi `http.disconnect`) từ 2026-12-21;
+  qua gateway thật không thấy được vì client đã đi.
 
 ## Đỏ trước, xanh sau
 - Unit: `ModuleNotFoundError: learning.adapters.storage`. Integration viết trước, chưa chạy đỏ riêng lẻ (như Task 3, 4).
