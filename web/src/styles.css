@@ -70,3 +70,77 @@ body {
   display: grid;
   gap: 0.25rem;
 }
+.shell nav .submenu {
+  margin: 0.25rem 0 0.5rem 0.75rem;
+}
+.menu-item--sub {
+  font-size: 0.9rem;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(14rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.column {
+  border: 1px solid #8884;
+  border-radius: 0.6rem;
+  padding: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.column h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.column__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+}
+.card {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #8886;
+  border-radius: 0.4rem;
+  background: Canvas;
+}
+.card__handle {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: grab;
+  user-select: none;
+  padding: 0 0.25rem;
+}
+.card__handle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.card__due {
+  display: block;
+  opacity: 0.8;
+}
+.card__overdue {
+  border: 1px solid currentColor;
+  border-radius: 0.6rem;
+  padding: 0 0.4rem;
+}
+.task-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 36rem;
+}
+.task-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+.task-form__actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}

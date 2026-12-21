@@ -2,7 +2,7 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
-import { CORE, DEMO, type RegistryService, renderAt, serve } from "./helpers";
+import { CORE, DEMO, LEARNING, type RegistryService, renderAt, serve } from "./helpers";
 import { server } from "./setup";
 
 afterEach(() => {
@@ -48,6 +48,40 @@ test("an available service navigates to its page", async () => {
   await userEvent.setup().click(await screen.findByRole("link", { name: "Demo" }));
 
   expect(router.state.location.pathname).toBe("/demo");
+});
+
+test("service with several pages shows them as sub-links", async () => {
+  serve([CORE, LEARNING]);
+  renderAt("/hub/core");
+
+  const nav = await screen.findByRole("navigation", { name: "Menu" });
+  const sublist = await within(nav).findByRole("list", { name: "Học tập" });
+
+  expect(
+    within(sublist)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["Kanban", "Ghi chú", "Tài liệu"]);
+});
+
+test("service with one page has no sub-list", async () => {
+  serve([CORE, DEMO]);
+  renderAt("/hub/core");
+
+  const nav = await screen.findByRole("navigation", { name: "Menu" });
+  await within(nav).findByRole("link", { name: "Demo" });
+
+  expect(within(nav).queryByRole("list", { name: "Demo" })).toBeNull();
+  expect(within(nav).getAllByRole("list")).toHaveLength(1);
+});
+
+test("a sub-link navigates to its page", async () => {
+  serve([CORE, LEARNING]);
+  const router = renderAt("/hub/core");
+
+  await userEvent.setup().click(await screen.findByRole("link", { name: "Kanban" }));
+
+  expect(router.state.location.pathname).toBe("/learning/tasks");
 });
 
 test("service without frontend module shows placeholder", async () => {

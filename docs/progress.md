@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 5 xong
-- **Bước tiếp theo:** P2 Task 6 (FE: menu con và bảng kanban). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 6 xong
+- **Bước tiếp theo:** P2 Task 7 (FE: note và tài liệu). Báo cáo: [reports/2026-12-21-p2-task6.md](reports/2026-12-21-p2-task6.md) Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–5 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–6 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,24 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-21 · P2 / Task 6: FE menu con và bảng kanban (xong) + dọn nợ Task 4–5
+- **Đã làm:** Menu con trong shell (≥ 2 mục), module `learning` (`api.ts`, `ordering.ts`, `board.ts`, `drop.ts`, `KanbanPage.tsx`, `TaskPage.tsx`), CSS, dependency `@hello-pangea/dnd`. Nợ: `LocalStorage` xoá `.part` sót lúc khởi động; test integration cho `ClientDisconnect` → 400; 2 test bổ sung sau kiểm tra đột biến; healthcheck gateway đổi sang `wget`.
+- **File đã đổi:** `web/` (src, tests, package.json), `package-lock.json`, `services/learning/` (storage, tests), `deploy/compose/compose.yaml`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make check`, `make smoke`, `make build`, `make up profile="web learning"`, kịch bản Chromium (chạy tay)
+- **Bằng chứng:**
+  - Đỏ: `FAIL tests/learning/ordering.test.ts ... Failed to resolve import "../../src/modules/learning/ordering"`; `Unable to find role="list" and name "Học tập"`; `expected [ 'core' ] to include 'learning'`; `Unable to find role="region" and name "Cần làm"` (7/7 TaskPage, 10/10 Kanban đỏ).
+  - Xanh: vitest `51 passed`; coverage web Statements 97,39%, Branches 91,07%, Functions 97,19%, Lines 98,2%. `make check` (qua `verifier`): exit 0, `507 passed, 23 deselected`, import-linter `7 kept, 0 broken`. `make smoke` (qua `verifier`): `23 passed`.
+  - Chromium thật qua gateway: sub-menu `Kanban/Ghi chú/Tài liệu`; thêm 3 task (thứ tự C, B, A); bàn phím (Space, ArrowRight, Space) chuyển A sang "Đang làm"; chuột chuyển C; bàn phím ArrowDown đổi thứ tự trong cột; tải lại giữ nguyên thứ tự; sửa và xoá (có `confirm`) dọn sạch; không có lỗi console.
+  - Gateway: `traefik healthcheck --ping` mất ~38 s (timeout 3 s) ở `mem_limit: 64m`, ~2 s ở 128m; `wget` tới `/ping` mất < 1,5 s ở 64m; sau khi đổi `make up` exit 0 và gateway `healthy` sau 18 s.
+  - Kiểm tra đột biến (9 chỗ phá cố ý): 7 bị test bắt ngay; 2 sống sót (bỏ kiểm tra `Content-Length` sớm; `.strip()` thân note), đã thêm test, giờ bị bắt cả hai.
+- **Lệch so với plan:** (1) thêm `board.ts` và `drop.ts`. (2) `Draggable` cần `disableInteractiveElementBlocking` vì thư viện chặn kéo từ `<button>`; test jsdom không bắt được. (3) Test thả thẻ bắt `onDragEnd` qua `vi.mock` thay vì export handler. (4) Đổi healthcheck gateway ngoài phạm vi Task 6 (xử lý nợ P1 "chưa rõ nguyên nhân"). (5) Test integration Task 3–5 vẫn chưa từng chạy đỏ riêng lẻ; bù bằng kiểm tra đột biến.
+- **Câu hỏi mở:** (a) file mồ côi (xoá dòng xong xoá file lỗi) chỉ được log, chưa có công cụ dọn; để P6 cùng backup? (b) spec §8 ghi gateway 64 MB: giữ nguyên, nhưng bộ nhớ dùng 57/64 MiB, sát trần.
+- **Bước tiếp theo:** Task 7
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 (chung phiên với Task 4, 5) | 1 | khác: thư viện kéo thả chặn `<button>`, chỉ lộ ở trình duyệt thật | `docs/notes/p2/task-06-kanban-fe.md` | Không |
 
 ### 2026-12-19 · P2 / Task 5: Tài liệu và `Storage` (BE) (xong)
 - **Đã làm:** `domain/documents.py` (`Document`, `clean_file_name`, `content_type_for`), lỗi mới, port `Storage`/`DocumentRepository`, `LocalStorage` (`.part` → fsync → `os.replace`, dọn cả khi `CancelledError`), `UploadDocument`/`RenameDocument`/`DeleteDocument`, bảng `documents` + migration `0004`, router `/v1/documents` (body byte thô qua `request.stream()`), `content_disposition`, `ClientDisconnect` → 400, settings `files_dir`/`max_upload_bytes`, Dockerfile (`/data/documents` thuộc `app`), volume `learning_files`, ADR-008, dòng runbook về backup.

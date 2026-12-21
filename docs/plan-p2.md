@@ -549,7 +549,7 @@ test_list_is_newest_first_and_pages
 - Trang sửa: form tiêu đề, mô tả, hạn. 409 `version-conflict`: giữ nguyên chữ đang gõ, hiện "Task đã được sửa ở nơi khác." và nút "Xem bản mới" (bấm mới thay nội dung form). Xoá hỏi bằng `window.confirm`.
 - 403 `insufficient-scope`: hiện "Tài khoản chưa có quyền, hãy đăng nhập lại." (token cũ chưa có scope mới).
 
-- [ ] **Bước 1: Viết test** (msw), chạy `npm run test -w web`, dán dòng FAIL:
+- [x] **Bước 1: Viết test** (msw), chạy `npm run test -w web`, dán dòng FAIL:
 
 ```ts
 // ordering.test.ts
@@ -572,9 +572,9 @@ test("delete asks first", ...);                                        // confir
 test("missing scope tells me to log in again", ...);
 ```
 
-- [ ] **Bước 2: Code**, xanh. `modules.test.ts` kiểm có `learning`.
-- [ ] **Bước 3: Xem thật:** `make web-dev` (hoặc dựng lại image `web`), thử kéo bằng chuột và bằng phím (Tab tới tay cầm, Space, mũi tên, Space). Không mở được trình duyệt thì ghi rõ, để e2e Task 8 làm.
-- [ ] **Bước 4: Commit** `feat(web): add the learning kanban board`.
+- [x] **Bước 2: Code**, xanh. `modules.test.ts` kiểm có `learning`.
+- [x] **Bước 3: Xem thật:** `make web-dev` (hoặc dựng lại image `web`), thử kéo bằng chuột và bằng phím (Tab tới tay cầm, Space, mũi tên, Space). Không mở được trình duyệt thì ghi rõ, để e2e Task 8 làm.
+- [x] **Bước 4: Commit** `feat(web): add the learning kanban board`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`.
 **Tiêu chí xong:** test xanh, coverage FE ≥ 70%; có dòng đỏ trong `progress.md`; test menu cũ không đổi vẫn xanh.
