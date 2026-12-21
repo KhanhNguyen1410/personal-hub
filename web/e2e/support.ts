@@ -44,6 +44,27 @@ export async function loggedIn(page: Page): Promise<void> {
   await expect(page.getByRole("navigation", { name: "Menu" })).toBeVisible();
 }
 
+const SESSION_CHECK_MS = 3000;
+
+/**
+ * Reload and stay on the same page, even if the refresh that restores the session was refused.
+ * WATCH: the whole suite shares one IP, so `/auth/refresh` can answer 429. The SPA treats that as a
+ * lost session and clears its marker, so reloading again does not help: log in again (the helper
+ * already waits out `Retry-After`) and go back to where we were.
+ */
+export async function reload(page: Page): Promise<void> {
+  const where = page.url();
+  await page.reload();
+  const back = await page
+    .getByRole("navigation", { name: "Menu" })
+    .waitFor({ timeout: SESSION_CHECK_MS })
+    .then(() => true)
+    .catch(() => false);
+  if (back) return;
+  await login(page);
+  await page.goto(where);
+}
+
 export function menuItem(page: Page, name: string) {
   return page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name });
 }

@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 7 xong
-- **Bước tiếp theo:** P2 Task 8 (smoke G2, e2e, CI). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 8 xong (chưa push, chưa có CI)
+- **Bước tiếp theo:** P2 Task 9 (skill thêm service, tổng kết P2). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–7 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–8 xong | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-21 · P2 / Task 8: smoke G2, e2e (xong, trừ CI)
+- **Đã làm:** 2 smoke G2 (`core` chết mà `learning` vẫn phục vụ token còn hạn; `learning` khởi động lại khi `core` chết thì trả 503 `auth-keys-unavailable`, không phải 401, rồi hồi phục) và 4 e2e Playwright (kanban bàn phím + reload, note + HTML độc, hai tab sửa một note, upload/tải về cùng byte). Helper `reload` trong `support.ts`. `ci.yml` đã đủ (profile `learning`, `make smoke`, `make e2e-up`, `make e2e`, timeout 25 phút), không sửa.
+- **File đã đổi:** `services/learning/tests/smoke/test_learning_survives_core.py`, `web/e2e/{learning.spec.ts,support.ts}`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make smoke`, `make e2e-up`, `make seed-dev-user`, `make e2e` (hai lần), `make check`
+- **Bằng chứng:**
+  - Đỏ thật (Bước 3): tạm đặt `ttl_seconds=0`, `min_refresh_interval_seconds=0` và xoá `_keys` khi refresh lỗi trong `JWKSClient`, dựng lại image: `test_learning_serves_valid_tokens_while_core_is_down` đỏ (`KeyError: 'id'`: POST trả 503 khi `core` chết); test thứ hai vẫn xanh (đúng, nó kiểm khởi động nguội). Hoàn tác bằng `git checkout`, dựng lại image, xanh.
+  - WATCH: chỉ đặt `ttl_seconds=0` thì test vẫn xanh vì `min_refresh_interval` 30 s chặn lần refresh; phải bỏ cả hai mới phá được stale-if-error. Sau đó đổi test để lỗi hiện status thay vì `KeyError`.
+  - `make smoke`: `25 passed` (23 + 2). `make e2e` hai lần liên tiếp: `11 passed`, `11 passed` (30 s, 32 s).
+  - e2e đỏ trước khi có helper `reload`: `refresh` trả `429` (`Retry-After: 1`) giữa bộ test, SPA coi là mất phiên nên trang về màn đăng nhập (`element(s) not found` ở `<strong>`); trước đó 2/2 lần chạy cả bộ đỏ.
+- **Chưa làm (cần Khánh):** Bước 5 push, PR nháp, CI xanh và thời gian job: bạn dặn không push, không tạo PR (merge một lần cuối phase). Nên tiêu chí "xanh ở CI, job ≤ 25 phút" **chưa kiểm**.
+- **Phát hiện ngoài phạm vi:** `/auth/refresh` trả 429 thì SPA xoá phiên và đăng xuất người dùng dù cookie vẫn tốt. Khi dùng thật (một người) khó gặp, nhưng là lỗi của shell P1; chưa sửa, cần Khánh quyết định.
+- **Bước tiếp theo:** Task 9
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 2 | khác: (a) phá stale-if-error chưa đủ nên test vẫn xanh; (b) e2e dính rate limit `/auth` | ghi `WATCH:` ở `support.ts` | không |
 
 ### 2026-12-21 · P2 / Task 7: FE note và tài liệu (xong)
 - **Đã làm:** `NotesPage`, `NotePage` (soạn + xem trước cạnh nhau, chặn rời trang khi chưa lưu, 409 như `TaskPage`), `DocumentsPage` (upload, tải về, đổi tên, xoá), hàm API tương ứng, `MAX_UPLOAD_BYTES`, CSS, dependency `react-markdown` + `remark-gfm`.

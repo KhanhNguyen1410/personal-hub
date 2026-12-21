@@ -633,7 +633,7 @@ test("download asks the api with the token and uses the document name", ...);
 - Consumes: `login`, `loggedIn`, `menuItem` của `support.ts`; mọi route và nhãn ở Task 6, 7.
 - Dữ liệu e2e dùng tiêu đề duy nhất `e2e-<Date.now()>-<tên>` và tự xoá cuối test, vì DB dev không bị dọn.
 
-- [ ] **Bước 1: Viết smoke G2** (`finally` luôn `docker compose ... up -d --wait core`, timeout 120 s):
+- [x] **Bước 1: Viết smoke G2** (`finally` luôn `docker compose ... up -d --wait core`, timeout 120 s):
 
 ```python
 async def test_learning_serves_valid_tokens_while_core_is_down(gateway) -> None:
@@ -645,7 +645,7 @@ async def test_learning_restarted_while_core_is_down_says_503_not_401(gateway) -
     # → start core, chờ healthy → thử lại tối đa 10 s: 200
 ```
 
-- [ ] **Bước 2: Viết e2e**
+- [x] **Bước 2: Viết e2e**
 
 ```ts
 test("kanban: add, move with the keyboard, survives reload", ...);
@@ -658,9 +658,9 @@ test("document: upload then download gives the same bytes", ...);
   // so Buffer của download với file gốc, tên "Báo cáo e2e.pdf"
 ```
 
-- [ ] **Bước 3: Thấy đỏ thật:** tạm bỏ nhánh stale-if-error bằng cách cho `ttl_seconds=0` và xoá `_keys` khi refresh lỗi → smoke G2 đỏ; hoàn tác. Ghi dòng đỏ.
-- [ ] **Bước 4:** `make e2e-up`, `make seed-dev-user`, `make smoke`, `make e2e` hai lần liên tiếp. Chú ý rate limit `/auth` (helper `login` đã chờ `Retry-After`).
-- [ ] **Bước 5: Commit** `test(learning): cover core outage and the learning pages end to end`. Push, mở PR nháp, đợi CI xanh, ghi thời gian job.
+- [x] **Bước 3: Thấy đỏ thật:** tạm bỏ nhánh stale-if-error bằng cách cho `ttl_seconds=0` và xoá `_keys` khi refresh lỗi → smoke G2 đỏ; hoàn tác. Ghi dòng đỏ.
+- [x] **Bước 4:** `make e2e-up`, `make seed-dev-user`, `make smoke`, `make e2e` hai lần liên tiếp. Chú ý rate limit `/auth` (helper `login` đã chờ `Retry-After`).
+- [ ] **Bước 5: Commit** (đã commit; push, PR và CI chưa làm: merge một lần cuối phase) `test(learning): cover core outage and the learning pages end to end`. Push, mở PR nháp, đợi CI xanh, ghi thời gian job.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** xanh ở máy hai lần và ở CI; job ≤ 25 phút.
@@ -691,7 +691,7 @@ test("document: upload then download gives the same bytes", ...);
 
 - [ ] CRUD của task, note, tài liệu có test integration với Postgres thật (Task 3, 4, 5).
 - [ ] Migration lên và xuống chạy được, từng revision và cả chuỗi (Task 3, 4, 5).
-- [ ] G2: `core` chết, `learning` vẫn phục vụ token còn hạn (Task 8).
+- [x] G2: `core` chết, `learning` vẫn phục vụ token còn hạn (Task 8).
 - [ ] G1: thêm service không sửa code của `core`; shell web chỉ đổi phần menu con dùng chung (Task 2, 6).
 - [ ] Phân trang `limit`/`cursor` và lỗi RFC 9457 trên mọi endpoint (§12.1).
 - [ ] File đi qua interface `Storage` (§12.2).
