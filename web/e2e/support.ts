@@ -48,9 +48,9 @@ const SESSION_CHECK_MS = 3000;
 
 /**
  * Reload and stay on the same page, even if the refresh that restores the session was refused.
- * WATCH: the whole suite shares one IP, so `/auth/refresh` can answer 429. The SPA treats that as a
- * lost session and clears its marker, so reloading again does not help: log in again (the helper
- * already waits out `Retry-After`) and go back to where we were.
+ * WATCH: the whole suite shares one IP, so `/auth/refresh` can answer 429. The SPA waits out
+ * `Retry-After` and retries (3 tries); if the limit outlasts that, it drops the session, so log in
+ * again (the helper already waits) and go back to where we were.
  */
 export async function reload(page: Page): Promise<void> {
   const where = page.url();

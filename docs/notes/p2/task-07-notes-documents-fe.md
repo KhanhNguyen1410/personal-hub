@@ -8,7 +8,7 @@
 - **"Chưa lưu" = bản nháp khác bản đã lưu** (`saved`), không phải "đã gõ gì đó": gõ rồi xoá về như cũ thì rời trang không hỏi.
 - **Chặn rời trang**: `useBlocker({ shouldBlockFn, enableBeforeUnload })` đọc hai `ref` lúc được gọi (xem `# WATCH:` trong `NotePage.tsx`). Hỏi bằng `window.confirm`.
 - **Markdown**: `react-markdown` + `remark-gfm`, không `rehype-raw`; thẻ `<a>` luôn `target="_blank" rel="noreferrer"`.
-- **Tải về**: `downloadDocument` lấy blob qua `apiFetch`; tên lấy từ `Document.name`, vì `Content-Disposition` chỉ có `filename="document"`.
+- **Tải về**: `downloadDocument` lấy blob qua `apiFetch`; tên lấy từ `Document.name`. `Content-Disposition` có `filename="document"` cho client cũ và `filename*=UTF-8''<tên>` cho client hiểu RFC 6266; FE không dựa vào header vì phải gắn Authorization.
 - **Đổi tên/xoá tài liệu** dùng `window.prompt` / `window.confirm` như xoá task ở Task 6; mọi lỗi vào một `role="alert"` qua hàm `attempt`.
 - **Nút trong bảng có `aria-label` đủ tên file** ("Tải về bao-cao.pdf") để người đọc màn hình và test phân biệt được các dòng.
 

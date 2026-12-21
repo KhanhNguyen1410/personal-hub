@@ -10,13 +10,12 @@
 
 ## Chỗ dễ sai (đã gặp)
 - Phá stale-if-error chưa đủ: chỉ `ttl_seconds=0` thì test vẫn xanh (refresh bị chặn bởi `min_refresh_interval_seconds=30`). Phải bỏ cả hai và xoá `_keys` khi refresh lỗi.
-- `refresh` 429 trong e2e: SPA xoá cờ phiên, nên reload tiếp không thử refresh nữa và trang về màn đăng nhập. Chờ `Retry-After` không cứu được; phải đăng nhập lại.
+- `refresh` 429 trong e2e: SPA từng xoá cờ phiên, nên reload tiếp không thử refresh nữa và trang về màn đăng nhập. **Đã sửa ở SPA** (xem `task-08b-followups.md`); helper `reload` giữ lại làm lưới an toàn khi giới hạn kéo dài hơn ba lần thử.
 - Smoke dừng `core` nên chạy tuần tự; `make smoke` đã chạy tuần tự, đừng thêm `-n`/xdist.
 
 ## Giới hạn
 - **CI chưa chạy**: chưa push (merge một lần cuối phase), nên chưa có thời gian job và chưa biết `compose stop/restart` hoạt động trên runner. Làm ở Task 9.
 - Smoke nguội phụ thuộc `HUB_AUTH_*` cold retry 1 s của `JWKSClient`; nếu đổi hằng số đó thì cửa sổ 10 s có thể cần chỉnh.
-- Lỗi SPA ngoài phạm vi: `refresh` 429 đăng xuất người dùng (xem `progress.md`).
 
 ## Đỏ trước, xanh sau
 - Smoke: `KeyError: 'id'` khi phá stale-if-error; sau hoàn tác `25 passed`.

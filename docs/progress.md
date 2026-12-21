@@ -39,6 +39,17 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-21 · P2 / Làm nốt các việc đọng lại sau Task 8 (xong)
+- **Đã làm:** (1) `refresh` gặp 429 thì chờ `Retry-After` (tối đa 5 s) và thử lại, tối đa 3 lần, thay vì coi là mất phiên (`web/src/hub/auth/session.ts`). (2) Gateway `mem_limit` 64m → 96m ở `compose.yaml`, và spec §8 (`Traefik | 96 MB`, tổng vẫn ≈ 3.5 GB) theo đề xuất Khánh đã duyệt. (3) Kiểm ba mục P1 còn nghi và sửa các ghi chú sai.
+- **Kiểm P1 (không phải sửa):** reload đúng lúc refresh: xong (`REUSE_GRACE = 5 s`); `--forwarded-allow-ips`: xong (`FORWARDED_ALLOW_IPS` theo IP gateway, có smoke); khoá ký 0644: Khánh đã chấp nhận ở dev (container uid 10001 không đọc được 0600), việc đổi nằm ở `docs/runbooks/before-going-live.md`. **Không đổi 0600**, vì đề xuất ban đầu của tôi trái quyết định đó.
+- **Sửa ghi chú sai:** `Content-Disposition` đã có `filename*=UTF-8''<tên>` kèm test (`test_documents.py:226`, `test_documents_api.py:60`), nên không có việc "thêm `filename*`".
+- **Bằng chứng:**
+  - Đỏ: `AssertionError: expected false to be true` (thử lại sau 429) và `expected 1 to be 3` (ba lần thử); sau code: `13 passed` ở `session.test.ts`.
+  - `make e2e` hai lần liên tiếp `11 passed`, `11 passed` (39 s mỗi lần) với gateway 96m. `make smoke` `25 passed`.
+  - `docker stats` sau e2e: gateway `63,26 MiB / 96 MiB`; core `92,6 / 256`; learning `90,6 / 160`. Với trần cũ 64 MiB thì chỉ còn dư 0,7 MiB.
+- **Không làm (việc của Khánh):** thêm 4 dòng vào `.claude/settings.json`; xem cảnh 3D landing; xoá project `personal-hub` cũ trên Windows (sau khi merge P2 vì Hub mới chưa có backup đến P6); file mồ côi để P6 cùng backup.
+- **Bước tiếp theo:** Task 9
+
 ### 2026-12-21 · P2 / Task 8: smoke G2, e2e (xong, trừ CI)
 - **Đã làm:** 2 smoke G2 (`core` chết mà `learning` vẫn phục vụ token còn hạn; `learning` khởi động lại khi `core` chết thì trả 503 `auth-keys-unavailable`, không phải 401, rồi hồi phục) và 4 e2e Playwright (kanban bàn phím + reload, note + HTML độc, hai tab sửa một note, upload/tải về cùng byte). Helper `reload` trong `support.ts`. `ci.yml` đã đủ (profile `learning`, `make smoke`, `make e2e-up`, `make e2e`, timeout 25 phút), không sửa.
 - **File đã đổi:** `services/learning/tests/smoke/test_learning_survives_core.py`, `web/e2e/{learning.spec.ts,support.ts}`, `docs/`
@@ -50,7 +61,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - `verifier` sau commit `5855dbc`: `make check` exit 0 (`511 passed, 25 deselected`, import-linter `7 kept, 0 broken`, vitest web `70 passed`, landing `12 passed`).
   - e2e đỏ trước khi có helper `reload`: `refresh` trả `429` (`Retry-After: 1`) giữa bộ test, SPA coi là mất phiên nên trang về màn đăng nhập (`element(s) not found` ở `<strong>`); trước đó 2/2 lần chạy cả bộ đỏ.
 - **Chưa làm (cần Khánh):** Bước 5 push, PR nháp, CI xanh và thời gian job: bạn dặn không push, không tạo PR (merge một lần cuối phase). Nên tiêu chí "xanh ở CI, job ≤ 25 phút" **chưa kiểm**.
-- **Phát hiện ngoài phạm vi:** `/auth/refresh` trả 429 thì SPA xoá phiên và đăng xuất người dùng dù cookie vẫn tốt. Khi dùng thật (một người) khó gặp, nhưng là lỗi của shell P1; chưa sửa, cần Khánh quyết định.
+- **Phát hiện ngoài phạm vi:** `/auth/refresh` trả 429 thì SPA xoá phiên và đăng xuất người dùng dù cookie vẫn tốt. Đã sửa ngay sau đó (mục "Làm nốt các việc đọng lại").
 - **Bước tiếp theo:** Task 9
 
 | Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
@@ -69,7 +80,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - `verifier` sau commit `7aad787`: `make check` exit 0 (`511 passed, 23 deselected`, import-linter `7 kept, 0 broken`, vitest web `70 passed`, landing `12 passed`); `make smoke` exit 0 (`23 passed, 511 deselected`).
   - Thử đỏ test HTML độc bằng `rehype-raw`: **chưa thử**, package không có trong lockfile (plan cấm cài chỉ để thử). Thay vào đó Chromium xác nhận không có `<img>` thật.
 - **Lệch so với plan:** (1) thêm `notesKey`, `noteKey`, `documentsKey` vào `board.ts`. (2) Test upload dùng `File` của `node:buffer`: Vitest không đọc được byte của `File` jsdom khi nó làm body của `fetch` (`Vitest cannot read the bytes of a jsdom Blob`); trình duyệt thật không bị, Chromium đã kiểm. (3) Thêm test file rỗng, đổi tên, xoá, lưu gửi đúng `version`, 404 của note, xoá note (ngoài danh sách 9 test của plan). (4) `make format` chỉ lo Python nên dùng `biome check --write` trong `web/` để sửa style.
-- **Câu hỏi mở:** `Content-Disposition: filename="document"` làm mất đuôi file nếu ai dùng link thẳng; FE không bị vì lấy tên từ `Document.name` (đã ghi từ review).
+- **Câu hỏi mở:** không có. (Đã từng ghi nhầm rằng link thẳng mất đuôi file: header có cả `filename*=UTF-8''<tên>`, trình duyệt ưu tiên nó; xem mục "Làm nốt các việc đọng lại".)
 - **Bước tiếp theo:** Task 8
 
 | Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
@@ -79,7 +90,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ### 2026-12-21 · P2 / Review nhánh `p2-learning` (`/code-review high`) và sửa (xong)
 - **Đã làm:** chạy `/code-review high` trên diff nhánh so với `main`: 10 phát hiện (1 quan trọng, 8 nit, 1 có từ trước). Kiểm từng mục; sửa 5, bác 5 (lý do bên dưới).
 - **Sửa:** (1) quan trọng: upload lỗi đúng lúc COMMIT không còn xoá file khi dòng có thể đã ghi (`_discard_unless_saved`: chỉ xoá khi `get` trả `DocumentNotFound`; không chắc thì giữ file và log `document_file_kept`; bọc `asyncio.shield`). (2) `DeleteDocument` bắt mọi `Exception` từ storage, không chỉ `OSError`. (3) Router tài liệu nhận `DocumentsDeps` thay vì đọc ruột `UploadDocument`. (4) `TaskPage` có `key={taskId}`: đi từ task này sang task khác không dùng lại form cũ. (5) Ô thêm task không gửi hai POST khi bấm Enter hai lần.
-- **Bác:** rò handle khi client ngắt trước byte đầu (CPython đóng file khi generator bị thu hồi); `handle.close()` trên event loop (đóng file thường là vi giây, `BufferedWriter` tự khoá với `write` đang chạy); cache kéo thẻ còn `updated_at` cũ (kéo không đổi `version`, bất biến của service); dọn `.part` khi chạy nhiều bản (đã ghi giả định một tiến trình ở ADR-008); `filename="document"` mất đuôi file (plan §Task 5 quy định đúng như vậy, đề xuất Khánh cân nhắc).
+- **Bác:** rò handle khi client ngắt trước byte đầu (CPython đóng file khi generator bị thu hồi); `handle.close()` trên event loop (đóng file thường là vi giây, `BufferedWriter` tự khoá với `write` đang chạy); cache kéo thẻ còn `updated_at` cũ (kéo không đổi `version`, bất biến của service); dọn `.part` khi chạy nhiều bản (đã ghi giả định một tiến trình ở ADR-008); `filename="document"` mất đuôi file (sai: `filename*` đã có tên thật và có test, xem mục "Làm nốt các việc đọng lại").
 - **Bằng chứng:** đỏ trước: 3 unit Python (`test_failure_after_the_row_was_saved_keeps_the_file`, `test_unknown_outcome_keeps_the_file_and_logs_it`, `test_storage_failure_on_delete_is_logged_not_raised[error1]`) và 2 vitest (Enter hai lần, đổi task). Xanh: `make check` exit 0, `511 passed, 23 deselected`, vitest `53 passed`; `make smoke` `23 passed`; kịch bản Chromium chạy lại đủ 6 bước, không lỗi console.
 - **Việc không làm (cần Khánh):** push/PR (phase chưa xong, memory ghi merge một lần cuối phase); sửa `.claude/settings.json` (auto mode chặn, Khánh tự thêm); xem cảnh 3D bằng mắt (headless WSL không dựng WebGL).
 - **Bước tiếp theo:** Task 7
