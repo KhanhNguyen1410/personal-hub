@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
@@ -145,4 +145,22 @@ test("an unknown task says so", async () => {
   renderAt(`/hub/learning/tasks/${ID}`);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy task.");
+});
+
+test("moving from one task to another shows the other task, not the old form", async () => {
+  const OTHER = "00000000-0000-4000-8000-0000000000bb";
+  serveTask();
+  server.use(
+    http.get(`*/api/learning/v1/tasks/${OTHER}`, () =>
+      HttpResponse.json(task({ id: OTHER, title: "Việc khác", version: 9 })),
+    ),
+  );
+  const router = renderAt(`/hub/learning/tasks/${ID}`);
+  expect(await titleBox()).toHaveValue("Học SQL");
+
+  await act(async () => {
+    await router.navigate({ to: `/learning/tasks/${OTHER}` as "/" });
+  });
+
+  await waitFor(() => expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Việc khác"));
 });

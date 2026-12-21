@@ -1,5 +1,6 @@
 """Uploading, renaming and deleting documents. Bytes go to `Storage`, the record to the database."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -8,7 +9,7 @@ import structlog
 
 from learning.application.ports import Clock, DocumentRepository, Storage
 from learning.domain.documents import Document, clean_file_name, content_type_for
-from learning.domain.errors import EmptyDocument
+from learning.domain.errors import DocumentNotFound, EmptyDocument
 
 log = structlog.get_logger()
 
@@ -44,13 +45,27 @@ class UploadDocument:
             sha256=stored.sha256,
             created_at=self.clock(),
         )
-        # WATCH: BaseException để cả CancelledError (client ngắt lúc đang ghi DB) cũng xoá file.
+        # WATCH: BaseException để cả CancelledError (client ngắt lúc đang ghi DB) cũng dọn file.
         try:
             await self.documents.add(document)
         except BaseException:
-            await self.storage.delete(key)
+            # shield: lần huỷ thứ hai không được bỏ dở việc dọn.
+            await asyncio.shield(self._discard_unless_saved(document_id))
             raise
         return document
+
+    async def _discard_unless_saved(self, document_id: uuid.UUID) -> None:
+        """Delete the file only when the row is certainly not there.
+
+        LEARN: kết nối rớt đúng lúc COMMIT thì Postgres có thể đã ghi dòng. Xoá file lúc đó tạo ra
+        dòng trỏ vào file không còn, tệ hơn một file mồ côi (ADR-008), nên không chắc thì giữ file.
+        """
+        try:
+            await self.documents.get(document_id)
+        except DocumentNotFound:
+            await self.storage.delete(document_id.hex)
+        except Exception:
+            log.exception("document_file_kept", document_id=str(document_id))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -72,5 +87,5 @@ class DeleteDocument:
         await self.documents.delete(document_id)
         try:
             await self.storage.delete(document_id.hex)
-        except OSError:
+        except Exception:
             log.exception("document_file_orphaned", document_id=str(document_id))

@@ -1,5 +1,6 @@
 """The document use cases and the small pure functions around them."""
 
+import asyncio
 import hashlib
 
 import pytest
@@ -102,6 +103,42 @@ async def test_database_failure_removes_the_stored_file() -> None:
     assert documents.rows == {}
 
 
+async def test_failure_after_the_row_was_saved_keeps_the_file() -> None:
+    # The connection dropped during COMMIT: the database may well have committed.
+    upload, documents, storage = upload_case(documents=FakeDocuments(commit_then_fail=True))
+
+    with pytest.raises(ConnectionResetError):
+        await upload("a.txt", stream(b"data"))
+
+    assert len(documents.rows) == 1
+    assert list(storage.files) == [next(iter(documents.rows)).hex]
+
+
+async def test_unknown_outcome_keeps_the_file_and_logs_it() -> None:
+    documents = FakeDocuments(fail_add=True, fail_get=True)
+    upload, _, storage = upload_case(documents=documents)
+
+    with capture_logs() as logs, pytest.raises(RuntimeError, match="database is down"):
+        await upload("a.txt", stream(b"data"))
+
+    assert len(storage.files) == 1  # an orphan file is safer than a row without a file
+    assert [entry["event"] for entry in logs] == ["document_file_kept"]
+
+
+async def test_cancelled_upload_removes_the_file_when_nothing_was_saved() -> None:
+    started = asyncio.Event()
+    upload, documents, storage = upload_case(documents=FakeDocuments(hang_add=started))
+
+    task = asyncio.create_task(upload("a.txt", stream(b"data")))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert storage.files == {}
+    assert documents.rows == {}
+
+
 async def test_empty_upload_is_refused_and_leaves_nothing() -> None:
     upload, documents, storage = upload_case()
 
@@ -141,9 +178,10 @@ async def test_delete_removes_the_row_then_the_file() -> None:
     assert storage.files == {}
 
 
-async def test_storage_failure_on_delete_is_logged_not_raised() -> None:
+@pytest.mark.parametrize("error", [OSError("disk on fire"), RuntimeError("backend exploded")])
+async def test_storage_failure_on_delete_is_logged_not_raised(error: Exception) -> None:
     documents = FakeDocuments()
-    storage = FailingStorageDelete()
+    storage = FailingStorageDelete(error)
     saved = await UploadDocument(
         documents=documents, storage=storage, clock=clock, max_bytes=MAX_BYTES
     )("a.txt", stream(b"data"))

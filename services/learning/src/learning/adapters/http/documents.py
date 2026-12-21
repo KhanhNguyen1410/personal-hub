@@ -1,6 +1,7 @@
 """`/v1/documents`: upload, list, rename, download, delete. Thin, like the other routers."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import quote
 
@@ -71,12 +72,20 @@ def _declared_length(request: Request) -> int | None:
         return None  # not trusted anyway: the real bytes are counted while writing
 
 
-def build_documents_router(
-    *, upload: UploadDocument, rename: RenameDocument, delete: DeleteDocument
-) -> APIRouter:
-    # Reads go straight to the repository and storage the use cases already hold.
-    documents: DocumentRepository = upload.documents
-    storage: Storage = upload.storage
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DocumentsDeps:
+    """What the router needs: reads go to the port, writes to the use cases."""
+
+    documents: DocumentRepository
+    storage: Storage
+    upload: UploadDocument
+    rename: RenameDocument
+    delete: DeleteDocument
+
+
+def build_documents_router(deps: DocumentsDeps) -> APIRouter:
+    documents, storage = deps.documents, deps.storage
+    upload, rename, delete = deps.upload, deps.rename, deps.delete
     router = APIRouter(prefix="/v1/documents", tags=["documents"])
 
     @router.get("", dependencies=[READ])

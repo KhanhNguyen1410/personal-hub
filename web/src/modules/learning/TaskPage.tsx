@@ -29,8 +29,13 @@ function draftOf(task: Task): Draft {
   };
 }
 
+/** Keyed by id: going from one task to another must start a fresh form, never reuse the old draft. */
 export function TaskPage() {
   const { taskId } = useParams({ strict: false }) as { taskId: string };
+  return <TaskEditor key={taskId} taskId={taskId} />;
+}
+
+function TaskEditor({ taskId }: { taskId: string }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const task = useQuery({ queryKey: taskKey(taskId), queryFn: () => getTask(taskId) });

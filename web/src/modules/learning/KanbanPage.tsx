@@ -1,7 +1,7 @@
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import { type QueryClient, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { createTask, listTasks, type Task, type TaskStatus } from "./api";
 import { COLUMNS, type Column, columnKey, errorText, isOverdue, itemsOf, withItems } from "./board";
 import { dropCard } from "./drop";
@@ -42,10 +42,13 @@ function TaskCard({ task, index }: { task: Task; index: number }) {
 function AddTask({ onFailure }: { onFailure: (message: string) => void }) {
   const client = useQueryClient();
   const [title, setTitle] = useState("");
+  // Enter pressed twice before the first POST returns must not create two tasks.
+  const sending = useRef(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || sending.current) return;
+    sending.current = true;
     try {
       const created = await createTask({ title, status: "todo" });
       client.setQueryData<Column>(columnKey("todo"), (old) =>
@@ -54,6 +57,8 @@ function AddTask({ onFailure }: { onFailure: (message: string) => void }) {
       setTitle("");
     } catch (error) {
       onFailure(errorText(error, ADD_FAILED));
+    } finally {
+      sending.current = false;
     }
   }
 

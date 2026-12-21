@@ -1,7 +1,7 @@
 import type { DragDropContext, DropResult, ResponderProvided } from "@hello-pangea/dnd";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse, http } from "msw";
+import { delay, HttpResponse, http } from "msw";
 import { expect, test, vi } from "vitest";
 import { renderAt } from "../helpers";
 import { server } from "../setup";
@@ -94,6 +94,25 @@ test("adding a task clears the box and shows the card on top", async () => {
     .map((link) => link.textContent);
   expect(titles).toEqual(["Học Redis", "Cũ"]);
   expect(sent).toMatchObject({ title: "Học Redis", status: "todo" });
+});
+
+test("pressing Enter twice while the first add is in flight creates one task", async () => {
+  serveBoard({});
+  let posts = 0;
+  server.use(
+    http.post(TASKS_URL, async () => {
+      posts += 1;
+      await delay(100);
+      return HttpResponse.json(task({ id: ID_B, title: "Một lần" }), { status: 201 });
+    }),
+  );
+  renderAt(BOARD);
+
+  const box = within(await column("Cần làm")).getByRole("textbox", { name: "Thêm task" });
+  await userEvent.setup().type(box, "Một lần{Enter}{Enter}");
+
+  await waitFor(() => expect(box).toHaveValue(""));
+  expect(posts).toBe(1);
 });
 
 test("a blank title is not sent", async () => {

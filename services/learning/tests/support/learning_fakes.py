@@ -1,5 +1,6 @@
 """In-memory fakes of the `learning` ports, so use cases are tested without Postgres."""
 
+import asyncio
 import hashlib
 import uuid
 from collections.abc import AsyncIterator
@@ -109,20 +110,41 @@ async def stream(*parts: bytes) -> AsyncIterator[bytes]:
 class FakeDocuments:
     """Documents in a dict; `fail_add` simulates the database going down."""
 
-    def __init__(self, *, fail_add: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        fail_add: bool = False,
+        commit_then_fail: bool = False,
+        fail_get: bool = False,
+        hang_add: asyncio.Event | None = None,
+    ) -> None:
         self.rows: dict[uuid.UUID, Document] = {}
         self._fail_add = fail_add
+        # The row is saved, yet the caller still sees an error (connection lost during COMMIT).
+        self._commit_then_fail = commit_then_fail
+        self._fail_get = fail_get
+        self._hang_add = hang_add  # set when `add` starts; then `add` never returns
 
     async def list_recent(self, *, limit: int, after: Keyset[datetime] | None) -> Page[Document]:
         raise NotImplementedError
 
     async def get(self, document_id: uuid.UUID) -> Document:
+        if self._fail_get:
+            message = "database is down"
+            raise RuntimeError(message)
         try:
             return self.rows[document_id]
         except KeyError as err:
             raise DocumentNotFound(str(document_id)) from err
 
     async def add(self, document: Document) -> None:
+        if self._hang_add is not None:
+            self._hang_add.set()
+            await asyncio.sleep(60)
+        if self._commit_then_fail:
+            self.rows[document.id] = document
+            message = "connection lost during commit"
+            raise ConnectionResetError(message)
         if self._fail_add:
             message = "database is down"
             raise RuntimeError(message)
@@ -162,6 +184,10 @@ class FakeStorage:
 
 
 class FailingStorageDelete(FakeStorage):
+    def __init__(self, error: Exception | None = None) -> None:
+        super().__init__()
+        self._error = error or OSError("disk on fire")
+
     async def delete(self, key: str) -> None:
-        message = f"disk on fire ({key})"
-        raise OSError(message)
+        del key  # any key fails the same way
+        raise self._error

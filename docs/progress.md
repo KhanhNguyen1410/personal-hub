@@ -39,6 +39,14 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-21 · P2 / Review nhánh `p2-learning` (`/code-review high`) và sửa (xong)
+- **Đã làm:** chạy `/code-review high` trên diff nhánh so với `main`: 10 phát hiện (1 quan trọng, 8 nit, 1 có từ trước). Kiểm từng mục; sửa 5, bác 5 (lý do bên dưới).
+- **Sửa:** (1) quan trọng: upload lỗi đúng lúc COMMIT không còn xoá file khi dòng có thể đã ghi (`_discard_unless_saved`: chỉ xoá khi `get` trả `DocumentNotFound`; không chắc thì giữ file và log `document_file_kept`; bọc `asyncio.shield`). (2) `DeleteDocument` bắt mọi `Exception` từ storage, không chỉ `OSError`. (3) Router tài liệu nhận `DocumentsDeps` thay vì đọc ruột `UploadDocument`. (4) `TaskPage` có `key={taskId}`: đi từ task này sang task khác không dùng lại form cũ. (5) Ô thêm task không gửi hai POST khi bấm Enter hai lần.
+- **Bác:** rò handle khi client ngắt trước byte đầu (CPython đóng file khi generator bị thu hồi); `handle.close()` trên event loop (đóng file thường là vi giây, `BufferedWriter` tự khoá với `write` đang chạy); cache kéo thẻ còn `updated_at` cũ (kéo không đổi `version`, bất biến của service); dọn `.part` khi chạy nhiều bản (đã ghi giả định một tiến trình ở ADR-008); `filename="document"` mất đuôi file (plan §Task 5 quy định đúng như vậy, đề xuất Khánh cân nhắc).
+- **Bằng chứng:** đỏ trước: 3 unit Python (`test_failure_after_the_row_was_saved_keeps_the_file`, `test_unknown_outcome_keeps_the_file_and_logs_it`, `test_storage_failure_on_delete_is_logged_not_raised[error1]`) và 2 vitest (Enter hai lần, đổi task). Xanh: `make check` exit 0, `511 passed, 23 deselected`, vitest `53 passed`; `make smoke` `23 passed`; kịch bản Chromium chạy lại đủ 6 bước, không lỗi console.
+- **Việc không làm (cần Khánh):** push/PR (phase chưa xong, memory ghi merge một lần cuối phase); sửa `.claude/settings.json` (auto mode chặn, Khánh tự thêm); xem cảnh 3D bằng mắt (headless WSL không dựng WebGL).
+- **Bước tiếp theo:** Task 7
+
 ### 2026-12-21 · P2 / Task 6: FE menu con và bảng kanban (xong) + dọn nợ Task 4–5
 - **Đã làm:** Menu con trong shell (≥ 2 mục), module `learning` (`api.ts`, `ordering.ts`, `board.ts`, `drop.ts`, `KanbanPage.tsx`, `TaskPage.tsx`), CSS, dependency `@hello-pangea/dnd`. Nợ: `LocalStorage` xoá `.part` sót lúc khởi động; test integration cho `ClientDisconnect` → 400; 2 test bổ sung sau kiểm tra đột biến; healthcheck gateway đổi sang `wget`.
 - **File đã đổi:** `web/` (src, tests, package.json), `package-lock.json`, `services/learning/` (storage, tests), `deploy/compose/compose.yaml`, `docs/`

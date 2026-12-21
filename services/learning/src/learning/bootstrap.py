@@ -14,7 +14,7 @@ from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from learning.adapters.db.documents import SqlDocumentRepository
 from learning.adapters.db.notes import SqlNoteRepository
 from learning.adapters.db.tasks import SqlTaskRepository
-from learning.adapters.http.documents import build_documents_router
+from learning.adapters.http.documents import DocumentsDeps, build_documents_router
 from learning.adapters.http.health import build_health_router
 from learning.adapters.http.manifest import build_manifest_router
 from learning.adapters.http.notes import build_notes_router
@@ -94,14 +94,18 @@ def create_app(
     stored_documents = SqlDocumentRepository(engine)
     app.include_router(
         build_documents_router(
-            upload=UploadDocument(
+            DocumentsDeps(
                 documents=stored_documents,
                 storage=storage,
-                clock=_utc_now,
-                max_bytes=settings.max_upload_bytes,
-            ),
-            rename=RenameDocument(documents=stored_documents),
-            delete=DeleteDocument(documents=stored_documents, storage=storage),
+                upload=UploadDocument(
+                    documents=stored_documents,
+                    storage=storage,
+                    clock=_utc_now,
+                    max_bytes=settings.max_upload_bytes,
+                ),
+                rename=RenameDocument(documents=stored_documents),
+                delete=DeleteDocument(documents=stored_documents, storage=storage),
+            )
         )
     )
     return app
