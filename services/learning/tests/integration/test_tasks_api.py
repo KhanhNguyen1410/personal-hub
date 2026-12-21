@@ -233,3 +233,15 @@ async def test_status_is_required_and_must_be_known(api: LearningApi) -> None:
 
 def test_uuid_constant_is_a_valid_uuid() -> None:
     assert uuid.UUID(MISSING)
+
+
+async def test_write_scope_cannot_read(api: LearningApi) -> None:
+    created = await create(api)
+    write = api.auth("learning:write")
+
+    statuses = [
+        (await api.client.get(TASKS, headers=write)).status_code,
+        (await api.client.get(f"{TASKS}/{created['id']}", headers=write)).status_code,
+    ]
+
+    assert statuses == [403, 403]

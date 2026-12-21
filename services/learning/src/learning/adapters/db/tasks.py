@@ -145,6 +145,9 @@ class SqlTaskRepository:
 
     async def delete(self, task_id: uuid.UUID) -> None:
         async with self._engine.begin() as conn:
+            # WATCH: cùng khoá với `move`, nếu không DELETE chen giữa bước kiểm tồn tại và UPDATE
+            # của `move` làm UPDATE khớp 0 dòng (READ COMMITTED) và client nhận 500 thay vì 404.
+            await _lock_order(conn)
             deleted = await conn.scalar(
                 delete(tasks).where(tasks.c.id == task_id).returning(tasks.c.id)
             )

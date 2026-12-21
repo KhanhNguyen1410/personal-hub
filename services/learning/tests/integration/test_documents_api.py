@@ -349,3 +349,16 @@ async def test_client_that_hangs_up_mid_upload_is_400_and_leaves_nothing(api: Le
     assert stored_files(api) == []
     async with api.engine.connect() as conn:
         assert await conn.scalar(text("SELECT count(*) FROM learning.documents")) == 0
+
+
+async def test_write_scope_cannot_list_or_download(api: LearningApi) -> None:
+    created = await upload(api)
+    write = api.auth("learning:write")
+    url = f"{DOCUMENTS}/{created['id']}"
+
+    statuses = [
+        (await api.client.get(DOCUMENTS, headers=write)).status_code,
+        (await api.client.get(f"{url}/content", headers=write)).status_code,
+    ]
+
+    assert statuses == [403, 403]

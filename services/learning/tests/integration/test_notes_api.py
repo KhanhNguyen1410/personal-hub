@@ -214,3 +214,15 @@ async def test_bad_cursor_is_400(api: LearningApi) -> None:
 
     assert response.status_code == 400
     assert response.json()["type"] == "urn:hub:problem:invalid-cursor"
+
+
+async def test_write_scope_cannot_read(api: LearningApi) -> None:
+    created = await create(api)
+    write = api.auth("learning:write")
+
+    statuses = [
+        (await api.client.get(NOTES, headers=write)).status_code,
+        (await api.client.get(f"{NOTES}/{created['id']}", headers=write)).status_code,
+    ]
+
+    assert statuses == [403, 403]

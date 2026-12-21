@@ -22,3 +22,4 @@
 - Unit: `ModuleNotFoundError` cho `ordering`, `paging`, `application.paging`, `ImportError: InvalidText` (đã viết test trước code).
 - Integration viết trước code nhưng chưa chạy ở trạng thái đỏ riêng lẻ: chạy lần đầu cùng lúc với code xong
   (1 fail do test gửi surrogate, sửa ở test).
+- `delete` lấy `TASK_ORDER_LOCK` như `move`: không thì DELETE chen giữa kiểm tồn tại và UPDATE làm `move` trả 500 thay vì 404 (review P2; test `test_move_racing_a_delete_is_200_or_404_never_500`).

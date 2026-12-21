@@ -23,3 +23,4 @@
 
 ## Đỏ trước, xanh sau
 - Unit: `ModuleNotFoundError: learning.adapters.storage`. Integration viết trước, chưa chạy đỏ riêng lẻ (như Task 3, 4).
+- Đổi tên tài liệu không đổi `content_type` (giữ theo tên lúc upload); chấp nhận được, ghi lại sau review P2.
