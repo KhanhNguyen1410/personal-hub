@@ -202,7 +202,10 @@ services:
       core:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      # WATCH: không dùng `traefik healthcheck --ping`: lệnh đó nạp lại cả cấu hình trong một tiến
+      # trình thứ hai và với mem_limit 64m mất ~38 s (đo ngày 2026-12-21; 128m thì ~2 s). wget của
+      # busybox gọi cùng endpoint /ping trong dưới 1,5 s, nên giữ được 64m của spec §8.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/ping"]
       interval: 5s
       timeout: 3s
       retries: 10
