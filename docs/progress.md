@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 8 xong (PR nháp #7, CI xanh)
-- **Bước tiếp theo:** P2 Task 9 (skill thêm service, tổng kết P2). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 0–9 xong, đã chạy `/phase-close`; chờ push, CI xanh và Khánh merge
+- **Bước tiếp theo:** Khánh push `p2-learning` và merge khi CI xanh; sau đó P3. Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–8 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–9 xong, chờ merge | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,21 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-21 · P2 / Task 9: Skill thêm service và đóng phase (xong, chờ push)
+- **Đã làm:** skill `/new-service` (đối chiếu 50 file của commit `7d4d293`) và `/new-endpoint`; `learn/p2.md` hoàn chỉnh (sơ đồ, 9 đoạn code, lỗi thường gặp, thứ tự đọc); số đo bộ nhớ (`learn/harness.md`) và connection (ADR-004); review bằng `reviewer` và `/code-review`, sửa hết mục "nên sửa" và "important".
+- **File đã đổi:** `.claude/skills/{new-service,new-endpoint}/SKILL.md`, `tools/hub_tools/tests/unit/test_harness.py`, `docs/{learn/p2.md,learn/harness.md,adr/004-shared-postgres.md,plan-p2.md}`, `learning/adapters/db/tasks.py`, `web/src/modules/learning/{NotePage.tsx,api.ts}` và test tương ứng
+- **Lệnh để chạy / kiểm tra:** `make check`, `make smoke`, `make e2e-up && make seed-dev-user && make e2e`
+- **Bằng chứng:** `make check`: `All checks passed!`, `Success: no issues found in 177 source files`, `Contracts: 7 kept, 0 broken`, `517 passed`, web `74 passed`; `make smoke`: `25 passed`; `make e2e`: `11 passed`. `claude -p "/new-service trading ..."` trả đủ 5 nhóm tạo mới và mọi mục sửa ngoài service. `pg_stat_activity` sau e2e: `core_svc` 1, `learning_svc` 3, `postgres` 2 / `max_connections` 150.
+- **Review:** `reviewer`: không có mục chặn merge. Sửa: `delete` lấy `TASK_ORDER_LOCK` (trước đó `move` đua `delete` ra 500), thêm test scope write-only không đọc được (`ce9ab53`). `/code-review`: sửa 3 mục FE: bấm đúp lưu ghi chú, `onShowLatest` không bắt lỗi, thu hồi blob URL quá sớm khi tải file (`c70d57e`).
+- **Lệch so với plan:** `make e2e` đỏ ở `registry.spec.ts` khi stack dựng bằng `make up`, và cả sau `make smoke` (smoke bật lại `core` bằng registry mặc định, mất `demo`); phải `make e2e-up` rồi chạy lại. Không phải lỗi code. CI chưa chạy trên các commit mới vì chưa push.
+- **Việc tồn đọng (nit, chưa sửa):** `max_length` ở body ghi chú (HTTP boundary); file handle của `LocalStorage.open` khi client ngắt trước khi gửi body; file mồ côi khi cancel đúng lúc `os.replace`; `content_type` giữ theo tên lúc upload khi đổi tên; `Content-Security-Policy: sandbox` cho response tải về; `after_id == task_id` nên là 422. Chưa kiểm tải file trên Firefox/Safari.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Khánh push và merge khi CI xanh
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | `learn/harness.md`: lưu ý `make e2e` cần `make e2e-up`, và smoke làm mất `demo` | Không |
 
 ### 2026-12-21 · P2 / Làm nốt các việc đọng lại sau Task 8 (xong)
 - **Đã làm:** (1) `refresh` gặp 429 thì chờ `Retry-After` (tối đa 5 s) và thử lại, tối đa 3 lần, thay vì coi là mất phiên (`web/src/hub/auth/session.ts`). (2) Gateway `mem_limit` 64m → 96m ở `compose.yaml`, và spec §8 (`Traefik | 96 MB`, tổng vẫn ≈ 3.5 GB) theo đề xuất Khánh đã duyệt. (3) Kiểm ba mục P1 còn nghi và sửa các ghi chú sai.

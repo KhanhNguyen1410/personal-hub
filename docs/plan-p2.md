@@ -675,11 +675,11 @@ test("document: upload then download gives the same bytes", ...);
 - Create: `.claude/skills/new-service/SKILL.md`, `.claude/skills/new-endpoint/SKILL.md` (cả hai `disable-model-invocation: true`)
 - Modify: `tools/hub_tools/tests/unit/test_harness.py` (`test_expected_skills_exist` thêm hai tên), `docs/learn/{p2,harness}.md`, `docs/adr/004-shared-postgres.md`, `docs/progress.md`, `docs/plan-p2.md`
 
-- [ ] **Bước 1: `/new-service <tên>`**: danh sách việc theo thứ tự, lấy từ `notes/p2/task-02-*.md` và đối chiếu `git show --stat <commit Task 2>`: mỗi file trong commit đó phải có mặt trong skill hoặc có lý do bỏ. Có nhắc: lần thứ 3 chép khung (P4) thì rút phần chung (health, `env.py`, fixture) theo §10.6. `/new-endpoint`: test → domain → port → adapter → router → problem → fixture `TRUNCATE` → migration, mỗi bước trỏ tới file mẫu của `learning`.
-- [ ] **Bước 2: Thử thật** bằng `claude -p`: "/new-service trading, chỉ liệt kê file sẽ tạo và sửa, không ghi gì". So với danh sách ở Bước 1, thiếu thì sửa skill. Ghi kết quả vào `harness.md`.
-- [ ] **Bước 3: `learn/p2.md` hoàn chỉnh:** sơ đồ request có `learning` và JWKS; 5–10 đoạn code quan trọng (`file:dòng`, rà bằng `grep -n`): optimistic lock, thứ tự có khe, unique deferrable, keyset pagination, ghi file atomic, streaming, stale-if-error, kéo thả lạc quan; mỗi khái niệm mới so với Java; lỗi thường gặp; thứ tự nên đọc.
-- [ ] **Bước 4: Đo:** `docker stats --no-stream` khi rảnh và sau e2e (đầu vào chọn VPS ở P6); số connection thật từ `pg_stat_activity` theo role, ghi vào ADR-004.
-- [ ] **Bước 5: Review:** `mkdir -p .claude/tmp`, `git diff main...HEAD > .claude/tmp/review.diff`, gọi `reviewer`, tập trung: Review Focus 1–5, upload và tải file, quyền scope từng endpoint, transaction của `move`. Sửa mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
+- [x] **Bước 1: `/new-service <tên>`**: danh sách việc theo thứ tự, lấy từ `notes/p2/task-02-*.md` và đối chiếu `git show --stat <commit Task 2>`: mỗi file trong commit đó phải có mặt trong skill hoặc có lý do bỏ. Có nhắc: lần thứ 3 chép khung (P4) thì rút phần chung (health, `env.py`, fixture) theo §10.6. `/new-endpoint`: test → domain → port → adapter → router → problem → fixture `TRUNCATE` → migration, mỗi bước trỏ tới file mẫu của `learning`.
+- [x] **Bước 2: Thử thật** bằng `claude -p`: "/new-service trading, chỉ liệt kê file sẽ tạo và sửa, không ghi gì". So với danh sách ở Bước 1, thiếu thì sửa skill. Ghi kết quả vào `harness.md`.
+- [x] **Bước 3: `learn/p2.md` hoàn chỉnh:** sơ đồ request có `learning` và JWKS; 5–10 đoạn code quan trọng (`file:dòng`, rà bằng `grep -n`): optimistic lock, thứ tự có khe, unique deferrable, keyset pagination, ghi file atomic, streaming, stale-if-error, kéo thả lạc quan; mỗi khái niệm mới so với Java; lỗi thường gặp; thứ tự nên đọc.
+- [x] **Bước 4: Đo:** `docker stats --no-stream` khi rảnh và sau e2e (đầu vào chọn VPS ở P6); số connection thật từ `pg_stat_activity` theo role, ghi vào ADR-004.
+- [x] **Bước 5: Review:** `mkdir -p .claude/tmp`, `git diff main...HEAD > .claude/tmp/review.diff`, gọi `reviewer`, tập trung: Review Focus 1–5, upload và tải file, quyền scope từng endpoint, transaction của `move`. Sửa mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
 - [ ] **Bước 6:** Chạy `/phase-close`. Commit `docs: close out P2`. Push; CI xanh và không còn mục "chặn merge" thì merge.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
@@ -689,14 +689,14 @@ test("document: upload then download gives the same bytes", ...);
 
 ## Nghiệm thu P2 (đối chiếu spec §9)
 
-- [ ] CRUD của task, note, tài liệu có test integration với Postgres thật (Task 3, 4, 5).
-- [ ] Migration lên và xuống chạy được, từng revision và cả chuỗi (Task 3, 4, 5).
+- [x] CRUD của task, note, tài liệu có test integration với Postgres thật (Task 3, 4, 5).
+- [x] Migration lên và xuống chạy được, từng revision và cả chuỗi (Task 3, 4, 5).
 - [x] G2: `core` chết, `learning` vẫn phục vụ token còn hạn (Task 8).
-- [ ] G1: thêm service không sửa code của `core`; shell web chỉ đổi phần menu con dùng chung (Task 2, 6).
-- [ ] Phân trang `limit`/`cursor` và lỗi RFC 9457 trên mọi endpoint (§12.1).
-- [ ] File đi qua interface `Storage` (§12.2).
-- [ ] `CLAUDE.md` cho `core` và `learning`; bốn skill của dự án (§11.6).
-- [ ] Backoff đăng nhập không còn check-then-act (Task 0).
+- [x] G1: thêm service không sửa code của `core`; shell web chỉ đổi phần menu con dùng chung (Task 2, 6).
+- [x] Phân trang `limit`/`cursor` và lỗi RFC 9457 trên mọi endpoint (§12.1).
+- [x] File đi qua interface `Storage` (§12.2).
+- [x] `CLAUDE.md` cho `core` và `learning`; bốn skill của dự án (§11.6).
+- [x] Backoff đăng nhập không còn check-then-act (Task 0).
 - [ ] CI xanh; `docs/learn/p2.md` và `docs/notes/p2/` đủ cho mọi task.
 
 ## Quyết định đã chốt cho P2
