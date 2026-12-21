@@ -2,3 +2,4 @@
 services:
   - {name: core, url: "http://core:8000", title: "Tổng quan", icon: dashboard, order: 0}
   - {name: learning, url: "http://learning:8000", title: "Học tập", icon: book, order: 10}
+  - {name: progress, url: "http://web:80", title: "Tiến độ", icon: chart, order: 20}

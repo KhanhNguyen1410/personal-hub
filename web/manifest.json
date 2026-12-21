@@ -1,0 +1,5 @@
+{
+  "name": "progress",
+  "version": "1.0.0",
+  "menu": [{ "label": "Tiến độ", "path": "/hub/progress" }]
+}
