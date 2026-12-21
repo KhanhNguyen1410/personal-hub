@@ -6,7 +6,7 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 8 xong (chưa push, chưa có CI)
+- **Đang làm dở:** không có. P2 Task 8 xong (PR nháp #7, CI xanh)
 - **Bước tiếp theo:** P2 Task 9 (skill thêm service, tổng kết P2). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
@@ -47,6 +47,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - Đỏ: `AssertionError: expected false to be true` (thử lại sau 429) và `expected 1 to be 3` (ba lần thử); sau code: `13 passed` ở `session.test.ts`.
   - `make e2e` hai lần liên tiếp `11 passed`, `11 passed` (39 s mỗi lần) với gateway 96m. `make smoke` `25 passed`.
   - `docker stats` sau e2e: gateway `63,26 MiB / 96 MiB`; core `92,6 / 256`; learning `90,6 / 160`. Với trần cũ 64 MiB thì chỉ còn dư 0,7 MiB.
+- **CI:** PR nháp #7 (`p2-learning` → `main`, chỉ để chạy CI, chưa merge). Commit `c10d594`: job `check` pass, **5 phút 45 giây** (≤ 25 phút), gồm `make check`, `make smoke` (có smoke G2 dừng `core` thật) và `make e2e` (11 test). Vậy tiêu chí "xanh ở CI, job ≤ 25 phút" của Task 8 đã đạt.
 - **Không làm (việc của Khánh):** thêm 4 dòng vào `.claude/settings.json`; xem cảnh 3D landing; xoá project `personal-hub` cũ trên Windows (sau khi merge P2 vì Hub mới chưa có backup đến P6); file mồ côi để P6 cùng backup.
 - **Bước tiếp theo:** Task 9
 
@@ -60,7 +61,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - `make smoke`: `25 passed` (23 + 2). `make e2e` hai lần liên tiếp: `11 passed`, `11 passed` (30 s, 32 s).
   - `verifier` sau commit `5855dbc`: `make check` exit 0 (`511 passed, 25 deselected`, import-linter `7 kept, 0 broken`, vitest web `70 passed`, landing `12 passed`).
   - e2e đỏ trước khi có helper `reload`: `refresh` trả `429` (`Retry-After: 1`) giữa bộ test, SPA coi là mất phiên nên trang về màn đăng nhập (`element(s) not found` ở `<strong>`); trước đó 2/2 lần chạy cả bộ đỏ.
-- **Chưa làm (cần Khánh):** Bước 5 push, PR nháp, CI xanh và thời gian job: bạn dặn không push, không tạo PR (merge một lần cuối phase). Nên tiêu chí "xanh ở CI, job ≤ 25 phút" **chưa kiểm**.
+- **Chưa làm lúc đó:** push, PR nháp, CI (bạn dặn không push). Đã làm sau, xem mục "Làm nốt các việc đọng lại": CI xanh 5 phút 45 giây.
 - **Phát hiện ngoài phạm vi:** `/auth/refresh` trả 429 thì SPA xoá phiên và đăng xuất người dùng dù cookie vẫn tốt. Đã sửa ngay sau đó (mục "Làm nốt các việc đọng lại").
 - **Bước tiếp theo:** Task 9
 

@@ -660,7 +660,7 @@ test("document: upload then download gives the same bytes", ...);
 
 - [x] **Bước 3: Thấy đỏ thật:** tạm bỏ nhánh stale-if-error bằng cách cho `ttl_seconds=0` và xoá `_keys` khi refresh lỗi → smoke G2 đỏ; hoàn tác. Ghi dòng đỏ.
 - [x] **Bước 4:** `make e2e-up`, `make seed-dev-user`, `make smoke`, `make e2e` hai lần liên tiếp. Chú ý rate limit `/auth` (helper `login` đã chờ `Retry-After`).
-- [ ] **Bước 5: Commit** (đã commit; push, PR và CI chưa làm: merge một lần cuối phase) `test(learning): cover core outage and the learning pages end to end`. Push, mở PR nháp, đợi CI xanh, ghi thời gian job.
+- [x] **Bước 5: Commit** (PR nháp #7 chỉ để chạy CI: pass, 5 phút 45 giây; merge một lần cuối phase) `test(learning): cover core outage and the learning pages end to end`. Push, mở PR nháp, đợi CI xanh, ghi thời gian job.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** xanh ở máy hai lần và ở CI; job ≤ 25 phút.

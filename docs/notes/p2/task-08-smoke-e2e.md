@@ -14,7 +14,7 @@
 - Smoke dừng `core` nên chạy tuần tự; `make smoke` đã chạy tuần tự, đừng thêm `-n`/xdist.
 
 ## Giới hạn
-- **CI chưa chạy**: chưa push (merge một lần cuối phase), nên chưa có thời gian job và chưa biết `compose stop/restart` hoạt động trên runner. Làm ở Task 9.
+- **CI đã chạy** (PR nháp #7, commit `c10d594`): pass, 5 phút 45 giây; `compose stop/restart` của smoke G2 hoạt động trên runner.
 - Smoke nguội phụ thuộc `HUB_AUTH_*` cold retry 1 s của `JWKSClient`; nếu đổi hằng số đó thì cửa sổ 10 s có thể cần chỉnh.
 
 ## Đỏ trước, xanh sau
