@@ -8,6 +8,8 @@ from typing import Any
 import pytest
 import yaml
 
+from hub_common.manifest import ServiceManifest
+
 REPO_ROOT = Path(__file__).parents[4]
 
 EXPECTED_AGENTS = {
@@ -207,3 +209,14 @@ def test_skill_frontmatter_matches_its_folder(skill: Path) -> None:
     meta = load_frontmatter(skill)
     assert meta["name"] == skill.parent.name
     assert meta["description"]
+
+
+def test_web_manifest_follows_the_manifest_contract() -> None:
+    # The web container serves this file as `GET /manifest` (ADR-006), so a typo here would
+    # silently hide the "Tiến độ" menu item.
+    raw = (REPO_ROOT / "web/manifest.json").read_text(encoding="utf-8")
+
+    manifest = ServiceManifest.model_validate_json(raw)
+
+    assert manifest.name == "progress"
+    assert [item.path for item in manifest.menu] == ["/hub/progress"]

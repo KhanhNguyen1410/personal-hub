@@ -39,6 +39,15 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-21 · P2 / trang Tiến độ trong Hub (xong, chờ merge)
+- **Đã làm:** mục menu "Tiến độ" và trang `/hub/progress` dẫn tới báo cáo trên claude.ai (mở tab mới). `web` phục vụ `/manifest` tĩnh để vào registry; thêm dòng vào `registry.yaml` và `registry.e2e.yaml`.
+- **File đã đổi:** `web/src/modules/progress/`, `web/manifest.json`, `web/nginx.conf`, `web/Dockerfile`, `deploy/registry*.yaml`, test, `docs/notes/p2/task-09b-progress-page.md`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make e2e-up && make seed-dev-user && make e2e`
+- **Bằng chứng:** `make check` xanh (522 Python, 78 web); `wget http://127.0.0.1/manifest` trong container `web` trả JSON đúng; `make e2e`: `12 passed` (có `progress.spec.ts`).
+- **Lệch so với plan:** không có task trong plan; làm theo yêu cầu của Khánh. Không dùng iframe vì CSP và đăng nhập claude.ai.
+- **Câu hỏi mở:** báo cáo là ảnh chụp tĩnh; có muốn trang Hub tự hiển thị số liệu thật (đọc `docs/progress.md`) thay vì link không?
+- **Bước tiếp theo:** merge, rồi P3
+
 ### 2026-12-21 · P2 / nit sau review (xong)
 - **Đã làm:** `/code-review` và `reviewer` để lại 6 nit; sửa 5, test đỏ trước: file mồ côi khi cancel đúng lúc `os.replace` (`save` xoá cả file cuối); chặn body JSON quá lớn theo `Content-Length` ở `POST/PUT /v1/notes` (413 `body-too-large`); đổi tên tài liệu tính lại `content_type`; thêm `Content-Security-Policy: sandbox` cho tải file; `after_id == task_id` trả 422 `invalid-move` thay vì 409.
 - **Không sửa, có lý do:** (1) handle của `LocalStorage.open`: generator chưa chạy bị CPython thu hồi ngay khi bị bỏ, handle đóng theo; không phải rò thật. (2) `Field(max_length)` như `/code-review` đề xuất không bảo vệ bộ nhớ, vì FastAPI đã parse cả body trước khi pydantic kiểm; nên dùng header `Content-Length`. Client nói dối được gateway và `mem_limit` chặn.
