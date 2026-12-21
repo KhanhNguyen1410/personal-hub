@@ -31,3 +31,4 @@
 ## Đỏ trước, xanh sau
 - `npm run test -w web`: 17 test đỏ trên 70: `Unable to find a label with the text of: Chọn tệp`, `... Nội dung`, `Unable to find role="link" and name "Trang một"`,
   `Unable to find role="button" and name "Tải về Báo cáo.pdf"`. Sau khi code: 70 passed.
+- Review P2: Lưu ghi chú mới có guard `saving` (ref) chống bấm đúp; `onShowLatest` bắt lỗi; tải file gắn link vào DOM và thu hồi URL sau 1 s. Nit chưa sửa: `max_length` ở body ghi chú, handle `open` khi client ngắt sớm, file mồ côi khi cancel đúng lúc `os.replace`.

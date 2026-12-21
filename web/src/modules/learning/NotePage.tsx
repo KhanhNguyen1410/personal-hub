@@ -9,6 +9,7 @@ import { errorText, noteKey, notesKey } from "./board";
 
 const CONFLICT = "Ghi chú đã được sửa ở nơi khác.";
 const SAVE_FAILED = "Không lưu được.";
+const LOAD_FAILED = "Không tải được bản mới.";
 const DELETE_FAILED = "Không xoá được.";
 const NOT_FOUND = "Không tìm thấy ghi chú.";
 const CONFIRM_DELETE = "Xoá ghi chú này?";
@@ -71,6 +72,8 @@ function Editor({ noteId, initial }: { noteId: string | null; initial: Saved }) 
   // WATCH: after create we navigate in the same tick as `setSaved`, before React re-renders, so the
   // blocker would still see the old `dirty`. A ref lets us switch it off synchronously.
   const guard = useRef(true);
+  // WATCH: a ref, not state: a double click fires twice before React re-renders with `saving`.
+  const saving = useRef(false);
   const dirtyNow = useRef(false);
   dirtyNow.current = dirty;
   const mustAsk = () => dirtyNow.current && guard.current;
@@ -89,6 +92,8 @@ function Editor({ noteId, initial }: { noteId: string | null; initial: Saved }) 
 
   async function onSave(event: FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
+    saving.current = true;
     setMessage(null);
     try {
       const result =
@@ -111,19 +116,25 @@ function Editor({ noteId, initial }: { noteId: string | null; initial: Saved }) 
       const stale = error instanceof ProblemError && error.slug === VERSION_CONFLICT;
       setConflict(stale);
       setMessage(stale ? CONFLICT : errorText(error, SAVE_FAILED));
+    } finally {
+      saving.current = false;
     }
   }
 
   async function onShowLatest() {
-    const latest = await client.fetchQuery({
-      queryKey: noteKey(noteId as string),
-      queryFn: () => getNote(noteId as string),
-      staleTime: 0,
-    });
-    setSaved(savedOf(latest));
-    setDraft({ title: latest.title, body: latest.body });
-    setConflict(false);
-    setMessage(null);
+    try {
+      const latest = await client.fetchQuery({
+        queryKey: noteKey(noteId as string),
+        queryFn: () => getNote(noteId as string),
+        staleTime: 0,
+      });
+      setSaved(savedOf(latest));
+      setDraft({ title: latest.title, body: latest.body });
+      setConflict(false);
+      setMessage(null);
+    } catch (error) {
+      setMessage(errorText(error, LOAD_FAILED));
+    }
   }
 
   async function onDelete() {

@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse, http } from "msw";
+import { delay, HttpResponse, http } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
 import { CORE, LEARNING, renderAt, serve } from "../helpers";
 import { server } from "../setup";
@@ -181,4 +181,52 @@ test("an unknown note says so", async () => {
   renderAt(`/hub/learning/notes/${ID}`);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy ghi chú.");
+});
+
+test("a double click on save creates one note", async () => {
+  serve([CORE, LEARNING]);
+  let posts = 0;
+  server.use(
+    http.post(NOTES_URL, async ({ request }) => {
+      posts += 1;
+      await delay(150);
+      const body = (await request.json()) as { title: string; body: string };
+      return HttpResponse.json(note({ id: ID, ...body }), { status: 201 });
+    }),
+    http.get(NOTE_URL, () => HttpResponse.json(note({ id: ID, title: "T", body: "x" }))),
+    http.get(NOTES_URL, () => HttpResponse.json({ items: [], next_cursor: null })),
+  );
+  renderAt("/hub/learning/notes/new");
+  const user = await fill("Tiêu đề", "T");
+  const save = screen.getByRole("button", { name: "Lưu" });
+
+  await user.dblClick(save);
+
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu"));
+  expect(posts).toBe(1);
+});
+
+test("showing the latest version tells me when it cannot be loaded", async () => {
+  serve([CORE, LEARNING]);
+  let reads = 0;
+  server.use(
+    http.get(NOTE_URL, () => {
+      reads += 1;
+      return reads === 1
+        ? HttpResponse.json(note({ id: ID, body: "v1", version: 2 }))
+        : problem("not-found", 404);
+    }),
+    http.put(NOTE_URL, () => problem("version-conflict", 409)),
+  );
+  renderAt(`/hub/learning/notes/${ID}`);
+  const body = await screen.findByLabelText("Nội dung");
+  await waitFor(() => expect(body).toHaveValue("v1"));
+  const user = userEvent.setup();
+  await user.click(body);
+  await user.paste("!");
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  await user.click(await screen.findByRole("button", { name: "Xem bản mới" }));
+
+  expect(await screen.findByRole("alert")).not.toHaveTextContent("đã được sửa ở nơi khác");
+  expect(body).toHaveValue("v1!");
 });

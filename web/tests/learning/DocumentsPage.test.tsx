@@ -150,20 +150,27 @@ test("download asks the api with the token and uses the document name", async ()
   });
   URL.revokeObjectURL = vi.fn();
   const names: string[] = [];
+  const attached: boolean[] = [];
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
     this: HTMLAnchorElement,
   ) {
     names.push(this.download);
+    attached.push(this.isConnected);
   });
   renderAt(PAGE);
 
   await userEvent.setup().click(await screen.findByRole("button", { name: "Tải về Báo cáo.pdf" }));
 
   await waitFor(() => expect(names).toEqual(["Báo cáo.pdf"]));
+  // WATCH: revoking in the same tick can cancel the download in Firefox/Safari.
+  expect(attached).toEqual([true]);
+  expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake"), {
+    timeout: 3000,
+  });
   expect(auth).toEqual(["Bearer t"]);
   const saved = blobs[0] as Blob;
   expect([...new Uint8Array(await saved.arrayBuffer())]).toEqual([9, 8, 7]);
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:fake");
 });
 
 test("rename sends the new name", async () => {

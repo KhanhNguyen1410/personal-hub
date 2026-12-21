@@ -143,18 +143,24 @@ export function deleteDocument(id: string): Promise<void> {
   return apiJson(`/documents/${id}`, { method: "DELETE" });
 }
 
+const REVOKE_DELAY_MS = 1000;
+
 // LEARN: không dùng `<a href>` thẳng tới /content: access token chỉ nằm trong bộ nhớ, trình duyệt
 // không tự gắn header Authorization. Nên tải blob qua `apiFetch` rồi cho trình duyệt "lưu" blob đó.
 // WATCH: `Content-Disposition` từ server chỉ có `filename="document"`; tên thật lấy từ `doc.name`.
 export async function downloadDocument(doc: Document): Promise<void> {
   const response = await apiFetch(`${BASE}/documents/${doc.id}/content`);
   const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = doc.name;
+  // WATCH: gắn vào DOM rồi mới click, và chỉ thu hồi URL sau một lúc: Firefox/Safari bắt đầu tải
+  // bất đồng bộ, thu hồi ngay thì file rỗng hoặc tải hỏng.
+  document.body.append(link);
   try {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = doc.name;
     link.click();
   } finally {
-    URL.revokeObjectURL(url);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
   }
 }
