@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse, http } from "msw";
+import { delay, HttpResponse, http } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
 import { CORE, LEARNING, renderAt, serve } from "../helpers";
 import { server } from "../setup";
@@ -163,4 +163,46 @@ test("moving from one task to another shows the other task, not the old form", a
   });
 
   await waitFor(() => expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Việc khác"));
+});
+
+test("a double click on save sends one update", async () => {
+  const state = serveTask();
+  server.use(
+    http.put(URL_OF_TASK, async ({ request }) => {
+      const body = (await request.json()) as { title: string; version: number };
+      state.puts.push(body);
+      await delay(150);
+      return HttpResponse.json({ ...state.current, title: body.title, version: 4 });
+    }),
+  );
+  renderAt(`/hub/learning/tasks/${ID}`);
+  const user = userEvent.setup();
+  const box = await titleBox();
+  await user.clear(box);
+  await user.type(box, "Học Postgres");
+
+  await user.dblClick(screen.getByRole("button", { name: "Lưu" }));
+
+  await screen.findByText("Đã lưu");
+  expect(state.puts).toHaveLength(1);
+});
+
+test("showing the latest version tells me when it cannot be loaded", async () => {
+  const state = serveTask();
+  server.use(http.put(URL_OF_TASK, () => problem("version-conflict", 409)));
+  renderAt(`/hub/learning/tasks/${ID}`);
+  const user = userEvent.setup();
+  const box = await titleBox();
+  await user.type(box, "!");
+  await user.click(screen.getByRole("button", { name: "Lưu" }));
+  await screen.findByRole("button", { name: "Xem bản mới" });
+  server.use(http.get(URL_OF_TASK, () => problem("not-found", 404)));
+  state.current = task({ id: ID, version: 9 });
+
+  await user.click(screen.getByRole("button", { name: "Xem bản mới" }));
+
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).not.toHaveTextContent("đã được sửa ở nơi khác"),
+  );
+  expect(box).toHaveValue("Học SQL!");
 });

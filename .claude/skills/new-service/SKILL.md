@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Thêm service `<svc>`
 
-Nguồn: `docs/notes/p2/task-02-learning-skeleton.md`, đối chiếu `git show --stat 7d4d293`. Mẫu để chép: `services/learning/`.
+Nguồn: `docs/notes/p2/task-02-learning-skeleton.md`, đối chiếu `git show --stat 7d4d293` (commit `feat(learning): add the service skeleton behind the gateway`; nếu hash chết sau squash thì tìm theo tiêu đề). Mẫu để chép: `services/learning/`.
 Nếu người dùng chỉ yêu cầu "liệt kê", chỉ in danh sách file tạo và sửa, không ghi gì.
 
 ## A. Tạo mới trong `services/<svc>/`

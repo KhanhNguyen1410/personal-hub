@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ProblemError } from "../../hub/auth/problem";
 import { deleteTask, getTask, type Task, updateTask } from "./api";
 import { errorText, taskKey } from "./board";
@@ -8,6 +8,7 @@ import { errorText, taskKey } from "./board";
 const CONFLICT = "Task đã được sửa ở nơi khác.";
 const SAVE_FAILED = "Không lưu được.";
 const DELETE_FAILED = "Không xoá được.";
+const LOAD_FAILED = "Không tải được bản mới.";
 const NOT_FOUND = "Không tìm thấy task.";
 const CONFIRM_DELETE = "Xoá task này?";
 const VERSION_CONFLICT = "version-conflict";
@@ -37,6 +38,8 @@ export function TaskPage() {
 
 function TaskEditor({ taskId }: { taskId: string }) {
   const client = useQueryClient();
+  // WATCH: a ref, not state: a double click fires twice before React re-renders with `saving`.
+  const saving = useRef(false);
   const navigate = useNavigate();
   const task = useQuery({ queryKey: taskKey(taskId), queryFn: () => getTask(taskId) });
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -64,6 +67,8 @@ function TaskEditor({ taskId }: { taskId: string }) {
 
   async function onSave(event: FormEvent) {
     event.preventDefault();
+    if (saving.current) return;
+    saving.current = true;
     setMessage(null);
     try {
       const updated = await updateTask(taskId, {
@@ -81,18 +86,24 @@ function TaskEditor({ taskId }: { taskId: string }) {
       const stale = error instanceof ProblemError && error.slug === VERSION_CONFLICT;
       setConflict(stale);
       setMessage(stale ? CONFLICT : errorText(error, SAVE_FAILED));
+    } finally {
+      saving.current = false;
     }
   }
 
   async function onShowLatest() {
-    const latest = await client.fetchQuery({
-      queryKey: taskKey(taskId),
-      queryFn: () => getTask(taskId),
-      staleTime: 0,
-    });
-    setDraft(draftOf(latest));
-    setConflict(false);
-    setMessage(null);
+    try {
+      const latest = await client.fetchQuery({
+        queryKey: taskKey(taskId),
+        queryFn: () => getTask(taskId),
+        staleTime: 0,
+      });
+      setDraft(draftOf(latest));
+      setConflict(false);
+      setMessage(null);
+    } catch (error) {
+      setMessage(errorText(error, LOAD_FAILED));
+    }
   }
 
   async function onDelete() {
