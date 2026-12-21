@@ -47,6 +47,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - Đỏ thật (Bước 3): tạm đặt `ttl_seconds=0`, `min_refresh_interval_seconds=0` và xoá `_keys` khi refresh lỗi trong `JWKSClient`, dựng lại image: `test_learning_serves_valid_tokens_while_core_is_down` đỏ (`KeyError: 'id'`: POST trả 503 khi `core` chết); test thứ hai vẫn xanh (đúng, nó kiểm khởi động nguội). Hoàn tác bằng `git checkout`, dựng lại image, xanh.
   - WATCH: chỉ đặt `ttl_seconds=0` thì test vẫn xanh vì `min_refresh_interval` 30 s chặn lần refresh; phải bỏ cả hai mới phá được stale-if-error. Sau đó đổi test để lỗi hiện status thay vì `KeyError`.
   - `make smoke`: `25 passed` (23 + 2). `make e2e` hai lần liên tiếp: `11 passed`, `11 passed` (30 s, 32 s).
+  - `verifier` sau commit `5855dbc`: `make check` exit 0 (`511 passed, 25 deselected`, import-linter `7 kept, 0 broken`, vitest web `70 passed`, landing `12 passed`).
   - e2e đỏ trước khi có helper `reload`: `refresh` trả `429` (`Retry-After: 1`) giữa bộ test, SPA coi là mất phiên nên trang về màn đăng nhập (`element(s) not found` ở `<strong>`); trước đó 2/2 lần chạy cả bộ đỏ.
 - **Chưa làm (cần Khánh):** Bước 5 push, PR nháp, CI xanh và thời gian job: bạn dặn không push, không tạo PR (merge một lần cuối phase). Nên tiêu chí "xanh ở CI, job ≤ 25 phút" **chưa kiểm**.
 - **Phát hiện ngoài phạm vi:** `/auth/refresh` trả 429 thì SPA xoá phiên và đăng xuất người dùng dù cookie vẫn tốt. Khi dùng thật (một người) khó gặp, nhưng là lỗi của shell P1; chưa sửa, cần Khánh quyết định.
