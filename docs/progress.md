@@ -6,7 +6,7 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 7 xong (chờ `verifier` ghi `make check` và `make smoke`)
+- **Đang làm dở:** không có. P2 Task 7 xong
 - **Bước tiếp theo:** P2 Task 8 (smoke G2, e2e, CI). Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
@@ -48,6 +48,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - Xanh: vitest `70 passed` (Task 6: 53); coverage web Statements 97,07%, Lines 98,16%. `make web-check` exit 0.
   - Bundle JS chính (gzip): trước 137,27 KB (433,37 KB thô) → sau 188,35 KB (605,33 KB thô), +51 KB, dưới ngưỡng 150 KB nên chưa tách `lazyRouteComponent`. Vite cảnh báo chunk > 500 KB (chưa xử lý, ghi ở notes).
   - Chromium thật qua gateway: xem trước ra `h1`, bảng, `pre`; `<img onerror>` không thành `<img>`, `javascript:` thành `href=""`, link ngoài có `target=_blank rel=noreferrer`, không có `window.__xss`; `confirm` hiện khi bấm "Tài liệu" lúc chưa lưu và bấm Huỷ thì ở lại; sau khi lưu rời trang không hỏi (0 dialog); đóng tab với bản nháp bật `beforeunload`; upload 1 MiB + 123 B tên `Báo cáo #1.bin`, tải về trùng từng byte, tên gợi ý `Báo cáo #1.bin`; file 21 MiB báo "Tệp lớn hơn 20 MB." và 0 POST; đổi tên, xoá tài liệu, xoá note; không có lỗi console.
+  - `verifier` sau commit `7aad787`: `make check` exit 0 (`511 passed, 23 deselected`, import-linter `7 kept, 0 broken`, vitest web `70 passed`, landing `12 passed`); `make smoke` exit 0 (`23 passed, 511 deselected`).
   - Thử đỏ test HTML độc bằng `rehype-raw`: **chưa thử**, package không có trong lockfile (plan cấm cài chỉ để thử). Thay vào đó Chromium xác nhận không có `<img>` thật.
 - **Lệch so với plan:** (1) thêm `notesKey`, `noteKey`, `documentsKey` vào `board.ts`. (2) Test upload dùng `File` của `node:buffer`: Vitest không đọc được byte của `File` jsdom khi nó làm body của `fetch` (`Vitest cannot read the bytes of a jsdom Blob`); trình duyệt thật không bị, Chromium đã kiểm. (3) Thêm test file rỗng, đổi tên, xoá, lưu gửi đúng `version`, 404 của note, xoá note (ngoài danh sách 9 test của plan). (4) `make format` chỉ lo Python nên dùng `biome check --write` trong `web/` để sửa style.
 - **Câu hỏi mở:** `Content-Disposition: filename="document"` làm mất đuôi file nếu ai dùng link thẳng; FE không bị vì lấy tên từ `Document.name` (đã ghi từ review).
