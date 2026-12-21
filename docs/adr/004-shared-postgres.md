@@ -27,6 +27,18 @@ và tổng pool kết nối phải nhỏ hơn `max_connections`.
 
 Đo lại ở P3.
 
+### Số đo thật ở P2 (2026-12-21, `pg_stat_activity` sau `make e2e`, 2 service có DB)
+
+| Role | Connection |
+|---|---|
+| `core_svc` | 1 |
+| `learning_svc` | 3 |
+| `postgres` (provision/admin) | 2 |
+| Tổng | 6 / `max_connections` 150 |
+
+Pool chỉ mở thêm khi có truy cập đồng thời; e2e tuần tự nên `learning` dừng ở 3. Trần lý thuyết 7 mỗi process
+(5 + 2) vẫn là con số để lập ngân sách; số đo cho thấy còn rất xa trần.
+
 ## Hệ quả
 
 - Thêm service: thêm tên vào `HUB_DB_SERVICES` và biến `HUB_DB_PASSWORD_<SVC>` (trong `.env` và
