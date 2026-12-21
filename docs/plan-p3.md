@@ -131,18 +131,18 @@ docs/adr/{009-temporal,010-service-tokens,011-telegram,012-approval-truth}.md
 **Interfaces:**
 - Produces: `python -m hub_tools.hooks.progress_reminder`: đọc `git status --porcelain`; nếu có file đổi dưới `services/`, `libs/`, `web/`, `deploy/`, `infra/` mà `docs/progress.md` không đổi thì in JSON `{"systemMessage": "Chưa cập nhật docs/progress.md cho thay đổi này"}` và exit 0. Không chặn (không `decision: block`). Lỗi git thì im lặng exit 0.
 
-- [ ] **Bước 1: Tìm nguyên nhân smoke chập chờn** (dùng `superpowers:systematic-debugging`). Triệu chứng ngày 21/12: `test_learning_serves_valid_tokens_while_core_is_down` 1 pass / 1 fail; `GET /api/core/v1/me` khi `core` đã stop bị `httpx.ReadTimeout` sau 5 s thay vì 502/504. Giả thuyết đầu: Traefik giữ kết nối hoặc chờ dial tới IP cũ (mặc định `dialTimeout` 30 s). Chạy test 10 lần, ghi tỉ lệ fail vào `progress.md`.
-- [ ] **Bước 2: Test hook trước**
+- [x] **Bước 1: Tìm nguyên nhân smoke chập chờn** (dùng `superpowers:systematic-debugging`). Triệu chứng ngày 21/12: `test_learning_serves_valid_tokens_while_core_is_down` 1 pass / 1 fail; `GET /api/core/v1/me` khi `core` đã stop bị `httpx.ReadTimeout` sau 5 s thay vì 502/504. Giả thuyết đầu: Traefik giữ kết nối hoặc chờ dial tới IP cũ (mặc định `dialTimeout` 30 s). Chạy test 10 lần, ghi tỉ lệ fail vào `progress.md`.
+- [x] **Bước 2: Test hook trước**
 
 ```python
 def test_reminds_when_code_changed_but_progress_did_not(tmp_git_repo) -> None: ...
 def test_silent_when_progress_changed_too(tmp_git_repo) -> None: ...
 def test_silent_when_only_docs_changed(tmp_git_repo) -> None: ...
-def test_silent_when_git_fails(tmp_path) -> None: ...   # không phải repo → không in gì, exit 0
+def test_silent_when_git_fails(tmp_path) -> None: ...  # không phải repo → không in gì, exit 0
 ```
-- [ ] **Bước 3: Code** hook; nếu nguyên nhân đúng giả thuyết: `serversTransport` mặc định `forwardingTimeouts.dialTimeout: 2s`. Đổi test smoke chỉ khi bước 1 chứng minh test sai, ghi lý do.
-- [ ] **Bước 4: Chạy thật:** `make smoke` 5 lần liên tiếp xanh; trong phiên Claude sửa một file ở `services/` rồi kết thúc lượt: thấy nhắc.
-- [ ] **Bước 5: Commit** `chore(harness): remind to update progress and fix the flaky core-down smoke`.
+- [x] **Bước 3: Code** hook; nếu nguyên nhân đúng giả thuyết: `serversTransport` mặc định `forwardingTimeouts.dialTimeout: 2s`. Đổi test smoke chỉ khi bước 1 chứng minh test sai, ghi lý do.
+- [x] **Bước 4: Chạy thật:** `make smoke` 5 lần liên tiếp xanh; trong phiên Claude sửa một file ở `services/` rồi kết thúc lượt: thấy nhắc.
+- [x] **Bước 5: Commit** `chore(harness): remind to update progress and fix the flaky core-down smoke`.
 
 **Lệnh kiểm tra:** `make test s=hub_tools`, `make smoke` ×5.
 **Tiêu chí xong:** 5/5 smoke xanh; hook có test; `learn/harness.md` thêm mục P3 (hook này, vì sao).
@@ -199,10 +199,12 @@ def test_silent_when_git_fails(tmp_path) -> None: ...   # không phải repo →
 
 ```python
 def test_settings_read_hub_temporal_prefix(monkeypatch) -> None: ...
-def test_no_retry_allows_exactly_one_attempt() -> None: ...            # NO_RETRY.maximum_attempts == 1
+def test_no_retry_allows_exactly_one_attempt() -> None: ...  # NO_RETRY.maximum_attempts == 1
 def test_http_call_does_not_retry_permanent_errors() -> None: ...
-def test_business_date_uses_ho_chi_minh() -> None: ...                  # 2026-12-21T17:30Z → 2026-12-22
-async def test_connect_times_out_when_server_is_missing() -> None: ...  # address 127.0.0.1:1 → TemporalUnavailable
+def test_business_date_uses_ho_chi_minh() -> None: ...  # 2026-12-21T17:30Z → 2026-12-22
+async def test_connect_times_out_when_server_is_missing() -> (
+    None
+): ...  # address 127.0.0.1:1 → TemporalUnavailable
 async def test_worker_executes_a_trivial_workflow(time_skipping_env) -> None: ...
 def test_execute_activity_without_retry_policy_is_reported(tmp_path) -> None: ...
 ```
@@ -243,22 +245,28 @@ def test_execute_activity_without_retry_policy_is_reported(tmp_path) -> None: ..
 def test_requested_scope_outside_allowed_is_rejected() -> None: ...
 def test_no_requested_scope_grants_all_allowed() -> None: ...
 # core integration (Postgres thật)
-async def test_client_credentials_returns_token_with_requested_scope(api) -> None: ...   # verify_token → scopes == {"approval:read"}
+async def test_client_credentials_returns_token_with_requested_scope(
+    api,
+) -> None: ...  # verify_token → scopes == {"approval:read"}
 async def test_wrong_secret_is_401_invalid_client(api) -> None: ...
 async def test_unknown_client_is_401_same_body_as_wrong_secret(api) -> None: ...
 async def test_disabled_client_is_401(api) -> None: ...
 async def test_scope_not_allowed_is_400_invalid_scope(api) -> None: ...
 async def test_password_grant_is_400_unsupported_grant_type(api) -> None: ...
-async def test_service_token_sub_is_client_prefixed(api) -> None: ...                     # sub == "client:telegram-bot"
-async def test_service_token_cannot_call_user_only_endpoint(api) -> None: ...             # /v1/me → 403
+async def test_service_token_sub_is_client_prefixed(
+    api,
+) -> None: ...  # sub == "client:telegram-bot"
+async def test_service_token_cannot_call_user_only_endpoint(api) -> None: ...  # /v1/me → 403
 # hub_common
 async def test_provider_caches_token_until_refresh_margin(fake_core) -> None: ...
-async def test_concurrent_callers_trigger_one_token_request(fake_core) -> None: ...      # gather 50 → 1 POST
+async def test_concurrent_callers_trigger_one_token_request(
+    fake_core,
+) -> None: ...  # gather 50 → 1 POST
 async def test_auth_retries_once_after_401_with_new_token(fake_core) -> None: ...
-async def test_auth_gives_up_after_second_401(fake_core) -> None: ...                     # trả 401, tổng 2 request
+async def test_auth_gives_up_after_second_401(fake_core) -> None: ...  # trả 401, tổng 2 request
 async def test_rejected_credentials_raise_without_retry(fake_core) -> None: ...
 # smoke
-async def test_token_endpoint_is_not_routed_by_gateway(gateway) -> None: ...              # 404
+async def test_token_endpoint_is_not_routed_by_gateway(gateway) -> None: ...  # 404
 ```
 
   `fake_core` dùng `httpx.MockTransport`.
@@ -288,12 +296,14 @@ async def test_token_endpoint_is_not_routed_by_gateway(gateway) -> None: ...    
 - [ ] **Bước 1: Test:**
 
 ```python
-async def test_fanout_keeps_going_when_telegram_fails() -> None: ...          # DB vẫn có bản ghi, không ném
-async def test_login_succeeds_when_telegram_is_down(api) -> None: ...          # bot URL trỏ tới cổng chết
-async def test_worker_notification_is_listed_unread(api) -> None: ...          # POST bằng token notify:send → GET unread
+async def test_fanout_keeps_going_when_telegram_fails() -> None: ...  # DB vẫn có bản ghi, không ném
+async def test_login_succeeds_when_telegram_is_down(api) -> None: ...  # bot URL trỏ tới cổng chết
+async def test_worker_notification_is_listed_unread(
+    api,
+) -> None: ...  # POST bằng token notify:send → GET unread
 async def test_unread_count_header_counts_only_unread(api) -> None: ...
 async def test_mark_read_twice_is_still_204(api) -> None: ...
-async def test_user_token_cannot_post_notifications(api) -> None: ...          # 403
+async def test_user_token_cannot_post_notifications(api) -> None: ...  # 403
 async def test_reused_refresh_token_creates_critical_notification(api) -> None: ...
 ```
 - [ ] **Bước 2: Code**, migration lên/xuống có trong `test_migrations.py`.
@@ -325,20 +335,27 @@ async def test_reused_refresh_token_creates_critical_notification(api) -> None: 
 # unit
 def test_channel_is_telegram_for_bot_client() -> None: ...
 def test_channel_is_hub_for_user_subject() -> None: ...
-def test_other_clients_cannot_decide() -> None: ...                              # client:learning-worker → DecisionNotAllowed
+def test_other_clients_cannot_decide() -> None: ...  # client:learning-worker → DecisionNotAllowed
 # integration (Postgres thật)
-async def test_create_is_idempotent_on_key(api) -> None: ...                     # 201 rồi 200, cùng id
-async def test_ttl_outside_bounds_is_422(api) -> None: ...                       # 29 và 86401
-async def test_concurrent_hub_and_telegram_decisions_only_one_wins(api) -> None: ...
+async def test_create_is_idempotent_on_key(api) -> None: ...  # 201 rồi 200, cùng id
+async def test_ttl_outside_bounds_is_422(api) -> None: ...  # 29 và 86401
+async def test_concurrent_hub_and_telegram_decisions_only_one_wins(api) -> None:
+    ...
     # 20 vòng: gather(POST approve bằng token user, POST reject bằng token client:telegram-bot)
     # → đúng một 200 và một 409 approval-already-decided; DB đúng 1 dòng audit approval_decided
+
+
 async def test_decision_after_expiry_is_409_expired(api, frozen_clock) -> None: ...
-async def test_expire_after_decision_returns_the_decision(api) -> None: ...      # status approved, không đổi
-async def test_concurrent_decide_and_expire_one_wins(api) -> None: ...           # 20 vòng, trạng thái cuối khớp bên trả thành công
+async def test_expire_after_decision_returns_the_decision(
+    api,
+) -> None: ...  # status approved, không đổi
+async def test_concurrent_decide_and_expire_one_wins(
+    api,
+) -> None: ...  # 20 vòng, trạng thái cuối khớp bên trả thành công
 async def test_decision_records_channel_from_token_not_body(api) -> None: ...
 async def test_signal_failure_still_returns_200(api, failing_signaler) -> None: ...
 async def test_core_starts_and_logs_in_when_temporal_is_down(api_without_temporal) -> None: ...
-async def test_scopes_are_enforced(api) -> None: ...                             # thiếu approval:decide → 403
+async def test_scopes_are_enforced(api) -> None: ...  # thiếu approval:decide → 403
 ```
 - [ ] **Bước 2: Code** theo thứ tự `/new-endpoint`: domain → port → adapter → router → problem → migration.
 - [ ] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, tạo approval bằng token `learning-worker`, duyệt bằng token dev user qua gateway, gọi lại → 409. Dừng `temporal` rồi duyệt một approval khác: 200, log có `approval_signal_failed`.
@@ -371,13 +388,15 @@ async def test_scopes_are_enforced(api) -> None: ...                            
 - [ ] **Bước 1: Test:**
 
 ```python
-def test_callback_round_trips_and_fits_64_bytes() -> None: ...         # hypothesis trên uuid
-def test_malformed_callback_is_rejected() -> None: ...                 # "ap:xyz:a", "ap:<hex>:x", ""
+def test_callback_round_trips_and_fits_64_bytes() -> None: ...  # hypothesis trên uuid
+def test_malformed_callback_is_rejected() -> None: ...  # "ap:xyz:a", "ap:<hex>:x", ""
 async def test_foreign_chat_is_ignored_and_core_not_called() -> None: ...
 async def test_already_decided_is_shown_not_raised() -> None: ...
 async def test_expired_is_shown() -> None: ...
 async def test_core_down_shows_retry_message() -> None: ...
-async def test_messages_endpoint_requires_telegram_send_scope(api) -> None: ...   # token notify:send → 403
+async def test_messages_endpoint_requires_telegram_send_scope(
+    api,
+) -> None: ...  # token notify:send → 403
 async def test_message_with_approval_has_two_buttons(api, fake_bot_api) -> None: ...
 async def test_ready_is_503_when_polling_stopped(api) -> None: ...
 ```
@@ -420,11 +439,19 @@ async def test_ready_is_503_when_polling_stopped(api) -> None: ...
 async def test_no_due_tasks_sends_one_message_and_no_approval(env) -> None: ...
 async def test_overdue_tasks_request_approval_with_two_hour_ttl(env) -> None: ...
 async def test_approved_reschedules_overdue_tasks(env) -> None: ...
-async def test_no_decision_expires_and_keeps_dates(env) -> None: ...                    # tua 2h → EXPIRED, rescheduled == 0
-async def test_decision_wins_over_expiry_when_signal_was_lost(env) -> None: ...         # không signal; expire_approval trả APPROVED → reschedule chạy
-async def test_wake_up_before_commit_keeps_waiting(env) -> None: ...                    # read_approval trả pending lần 1, approved lần 2
+async def test_no_decision_expires_and_keeps_dates(
+    env,
+) -> None: ...  # tua 2h → EXPIRED, rescheduled == 0
+async def test_decision_wins_over_expiry_when_signal_was_lost(
+    env,
+) -> None: ...  # không signal; expire_approval trả APPROVED → reschedule chạy
+async def test_wake_up_before_commit_keeps_waiting(
+    env,
+) -> None: ...  # read_approval trả pending lần 1, approved lần 2
 async def test_duplicate_signal_does_not_reschedule_twice(env) -> None: ...
-async def test_activity_failure_retries_per_policy(env) -> None: ...                    # send_notification lỗi 2 lần rồi ok
+async def test_activity_failure_retries_per_policy(
+    env,
+) -> None: ...  # send_notification lỗi 2 lần rồi ok
 ```
 - [ ] **Bước 2: Test thường:** `test_planning.py` (ranh giới ngày: task hạn hôm qua là quá hạn, hôm nay là đến hạn, `done` không tính); `test_reschedule.py` (Postgres thật: task được đánh dấu `done` giữa lúc duyệt và lúc áp dụng thì không đổi; trả đúng số dòng).
 - [ ] **Bước 3: Code** gate → domain → port/adapter → activities → workflow → worker → schedule → CLI.

@@ -106,6 +106,16 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet python -m hub_tools.hooks.progress_reminder"
+          }
+        ]
+      }
     ]
   }
 }

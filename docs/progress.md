@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** plan P3 chờ Khánh duyệt ([plan-p3.md](plan-p3.md))
-- **Bước tiếp theo:** P3 Task 0. Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 0 xong (chưa push)
+- **Bước tiếp theo:** P3 Task 1 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đã lập plan, chờ duyệt | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0 xong | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,25 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-21 · P3 / Task 0: hook nhắc `progress.md`, sửa smoke chập chờn (xong, chưa push)
+- **Đã làm:** hook `Stop` `hub_tools.hooks.progress_reminder` (chỉ nhắc, không chặn); `dialTimeout: 2s` cho gateway để upstream chết trả 504 sau 2 s thay vì chờ 4–8 s.
+- **File đã đổi:** `tools/hub_tools/src/hub_tools/hooks/progress_reminder.py`, `tools/hub_tools/tests/unit/{test_progress_reminder,test_harness}.py`, `.claude/settings.json`, `deploy/traefik/traefik.yaml`, `docs/{notes/p3/task-00-harness.md,learn/p3.md,learn/harness.md,plan-p3.md}`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make smoke` (×5)
+- **Bằng chứng:**
+  - Đỏ trước: test hook `No module named hub_tools.hooks.progress_reminder` (5 test); test settings `KeyError: 'Stop'`; smoke `httpx.ReadTimeout` 7/7 lần sau lần đầu.
+  - Đo: `curl /api/core/v1/me` khi `core` dừng: `502` sau 8,08 s và 4,36 s; sau sửa `504` sau 2,01 s (3 lần).
+  - `make check`: `All checks passed!`, `Success: no issues found in 179 source files`, `Contracts: 7 kept, 0 broken.`, `528 passed`, web `78 passed`.
+  - `make smoke` 5 lần liên tiếp: `25 passed` cả 5.
+  - Hook trên repo thật: `{"systemMessage": "Chưa cập nhật docs/progress.md cho thay đổi này (spec §11.5)."}`.
+- **Lệch so với plan:** hook xét thêm `tools/` (code harness cũng cần ghi nhật ký). `make format` sửa lại khối code trong `plan-p3.md` (ruff format cả markdown). Nguyên nhân resolver Go chậm chưa rõ hết; timeout chặn trần.
+- **Sự cố môi trường:** đổi nhánh khi stack chạy làm hỏng bind mount `registry.yaml` của `core`; `up --force-recreate core` (ghi ở notes).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 1
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | hook `Stop` nhắc `progress.md` | Không |
 
 ### 2026-12-21 · P3 / Lập plan
 - **Đã làm:** `docs/plan-p3.md` (11 task, Review Focus, Nghiệm thu, 18 quyết định). Khánh chốt 4 câu chặn theo đề xuất: nhánh `p2-progress-page` (đã merge sẵn ở PR #10), workflow buổi sáng, thông báo Hub poll 30 s, chỉ bot giữ token Telegram.
