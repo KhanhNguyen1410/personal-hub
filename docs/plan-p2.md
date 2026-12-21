@@ -409,7 +409,7 @@ test_concurrent_moves_keep_positions_unique_and_lose_nothing
 - Produces: `NoteRepository`: `list_recent(*, limit, after: Keyset[datetime] | None) -> Page[NoteSummary]`, `get(id) -> Note`, `add(title, body, *, now) -> Note`, `update(id, NoteChanges, *, expected_version, now) -> Note`, `delete(id) -> None`. Use case `CreateNote`, `UpdateNote`.
 - DB: bảng `learning.notes`, index `ix_notes_updated_at_id` trên `(updated_at DESC, id DESC)`. Danh sách dùng so sánh hàng `(updated_at, id) < (:key, :id)`.
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 
 ```python
 test_create_get_update_delete_round_trip  # body tiếng Việt, emoji, khối code giữ nguyên từng ký tự
@@ -422,9 +422,9 @@ test_unknown_note_is_404_for_get_put_delete
 test_script_in_body_is_stored_verbatim  # BE không lọc HTML; FE chịu trách nhiệm render an toàn
 ```
 
-- [ ] **Bước 2:** Chạy `make test s=learning`: đỏ. Code. Xanh.
-- [ ] **Bước 3:** `make check`, dựng lại image, `make smoke`, gọi thật một vòng CRUD qua gateway bằng `curl` và ghi output.
-- [ ] **Bước 4: Commit** `feat(learning): add markdown notes`.
+- [x] **Bước 2:** Chạy `make test s=learning`: đỏ. Code. Xanh.
+- [x] **Bước 3:** `make check`, dựng lại image, `make smoke`, gọi thật một vòng CRUD qua gateway bằng `curl` và ghi output.
+- [x] **Bước 4: Commit** `feat(learning): add markdown notes`.
 
 **Lệnh kiểm tra:** `make test s=learning`, `make check`, `make smoke`.
 **Tiêu chí xong:** test xanh; `0003` lên và xuống được.
@@ -476,7 +476,7 @@ class Storage(Protocol):
 
 **Docker:** image tạo `/data/documents` thuộc user `app` **trước** `USER app`. `# WATCH:` named volume chỉ kế thừa chủ sở hữu từ image ở lần tạo đầu. Compose mount `learning_files:/data/documents` cho `learning` (không cho `learning-migrate`).
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 
 ```python
 # test_local_storage.py (tmp_path)
@@ -519,10 +519,10 @@ test_read_scope_cannot_upload_rename_or_delete
 test_list_is_newest_first_and_pages
 ```
 
-- [ ] **Bước 2:** `make test s=learning`: đỏ. Code. Xanh.
-- [ ] **Bước 3: Chạy thật qua gateway:** upload một file ~15 MiB, tải về, so `sha256sum`; file 21 MiB → ghi lại chính xác những gì `curl` nhận được (có thể là 413 hoặc kết nối bị đóng, vì server trả lời trước khi đọc hết body); trong lúc upload xem `docker stats`: RAM của `learning` không tăng theo cỡ file. Sau đó `make down`, `make up profile="web learning"`: file vẫn tải được.
-- [ ] **Bước 4:** Map `starlette.requests.ClientDisconnect` sang 400 `client-disconnected` để ngắt giữa chừng không thành log `unhandled_error`. Kiểm bằng `curl --limit-rate` rồi Ctrl-C: không còn file `.part`.
-- [ ] **Bước 5: Commit** `feat(learning): store uploaded documents on a volume`.
+- [x] **Bước 2:** `make test s=learning`: đỏ. Code. Xanh.
+- [x] **Bước 3: Chạy thật qua gateway:** upload một file ~15 MiB, tải về, so `sha256sum`; file 21 MiB → ghi lại chính xác những gì `curl` nhận được (có thể là 413 hoặc kết nối bị đóng, vì server trả lời trước khi đọc hết body); trong lúc upload xem `docker stats`: RAM của `learning` không tăng theo cỡ file. Sau đó `make down`, `make up profile="web learning"`: file vẫn tải được.
+- [x] **Bước 4:** Map `starlette.requests.ClientDisconnect` sang 400 `client-disconnected` để ngắt giữa chừng không thành log `unhandled_error`. Kiểm bằng `curl --limit-rate` rồi Ctrl-C: không còn file `.part`.
+- [x] **Bước 5: Commit** `feat(learning): store uploaded documents on a volume`.
 
 **Lệnh kiểm tra:** `make test s=learning`, `make check`, `make smoke`, các phép thử ở Bước 3 và 4.
 **Tiêu chí xong:** byte tải về giống hệt; không có file rác trong mọi ca lỗi; dữ liệu còn sau `down`/`up`; số RAM đo được ghi vào `progress.md`.
@@ -549,7 +549,7 @@ test_list_is_newest_first_and_pages
 - Trang sửa: form tiêu đề, mô tả, hạn. 409 `version-conflict`: giữ nguyên chữ đang gõ, hiện "Task đã được sửa ở nơi khác." và nút "Xem bản mới" (bấm mới thay nội dung form). Xoá hỏi bằng `window.confirm`.
 - 403 `insufficient-scope`: hiện "Tài khoản chưa có quyền, hãy đăng nhập lại." (token cũ chưa có scope mới).
 
-- [ ] **Bước 1: Viết test** (msw), chạy `npm run test -w web`, dán dòng FAIL:
+- [x] **Bước 1: Viết test** (msw), chạy `npm run test -w web`, dán dòng FAIL:
 
 ```ts
 // ordering.test.ts
@@ -572,9 +572,9 @@ test("delete asks first", ...);                                        // confir
 test("missing scope tells me to log in again", ...);
 ```
 
-- [ ] **Bước 2: Code**, xanh. `modules.test.ts` kiểm có `learning`.
-- [ ] **Bước 3: Xem thật:** `make web-dev` (hoặc dựng lại image `web`), thử kéo bằng chuột và bằng phím (Tab tới tay cầm, Space, mũi tên, Space). Không mở được trình duyệt thì ghi rõ, để e2e Task 8 làm.
-- [ ] **Bước 4: Commit** `feat(web): add the learning kanban board`.
+- [x] **Bước 2: Code**, xanh. `modules.test.ts` kiểm có `learning`.
+- [x] **Bước 3: Xem thật:** `make web-dev` (hoặc dựng lại image `web`), thử kéo bằng chuột và bằng phím (Tab tới tay cầm, Space, mũi tên, Space). Không mở được trình duyệt thì ghi rõ, để e2e Task 8 làm.
+- [x] **Bước 4: Commit** `feat(web): add the learning kanban board`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`.
 **Tiêu chí xong:** test xanh, coverage FE ≥ 70%; có dòng đỏ trong `progress.md`; test menu cũ không đổi vẫn xanh.
@@ -598,7 +598,7 @@ test("missing scope tells me to log in again", ...);
 - `NotePage`: textarea và khung xem trước cạnh nhau. Render bằng `react-markdown` + `remark-gfm`, **không** thêm `rehype-raw`. Link có `rel="noreferrer"` và mở tab mới. Nút Lưu; có thay đổi chưa lưu thì rời trang phải hỏi (`useBlocker` của TanStack Router, gồm cả `beforeunload`). 409: như `TaskPage`.
 - `DocumentsPage`: chọn file, bảng tên, cỡ (KB/MB), ngày, nút Tải về, Đổi tên, Xoá. Đang gửi thì nút bị khoá và hiện "Đang tải lên…". File quá cỡ hoặc rỗng: báo lỗi, không gọi API.
 
-- [ ] **Bước 1: Viết test**, dán dòng FAIL:
+- [x] **Bước 1: Viết test**, dán dòng FAIL:
 
 ```ts
 test("markdown preview renders headings, tables and code", ...);
@@ -612,9 +612,9 @@ test("server error during upload is shown and the button works again", ...);
 test("download asks the api with the token and uses the document name", ...);
 ```
 
-- [ ] **Bước 2: Code**, xanh.
-- [ ] **Bước 3:** Ghi cỡ bundle trước và sau (output của `npm run build -w web`). JS chính tăng quá 150 KB gzip thì tách `NotePage` bằng `lazyRouteComponent`.
-- [ ] **Bước 4: Commit** `feat(web): add notes and documents pages`.
+- [x] **Bước 2: Code**, xanh.
+- [x] **Bước 3:** Ghi cỡ bundle trước và sau (output của `npm run build -w web`). JS chính tăng quá 150 KB gzip thì tách `NotePage` bằng `lazyRouteComponent`.
+- [x] **Bước 4: Commit** `feat(web): add notes and documents pages`.
 
 **Lệnh kiểm tra:** `make web-check`, `make check`.
 **Tiêu chí xong:** test xanh; test HTML độc đỏ khi thêm tạm `rehype-raw` (thử thật nếu package đã có trong lockfile; không có thì ghi là chưa thử, không cài thêm chỉ để thử).
@@ -633,7 +633,7 @@ test("download asks the api with the token and uses the document name", ...);
 - Consumes: `login`, `loggedIn`, `menuItem` của `support.ts`; mọi route và nhãn ở Task 6, 7.
 - Dữ liệu e2e dùng tiêu đề duy nhất `e2e-<Date.now()>-<tên>` và tự xoá cuối test, vì DB dev không bị dọn.
 
-- [ ] **Bước 1: Viết smoke G2** (`finally` luôn `docker compose ... up -d --wait core`, timeout 120 s):
+- [x] **Bước 1: Viết smoke G2** (`finally` luôn `docker compose ... up -d --wait core`, timeout 120 s):
 
 ```python
 async def test_learning_serves_valid_tokens_while_core_is_down(gateway) -> None:
@@ -645,7 +645,7 @@ async def test_learning_restarted_while_core_is_down_says_503_not_401(gateway) -
     # → start core, chờ healthy → thử lại tối đa 10 s: 200
 ```
 
-- [ ] **Bước 2: Viết e2e**
+- [x] **Bước 2: Viết e2e**
 
 ```ts
 test("kanban: add, move with the keyboard, survives reload", ...);
@@ -658,9 +658,9 @@ test("document: upload then download gives the same bytes", ...);
   // so Buffer của download với file gốc, tên "Báo cáo e2e.pdf"
 ```
 
-- [ ] **Bước 3: Thấy đỏ thật:** tạm bỏ nhánh stale-if-error bằng cách cho `ttl_seconds=0` và xoá `_keys` khi refresh lỗi → smoke G2 đỏ; hoàn tác. Ghi dòng đỏ.
-- [ ] **Bước 4:** `make e2e-up`, `make seed-dev-user`, `make smoke`, `make e2e` hai lần liên tiếp. Chú ý rate limit `/auth` (helper `login` đã chờ `Retry-After`).
-- [ ] **Bước 5: Commit** `test(learning): cover core outage and the learning pages end to end`. Push, mở PR nháp, đợi CI xanh, ghi thời gian job.
+- [x] **Bước 3: Thấy đỏ thật:** tạm bỏ nhánh stale-if-error bằng cách cho `ttl_seconds=0` và xoá `_keys` khi refresh lỗi → smoke G2 đỏ; hoàn tác. Ghi dòng đỏ.
+- [x] **Bước 4:** `make e2e-up`, `make seed-dev-user`, `make smoke`, `make e2e` hai lần liên tiếp. Chú ý rate limit `/auth` (helper `login` đã chờ `Retry-After`).
+- [x] **Bước 5: Commit** (PR nháp #7 chỉ để chạy CI: pass, 5 phút 45 giây; merge một lần cuối phase) `test(learning): cover core outage and the learning pages end to end`. Push, mở PR nháp, đợi CI xanh, ghi thời gian job.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** xanh ở máy hai lần và ở CI; job ≤ 25 phút.
@@ -675,11 +675,11 @@ test("document: upload then download gives the same bytes", ...);
 - Create: `.claude/skills/new-service/SKILL.md`, `.claude/skills/new-endpoint/SKILL.md` (cả hai `disable-model-invocation: true`)
 - Modify: `tools/hub_tools/tests/unit/test_harness.py` (`test_expected_skills_exist` thêm hai tên), `docs/learn/{p2,harness}.md`, `docs/adr/004-shared-postgres.md`, `docs/progress.md`, `docs/plan-p2.md`
 
-- [ ] **Bước 1: `/new-service <tên>`**: danh sách việc theo thứ tự, lấy từ `notes/p2/task-02-*.md` và đối chiếu `git show --stat <commit Task 2>`: mỗi file trong commit đó phải có mặt trong skill hoặc có lý do bỏ. Có nhắc: lần thứ 3 chép khung (P4) thì rút phần chung (health, `env.py`, fixture) theo §10.6. `/new-endpoint`: test → domain → port → adapter → router → problem → fixture `TRUNCATE` → migration, mỗi bước trỏ tới file mẫu của `learning`.
-- [ ] **Bước 2: Thử thật** bằng `claude -p`: "/new-service trading, chỉ liệt kê file sẽ tạo và sửa, không ghi gì". So với danh sách ở Bước 1, thiếu thì sửa skill. Ghi kết quả vào `harness.md`.
-- [ ] **Bước 3: `learn/p2.md` hoàn chỉnh:** sơ đồ request có `learning` và JWKS; 5–10 đoạn code quan trọng (`file:dòng`, rà bằng `grep -n`): optimistic lock, thứ tự có khe, unique deferrable, keyset pagination, ghi file atomic, streaming, stale-if-error, kéo thả lạc quan; mỗi khái niệm mới so với Java; lỗi thường gặp; thứ tự nên đọc.
-- [ ] **Bước 4: Đo:** `docker stats --no-stream` khi rảnh và sau e2e (đầu vào chọn VPS ở P6); số connection thật từ `pg_stat_activity` theo role, ghi vào ADR-004.
-- [ ] **Bước 5: Review:** `mkdir -p .claude/tmp`, `git diff main...HEAD > .claude/tmp/review.diff`, gọi `reviewer`, tập trung: Review Focus 1–5, upload và tải file, quyền scope từng endpoint, transaction của `move`. Sửa mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
+- [x] **Bước 1: `/new-service <tên>`**: danh sách việc theo thứ tự, lấy từ `notes/p2/task-02-*.md` và đối chiếu `git show --stat <commit Task 2>`: mỗi file trong commit đó phải có mặt trong skill hoặc có lý do bỏ. Có nhắc: lần thứ 3 chép khung (P4) thì rút phần chung (health, `env.py`, fixture) theo §10.6. `/new-endpoint`: test → domain → port → adapter → router → problem → fixture `TRUNCATE` → migration, mỗi bước trỏ tới file mẫu của `learning`.
+- [x] **Bước 2: Thử thật** bằng `claude -p`: "/new-service trading, chỉ liệt kê file sẽ tạo và sửa, không ghi gì". So với danh sách ở Bước 1, thiếu thì sửa skill. Ghi kết quả vào `harness.md`.
+- [x] **Bước 3: `learn/p2.md` hoàn chỉnh:** sơ đồ request có `learning` và JWKS; 5–10 đoạn code quan trọng (`file:dòng`, rà bằng `grep -n`): optimistic lock, thứ tự có khe, unique deferrable, keyset pagination, ghi file atomic, streaming, stale-if-error, kéo thả lạc quan; mỗi khái niệm mới so với Java; lỗi thường gặp; thứ tự nên đọc.
+- [x] **Bước 4: Đo:** `docker stats --no-stream` khi rảnh và sau e2e (đầu vào chọn VPS ở P6); số connection thật từ `pg_stat_activity` theo role, ghi vào ADR-004.
+- [x] **Bước 5: Review:** `mkdir -p .claude/tmp`, `git diff main...HEAD > .claude/tmp/review.diff`, gọi `reviewer`, tập trung: Review Focus 1–5, upload và tải file, quyền scope từng endpoint, transaction của `move`. Sửa mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
 - [ ] **Bước 6:** Chạy `/phase-close`. Commit `docs: close out P2`. Push; CI xanh và không còn mục "chặn merge" thì merge.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
@@ -689,14 +689,14 @@ test("document: upload then download gives the same bytes", ...);
 
 ## Nghiệm thu P2 (đối chiếu spec §9)
 
-- [ ] CRUD của task, note, tài liệu có test integration với Postgres thật (Task 3, 4, 5).
-- [ ] Migration lên và xuống chạy được, từng revision và cả chuỗi (Task 3, 4, 5).
-- [ ] G2: `core` chết, `learning` vẫn phục vụ token còn hạn (Task 8).
-- [ ] G1: thêm service không sửa code của `core`; shell web chỉ đổi phần menu con dùng chung (Task 2, 6).
-- [ ] Phân trang `limit`/`cursor` và lỗi RFC 9457 trên mọi endpoint (§12.1).
-- [ ] File đi qua interface `Storage` (§12.2).
-- [ ] `CLAUDE.md` cho `core` và `learning`; bốn skill của dự án (§11.6).
-- [ ] Backoff đăng nhập không còn check-then-act (Task 0).
+- [x] CRUD của task, note, tài liệu có test integration với Postgres thật (Task 3, 4, 5).
+- [x] Migration lên và xuống chạy được, từng revision và cả chuỗi (Task 3, 4, 5).
+- [x] G2: `core` chết, `learning` vẫn phục vụ token còn hạn (Task 8).
+- [x] G1: thêm service không sửa code của `core`; shell web chỉ đổi phần menu con dùng chung (Task 2, 6).
+- [x] Phân trang `limit`/`cursor` và lỗi RFC 9457 trên mọi endpoint (§12.1).
+- [x] File đi qua interface `Storage` (§12.2).
+- [x] `CLAUDE.md` cho `core` và `learning`; bốn skill của dự án (§11.6).
+- [x] Backoff đăng nhập không còn check-then-act (Task 0).
 - [ ] CI xanh; `docs/learn/p2.md` và `docs/notes/p2/` đủ cho mọi task.
 
 ## Quyết định đã chốt cho P2

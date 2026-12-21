@@ -195,3 +195,19 @@ service có `CLAUDE.md` ≤ 60 dòng, hai skill tồn tại, frontmatter khớp 
   song. Bài học: sửa test-support **sau** khi đã chạy được test đỏ, hoặc chạy thử đỏ trước khi đổi fake.
 - P2 chỉnh: `CLAUDE.md` theo service để phiên mới không phải đoán bất biến; `phase-close` để bước đóng phase không
   phụ thuộc trí nhớ.
+
+## P2: harness Task 9, skill `/new-service` và `/new-endpoint` (2026-12-21)
+
+**Thêm gì:** hai skill `disable-model-invocation: true`. `/new-service` lấy từ `notes/p2/task-02-learning-skeleton.md`, đối chiếu
+`git show --stat 7d4d293` (50 file): mọi file đều có mặt hoặc có lý do bỏ (phần C của skill: `libs/hub_common/auth/*` sửa một lần cho lib chung,
+`ping.py` đã xoá, ADR-003). `/new-endpoint` đi test → domain → port → adapter → router → problem → fixture `TRUNCATE` → migration, trỏ vào lát cắt `notes`.
+
+**Thử thật:** `claude -p "/new-service trading, chỉ liệt kê file sẽ tạo và sửa, không ghi gì" --permission-mode plan`. Kết quả: đủ cả 5 nhóm
+tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so với skill; còn nhận ra đúng hai điều ngoài danh sách: `trading` là lần chép thứ 3
+(phải rút phần chung trước) và role DB/DB test đã có sẵn. Không phải sửa skill. Lưu ý: `claude -p` chạy khi nhánh còn ở P2 nên agent nhắc chưa có `plan-p4.md`, đúng.
+
+**Số đo tài nguyên** (idle / sau e2e, MiB): `core` 151/93, `gateway` 61/70 (trần 96), `learning` 97/97 (trần 160), `postgres` 66/73 (trần 512), `web` và `landing`,
+`demo` ≤ 22. Đầu vào để chọn VPS ở P6: tổng ≈ 420 MiB cho cả stack, nên VPS 1 GB đủ cho P2 nhưng chưa tính Temporal (P3).
+
+**Bài học:** `make e2e` chỉ đúng khi stack dựng bằng `make e2e-up` (registry có `demo`); dựng bằng `make up` thì `registry.spec.ts` đỏ vì không có link Demo.
+Đây là lỗi môi trường, không phải lỗi code; phải dựng lại stack rồi chạy lại mới có kết quả xanh (11/11).

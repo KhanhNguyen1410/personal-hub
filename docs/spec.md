@@ -298,7 +298,7 @@ personal-hub/
 |---|---|
 | Postgres (app + Temporal) | 512 MB |
 | Temporal server + UI | 512 MB |
-| Traefik | 64 MB |
+| Traefik | 96 MB |
 | core, learning, trading, ops: API ×4 + worker ×4 | 8 × ~120 MB ≈ 1 GB |
 | telegram-bot, web/landing (static) | ~150 MB |
 | Prometheus + Grafana + Loki + Alertmanager + OTel collector | ~1–1.2 GB |

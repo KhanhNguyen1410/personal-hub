@@ -70,3 +70,141 @@ body {
   display: grid;
   gap: 0.25rem;
 }
+.shell nav .submenu {
+  margin: 0.25rem 0 0.5rem 0.75rem;
+}
+.menu-item--sub {
+  font-size: 0.9rem;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(14rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.column {
+  border: 1px solid #8884;
+  border-radius: 0.6rem;
+  padding: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.column h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.column__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+}
+.card {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #8886;
+  border-radius: 0.4rem;
+  background: Canvas;
+}
+.card__handle {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: grab;
+  user-select: none;
+  padding: 0 0.25rem;
+}
+.card__handle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.card__due {
+  display: block;
+  opacity: 0.8;
+}
+.card__overdue {
+  border: 1px solid currentColor;
+  border-radius: 0.6rem;
+  padding: 0 0.4rem;
+}
+.task-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 36rem;
+}
+.task-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+.task-form__actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.note-editor {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.note-editor label {
+  display: grid;
+  gap: 0.25rem;
+}
+.note-editor__title,
+.note-editor__actions {
+  grid-column: 1 / -1;
+}
+.note-editor textarea {
+  font-family: ui-monospace, monospace;
+}
+.note-preview {
+  border: 1px solid #8886;
+  border-radius: 0.4rem;
+  padding: 0 1rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+.note-preview pre {
+  overflow-x: auto;
+}
+.note-preview table {
+  border-collapse: collapse;
+}
+.note-preview th,
+.note-preview td {
+  border: 1px solid #8886;
+  padding: 0.2rem 0.5rem;
+}
+.note-list {
+  padding-left: 1.25rem;
+}
+.documents {
+  border-collapse: collapse;
+  width: 100%;
+  margin-block: 1rem;
+}
+.documents th,
+.documents td {
+  text-align: left;
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid #8886;
+}
+.documents__actions {
+  display: flex;
+  gap: 0.4rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 48rem) {
+  .note-editor {
+    grid-template-columns: 1fr;
+  }
+}

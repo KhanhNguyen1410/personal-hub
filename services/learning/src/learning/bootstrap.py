@@ -11,11 +11,18 @@ from hub_common.auth import AuthSettings, JWKSClient, KeySource, install_auth
 from hub_common.db import DatabaseSettings, create_database_engine
 from hub_common.log import configure_logging
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
+from learning.adapters.db.documents import SqlDocumentRepository
+from learning.adapters.db.notes import SqlNoteRepository
 from learning.adapters.db.tasks import SqlTaskRepository
+from learning.adapters.http.documents import DocumentsDeps, build_documents_router
 from learning.adapters.http.health import build_health_router
 from learning.adapters.http.manifest import build_manifest_router
+from learning.adapters.http.notes import build_notes_router
 from learning.adapters.http.problems import PROBLEMS
 from learning.adapters.http.tasks import build_tasks_router
+from learning.adapters.storage.local import LocalStorage
+from learning.application.documents import DeleteDocument, RenameDocument, UploadDocument
+from learning.application.notes import CreateNote, UpdateNote
 from learning.application.tasks import CreateTask, UpdateTask
 from learning.settings import LearningSettings
 
@@ -45,6 +52,7 @@ def create_app(
     database = database or DatabaseSettings()
     auth = auth or AuthSettings()
     configure_logging(level=settings.log_level)
+    storage = LocalStorage(settings.files_dir)  # fails now, not at the first upload
     engine = create_database_engine(database)
     # LEARN: JWKSClient chỉ gọi core khi cần khoá, không gọi trong đường xử lý request, nên core
     # chết thì learning vẫn phục vụ nhờ khoá đã cache (G2).
@@ -73,6 +81,31 @@ def create_app(
             create=CreateTask(tasks=tasks, clock=_utc_now),
             update=UpdateTask(tasks=tasks, clock=_utc_now),
             clock=_utc_now,
+        )
+    )
+    notes = SqlNoteRepository(engine)
+    app.include_router(
+        build_notes_router(
+            notes=notes,
+            create=CreateNote(notes=notes, clock=_utc_now),
+            update=UpdateNote(notes=notes, clock=_utc_now),
+        )
+    )
+    stored_documents = SqlDocumentRepository(engine)
+    app.include_router(
+        build_documents_router(
+            DocumentsDeps(
+                documents=stored_documents,
+                storage=storage,
+                upload=UploadDocument(
+                    documents=stored_documents,
+                    storage=storage,
+                    clock=_utc_now,
+                    max_bytes=settings.max_upload_bytes,
+                ),
+                rename=RenameDocument(documents=stored_documents),
+                delete=DeleteDocument(documents=stored_documents, storage=storage),
+            )
         )
     )
     return app

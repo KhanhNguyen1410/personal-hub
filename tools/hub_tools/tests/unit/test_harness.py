@@ -194,7 +194,12 @@ def test_every_service_has_a_short_claude_md(service: Path) -> None:
 
 
 def test_expected_skills_exist() -> None:
-    assert {p.parent.name for p in SKILLS} >= {"code-conventions", "phase-close"}
+    assert {p.parent.name for p in SKILLS} >= {
+        "code-conventions",
+        "phase-close",
+        "new-service",
+        "new-endpoint",
+    }
 
 
 @pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)

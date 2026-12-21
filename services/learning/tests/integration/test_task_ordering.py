@@ -11,6 +11,7 @@ pytestmark = pytest.mark.integration
 
 TASKS = "/v1/tasks"
 MOVES_UNTIL_GAP_RUNS_OUT = 40  # the gap of 65 536 halves per move: gone after 16
+RACE_ROUNDS = 40
 
 
 async def create(api: LearningApi, title: str, status: str = "todo") -> str:
@@ -118,3 +119,14 @@ async def test_concurrent_moves_keep_positions_unique_and_lose_nothing(api: Lear
             )
         ).one()
     assert tuple(distinct) == (11, 11)
+
+
+async def test_move_racing_a_delete_is_200_or_404_never_500(api: LearningApi) -> None:
+    for _ in range(RACE_ROUNDS):
+        victim = await create(api, "victim", status="doing")
+        deleting = api.client.delete(f"{TASKS}/{victim}", headers=api.auth())
+
+        moved, deleted = await asyncio.gather(move(api, victim, "todo", None), deleting)
+
+        assert moved in (200, 404)
+        assert deleted.status_code in (204, 404)

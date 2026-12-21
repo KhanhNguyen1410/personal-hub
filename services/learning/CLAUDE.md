@@ -5,9 +5,10 @@ Học tập: task kanban, note markdown, tài liệu upload (P2). Tự verify JW
 role Postgres riêng (`learning`, `learning_svc`). Không gọi `core` khi xử lý request, trừ tải JWKS.
 
 ## Bản đồ file
-- `domain/`: `errors.py` (cây `LearningError`), `text.py` (quy tắc chữ, một chỗ), `ordering.py` (vị trí thẻ), `tasks.py`.
-- `application/`: `ports.py`, `paging.py` (keyset), `tasks.py` (`CreateTask`, `UpdateTask`).
-- `adapters/db/`: `tables.py`, `tasks.py` (SQL, advisory lock, đánh số lại cột).
+- `domain/`: `errors.py` (cây `LearningError`), `text.py` (quy tắc chữ, một chỗ), `ordering.py` (vị trí thẻ), `tasks.py`, `notes.py`, `documents.py`.
+- `application/`: `ports.py`, `paging.py` (keyset), `tasks.py` (`CreateTask`, `UpdateTask`), `notes.py` (`CreateNote`, `UpdateNote`), `documents.py` (`UploadDocument`, `RenameDocument`, `DeleteDocument`).
+- `adapters/db/`: `tables.py`, `tasks.py` (SQL, advisory lock, đánh số lại cột), `notes.py`, `documents.py`.
+- `adapters/storage/local.py`: `LocalStorage` (file trên volume `learning_files`, xem ADR-008).
 - `adapters/http/`: `health.py`, `manifest.py` (menu Hub), `problems.py` (bảng exception → problem+json).
 - `bootstrap.py` ráp object cụ thể (`create_app(settings, database, auth, keys)`); `settings.py` đọc `HUB_LEARNING_*`.
 - `migrations/versions/`: Alembic, version table nằm ở schema `learning`.
@@ -22,11 +23,17 @@ role Postgres riêng (`learning`, `learning_svc`). Không gọi `core` khi xử 
 - Mọi thay đổi thứ tự thẻ (thêm, kéo) chạy trong transaction giữ advisory lock `TASK_ORDER_LOCK`.
 - Kéo thẻ **không** tăng `version`; sửa (PUT) thì có, lệch `version` là 409.
 - `learning` không import `core` và ngược lại (import-linter `services-are-independent`); compose không `depends_on: core`.
+- Danh sách note không bao giờ kéo `body`; BE lưu HTML nguyên văn, FE chịu trách nhiệm render an toàn.
+- File upload: khoá lưu là `id.hex`, không bao giờ từ tên file; ghi `.part` rồi `os.replace`; upload ghi file trước rồi mới thêm dòng, xoá thì dòng trước rồi file (lỗi chỉ để file mồ côi).
+- Tải về luôn `attachment`, tên thật chỉ ở `filename*` đã percent-encode; không tin `Content-Type` của client.
 - Scope: `learning:read` cho GET, `learning:write` cho POST, PUT, DELETE.
 - Chưa từng có khoá JWKS thì 503 `auth-keys-unavailable`, không phải 401.
 - Mọi lỗi qua `PROBLEMS`, dạng `urn:hub:problem:<slug>`; list có `limit` và `cursor` (§12.1).
 
 ## Chỗ dễ sai
+- `LocalStorage` xoá `.<hex>.part` còn sót lúc khởi động: chỉ an toàn khi một tiến trình `learning` dùng volume.
+- Thư mục `files_dir` phải có và ghi được lúc khởi động, không thì `create_app` ném `StorageNotWritable`; test truyền `files_dir=tmp_path`.
+- Backup phải gồm volume `learning_files`, không chỉ `pg_dump`.
 - Khung được copy từ `core` có chủ ý (lần 2); đừng trừu tượng hoá vào `hub_common` trước P4.
 - Dockerfile phải chép `pyproject.toml` của mọi thành viên workspace, nếu không `uv sync --locked` hỏng.
 - `learning` lên trước `core`: 503 trong lúc chờ, tự hết sau ≤ 1 s kể từ khi `core` sẵn sàng.

@@ -1,6 +1,7 @@
 """Health endpoints, with a database that nobody listens on."""
 
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -16,7 +17,7 @@ UNREACHABLE_PORT = 1  # nothing listens here, so connecting fails at once
 
 
 @pytest.fixture
-async def client() -> AsyncIterator[AsyncClient]:
+async def client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
     database = DatabaseSettings.model_validate(
         {
             "host": "127.0.0.1",
@@ -27,7 +28,7 @@ async def client() -> AsyncIterator[AsyncClient]:
         }
     )
     app = create_app(
-        LearningSettings(),
+        LearningSettings(files_dir=tmp_path),
         database,
         AuthSettings(jwks_url=JWKS_URL, issuer=ISSUER),
         TokenFactory().key_source(),

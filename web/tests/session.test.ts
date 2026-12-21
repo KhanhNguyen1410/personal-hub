@@ -88,6 +88,37 @@ describe("session", () => {
     expect(getAccessToken()).toBeNull();
   });
 
+  test("a rate-limited refresh waits for Retry-After and tries again", async () => {
+    let calls = 0;
+    server.use(
+      http.post("*/api/core/v1/auth/refresh", () => {
+        calls += 1;
+        return calls === 1
+          ? new HttpResponse(null, { status: 429, headers: { "Retry-After": "1" } })
+          : ok("tok-after-wait");
+      }),
+    );
+
+    expect(await refresh()).toBe(true);
+
+    expect(calls).toBe(2);
+    expect(getAccessToken()).toBe("tok-after-wait");
+  });
+
+  test("a refresh that stays rate-limited gives up after three tries", async () => {
+    let calls = 0;
+    server.use(
+      http.post("*/api/core/v1/auth/refresh", () => {
+        calls += 1;
+        return new HttpResponse(null, { status: 429, headers: { "Retry-After": "1" } });
+      }),
+    );
+
+    expect(await refresh()).toBe(false);
+
+    expect(calls).toBe(3);
+  }, 10_000);
+
   test("concurrent refresh calls share one request", async () => {
     server.use(http.post("*/api/core/v1/auth/refresh", () => ok("tok-2")));
     const calls = countRequests("/api/core/v1/auth/refresh");

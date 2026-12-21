@@ -121,6 +121,8 @@ services:
       <<: *learning-db-env
       HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
       HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
+    volumes:
+      - learning_files:/data/documents
     depends_on:
       postgres:
         condition: service_healthy
@@ -183,7 +185,7 @@ services:
   # = quyền root trên host). Đổi lại: route khai báo tay, không tự phát hiện container.
   gateway:
     image: traefik:v3.8.3
-    mem_limit: 64m
+    mem_limit: 96m
     networks:
       default:
         ipv4_address: 172.28.0.2
@@ -200,7 +202,10 @@ services:
       core:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      # WATCH: không dùng `traefik healthcheck --ping`: lệnh đó nạp lại cả cấu hình trong một tiến
+      # trình thứ hai và với mem_limit 64m mất ~38 s (đo ngày 2026-12-21; 128m thì ~2 s). wget của
+      # busybox gọi cùng endpoint /ping trong dưới 1,5 s. Trần 96m (spec §8) vì lúc chạy dùng 57/64 MiB.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/ping"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -216,3 +221,4 @@ networks:
 
 volumes:
   postgres_data:
+  learning_files:

@@ -1,11 +1,14 @@
 """Ports of `learning`: what the use cases need from the outside world."""
 
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
 from learning.application.paging import Keyset, Page
+from learning.domain.documents import Document
+from learning.domain.notes import Note, NoteChanges, NoteSummary
 from learning.domain.tasks import NewTask, Task, TaskChanges, TaskStatus
 
 Clock = Callable[[], datetime]
@@ -40,4 +43,71 @@ class TaskRepository(Protocol):
 
     async def delete(self, task_id: uuid.UUID) -> None:
         """Raises TaskNotFound."""
+        ...
+
+
+class NoteRepository(Protocol):
+    async def list_recent(self, *, limit: int, after: Keyset[datetime] | None) -> Page[NoteSummary]:
+        """Newest edit first; the body is not loaded."""
+        ...
+
+    async def get(self, note_id: uuid.UUID) -> Note:
+        """Raises NoteNotFound."""
+        ...
+
+    async def add(self, title: str, body: str, *, now: datetime) -> Note: ...
+
+    async def update(
+        self, note_id: uuid.UUID, changes: NoteChanges, *, expected_version: int, now: datetime
+    ) -> Note:
+        """Raises NoteNotFound, VersionConflict."""
+        ...
+
+    async def delete(self, note_id: uuid.UUID) -> None:
+        """Raises NoteNotFound."""
+        ...
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StoredFile:
+    size_bytes: int
+    sha256: str  # hex, computed while writing
+
+
+class Storage(Protocol):
+    """Where the bytes of documents live. Keys are opaque ids, never file names."""
+
+    async def save(self, key: str, chunks: AsyncIterator[bytes], *, max_bytes: int) -> StoredFile:
+        """Write the stream; leave nothing behind if it fails or is cancelled.
+
+        Raises DocumentTooLarge.
+        """
+        ...
+
+    async def open(self, key: str) -> AsyncIterator[bytes]:
+        """Raises StoredFileMissing right at the `await`, before the first byte."""
+        ...
+
+    async def delete(self, key: str) -> None:
+        """A file that is not there is fine."""
+        ...
+
+
+class DocumentRepository(Protocol):
+    async def list_recent(
+        self, *, limit: int, after: Keyset[datetime] | None
+    ) -> Page[Document]: ...
+
+    async def get(self, document_id: uuid.UUID) -> Document:
+        """Raises DocumentNotFound."""
+        ...
+
+    async def add(self, document: Document) -> None: ...
+
+    async def rename(self, document_id: uuid.UUID, name: str) -> Document:
+        """Raises DocumentNotFound."""
+        ...
+
+    async def delete(self, document_id: uuid.UUID) -> None:
+        """Raises DocumentNotFound."""
         ...

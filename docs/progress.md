@@ -6,15 +6,15 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P2 Learning, nhánh `p2-learning` (tách từ `p1-review-followups`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P2 Task 3 xong
-- **Bước tiếp theo:** P2 Task 4 (note BE). Khánh tự làm: xem cảnh 3D landing
+- **Đang làm dở:** không có. P2 Task 0–9 xong, đã chạy `/phase-close`; chờ push, CI xanh và Khánh merge
+- **Bước tiếp theo:** Khánh push `p2-learning` và merge khi CI xanh; sau đó P3. Khánh tự làm: xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
-| P2 Learning | 🟡 Task 0–3 xong | [plan-p2.md](plan-p2.md) |
+| P2 Learning | 🟡 Task 0–9 xong, chờ merge | [plan-p2.md](plan-p2.md) |
 | P3–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -38,6 +38,132 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-21 · P2 / Task 9: Skill thêm service và đóng phase (xong, chờ push)
+- **Đã làm:** skill `/new-service` (đối chiếu 50 file của commit `7d4d293`) và `/new-endpoint`; `learn/p2.md` hoàn chỉnh (sơ đồ, 9 đoạn code, lỗi thường gặp, thứ tự đọc); số đo bộ nhớ (`learn/harness.md`) và connection (ADR-004); review bằng `reviewer` và `/code-review`, sửa hết mục "nên sửa" và "important"; review lần cuối bắt thêm `TaskPage` thiếu guard bấm đúp và `onShowLatest` không bắt lỗi (đã sửa, test đỏ trước), và thứ tự bước migration trong `/new-endpoint`.
+- **File đã đổi:** `.claude/skills/{new-service,new-endpoint}/SKILL.md`, `tools/hub_tools/tests/unit/test_harness.py`, `docs/{learn/p2.md,learn/harness.md,adr/004-shared-postgres.md,plan-p2.md}`, `learning/adapters/db/tasks.py`, `web/src/modules/learning/{NotePage.tsx,api.ts}` và test tương ứng
+- **Lệnh để chạy / kiểm tra:** `make check`, `make smoke`, `make e2e-up && make seed-dev-user && make e2e`
+- **Bằng chứng:** `make check`: `All checks passed!`, `Success: no issues found in 177 source files`, `Contracts: 7 kept, 0 broken`, `517 passed`, web `74 passed`; `make smoke`: `25 passed`; `make e2e`: `11 passed`. `claude -p "/new-service trading ..."` trả đủ 5 nhóm tạo mới và mọi mục sửa ngoài service. `pg_stat_activity` sau e2e: `core_svc` 1, `learning_svc` 3, `postgres` 2 / `max_connections` 150.
+- **Review:** `reviewer`: không có mục chặn merge. Sửa: `delete` lấy `TASK_ORDER_LOCK` (trước đó `move` đua `delete` ra 500), thêm test scope write-only không đọc được (`ce9ab53`). `/code-review`: sửa 3 mục FE: bấm đúp lưu ghi chú, `onShowLatest` không bắt lỗi, thu hồi blob URL quá sớm khi tải file (`c70d57e`).
+- **Lệch so với plan:** `make e2e` đỏ ở `registry.spec.ts` khi stack dựng bằng `make up`, và cả sau `make smoke` (smoke bật lại `core` bằng registry mặc định, mất `demo`); phải `make e2e-up` rồi chạy lại. Không phải lỗi code. CI chưa chạy trên các commit mới vì chưa push.
+- **Việc tồn đọng (nit, chưa sửa):** `max_length` ở body ghi chú (HTTP boundary); file handle của `LocalStorage.open` khi client ngắt trước khi gửi body; file mồ côi khi cancel đúng lúc `os.replace`; test blob URL chờ timer thật 1 s (nên dùng fake timer); `content_type` giữ theo tên lúc upload khi đổi tên; `Content-Security-Policy: sandbox` cho response tải về; `after_id == task_id` nên là 422. Chưa kiểm tải file trên Firefox/Safari.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Khánh push và merge khi CI xanh
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | `learn/harness.md`: lưu ý `make e2e` cần `make e2e-up`, và smoke làm mất `demo` | Không |
+
+### 2026-12-21 · P2 / Làm nốt các việc đọng lại sau Task 8 (xong)
+- **Đã làm:** (1) `refresh` gặp 429 thì chờ `Retry-After` (tối đa 5 s) và thử lại, tối đa 3 lần, thay vì coi là mất phiên (`web/src/hub/auth/session.ts`). (2) Gateway `mem_limit` 64m → 96m ở `compose.yaml`, và spec §8 (`Traefik | 96 MB`, tổng vẫn ≈ 3.5 GB) theo đề xuất Khánh đã duyệt. (3) Kiểm ba mục P1 còn nghi và sửa các ghi chú sai.
+- **Kiểm P1 (không phải sửa):** reload đúng lúc refresh: xong (`REUSE_GRACE = 5 s`); `--forwarded-allow-ips`: xong (`FORWARDED_ALLOW_IPS` theo IP gateway, có smoke); khoá ký 0644: Khánh đã chấp nhận ở dev (container uid 10001 không đọc được 0600), việc đổi nằm ở `docs/runbooks/before-going-live.md`. **Không đổi 0600**, vì đề xuất ban đầu của tôi trái quyết định đó.
+- **Sửa ghi chú sai:** `Content-Disposition` đã có `filename*=UTF-8''<tên>` kèm test (`test_documents.py:226`, `test_documents_api.py:60`), nên không có việc "thêm `filename*`".
+- **Bằng chứng:**
+  - Đỏ: `AssertionError: expected false to be true` (thử lại sau 429) và `expected 1 to be 3` (ba lần thử); sau code: `13 passed` ở `session.test.ts`.
+  - `make e2e` hai lần liên tiếp `11 passed`, `11 passed` (39 s mỗi lần) với gateway 96m. `make smoke` `25 passed`.
+  - `docker stats` sau e2e: gateway `63,26 MiB / 96 MiB`; core `92,6 / 256`; learning `90,6 / 160`. Với trần cũ 64 MiB thì chỉ còn dư 0,7 MiB.
+- **CI:** PR nháp #7 (`p2-learning` → `main`, chỉ để chạy CI, chưa merge). Commit `c10d594`: job `check` pass, **5 phút 45 giây** (≤ 25 phút), gồm `make check`, `make smoke` (có smoke G2 dừng `core` thật) và `make e2e` (11 test). Vậy tiêu chí "xanh ở CI, job ≤ 25 phút" của Task 8 đã đạt.
+- **Không làm (việc của Khánh):** thêm 4 dòng vào `.claude/settings.json`; xem cảnh 3D landing; xoá project `personal-hub` cũ trên Windows (sau khi merge P2 vì Hub mới chưa có backup đến P6); file mồ côi để P6 cùng backup.
+- **Bước tiếp theo:** Task 9
+
+### 2026-12-21 · P2 / Task 8: smoke G2, e2e (xong, trừ CI)
+- **Đã làm:** 2 smoke G2 (`core` chết mà `learning` vẫn phục vụ token còn hạn; `learning` khởi động lại khi `core` chết thì trả 503 `auth-keys-unavailable`, không phải 401, rồi hồi phục) và 4 e2e Playwright (kanban bàn phím + reload, note + HTML độc, hai tab sửa một note, upload/tải về cùng byte). Helper `reload` trong `support.ts`. `ci.yml` đã đủ (profile `learning`, `make smoke`, `make e2e-up`, `make e2e`, timeout 25 phút), không sửa.
+- **File đã đổi:** `services/learning/tests/smoke/test_learning_survives_core.py`, `web/e2e/{learning.spec.ts,support.ts}`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make smoke`, `make e2e-up`, `make seed-dev-user`, `make e2e` (hai lần), `make check`
+- **Bằng chứng:**
+  - Đỏ thật (Bước 3): tạm đặt `ttl_seconds=0`, `min_refresh_interval_seconds=0` và xoá `_keys` khi refresh lỗi trong `JWKSClient`, dựng lại image: `test_learning_serves_valid_tokens_while_core_is_down` đỏ (`KeyError: 'id'`: POST trả 503 khi `core` chết); test thứ hai vẫn xanh (đúng, nó kiểm khởi động nguội). Hoàn tác bằng `git checkout`, dựng lại image, xanh.
+  - WATCH: chỉ đặt `ttl_seconds=0` thì test vẫn xanh vì `min_refresh_interval` 30 s chặn lần refresh; phải bỏ cả hai mới phá được stale-if-error. Sau đó đổi test để lỗi hiện status thay vì `KeyError`.
+  - `make smoke`: `25 passed` (23 + 2). `make e2e` hai lần liên tiếp: `11 passed`, `11 passed` (30 s, 32 s).
+  - `verifier` sau commit `5855dbc`: `make check` exit 0 (`511 passed, 25 deselected`, import-linter `7 kept, 0 broken`, vitest web `70 passed`, landing `12 passed`).
+  - e2e đỏ trước khi có helper `reload`: `refresh` trả `429` (`Retry-After: 1`) giữa bộ test, SPA coi là mất phiên nên trang về màn đăng nhập (`element(s) not found` ở `<strong>`); trước đó 2/2 lần chạy cả bộ đỏ.
+- **Chưa làm lúc đó:** push, PR nháp, CI (bạn dặn không push). Đã làm sau, xem mục "Làm nốt các việc đọng lại": CI xanh 5 phút 45 giây.
+- **Phát hiện ngoài phạm vi:** `/auth/refresh` trả 429 thì SPA xoá phiên và đăng xuất người dùng dù cookie vẫn tốt. Đã sửa ngay sau đó (mục "Làm nốt các việc đọng lại").
+- **Bước tiếp theo:** Task 9
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 2 | khác: (a) phá stale-if-error chưa đủ nên test vẫn xanh; (b) e2e dính rate limit `/auth` | ghi `WATCH:` ở `support.ts` | không |
+
+### 2026-12-21 · P2 / Task 7: FE note và tài liệu (xong)
+- **Đã làm:** `NotesPage`, `NotePage` (soạn + xem trước cạnh nhau, chặn rời trang khi chưa lưu, 409 như `TaskPage`), `DocumentsPage` (upload, tải về, đổi tên, xoá), hàm API tương ứng, `MAX_UPLOAD_BYTES`, CSS, dependency `react-markdown` + `remark-gfm`.
+- **File đã đổi:** `web/src/modules/learning/{api.ts,board.ts,index.ts,NotesPage.tsx,NotePage.tsx,DocumentsPage.tsx}`, `web/src/styles.css`, `web/tests/learning/{support.tsx,NotesPage,NotePage,DocumentsPage}.test.tsx`, `web/package.json`, `package-lock.json`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make check`, `make smoke`, `make build`, `make up profile="web learning"`, kịch bản Chromium (chạy tay)
+- **Bằng chứng:**
+  - Đỏ (17/70 test, trang chưa có): `Unable to find a label with the text of: Chọn tệp` (5 test Documents), `Unable to find a label with the text of: Nội dung` (4 test Note), `Unable to find role="link" and name "Trang một"` (NotesPage), `Unable to find role="button" and name "Tải về Báo cáo.pdf"`.
+  - Xanh: vitest `70 passed` (Task 6: 53); coverage web Statements 97,07%, Lines 98,16%. `make web-check` exit 0.
+  - Bundle JS chính (gzip): trước 137,27 KB (433,37 KB thô) → sau 188,35 KB (605,33 KB thô), +51 KB, dưới ngưỡng 150 KB nên chưa tách `lazyRouteComponent`. Vite cảnh báo chunk > 500 KB (chưa xử lý, ghi ở notes).
+  - Chromium thật qua gateway: xem trước ra `h1`, bảng, `pre`; `<img onerror>` không thành `<img>`, `javascript:` thành `href=""`, link ngoài có `target=_blank rel=noreferrer`, không có `window.__xss`; `confirm` hiện khi bấm "Tài liệu" lúc chưa lưu và bấm Huỷ thì ở lại; sau khi lưu rời trang không hỏi (0 dialog); đóng tab với bản nháp bật `beforeunload`; upload 1 MiB + 123 B tên `Báo cáo #1.bin`, tải về trùng từng byte, tên gợi ý `Báo cáo #1.bin`; file 21 MiB báo "Tệp lớn hơn 20 MB." và 0 POST; đổi tên, xoá tài liệu, xoá note; không có lỗi console.
+  - `verifier` sau commit `7aad787`: `make check` exit 0 (`511 passed, 23 deselected`, import-linter `7 kept, 0 broken`, vitest web `70 passed`, landing `12 passed`); `make smoke` exit 0 (`23 passed, 511 deselected`).
+  - Thử đỏ test HTML độc bằng `rehype-raw`: **chưa thử**, package không có trong lockfile (plan cấm cài chỉ để thử). Thay vào đó Chromium xác nhận không có `<img>` thật.
+- **Lệch so với plan:** (1) thêm `notesKey`, `noteKey`, `documentsKey` vào `board.ts`. (2) Test upload dùng `File` của `node:buffer`: Vitest không đọc được byte của `File` jsdom khi nó làm body của `fetch` (`Vitest cannot read the bytes of a jsdom Blob`); trình duyệt thật không bị, Chromium đã kiểm. (3) Thêm test file rỗng, đổi tên, xoá, lưu gửi đúng `version`, 404 của note, xoá note (ngoài danh sách 9 test của plan). (4) `make format` chỉ lo Python nên dùng `biome check --write` trong `web/` để sửa style.
+- **Câu hỏi mở:** không có. (Đã từng ghi nhầm rằng link thẳng mất đuôi file: header có cả `filename*=UTF-8''<tên>`, trình duyệt ưu tiên nó; xem mục "Làm nốt các việc đọng lại".)
+- **Bước tiếp theo:** Task 8
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 2 | khác: (a) `router.navigate` bị chặn không bao giờ resolve nên test treo; (b) jsdom `File` không đọc được trong fetch | ghi hai `WATCH:` ở test | không |
+
+### 2026-12-21 · P2 / Review nhánh `p2-learning` (`/code-review high`) và sửa (xong)
+- **Đã làm:** chạy `/code-review high` trên diff nhánh so với `main`: 10 phát hiện (1 quan trọng, 8 nit, 1 có từ trước). Kiểm từng mục; sửa 5, bác 5 (lý do bên dưới).
+- **Sửa:** (1) quan trọng: upload lỗi đúng lúc COMMIT không còn xoá file khi dòng có thể đã ghi (`_discard_unless_saved`: chỉ xoá khi `get` trả `DocumentNotFound`; không chắc thì giữ file và log `document_file_kept`; bọc `asyncio.shield`). (2) `DeleteDocument` bắt mọi `Exception` từ storage, không chỉ `OSError`. (3) Router tài liệu nhận `DocumentsDeps` thay vì đọc ruột `UploadDocument`. (4) `TaskPage` có `key={taskId}`: đi từ task này sang task khác không dùng lại form cũ. (5) Ô thêm task không gửi hai POST khi bấm Enter hai lần.
+- **Bác:** rò handle khi client ngắt trước byte đầu (CPython đóng file khi generator bị thu hồi); `handle.close()` trên event loop (đóng file thường là vi giây, `BufferedWriter` tự khoá với `write` đang chạy); cache kéo thẻ còn `updated_at` cũ (kéo không đổi `version`, bất biến của service); dọn `.part` khi chạy nhiều bản (đã ghi giả định một tiến trình ở ADR-008); `filename="document"` mất đuôi file (sai: `filename*` đã có tên thật và có test, xem mục "Làm nốt các việc đọng lại").
+- **Bằng chứng:** đỏ trước: 3 unit Python (`test_failure_after_the_row_was_saved_keeps_the_file`, `test_unknown_outcome_keeps_the_file_and_logs_it`, `test_storage_failure_on_delete_is_logged_not_raised[error1]`) và 2 vitest (Enter hai lần, đổi task). Xanh: `make check` exit 0, `511 passed, 23 deselected`, vitest `53 passed`; `make smoke` `23 passed`; kịch bản Chromium chạy lại đủ 6 bước, không lỗi console.
+- **Việc không làm (cần Khánh):** push/PR (phase chưa xong, memory ghi merge một lần cuối phase); sửa `.claude/settings.json` (auto mode chặn, Khánh tự thêm); xem cảnh 3D bằng mắt (headless WSL không dựng WebGL).
+- **Bước tiếp theo:** Task 7
+
+### 2026-12-21 · P2 / Task 6: FE menu con và bảng kanban (xong) + dọn nợ Task 4–5
+- **Đã làm:** Menu con trong shell (≥ 2 mục), module `learning` (`api.ts`, `ordering.ts`, `board.ts`, `drop.ts`, `KanbanPage.tsx`, `TaskPage.tsx`), CSS, dependency `@hello-pangea/dnd`. Nợ: `LocalStorage` xoá `.part` sót lúc khởi động; test integration cho `ClientDisconnect` → 400; 2 test bổ sung sau kiểm tra đột biến; healthcheck gateway đổi sang `wget`.
+- **File đã đổi:** `web/` (src, tests, package.json), `package-lock.json`, `services/learning/` (storage, tests), `deploy/compose/compose.yaml`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make web-check`, `make check`, `make smoke`, `make build`, `make up profile="web learning"`, kịch bản Chromium (chạy tay)
+- **Bằng chứng:**
+  - Đỏ: `FAIL tests/learning/ordering.test.ts ... Failed to resolve import "../../src/modules/learning/ordering"`; `Unable to find role="list" and name "Học tập"`; `expected [ 'core' ] to include 'learning'`; `Unable to find role="region" and name "Cần làm"` (7/7 TaskPage, 10/10 Kanban đỏ).
+  - Xanh: vitest `51 passed`; coverage web Statements 97,39%, Branches 91,07%, Functions 97,19%, Lines 98,2%. `make check` (qua `verifier`): exit 0, `507 passed, 23 deselected`, import-linter `7 kept, 0 broken`. `make smoke` (qua `verifier`): `23 passed`.
+  - Chromium thật qua gateway: sub-menu `Kanban/Ghi chú/Tài liệu`; thêm 3 task (thứ tự C, B, A); bàn phím (Space, ArrowRight, Space) chuyển A sang "Đang làm"; chuột chuyển C; bàn phím ArrowDown đổi thứ tự trong cột; tải lại giữ nguyên thứ tự; sửa và xoá (có `confirm`) dọn sạch; không có lỗi console.
+  - Gateway: `traefik healthcheck --ping` mất ~38 s (timeout 3 s) ở `mem_limit: 64m`, ~2 s ở 128m; `wget` tới `/ping` mất < 1,5 s ở 64m; sau khi đổi `make up` exit 0 và gateway `healthy` sau 18 s.
+  - Kiểm tra đột biến (9 chỗ phá cố ý): 7 bị test bắt ngay; 2 sống sót (bỏ kiểm tra `Content-Length` sớm; `.strip()` thân note), đã thêm test, giờ bị bắt cả hai.
+- **Lệch so với plan:** (1) thêm `board.ts` và `drop.ts`. (2) `Draggable` cần `disableInteractiveElementBlocking` vì thư viện chặn kéo từ `<button>`; test jsdom không bắt được. (3) Test thả thẻ bắt `onDragEnd` qua `vi.mock` thay vì export handler. (4) Đổi healthcheck gateway ngoài phạm vi Task 6 (xử lý nợ P1 "chưa rõ nguyên nhân"). (5) Test integration Task 3–5 vẫn chưa từng chạy đỏ riêng lẻ; bù bằng kiểm tra đột biến.
+- **Câu hỏi mở:** (a) file mồ côi (xoá dòng xong xoá file lỗi) chỉ được log, chưa có công cụ dọn; để P6 cùng backup? (b) spec §8 ghi gateway 64 MB: giữ nguyên, nhưng bộ nhớ dùng 57/64 MiB, sát trần.
+- **Bước tiếp theo:** Task 7
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 (chung phiên với Task 4, 5) | 1 | khác: thư viện kéo thả chặn `<button>`, chỉ lộ ở trình duyệt thật | `docs/notes/p2/task-06-kanban-fe.md` | Không |
+
+### 2026-12-19 · P2 / Task 5: Tài liệu và `Storage` (BE) (xong)
+- **Đã làm:** `domain/documents.py` (`Document`, `clean_file_name`, `content_type_for`), lỗi mới, port `Storage`/`DocumentRepository`, `LocalStorage` (`.part` → fsync → `os.replace`, dọn cả khi `CancelledError`), `UploadDocument`/`RenameDocument`/`DeleteDocument`, bảng `documents` + migration `0004`, router `/v1/documents` (body byte thô qua `request.stream()`), `content_disposition`, `ClientDisconnect` → 400, settings `files_dir`/`max_upload_bytes`, Dockerfile (`/data/documents` thuộc `app`), volume `learning_files`, ADR-008, dòng runbook về backup.
+- **File đã đổi:** `services/learning/` (src, migrations, tests, Dockerfile), `deploy/compose/compose.yaml`, `.env.example`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=learning` (3 lần), `make check`, `make build`, `make up profile="web learning"`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ: `ModuleNotFoundError: learning.adapters.storage` khi thu thập test (viết test trước code). Sau khi code xong lần chạy đầu đã xanh.
+  - Xanh: `176 passed, 3 deselected` ×3; `make check` exit 0; `make smoke` `23 passed`.
+  - Upload 15 MiB qua gateway: 201, tải về `sha256` trùng (`5ebf83b2…`), header `attachment; filename="document"; filename*=UTF-8''B%C3%A1o%20c%C3%A1o.bin`.
+  - RAM (`anon` trong cgroup, upload 15 MiB giới hạn 4 MB/s, 3,5 s): trước 85,8 MiB, trong lúc 85,8–88,7 MiB (một mẫu 99,5), sau 87,5 MiB; không tăng theo cỡ file. Nghỉ: `docker stats` 92 MiB / 160 MiB.
+  - File 21 MiB: `curl` nhận **HTTP/2 413** `document-too-large`, exit 0, cả khi có `Content-Length` lẫn `Transfer-Encoding: chunked`; thư mục `/data/documents` không có file thừa.
+  - Ngắt `curl --limit-rate 2M` bằng `timeout -s INT 2`: không có `.part`, không có dòng nào trong DB, log không có `unhandled_error`/`Traceback`.
+  - `make down` rồi `make up profile="web learning"`: tải lại file 15 MiB, `sha256` vẫn trùng.
+- **Lệch so với plan:** (1) `build_documents_router` nhận 3 tham số (`upload`, `rename`, `delete`) và lấy repository, storage từ `upload` (ruff PLR0913 giới hạn 4). (2) Thêm `StorageNotWritable` (plan chỉ nói "ném lỗi"). (3) Thêm fixture `settings` có thể tham số hoá ở `conftest`; `test_health` truyền `files_dir=tmp_path` vì `create_app` giờ kiểm thư mục lúc khởi động. (4) Test integration cũng chưa chạy đỏ riêng lẻ. (5) Chưa gọi `verifier`: Task 5 plan có nhắc, nhưng tôi tự chạy đủ các lệnh `make` và ghi output ở trên.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 6
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 (chung phiên với Task 4) | 0 | – | – | Không |
+
+### 2026-12-19 · P2 / Task 4: Note (BE) (xong)
+- **Đã làm:** `domain/notes.py` (`Note`, `NoteSummary`, `NoteChanges`, `BODY_MAX`), `NoteNotFound`, `NoteRepository`, `CreateNote`/`UpdateNote`, bảng `notes` + index `ix_notes_updated_at_id`, `SqlNoteRepository` (keyset `(updated_at, id) <`, optimistic `version`), router `/v1/notes`, migration `0003_notes`.
+- **File đã đổi:** `services/learning/` (src, migrations, tests), `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=learning` (3 lần), `make check`, `make build`, `make up profile="web learning"`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ: `ModuleNotFoundError: learning.domain.notes` khi thu thập test (test viết trước code).
+  - Xanh: `105 passed, 3 deselected` ×3; `make check` exit 0; `make smoke`: `23 passed`.
+  - `curl` qua gateway với token thật: POST 201 (body tiếng Việt, emoji, code fence giữ nguyên) → GET list không có `body` → PUT `version` 2 → PUT `version` 1 lại: 409 `version-conflict` → DELETE 204 → GET 404 `not-found`.
+- **Lệch so với plan:** (1) `BODY_MAX` ở `domain/notes.py` (đúng mục Interfaces), nên không sửa `domain/text.py`. (2) Test integration cũng chưa chạy đỏ riêng lẻ (như Task 3). (3) Chưa gọi `verifier` (plan chỉ yêu cầu ở Task 5, 8).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-19 · P2 / Task 3: Task kanban (BE) và phân trang (xong)
 - **Đã làm:** domain (`text`, `ordering`, `tasks`, lỗi mới), `application` (`paging`, `ports`, `CreateTask`, `UpdateTask`), `adapters/db` (bảng `tasks`, `SqlTaskRepository` với advisory lock, đánh số lại cột, optimistic `version`), `adapters/http` (`tasks.py`, `paging.py`, bảng `PROBLEMS`), migration `0002_tasks`. Xoá `/v1/ping`. Thêm dev dependency `hypothesis`.

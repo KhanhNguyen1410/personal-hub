@@ -29,6 +29,18 @@ export const DEMO: RegistryService = {
   menu: [{ label: "Demo", path: "/hub/demo" }],
 };
 
+export const LEARNING: RegistryService = {
+  name: "learning",
+  title: "Học tập",
+  order: 10,
+  status: "available",
+  menu: [
+    { label: "Kanban", path: "/hub/learning/tasks" },
+    { label: "Ghi chú", path: "/hub/learning/notes" },
+    { label: "Tài liệu", path: "/hub/learning/documents" },
+  ],
+};
+
 /** A logged-in session (refresh cookie accepted) and a registry the test can change. */
 export function serve(initial: RegistryService[]) {
   const state = { services: initial };

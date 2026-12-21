@@ -3,6 +3,11 @@ import { problemFrom } from "./problem";
 const AUTH = "/api/core/v1/auth";
 const LOCK_NAME = "hub-refresh";
 const CHANNEL_NAME = "hub-session";
+const RATE_LIMITED = 429;
+const MAX_REFRESH_TRIES = 3;
+const DEFAULT_WAIT_SECONDS = 1;
+const MAX_WAIT_SECONDS = 5;
+const MS_PER_SECOND = 1000;
 
 // LEARN: access token chỉ nằm trong biến module (bộ nhớ), không bao giờ ở localStorage hay
 // sessionStorage: XSS đọc được hai nơi đó. Mất khi reload là chủ ý; cookie refresh HttpOnly
@@ -74,13 +79,31 @@ async function withCrossTabLock<T>(work: () => Promise<T>): Promise<T> {
   return navigator.locks.request(LOCK_NAME, work);
 }
 
+// LEARN: 429 từ gateway nghĩa là "chưa xử lý", cookie refresh chưa bị xoay nên gọi lại với chính nó
+// là an toàn. Coi 429 là "mất phiên" thì đăng xuất người dùng chỉ vì nhiều tab reload cùng lúc.
+// WATCH: chỉ thử lại với 429; 401 và các lỗi khác vẫn là mất phiên thật.
+async function refreshRequest(): Promise<Response> {
+  let response = await postAuth("refresh");
+  for (
+    let attempt = 1;
+    attempt < MAX_REFRESH_TRIES && response.status === RATE_LIMITED;
+    attempt++
+  ) {
+    const asked = Number(response.headers.get("Retry-After"));
+    const seconds = Math.min(asked > 0 ? asked : DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS);
+    await new Promise((resolve) => setTimeout(resolve, seconds * MS_PER_SECOND));
+    response = await postAuth("refresh");
+  }
+  return response;
+}
+
 async function doRefresh(): Promise<boolean> {
   const generationBefore = tokenGeneration;
   return withCrossTabLock(async () => {
     // Trong lúc chờ lock, tab khác có thể đã refresh (và báo qua BroadcastChannel).
     // Gọi lại với cookie cũ sẽ bị server coi là "dùng lại" và huỷ cả phiên.
     if (tokenGeneration !== generationBefore) return accessToken !== null;
-    const response = await postAuth("refresh");
+    const response = await refreshRequest();
     if (!response.ok) {
       setToken(null, { broadcast: false });
       return false;
