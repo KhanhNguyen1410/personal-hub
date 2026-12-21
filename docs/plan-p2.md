@@ -680,7 +680,7 @@ test("document: upload then download gives the same bytes", ...);
 - [x] **Bước 3: `learn/p2.md` hoàn chỉnh:** sơ đồ request có `learning` và JWKS; 5–10 đoạn code quan trọng (`file:dòng`, rà bằng `grep -n`): optimistic lock, thứ tự có khe, unique deferrable, keyset pagination, ghi file atomic, streaming, stale-if-error, kéo thả lạc quan; mỗi khái niệm mới so với Java; lỗi thường gặp; thứ tự nên đọc.
 - [x] **Bước 4: Đo:** `docker stats --no-stream` khi rảnh và sau e2e (đầu vào chọn VPS ở P6); số connection thật từ `pg_stat_activity` theo role, ghi vào ADR-004.
 - [x] **Bước 5: Review:** `mkdir -p .claude/tmp`, `git diff main...HEAD > .claude/tmp/review.diff`, gọi `reviewer`, tập trung: Review Focus 1–5, upload và tải file, quyền scope từng endpoint, transaction của `move`. Sửa mục "chặn merge" (test đỏ trước). Sau đó `/code-review`.
-- [ ] **Bước 6:** Chạy `/phase-close`. Commit `docs: close out P2`. Push; CI xanh và không còn mục "chặn merge" thì merge.
+- [x] **Bước 6:** Chạy `/phase-close`. Commit `docs: close out P2`. Push; CI xanh và không còn mục "chặn merge" thì merge.
 
 **Lệnh kiểm tra:** `make check`, `make smoke`, `make e2e`, `gh pr checks`.
 **Tiêu chí xong:** bảng nghiệm thu dưới đây được tick, có bằng chứng trong `progress.md`.
@@ -697,7 +697,7 @@ test("document: upload then download gives the same bytes", ...);
 - [x] File đi qua interface `Storage` (§12.2).
 - [x] `CLAUDE.md` cho `core` và `learning`; bốn skill của dự án (§11.6).
 - [x] Backoff đăng nhập không còn check-then-act (Task 0).
-- [ ] CI xanh; `docs/learn/p2.md` và `docs/notes/p2/` đủ cho mọi task.
+- [x] CI xanh; `docs/learn/p2.md` và `docs/notes/p2/` đủ cho mọi task.
 
 ## Quyết định đã chốt cho P2
 
