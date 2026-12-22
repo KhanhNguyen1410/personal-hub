@@ -478,7 +478,7 @@ async def test_activity_failure_retries_per_policy(
 - `ApprovalCard`: tiêu đề, chi tiết, đồng hồ đếm ngược tới `expires_at`, hai nút. Bấm → nút khoá tới khi có kết quả (chặn bấm đúp, bài học P2). 409 → hiện "Đã được xử lý qua <kênh>" hoặc "Đã hết hạn" và làm mới danh sách; không hiện lỗi đỏ.
 - `NotificationBell`: số chưa đọc từ `X-Unread-Count`, mở danh sách 20 mới nhất, bấm một thông báo → đánh dấu đã đọc; thông báo có `approval_id` dẫn tới `/hub/approvals`.
 
-- [ ] **Bước 1: Test** (dán dòng FAIL vào `progress.md` trước khi code):
+- [x] **Bước 1: Test** (dán dòng FAIL vào `progress.md` trước khi code):
 
 ```ts
 it("disables both buttons while a decision is in flight")
@@ -487,9 +487,9 @@ it("shows expired cards as expired without buttons")
 it("polls pending approvals every 30 seconds")
 it("bell shows unread count and marks a notification read on click")
 ```
-- [ ] **Bước 2: Code** (dùng `frontend-design` cho bố cục, theo style shell hiện có).
-- [ ] **Bước 3: Chạy thật:** `make web-check`; `make up profile="web learning engine"`, `make morning-plan` với một task quá hạn → Hub hiện chuông và thẻ duyệt → bấm Duyệt → task đổi hạn trong kanban.
-- [ ] **Bước 4: Commit** `feat(web): approvals page and notification bell`.
+- [x] **Bước 2: Code** (dùng `frontend-design` cho bố cục, theo style shell hiện có).
+- [x] **Bước 3: Chạy thật:** `make web-check`; `make up profile="web learning engine"`, `make morning-plan` với một task quá hạn → Hub hiện chuông và thẻ duyệt → bấm Duyệt → task đổi hạn trong kanban.
+- [x] **Bước 4: Commit** `feat(web): approvals page and notification bell`.
 
 **Tiêu chí xong:** test FE xanh; luồng thật ở bước 3 chạy được, có ảnh chụp hoặc mô tả trong `progress.md`.
 

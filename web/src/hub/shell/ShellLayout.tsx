@@ -1,6 +1,25 @@
-import { Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { useApprovals } from "../approvals/api";
 import { logout } from "../auth/session";
 import { Menu } from "../registry/Menu";
+import { NotificationBell } from "./NotificationBell";
+
+/** Pages of the Hub itself, not of a service: always there, whatever the registry says. */
+function HubMenu() {
+  const pending = useApprovals("pending").data?.length ?? 0;
+  return (
+    <nav aria-label="Hub">
+      <ul>
+        <li>
+          <Link to="/approvals" className="menu-item">
+            Duyệt
+            {pending > 0 && <span className="badge">{pending}</span>}
+          </Link>
+        </li>
+      </ul>
+    </nav>
+  );
+}
 
 export function ShellLayout() {
   const navigate = useNavigate();
@@ -14,11 +33,17 @@ export function ShellLayout() {
     <div className="shell">
       <header>
         <strong>Personal Hub</strong>
-        <button type="button" onClick={onLogout}>
-          Đăng xuất
-        </button>
+        <div className="shell__actions">
+          <NotificationBell />
+          <button type="button" onClick={onLogout}>
+            Đăng xuất
+          </button>
+        </div>
       </header>
-      <Menu />
+      <aside className="sidebar">
+        <HubMenu />
+        <Menu />
+      </aside>
       <main>
         <Outlet />
       </main>

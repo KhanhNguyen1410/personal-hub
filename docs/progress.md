@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 7 xong (commit trên `p3-engine`, chưa push); smoke Telegram thật (Task 6) chờ token
-- **Bước tiếp theo:** P3 Task 8. Khánh tự làm: tạo bot Telegram, ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` để chạy `make telegram-smoke` (Task 6 bước 3); xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 8 xong (commit trên `p3-engine`, chưa push); smoke Telegram thật (Task 6) chờ token
+- **Bước tiếp theo:** P3 Task 9. Khánh tự làm: tạo bot Telegram, ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` để chạy `make telegram-smoke` (Task 6 bước 3); xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0–7 xong (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–8 xong (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,21 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 8: FE trang Duyệt và chuông thông báo
+- **Đã làm:** `web/src/hub/approvals/{api.ts,ApprovalCard.tsx,ApprovalsPage.tsx}` (`useApprovals`, `useDecide`, `useNotifications`, `useMarkRead`; poll 30 s, dừng khi tab ẩn), `web/src/hub/shell/NotificationBell.tsx`, route `/hub/approvals`, menu "Duyệt" kèm số chờ, CSS. Test ở `web/tests/approvals/`, `web/tests/NotificationBell.test.tsx`.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; luồng thật như bước 3.
+- **Bằng chứng:**
+  - Đỏ trước: 13 test FAIL, vd. `FAIL tests/NotificationBell.test.tsx > bell shows unread count and marks a notification read on click — Unable to find role="button" and name "Thông báo: 2 chưa đọc"`, `FAIL tests/approvals/ApprovalsPage.test.tsx > shows a pending approval with its details and both buttons`.
+  - `make web-check`: exit 0, web `Tests 91 passed (91)`, Statements 97.25%, Branches 90.27%; landing `12 passed`.
+  - Chạy thật (Playwright, chromium headless, stack `web learning engine`): tạo task "FE duyệt thử (P3)" hạn 20/12 → `make morning-plan` (`manual-20261222T040533Z`) → đăng nhập Hub, chuông có số, mở thông báo "Có yêu cầu cần duyệt" → tới `/hub/approvals` → bấm Duyệt → thẻ hiện "Đã duyệt qua Hub"; core: `Dời 1 task quá hạn sang hôm nay approved hub`; workflow `COMPLETED {"approval":"approved",...,"rescheduled":1}`; task `FE duyệt thử (P3) 2026-12-22 v 2`. Ảnh `docs/notes/p3/img/task-08-approvals.png`.
+- **Lệch so với plan:** test ở `web/tests/` (quy ước repo); trang Duyệt thuộc shell. Xem `docs/notes/p3/task-08-approvals-ui.md`.
+- **Câu hỏi mở:** không
+- **Bước tiếp theo:** Task 9
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–8) | 0 | – | – | Không |
 
 ### 2026-12-22 · P3 / Task 7: `ApprovalGate`, worker `learning`, workflow buổi sáng
 - **Đã làm:** `hub_common.temporal.approval` (`request_approval`: signal chỉ đánh thức, đọc DB; tới hạn gọi `expire` và theo bên thắng; `ApprovalActivities` HTTP tới core, 4xx → `PermanentActivityError`); `DATA_CONVERTER` pydantic cho client/env test/replayer; fixture `local_temporal_env`. `learning`: `domain/planning.py`, `application/morning_plan.py`, `TaskRepository.list_due`/`reschedule` (điều kiện trong UPDATE), `adapters/temporal/{activities,workflows,schedule,cli}.py`, entry `learning/worker.py`, `bootstrap.build_worker_dependencies`. Compose `learning-worker` (profile `engine`, 128m). `make morning-plan [ttl=]`, `make temporal-history` (`hub_tools.temporal_history`, CLI của admin-tools). 2 history thật + replay test. Skill `/temporal-testing`.
