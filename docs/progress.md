@@ -42,6 +42,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ### 2026-12-22 · P4 / Task 0: harness P4 và rút phần DB chung
+- **Commit sửa:** `build: declare alembic where migrations helpers import it` (khai báo alembic ở hub_common và hub_tools).
 - **Đã làm:** `hub_common.db.migrations.run_migrations` (env.py của core, learning còn 3 dòng); `hub_tools.testing.service_db` (`service_database`, `migrated_service_database`) cho conftest của core, learning; deny `var/secrets` (Read/Edit/Write + 9 lệnh Bash đọc, không có `Bash(*var/secrets*)` chung để `test -f` vẫn chạy); `.importlinter` một ngoại lệ; `make format` sửa định dạng code trong `plan-p4.md`.
 - **File đã đổi:** xem commit; ghi chú `docs/notes/p4/task-00-harness.md`, `docs/learn/p4.md`, `docs/learn/harness.md`.
 - **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest tools/hub_tools/tests/unit/test_harness.py libs/hub_common/tests/integration/test_migrations_env.py`
