@@ -116,7 +116,7 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
     app.include_router(
         build_kill_switch_router(
             ActivateKillSwitch(risk_state=risk_state, starter=starter, clock=_now),
-            ReleaseKillSwitch(risk_state=risk_state, snapshots=snapshots, clock=_now),
+            ReleaseKillSwitch(risk_state=risk_state, clock=_now),
         )
     )
     return app

@@ -1,20 +1,24 @@
 """Review focus 4 (API side): halted is written first, so a dead Temporal still blocks trading."""
 
-from datetime import UTC, datetime
+import uuid
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from builders import stored_signal
 from fake_starter import FakeKillSwitchStarter
 from trading_api import TradingApi
 
 from trading.adapters.db.risk_state import SqlRiskStateStore
 from trading.adapters.db.snapshots import SqlSnapshotStore
-from trading.domain.journal import AccountSnapshot
+from trading.adapters.db.trades import SqlTradeJournal
+from trading.domain.journal import AccountSnapshot, TradeStatus
 from trading.domain.market import Position, Side
 
 pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 3, 2, 3, 0, tzinfo=UTC)
+AFTER = NOW + timedelta(minutes=1)
 
 
 async def test_kill_switch_halts_and_starts_the_workflow(
@@ -89,7 +93,7 @@ async def test_release_refused_while_positions_open(
     )
     await snapshots.save(
         AccountSnapshot(
-            taken_at=NOW, equity=Decimal(1), available=Decimal(1), positions=(position,)
+            taken_at=AFTER, equity=Decimal(1), available=Decimal(1), positions=(position,)
         )
     )
 
@@ -100,8 +104,13 @@ async def test_release_refused_while_positions_open(
     assert await risk_state.is_halted()
 
 
-async def test_release_clears_halt(api: TradingApi, risk_state: SqlRiskStateStore) -> None:
+async def test_release_clears_halt(
+    api: TradingApi, risk_state: SqlRiskStateStore, snapshots: SqlSnapshotStore
+) -> None:
     await risk_state.halt(by="hub", now=NOW)
+    await snapshots.save(
+        AccountSnapshot(taken_at=AFTER, equity=Decimal(1), available=Decimal(1), positions=())
+    )
 
     response = await api.client.post("/v1/kill-switch/release", headers=api.auth())
 
@@ -120,3 +129,37 @@ async def test_release_requires_trading_execute(api: TradingApi) -> None:
     response = await api.client.post("/v1/kill-switch/release", headers=api.auth("trading:kill"))
 
     assert response.status_code == 403
+
+
+async def test_release_without_a_post_halt_snapshot_is_409_with_its_own_reason(
+    api: TradingApi, risk_state: SqlRiskStateStore
+) -> None:
+    await risk_state.halt(by="hub", now=NOW)
+
+    response = await api.client.post("/v1/kill-switch/release", headers=api.auth())
+
+    assert response.status_code == 409
+    assert response.json()["type"] == "urn:hub:problem:no-snapshot-after-halt"
+    assert "no_snapshot_after_halt" in response.json()["detail"]
+    assert await risk_state.is_halted()
+
+
+async def test_release_with_a_live_order_is_409_trades_still_live(
+    api: TradingApi,
+    risk_state: SqlRiskStateStore,
+    snapshots: SqlSnapshotStore,
+    journal: SqlTradeJournal,
+) -> None:
+    trade_id = await journal.open_signal(stored_signal(), now=NOW)
+    assert isinstance(trade_id, uuid.UUID)
+    await journal.transition(trade_id, TradeStatus.PLACING, event="order", detail={}, now=NOW)
+    await risk_state.halt(by="hub", now=NOW)
+    await snapshots.save(
+        AccountSnapshot(taken_at=AFTER, equity=Decimal(1), available=Decimal(1), positions=())
+    )
+
+    response = await api.client.post("/v1/kill-switch/release", headers=api.auth())
+
+    assert response.status_code == 409
+    assert response.json()["type"] == "urn:hub:problem:trades-still-live"
+    assert "trades_still_live" in response.json()["detail"]

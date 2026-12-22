@@ -17,6 +17,7 @@ pytestmark = pytest.mark.integration
 
 NOW = datetime(2026, 3, 2, 3, 0, tzinfo=UTC)
 DAY = date(2026, 3, 2)
+LATER = datetime(2026, 3, 2, 3, 1, tzinfo=UTC)
 
 
 async def test_day_start_equity_recorded_once_per_business_day(
@@ -58,8 +59,13 @@ async def test_halt_twice_returns_the_same_halt_id(risk_state: SqlRiskStateStore
     assert await risk_state.is_halted()
 
 
-async def test_release_then_halt_again_makes_a_new_halt_id(risk_state: SqlRiskStateStore) -> None:
+async def test_release_then_halt_again_makes_a_new_halt_id(
+    risk_state: SqlRiskStateStore, snapshots: SqlSnapshotStore
+) -> None:
     first = await risk_state.halt(by="hub", now=NOW)
+    await snapshots.save(
+        AccountSnapshot(taken_at=LATER, equity=Decimal(1), available=Decimal(1), positions=())
+    )
     await risk_state.release(now=NOW)
     released = await risk_state.halt_state()
 

@@ -36,6 +36,8 @@ def plain(value: Decimal) -> str:
 # WATCH: bảng này và `uq_trades_live_symbol` ở migration 0002 phải khớp nhau: trạng thái "sống" là
 # trạng thái còn giữ chỗ của cặp tiền. Thêm một trạng thái sống mà quên index là hai lệnh một cặp.
 LIVE_STATUSES: Final = frozenset({S.AWAITING_APPROVAL, S.PLACING, S.OPEN, S.UNKNOWN})
+# Statuses that mean an order was sent and no final answer exists yet: release must wait.
+ORDER_IN_FLIGHT_STATUSES: Final = frozenset({S.PLACING, S.OPEN, S.UNKNOWN})
 # A trade counts against the daily limit once an order was (or may have been) sent.
 COUNTED_STATUSES: Final = frozenset({S.PLACING, S.OPEN, S.CLOSED, S.UNKNOWN})
 

@@ -4,9 +4,11 @@ from hub_common.web import ProblemSpec
 from trading.domain.errors import (
     InvalidCursor,
     KillSwitchNotStarted,
+    NoSnapshotAfterHalt,
     NotHalted,
     PositionsStillOpen,
     TradeNotFound,
+    TradesStillLive,
 )
 
 PROBLEMS: dict[type[Exception], ProblemSpec] = {
@@ -16,6 +18,10 @@ PROBLEMS: dict[type[Exception], ProblemSpec] = {
     KillSwitchNotStarted: ProblemSpec(
         status=503, slug="kill-switch-not-started", title="Kill switch workflow not started"
     ),
+    NoSnapshotAfterHalt: ProblemSpec(
+        status=409, slug="no-snapshot-after-halt", title="No account snapshot since the halt"
+    ),
+    TradesStillLive: ProblemSpec(status=409, slug="trades-still-live", title="Trades still live"),
     PositionsStillOpen: ProblemSpec(
         status=409, slug="positions-still-open", title="Positions still open"
     ),

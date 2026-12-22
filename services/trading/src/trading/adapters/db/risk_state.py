@@ -4,14 +4,19 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from trading.adapters.db.tables import halt_state, risk_days
+from trading.adapters.db.tables import account_snapshot, halt_state, risk_days, trades
 from trading.adapters.db.trades import count_trades_on
-from trading.domain.errors import NotHalted
-from trading.domain.journal import HaltState
+from trading.domain.errors import (
+    NoSnapshotAfterHalt,
+    NotHalted,
+    PositionsStillOpen,
+    TradesStillLive,
+)
+from trading.domain.journal import ORDER_IN_FLIGHT_STATUSES, HaltState
 from trading.domain.risk import RiskContext
 
 SINGLETON_ID = 1
@@ -92,16 +97,49 @@ class SqlRiskStateStore:
         return _to_state(row)
 
     async def release(self, *, now: datetime) -> None:
+        # WATCH: một giao dịch, khoá dòng `halt_state` trước. Một `halt()` đến giữa chừng phải xếp
+        # hàng sau (nó đánh giá lại `WHERE halted = false` trên bản ghi mới, nên halt không mất);
+        # snapshot bị `FOR SHARE` để sync không chen một vị thế vào giữa kiểm tra và mở khoá.
         async with self._engine.begin() as conn:
-            released = await conn.scalar(
+            state = (
+                await conn.execute(
+                    select(halt_state).where(halt_state.c.id == SINGLETON_ID).with_for_update()
+                )
+            ).first()
+            if state is None or not state.halted:
+                message = "the kill switch is not on"
+                raise NotHalted(message)
+            await self._check_clean(conn, state.halted_at)
+            await conn.execute(
                 update(halt_state)
-                .where(halt_state.c.id == SINGLETON_ID, halt_state.c.halted.is_(True))
+                .where(halt_state.c.id == SINGLETON_ID)
                 .values(halted=False, released_at=now)
-                .returning(halt_state.c.id)
             )
-        if released is None:
-            message = "the kill switch is not on"
-            raise NotHalted(message)
+
+    @staticmethod
+    async def _check_clean(conn: AsyncConnection, halted_at: datetime) -> None:
+        """Raise the first unmet release condition (Khánh, 22/12/2026), in this order."""
+        snapshot = (
+            await conn.execute(
+                select(account_snapshot.c.taken_at, account_snapshot.c.positions)
+                .where(account_snapshot.c.id == SINGLETON_ID)
+                .with_for_update(read=True)
+            )
+        ).first()
+        if snapshot is None or snapshot.taken_at <= halted_at:
+            message = f"{NoSnapshotAfterHalt.code}: no account sync since the halt at {halted_at}"
+            raise NoSnapshotAfterHalt(message)
+        if snapshot.positions:
+            message = f"{PositionsStillOpen.code}: {len(snapshot.positions)} position(s) open"
+            raise PositionsStillOpen(message)
+        live = await conn.scalar(
+            select(func.count()).where(
+                trades.c.status.in_([s.value for s in ORDER_IN_FLIGHT_STATUSES])
+            )
+        )
+        if live:
+            message = f"{TradesStillLive.code}: {live} trade(s) in placing, open or unknown"
+            raise TradesStillLive(message)
 
     async def is_halted(self) -> bool:
         return (await self.halt_state()).halted

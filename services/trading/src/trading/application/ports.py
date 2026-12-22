@@ -145,7 +145,14 @@ class RiskStateStore(Protocol):
         ...
 
     async def release(self, *, now: datetime) -> None:
-        """Raises `NotHalted` when the switch is off."""
+        """Unlock, atomically with the checks (Khánh, 22/12/2026).
+
+        Raises:
+            NotHalted: the switch is off.
+            NoSnapshotAfterHalt: no snapshot taken strictly after the halt.
+            PositionsStillOpen: that snapshot has a position.
+            TradesStillLive: a trade is in `placing`, `open` or `unknown`.
+        """
         ...
 
     async def is_halted(self) -> bool: ...

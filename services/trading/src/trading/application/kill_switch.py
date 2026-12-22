@@ -11,8 +11,8 @@ from datetime import datetime
 
 import structlog
 
-from trading.application.ports import KillSwitchStarter, RiskStateStore, SnapshotStore
-from trading.domain.errors import KillSwitchNotStarted, NotHalted, PositionsStillOpen
+from trading.application.ports import KillSwitchStarter, RiskStateStore
+from trading.domain.errors import KillSwitchNotStarted
 
 log = structlog.get_logger()
 
@@ -55,24 +55,20 @@ class ActivateKillSwitch:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ReleaseKillSwitch:
+    """Turn the switch off, only after a clean post-halt snapshot and with no order in flight.
+
+    The three conditions and the flip happen in one database transaction (`RiskStateStore.release`),
+    so a halt or a trade change cannot slip between the check and the unlock.
+    """
+
     risk_state: RiskStateStore
-    snapshots: SnapshotStore
     clock: Clock
 
     async def __call__(self) -> None:
-        """Turn the switch off, unless a position is still open.
-
-        Raises:
-            NotHalted: the switch is not on.
-            PositionsStillOpen: the last sync still saw a position.
+        """Raises:
+        NotHalted: the switch is not on.
+        NoSnapshotAfterHalt: no account snapshot taken strictly after the halt.
+        PositionsStillOpen: that snapshot still shows a position.
+        TradesStillLive: a trade is in `placing`, `open` or `unknown`.
         """
-        if not await self.risk_state.is_halted():
-            message = "the kill switch is not on"
-            raise NotHalted(message)
-        # WATCH: dựa vào snapshot của sync gần nhất, không gọi sàn: snapshot cũ có thể đã lỗi thời.
-        # Task 8 phải bảo đảm sync chạy mỗi phút và Task 9 hiện `snapshot_at` để người đọc thấy.
-        snapshot = await self.snapshots.latest()
-        if snapshot is not None and snapshot.positions:
-            message = f"{len(snapshot.positions)} position(s) still open on the exchange"
-            raise PositionsStillOpen(message)
         await self.risk_state.release(now=self.clock())

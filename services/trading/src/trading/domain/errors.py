@@ -58,5 +58,25 @@ class NotHalted(TradingError):  # noqa: N818 - names the situation, not a fault 
     """Release was asked while the kill switch is off."""
 
 
-class PositionsStillOpen(TradingError):  # noqa: N818 - names the situation, not a fault class
-    """Release was asked while the last account snapshot still shows a position."""
+class ReleaseRefused(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """Base of the three reasons a release is refused (Khánh, 22/12/2026); `code` is stable."""
+
+    code = ""
+
+
+class NoSnapshotAfterHalt(ReleaseRefused):
+    """No account snapshot was taken strictly after the halt, so nothing proves the close ran."""
+
+    code = "no_snapshot_after_halt"
+
+
+class PositionsStillOpen(ReleaseRefused):
+    """The first snapshot after the halt still shows a position."""
+
+    code = "positions_still_open"
+
+
+class TradesStillLive(ReleaseRefused):
+    """The journal has a trade in `placing`, `open` or `unknown`."""
+
+    code = "trades_still_live"

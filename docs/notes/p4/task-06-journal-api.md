@@ -11,7 +11,7 @@
 
 ## Lưu ý
 - **Task 8 phải thay `UnavailableKillSwitchStarter`** bằng starter Temporal (workflow ID `trading.kill-switch.<halt_id>`, ID trùng = đã chạy). Tới lúc đó `POST /kill-switch` luôn trả 503 nhưng `halted` đã ghi (an toàn).
-- **Task 8 (sync) phải gọi `SnapshotStore.save` mỗi phút.** `release` dựa vào snapshot cuối: không có snapshot nào thì release được; snapshot cũ có thể che vị thế mới. Hub nên hiện `snapshot_at`.
+- **Release (Khánh chốt 22/12/2026):** 409 trừ khi (1) có snapshot `taken_at > halted_at`, (2) snapshot đó không còn vị thế, (3) không có lệnh `placing/open/unknown`. Slug và mã (trong `detail`): `no-snapshot-after-halt`/`no_snapshot_after_halt`, `positions-still-open`/`positions_still_open`, `trades-still-live`/`trades_still_live`; thêm `not-halted`. Kiểm tra theo đúng thứ tự đó, trong một giao dịch với khoá dòng `halt_state`. **Task 8 (sync) phải gọi `SnapshotStore.save` mỗi phút**, nếu không không thể release; FE (Task 9) hiện lý do và `snapshot_at`.
 - `TradeFields` có thêm `stop_loss`, `take_profit` (ngoài danh sách của brief) để Task 7 ghi mức đã làm tròn lên lưới tick.
 - `client_order_id` để trống lúc `open_signal`; Task 7 gán `trade_id.hex` khi chuyển sang `placing` (unique index chặn trùng).
 - `InvalidTransition`, `TradeNotFound`... nằm ở `domain/errors.py` (cây lỗi một chỗ), không ở `journal.py`.

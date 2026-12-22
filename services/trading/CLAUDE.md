@@ -20,6 +20,7 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 
 ## Bất biến không được phá
 - Một lệnh sống mỗi cặp do unique index một phần `uq_trades_live_symbol` bảo đảm; đổi tập trạng thái sống phải đổi cả index (migration) lẫn `LIVE_STATUSES`.
+- Release kill switch chỉ khi snapshot sau halt sạch và journal không có lệnh `placing/open/unknown`, trong một giao dịch khoá `halt_state` (Khánh chốt 22/12/2026).
 - Kill switch ghi `halted` TRƯỚC rồi mới khởi động workflow; khởi động lỗi là 503, `halted` vẫn giữ.
 - Tiền ra JSON là chuỗi qua `plain()` (asyncpg trả `Decimal('1E+4')`).
 - `okx_environment` chỉ nhận `demo` (live ở P8).
