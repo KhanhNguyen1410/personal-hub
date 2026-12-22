@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. P3 nghiệm thu đủ 12/12; PR #12 (nháp) CI xanh; chờ Khánh đồng ý merge; smoke Telegram thật (Task 6) chờ token
-- **Bước tiếp theo:** Khánh đồng ý merge PR #12 (merge commit). Khánh đổi bot token (`/revoke` ở BotFather) rồi sửa `HUB_TELEGRAM_BOT_TOKEN` trong `.env`.
+- **Phase:** P3 Engine + Telegram đã xong và merge (PR #12, merge commit `ed3e55e`). P4 chưa có plan.
+- **Đang làm dở:** không có
+- **Bước tiếp theo:** lập plan P4 Trading (Opus). Khánh: đổi bot token (`/revoke` ở BotFather) rồi sửa `HUB_TELEGRAM_BOT_TOKEN` trong `.env`.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Chờ Khánh merge: nghiệm thu 12/12, CI xanh (PR #12) (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,10 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / đóng phase: merge
+- **CI / merge:** Khánh đồng ý. CI chạy lại trên `f52778a`: `check pass 8m12s`; `gh pr ready 12`, `gh pr merge 12 --merge` → `ed3e55e`. Xoá nhánh `p3-engine` (local và remote).
+- **Còn lại:** đổi bot token (Khánh).
 
 ### 2026-12-22 · P3 / sau Task 10: CI trên PR #12 và smoke Telegram thật
 - **CI** (PR #12, run 50977983981, commit `ad4bce1`): pass trong 7m39s; log: `770 passed`, `coverage gate passed`, smoke `27 passed`, `make engine-smoke` `4 passed in 75.20s`, e2e `14 passed (41.1s)`.
