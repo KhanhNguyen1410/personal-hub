@@ -13,6 +13,9 @@ type = independence
 modules =
     hub_common
     hub_tools
+# WATCH: ngoại lệ duy nhất: fixture DB dùng chung trả `DatabaseSettings` cho test của service.
+ignore_imports =
+    hub_tools.testing.service_db -> hub_common.db
 
 [importlinter:contract:core-layers]
 name = core depends inward only

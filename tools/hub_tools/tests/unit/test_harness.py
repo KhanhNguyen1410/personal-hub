@@ -1,6 +1,7 @@
 """Guards the Claude Code harness files that every later session depends on."""
 
 import json
+import subprocess
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
@@ -190,6 +191,28 @@ def test_settings_deny_reading_generated_secrets() -> None:
     deny = set(load_settings()["permissions"]["deny"])
 
     assert {"Read(./var/keys/**)", "Read(./var/certs/*.key)"} <= deny
+
+
+SECRET_READ_COMMANDS = ("cat", "head", "tail", "less", "more", "grep", "strings", "xxd", "od")
+
+
+def test_harness_denies_reading_exchange_secrets() -> None:
+    deny = set(load_settings()["permissions"]["deny"])
+
+    assert {"Read(./var/secrets/**)", "Edit(./var/secrets/**)", "Write(./var/secrets/**)"} <= deny
+    assert {f"Bash({name} *var/secrets*)" for name in SECRET_READ_COMMANDS} <= deny
+    # WATCH: một luật chặn mọi lệnh có `var/secrets` sẽ chặn luôn `test -f` kiểm file tồn tại.
+    assert "Bash(*var/secrets*)" not in deny
+
+
+def test_var_secrets_is_ignored_by_git() -> None:
+    result = subprocess.run(
+        ["git", "check-ignore", "-q", "var/secrets/bybit_api_key"],
+        cwd=REPO_ROOT,
+        check=False,
+    )
+
+    assert result.returncode == 0
 
 
 SERVICES = sorted(p.parent for p in (REPO_ROOT / "services").glob("*/pyproject.toml"))

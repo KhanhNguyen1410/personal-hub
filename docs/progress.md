@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: đã có plan (`docs/plan-p4.md`), nhánh `p4-trading`, chờ Khánh duyệt. Chưa code.
+- **Phase:** P4 Trading: Task 0 xong (nhánh `p4-trading`).
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 0 (harness P4, rút phần DB chung). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
+- **Bước tiếp theo:** Task 1 (khung service `trading`). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -40,6 +40,18 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 0: harness P4 và rút phần DB chung
+- **Đã làm:** `hub_common.db.migrations.run_migrations` (env.py của core, learning còn 3 dòng); `hub_tools.testing.service_db` (`service_database`, `migrated_service_database`) cho conftest của core, learning; deny `var/secrets` (Read/Edit/Write + 9 lệnh Bash đọc, không có `Bash(*var/secrets*)` chung để `test -f` vẫn chạy); `.importlinter` một ngoại lệ; `make format` sửa định dạng code trong `plan-p4.md`.
+- **File đã đổi:** xem commit; ghi chú `docs/notes/p4/task-00-harness.md`, `docs/learn/p4.md`, `docs/learn/harness.md`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest tools/hub_tools/tests/unit/test_harness.py libs/hub_common/tests/integration/test_migrations_env.py`
+- **Bằng chứng:** RED: `FAILED test_harness.py::test_harness_denies_reading_exchange_secrets` (thiếu luật); `ModuleNotFoundError: No module named 'hub_common.db.migrations'`. GREEN: `make test` → `773 passed, 31 deselected`; `make check` exit 0; số test core + learning không đổi (439 trước và sau).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 1
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Lập plan
 - **Đã làm:** `docs/plan-p4.md` (12 task, Review Focus, Nghiệm thu, 19 quyết định). Khánh chốt theo đề xuất: chỉ báo và backtest bằng Python thuần `Decimal` (không pandas/polars, backtest tự viết); adapter Bybit tự viết trên `httpx` (không pybit); BTCUSDT + ETHUSDT 15m, `rsi_trend` + `breakout_retest`, risk 1%/lệnh, 3%/ngày, 5 lệnh/ngày, ≤ 3x, ký quỹ ≤ 20%, duyệt 10 phút, lệch giá 0.3%; API key là Docker secret file chỉ cho `trading-worker`. Cách A: Schedule scan 15 phút → `TradeWorkflow` → Schedule sync 60 s.

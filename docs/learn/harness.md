@@ -259,3 +259,15 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
 - **Chạy liên tục nhiều task trong một phiên** (Task 3–10, theo yêu cầu của Khánh): ledger `.superpowers/sdd/plan-p3/`
   giữ được chỗ dừng qua một lần nén context; mọi lệch plan nằm ở dòng `Ruling:`.
 - **Còn chặn ngoài tầm Claude:** smoke Telegram thật (cần bot token trong `.env`), push/CI/merge (cần Khánh đồng ý).
+
+## P4: chặn đọc bí mật sàn, rút phần DB chung (Task 0)
+
+- **Luật deny mới** (`.claude/settings.json`): `Read`/`Edit`/`Write(./var/secrets/**)` và `Bash(cat|head|tail|less|more|grep|strings|xxd|od *var/secrets*)`.
+  Lý do (Review Focus 5): API key Bybit nằm ở `var/secrets/`; nếu Claude đọc thì key đi vào transcript.
+  **Không** có `Bash(*var/secrets*)` chung vì nó chặn luôn `test -f var/secrets/bybit_api_key`, đúng lệnh dùng để kiểm file tồn tại.
+  Danh sách lệnh đọc không kín (`python -c`, `cp`...): lớp chắn thật là key chỉ mount vào `trading-worker`, kiểu `SecretStr`.
+- **Rule of three:** `trading` là service DB thứ 3 nên `env.py` của alembic về `hub_common.db.migrations.run_migrations`
+  (mỗi service còn 3 dòng) và fixture "DB đã migrate" về `hub_tools.testing.service_db`.
+- **WATCH:** `hub_tools` và `hub_common` độc lập theo import-linter; `service_db` cần `DatabaseSettings` nên có một
+  `ignore_imports` đúng một dòng trong `.importlinter`.
+- `ruff format` kiểm cả code trong `docs/plan-*.md`: plan P4 phải chạy `make format` sau khi commit plan.
