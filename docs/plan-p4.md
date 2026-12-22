@@ -263,7 +263,7 @@ def test_recheck_cancels_when_stop_already_hit() -> None: ...
 - Produces: `def run_backtest(candles: Iterable[Candle], strategy: Strategy, config: BacktestConfig) -> BacktestReport` — quy tắc mô phỏng ở quyết định #10. `def report_to_json(report) -> dict[str, object]` (số là chuỗi, ổn định thứ tự).
 - Produces: `async def download_candles(http: httpx.AsyncClient, *, symbol, start: datetime, end: datetime) -> AsyncIterator[Candle]` (`GET /v5/market/kline`, `category=linear`, `interval=15`, `limit=1000`, phân trang theo thời gian, bỏ nến chưa đóng); `def read_candles_csv(path) -> Iterator[Candle]`, `def write_candles_csv(path, candles)`.
 
-- [ ] **Bước 1: Test engine bằng kịch bản tính tay** (vài chục nến dựng bằng builder):
+- [x] **Bước 1: Test engine bằng kịch bản tính tay** (vài chục nến dựng bằng builder):
 
 ```python
 def test_entry_fills_at_next_candle_open_plus_slippage() -> None: ...
@@ -278,10 +278,10 @@ def test_open_position_closes_at_end_of_data() -> None: ...
 def test_metrics_win_rate_profit_factor_expectancy_drawdown() -> None: ...  # bộ 4 lệnh tính tay
 def test_csv_round_trip_keeps_decimal_strings() -> None: ...
 ```
-- [ ] **Bước 2: Code** engine (generator, không nạp hết vào list ngoài cửa sổ `required_candles`).
-- [ ] **Bước 3: Dữ liệu thật:** `make trading-candles symbol=BTCUSDT start=2026-11-01 end=2026-12-01 out=services/trading/tests/fixtures/candles/BTCUSDT_15m_2026-11.csv` (mainnet public, không key; 2 880 dòng). Ghi nguồn và ngày tải trong header CSV comment hoặc `fixtures/README.md`.
-- [ ] **Bước 4: Golden:** `make backtest-golden` sinh hai file JSON; `test_backtest_golden.py` so **bằng nhau tuyệt đối** với `report_to_json`. `# WATCH:` đổi quy tắc mô phỏng thì phải chạy lại `make backtest-golden` và giải thích diff trong commit. Dán số liệu (số lệnh, win rate, PF, DD) của hai chiến lược vào `progress.md` — chỉ để ghi nhận, **không** là tiêu chí xong.
-- [ ] **Bước 5: Commit** `feat(trading): Decimal backtest with golden results`.
+- [x] **Bước 2: Code** engine (generator, không nạp hết vào list ngoài cửa sổ `required_candles`).
+- [x] **Bước 3: Dữ liệu thật:** `make trading-candles symbol=BTCUSDT start=2026-11-01 end=2026-12-01 out=services/trading/tests/fixtures/candles/BTCUSDT_15m_2026-11.csv` (mainnet public, không key; 2 880 dòng). Ghi nguồn và ngày tải trong header CSV comment hoặc `fixtures/README.md`.
+- [x] **Bước 4: Golden:** `make backtest-golden` sinh hai file JSON; `test_backtest_golden.py` so **bằng nhau tuyệt đối** với `report_to_json`. `# WATCH:` đổi quy tắc mô phỏng thì phải chạy lại `make backtest-golden` và giải thích diff trong commit. Dán số liệu (số lệnh, win rate, PF, DD) của hai chiến lược vào `progress.md` — chỉ để ghi nhận, **không** là tiêu chí xong.
+- [x] **Bước 5: Commit** `feat(trading): Decimal backtest with golden results`.
 
 **Tiêu chí xong:** golden test xanh và tái lập (chạy 2 lần cùng kết quả); `make backtest strategy=rsi_trend file=...` in báo cáo.
 

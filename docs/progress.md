@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–3 xong (nhánh `p4-trading`).
+- **Phase:** P4 Trading: Task 0–4 xong (nhánh `p4-trading`).
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 4 (backtest, dữ liệu lịch sử, golden test; Sonnet). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
+- **Bước tiếp theo:** Task 5 (port `Exchange`, FakeExchange, adapter Bybit; Sonnet). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -16,7 +16,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–3 xong (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–4 xong (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -40,6 +40,22 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 4: backtest, dữ liệu lịch sử, golden test
+- **Đã làm:** `domain/backtest.py` (engine dùng chung `Strategy` + `evaluate_risk`, vào ở open nến kế ± trượt giá, SL ưu tiên khi cùng nến, phí hai chiều, ngày VN, đóng ở close cuối, `build_report`, `report_to_json`); `adapters/bybit/history.py` (kline public phân trang ngược, bỏ nến chưa đóng, instruments-info); `candles_csv.py`, `instrument_json.py`; CLI `download-candles`, `backtest`; make `trading-candles`, `backtest`, `backtest-golden`. Dữ liệu thật BTCUSDT 15m 11/2026 (2 880 nến) + golden hai chiến lược.
+- **File đã đổi:** `services/trading/src/trading/{domain/backtest.py,adapters/candles_csv.py,adapters/instrument_json.py,adapters/bybit/{__init__,history}.py,adapters/temporal/{__init__,cli}.py}`, `services/trading/tests/{unit/test_backtest_*.py,unit/test_candles_csv.py,unit/test_history.py,fixtures/**}`, `Makefile`, `docs/{learn/p4.md,notes/p4/task-04-backtest.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `make trading-candles ...`; `make backtest strategy=rsi_trend file=...`; `make backtest-golden`; `uv run pytest services/trading/tests/unit/test_backtest_golden.py` (chạy 2 lần); `make check`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'trading.domain.backtest'` (engine, metrics), `No module named 'trading.adapters.candles_csv'`, `No module named 'trading.adapters.bybit'`.
+  - Tải thật: `2880 candles -> .../BTCUSDT_15m_2026-11.csv`; golden test chạy 2 lần: `4 passed` mỗi lần.
+  - Ghi nhận (không là tiêu chí): rsi_trend 5 lệnh, win 0.20, PF 0.3486, DD 1.40%, net −130.05; breakout_retest 110 lệnh, win 0.2909, PF 0.5144, DD 9.77%, net −977.14 (vốn 10 000, phí+trượt giá có tính).
+  - `make check` exit 0: `All checks passed!`, `no issues found in 330 source files`, `Contracts: 11 kept, 0 broken.`, `918 passed, 34 deselected`, `coverage gate passed`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 3: risk gate, sizing, kiểm lại trước khi đặt
 - **Đã làm:** `domain/sizing.py` (`RiskLimits`, `position_size`, `round_stop` ra xa entry, `round_target` về phía entry, mọi phép chia `ROUND_FLOOR`), `domain/risk.py` (`RejectReason`, `RiskContext`, `OrderPlan`, `Rejected`, `evaluate_risk` theo thứ tự halted → lỗ ngày → số lệnh → vị thế → SL sai phía → sizing, `recheck_before_order` kiểm SL trước drift), `SizeBelowMinimum` trong cây lỗi. `TradingSettings`: phân số trong (0, 1], `max_leverage` 1..10, `max_trades_per_day` ≥ 1, TTL duyệt 30..86400.
