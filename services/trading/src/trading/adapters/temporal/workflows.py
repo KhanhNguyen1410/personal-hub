@@ -73,6 +73,7 @@ RECONCILE: Final = RetryPolicy(
 )
 APPROVAL_FAILED: Final = "approval_failed"
 ORDER_NOT_FOUND: Final = "order_not_found"
+UNKNOWN_CLOSE: Final = "không rõ"
 S = TradeStatus
 
 
@@ -199,18 +200,22 @@ class TradeWorkflow:
             await _call(TradeActivities.mark_open, opened, DB_WRITE, DB_TIMEOUT)
             await _notify(f"Đã vào lệnh {request.plan.symbol} {request.plan.qty}", "info")
             return _ended(trade_id, S.OPEN, None)
-        if await _kill_switch_is_on():
-            # Kill switch's cancel_all may have removed the stop before we looked; it is closing
-            # this position itself, so do not alarm and do not send a second close.
-            return await self._opened_then_killed(request, placed)
-        # WATCH: vị thế không có SL đúng trên sàn: đóng NGAY (NO_RETRY, tra theo clOrdId "x...")
-        # và để `unknown` cho người xem; sync (Task 8) ghi `closed` khi vị thế đã hết.
+        # WATCH: vị thế không có SL đúng trên sàn: đóng NGAY (NO_RETRY, tra theo clOrdId "x...").
+        # Quy tắc này đúng cả khi đang halted: lệnh đóng reduce-only vô hại nếu kill switch đã
+        # đóng rồi, còn kill switch có thể đã chết giữa chừng.
         closed = await self._close_now(request)
+        if await _kill_switch_is_on():
+            # `cancel_all` của kill switch có thể đã gỡ SL: không phải lỗi của lệnh. Ghi `open`
+            # để sync ghi `closed`; chỉ báo động khi không rõ lệnh đóng có tới sàn không.
+            return await self._opened_then_killed(request, placed, close_outcome=closed)
+        # Không halted: để `unknown` cho người xem; sync ghi `closed` khi vị thế đã hết.
         await _mark(TradeActivities.mark_unknown, trade_id, "stop_loss_missing")
         await _alert(f"Lệnh {_client_order_id(trade_id)} thiếu SL, đóng khẩn cấp: {closed}")
         return _ended(trade_id, S.UNKNOWN, "stop_loss_missing")
 
-    async def _opened_then_killed(self, request: PlaceRequest, placed: PlaceResult) -> TradeResult:
+    async def _opened_then_killed(
+        self, request: PlaceRequest, placed: PlaceResult, *, close_outcome: str | None = None
+    ) -> TradeResult:
         """The kill switch closed the position before we could look: it filled and was closed."""
         # WATCH: DB báo halted thì vị thế biến mất là do kill switch đóng, không phải lỗi sàn.
         # Ghi `open` để sync ghi `closed` theo closed_pnl; `unknown` + critical ở đây là báo động
@@ -221,7 +226,10 @@ class TradeWorkflow:
             avg_price=placed.avg_price,
         )
         await _call(TradeActivities.mark_open, opened, DB_WRITE, DB_TIMEOUT)
-        await _notify(f"Lệnh {request.plan.symbol} đã vào rồi bị kill switch đóng", "info")
+        if close_outcome == UNKNOWN_CLOSE:
+            await _alert(f"Lệnh {_client_order_id(request.trade_id)} thiếu SL, lệnh đóng không rõ")
+        else:
+            await _notify(f"Lệnh {request.plan.symbol} đã vào rồi bị kill switch đóng", "info")
         return _ended(request.trade_id, S.OPEN, None)
 
     async def _close_now(self, request: PlaceRequest) -> str:
@@ -232,7 +240,7 @@ class TradeWorkflow:
         except ActivityError:
             closed = await _reconcile(TradeActivities.reconcile_close, request)
         if closed is None:
-            return "không rõ"
+            return UNKNOWN_CLOSE
         return "đã đóng" if closed.status == "placed" else "không còn vị thế"
 
 

@@ -17,6 +17,9 @@
 - Kill switch chạy chồng với TradeWorkflow đang `_verify`: vị thế biến mất (kill đóng) hoặc mất SL (kill `cancel_all`). Nếu DB báo halted (activity `is_halted`) thì trade ghi `open` + notify info, KHÔNG `unknown`/critical và KHÔNG đóng lần hai; sync ghi `closed` theo closed_pnl. Không halted: như cũ (`unknown` + critical / đóng khẩn cấp). Không đọc được halt → đường thận trọng.
 - `KillSwitchWorkflow`: quét lỗi (sàn không trả lời sau HTTP_CALL) = chưa sạch, giữ symbol đã biết, quét lại sau 5 s; quét lỗi không tính vào 3 vòng nhưng có trần `KILL_MAX_SCAN_FAILURES`=3. Luôn có một thông báo tổng kết; critical nếu chưa sạch HOẶC có lần quét lỗi.
 
+- Vòng sửa 2: vị thế thiếu SL khi halted VẪN bị đóng khẩn cấp (reduce-only, vô hại nếu kill đã đóng; kill có thể đã chết), rồi ghi `open` + info; critical chỉ khi không rõ lệnh đóng có tới sàn. Vị thế biến mất khi halted: giữ nguyên (`open` + info). Trần quét lỗi đúng 3 lần.
+- Ruling: activity `is_halted` mới KHÔNG dùng `workflow.patched`: chưa deploy lần nào nên chưa có history thật; phải thêm `patched` từ lần deploy đầu tiên trở đi.
+
 ## Bẫy
 - `RECONCILE` có `non_retryable_error_types` theo TÊN lớp (`ExchangeAuthFailed`, `ExchangeRejected`); đổi tên lớp là đổi hành vi.
 - Test scan: workflow id theo `(symbol, strategy, nến)` và server test dùng chung, nên mỗi test cần nến riêng. `env.sleep()` của time-skipping timeout khi có worker; đừng đợi `result()` của child đang chờ duyệt.

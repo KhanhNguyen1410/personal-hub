@@ -124,7 +124,7 @@ class KillSwitchWorkflow:
         # WATCH: một lần quét lỗi (sàn không trả lời) không bỏ vòng; vẫn đóng các symbol đã biết
         # và quét lại sau 5 s. Quét lỗi không tính vào KILL_CHECKS nhưng có trần riêng, để vòng
         # lặp luôn dừng.
-        while not looks.clean and attempt < KILL_CHECKS and looks.failed <= KILL_MAX_SCAN_FAILURES:
+        while not looks.clean and attempt < KILL_CHECKS and looks.failed < KILL_MAX_SCAN_FAILURES:
             if looks.symbols:
                 attempt += 1
             for symbol in looks.symbols:

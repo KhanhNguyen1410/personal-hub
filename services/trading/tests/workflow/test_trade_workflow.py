@@ -378,7 +378,7 @@ async def test_position_gone_because_the_kill_switch_closed_it_ends_open_without
     assert trading.calls["emergency_close"] == 0
 
 
-async def test_position_without_its_stop_because_the_kill_cancelled_it_is_not_closed_twice(
+async def test_stopless_position_during_a_halt_is_still_emergency_closed_then_left_to_sync(
     start: Start, trading: FakeTrading
 ) -> None:
     trading.verify = False  # the kill's cancel_all took the stop off
@@ -386,8 +386,24 @@ async def test_position_without_its_stop_because_the_kill_cancelled_it_is_not_cl
 
     result = await (await start()).result()
 
-    assert (result.status, trading.calls["emergency_close"]) == ("open", 0)
+    # The global rule holds: no stop after the fill means a reduce-only close (harmless if the kill
+    # already closed it). The trade is `open`; sync books it `closed` from the pnl.
+    assert (result.status, trading.calls["emergency_close"]) == ("open", 1)
+    assert [name for name, _ in trading.marks] == ["open"]
     assert not [n for n in trading.notifications if n.severity == "critical"]
+
+
+async def test_stopless_position_during_a_halt_alerts_when_nobody_knows_if_the_close_landed(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = False
+    trading.kill_switch_on = True
+    trading.close_mode = "lost"
+
+    result = await (await start()).result()
+
+    assert (result.status, trading.calls["emergency_close"]) == ("open", 1)
+    assert critical_alert(trading).startswith("Lệnh")
 
 
 async def test_position_never_visible_with_the_kill_switch_off_still_alerts(

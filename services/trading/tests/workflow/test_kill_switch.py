@@ -18,6 +18,7 @@ from hub_common.temporal.retry import HTTP_CALL
 from trading.adapters.temporal.ops_workflows import (
     KILL_CHECK_INTERVAL,
     KILL_CHECKS,
+    KILL_MAX_SCAN_FAILURES,
     KillSwitchResult,
     KillSwitchWorkflow,
     kill_switch_workflow_id,
@@ -184,6 +185,14 @@ async def test_a_scan_that_never_answers_ends_not_clean_with_a_critical_alert(
     assert notifier.severities() == ["critical"]  # one summary, critical
     assert kill.calls["kill_close"] == 0  # nothing known to close
     assert kill.order[-1] == "kill_cancel_all"
+
+
+async def test_failed_scans_are_capped_at_exactly_three(run: Run, kill: FakeKill) -> None:
+    kill.scan_failures = 10**6
+
+    await run()
+
+    assert kill.calls["kill_scan"] == KILL_MAX_SCAN_FAILURES * HTTP_CALL.maximum_attempts
 
 
 async def test_kill_switch_recovers_when_the_exchange_comes_back_after_failed_scans(
