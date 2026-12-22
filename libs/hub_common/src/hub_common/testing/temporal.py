@@ -14,6 +14,8 @@ from temporalio.client import WorkflowHistory
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Replayer
 
+from hub_common.temporal.client import DATA_CONVERTER
+
 
 # LEARN: lần đầu SDK tải binary test server (~30 MB) về thư mục cache, nên cần mạng một lần.
 # Scope session: khởi động server mất vài giây, dùng chung cho mọi test là đủ vì mỗi test tự đặt
@@ -21,7 +23,19 @@ from temporalio.worker import Replayer
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def time_skipping_env() -> AsyncIterator[WorkflowEnvironment]:
     """A local Temporal test server whose clock jumps ahead whenever workflows only wait."""
-    env = await WorkflowEnvironment.start_time_skipping()
+    env = await WorkflowEnvironment.start_time_skipping(data_converter=DATA_CONVERTER)
+    try:
+        yield env
+    finally:
+        await env.shutdown()
+
+
+# WATCH: time-skipping server không có Schedule (`CreateSchedule ... unimplemented`); test Schedule
+# cần dev server thật. Lần đầu SDK tải Temporal CLI về cache (cần mạng một lần).
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def local_temporal_env() -> AsyncIterator[WorkflowEnvironment]:
+    """A Temporal dev server with a real clock: Schedules work, time does not jump."""
+    env = await WorkflowEnvironment.start_local(data_converter=DATA_CONVERTER)
     try:
         yield env
     finally:
@@ -37,7 +51,7 @@ async def replay_directory(path: Path, workflows: Sequence[type]) -> int:
     files = await asyncio.to_thread(lambda: sorted(path.glob("*.json")))
     if not files:
         pytest.fail(f"no workflow history to replay in {path}")
-    replayer = Replayer(workflows=workflows)
+    replayer = Replayer(workflows=workflows, data_converter=DATA_CONVERTER)
     for file in files:
         text = await asyncio.to_thread(file.read_text, encoding="utf-8")
         history = WorkflowHistory.from_json(file.stem, text)

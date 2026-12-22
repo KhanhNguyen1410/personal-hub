@@ -164,6 +164,33 @@ services:
       retries: 10
       start_period: 10s
 
+  # The Temporal worker of `learning` (task queue `learning`): the morning plan and its Schedule.
+  # Same image as `learning`; no port. Reaches core with its own service token (ADR-010).
+  learning-worker:
+    build: *learning-build
+    image: personal-hub-learning:dev
+    command: ["python", "-m", "learning.worker"]
+    profiles: ["engine"]
+    mem_limit: 128m
+    # Exits when Temporal or core cannot be reached at start; Compose starts it again.
+    restart: on-failure
+    environment:
+      <<: *learning-db-env
+      HUB_TEMPORAL_ADDRESS: temporal:7233
+      HUB_TEMPORAL_NAMESPACE: hub
+      HUB_LEARNING_CORE_URL: http://core:8000
+      HUB_SERVICE_CLIENT_TOKEN_URL: http://core:8000/v1/auth/token
+      HUB_SERVICE_CLIENT_CLIENT_ID: learning-worker
+      HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_LEARNING_WORKER:-}
+    depends_on:
+      # WATCH: `required: false` để `--profile engine` một mình (CI engine, temporal-history) vẫn là
+      # project hợp lệ; thiếu profile `learning` thì worker chạy trên schema đã migrate từ trước.
+      learning-migrate:
+        condition: service_completed_successfully
+        required: false
+      temporal-namespace:
+        condition: service_completed_successfully
+
   # `telegram-bot` (profile `telegram`, ADR-011): the only holder of the bot token. Web side
   # (POST /v1/messages, health) and long polling in one process. No published port; it needs
   # outbound HTTPS to api.telegram.org only.

@@ -1,15 +1,24 @@
 """Composition root: the only place that builds concrete objects and wires them together."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import httpx
 from fastapi import FastAPI
 
-from hub_common.auth import AuthSettings, JWKSClient, KeySource, install_auth
+from hub_common.auth import (
+    AuthSettings,
+    JWKSClient,
+    KeySource,
+    ServiceClientSettings,
+    ServiceTokenAuth,
+    ServiceTokenProvider,
+    install_auth,
+)
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
+from hub_common.temporal.approval import ApprovalActivities
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
 from learning.adapters.db.documents import SqlDocumentRepository
@@ -21,7 +30,9 @@ from learning.adapters.http.notes import build_notes_router
 from learning.adapters.http.problems import PROBLEMS
 from learning.adapters.http.tasks import build_tasks_router
 from learning.adapters.storage.local import LocalStorage
+from learning.adapters.temporal.activities import MorningPlanActivities
 from learning.application.documents import DeleteDocument, RenameDocument, UploadDocument
+from learning.application.morning_plan import ListDueTasks, RescheduleOverdue
 from learning.application.notes import CreateNote, UpdateNote
 from learning.application.tasks import CreateTask, UpdateTask
 from learning.settings import LearningSettings
@@ -112,3 +123,42 @@ def create_app(
         )
     )
     return app
+
+
+@asynccontextmanager
+async def build_worker_dependencies(
+    settings: LearningSettings,
+    database: DatabaseSettings,
+    service_client: ServiceClientSettings,
+) -> AsyncIterator[list[Callable[..., object]]]:
+    """The activities of the `learning` worker, open for as long as the block runs.
+
+    The worker reaches core with its own service token (`learning-worker`), never a user's.
+    """
+    engine = create_database_engine(database)
+    timeout = settings.request_timeout_seconds
+    token_http = httpx.AsyncClient(timeout=timeout)
+    core = httpx.AsyncClient(
+        base_url=settings.core_url,
+        auth=ServiceTokenAuth(ServiceTokenProvider(token_http, service_client)),
+        timeout=timeout,
+    )
+    tasks = SqlTaskRepository(engine)
+    morning = MorningPlanActivities(
+        list_due=ListDueTasks(tasks=tasks),
+        reschedule=RescheduleOverdue(tasks=tasks, clock=_utc_now),
+    )
+    approvals = ApprovalActivities(core)
+    try:
+        yield [
+            morning.list_due_tasks,
+            morning.reschedule_tasks,
+            approvals.create_approval,
+            approvals.read_approval,
+            approvals.expire_approval,
+            approvals.send_notification,
+        ]
+    finally:
+        await core.aclose()
+        await token_http.aclose()
+        await engine.dispose()

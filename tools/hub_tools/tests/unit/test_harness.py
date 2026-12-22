@@ -207,7 +207,15 @@ def test_expected_skills_exist() -> None:
         "phase-close",
         "new-service",
         "new-endpoint",
+        "temporal-testing",
     }
+
+
+def test_temporal_testing_skill_covers_the_three_kinds_of_test() -> None:
+    text = (REPO_ROOT / ".claude/skills/temporal-testing/SKILL.md").read_text(encoding="utf-8")
+
+    for topic in ("start_time_skipping", "replay_directory", "start_local", "workflow.patched"):
+        assert topic in text
 
 
 @pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)

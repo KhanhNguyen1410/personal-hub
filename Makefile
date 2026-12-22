@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke e2e-up e2e engine-ui
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history e2e-up e2e engine-ui
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -38,6 +38,8 @@ help:
 	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
 	@echo "seed-service-clients  register learning-worker and telegram-bot with their .env secrets"
 	@echo "telegram-smoke  send a real approval to Telegram (id=<uuid> sends it again)"
+	@echo "morning-plan    start the morning-plan workflow now (ttl=<seconds> for its approval)"
+	@echo "temporal-history  save a finished workflow's history (wf=<id> out=<file.json>)"
 	@echo "engine-ui  where the Temporal UI is (local port, or the SSH tunnel in production)"
 
 setup:
@@ -116,6 +118,14 @@ seed-service-clients:
 # `make telegram-smoke id=<uuid>` sends its message again, to press a stale button.
 telegram-smoke:
 	$(COMPOSE) exec -T core python -m core.adapters.cli request-approval --title "Thử Telegram (P3)" --ttl-seconds 120 $(if $(id),--resend $(id),)
+
+# Start the morning plan now (worker of profile engine); ttl=<seconds> shortens its approval.
+morning-plan:
+	$(COMPOSE) exec -T $(if $(ttl),-e HUB_LEARNING_MORNING_APPROVAL_TTL_SECONDS=$(ttl),) learning-worker python -m learning.adapters.temporal.cli run-now
+
+# Save the history of a finished workflow for replay tests: wf=<workflow id> out=<file.json>.
+temporal-history:
+	uv run python -m hub_tools.temporal_history --wf "$(wf)" --out "$(out)"
 
 # Target-specific variable: only this recipe (and `docker compose` it starts) sees it.
 e2e-up: export HUB_REGISTRY_FILE := registry.e2e.yaml

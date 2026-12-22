@@ -433,7 +433,7 @@ async def test_ready_is_503_when_polling_stopped(api) -> None: ...
 - Produces (CLI): `make morning-plan` = `python -m learning.adapters.temporal.cli run-now`: start workflow ID `learning.morning-plan.manual-<UTC timestamp>` và in ID.
 - Produces (tool): `make temporal-history wf=<workflow_id> out=<path>` (`hub_tools.temporal_history`): tải history JSON của một workflow đã chạy xong từ Temporal thật.
 
-- [ ] **Bước 1: Test workflow** (time-skipping, activity giả đăng ký cùng tên):
+- [x] **Bước 1: Test workflow** (time-skipping, activity giả đăng ký cùng tên):
 
 ```python
 async def test_no_due_tasks_sends_one_message_and_no_approval(env) -> None: ...
@@ -453,11 +453,11 @@ async def test_activity_failure_retries_per_policy(
     env,
 ) -> None: ...  # send_notification lỗi 2 lần rồi ok
 ```
-- [ ] **Bước 2: Test thường:** `test_planning.py` (ranh giới ngày: task hạn hôm qua là quá hạn, hôm nay là đến hạn, `done` không tính); `test_reschedule.py` (Postgres thật: task được đánh dấu `done` giữa lúc duyệt và lúc áp dụng thì không đổi; trả đúng số dòng).
-- [ ] **Bước 3: Code** gate → domain → port/adapter → activities → workflow → worker → schedule → CLI.
-- [ ] **Bước 4: Replay:** chạy thật `make morning-plan` hai lần (một lần duyệt qua Hub API, một lần để hết hạn với TTL rút ngắn bằng `HUB_LEARNING_MORNING_APPROVAL_TTL_SECONDS=60`), `make temporal-history` lưu vào `tests/workflow/histories/morning_plan_v1_{approved,expired}.json`; `test_replay.py` gọi `replay_directory(...) == 2`. Sửa thử thứ tự một activity trong workflow → replay FAIL (dán dòng lỗi vào `progress.md`), rồi hoàn lại.
-- [ ] **Bước 5: Skill** `.claude/skills/temporal-testing/SKILL.md`: khi nào time-skipping, khi nào replay, cách giả activity cùng tên, cách thu history, `workflow.patched`, các lỗi đã gặp trong task này (§11.6). Có test cấu trúc skill trong `test_harness.py` như các skill P2.
-- [ ] **Bước 6: Commit** `feat(learning): plan the morning with a Temporal workflow that asks for approval`.
+- [x] **Bước 2: Test thường:** `test_planning.py` (ranh giới ngày: task hạn hôm qua là quá hạn, hôm nay là đến hạn, `done` không tính); `test_reschedule.py` (Postgres thật: task được đánh dấu `done` giữa lúc duyệt và lúc áp dụng thì không đổi; trả đúng số dòng).
+- [x] **Bước 3: Code** gate → domain → port/adapter → activities → workflow → worker → schedule → CLI.
+- [x] **Bước 4: Replay:** chạy thật `make morning-plan` hai lần (một lần duyệt qua Hub API, một lần để hết hạn với TTL rút ngắn bằng `HUB_LEARNING_MORNING_APPROVAL_TTL_SECONDS=60`), `make temporal-history` lưu vào `tests/workflow/histories/morning_plan_v1_{approved,expired}.json`; `test_replay.py` gọi `replay_directory(...) == 2`. Sửa thử thứ tự một activity trong workflow → replay FAIL (dán dòng lỗi vào `progress.md`), rồi hoàn lại.
+- [x] **Bước 5: Skill** `.claude/skills/temporal-testing/SKILL.md`: khi nào time-skipping, khi nào replay, cách giả activity cùng tên, cách thu history, `workflow.patched`, các lỗi đã gặp trong task này (§11.6). Có test cấu trúc skill trong `test_harness.py` như các skill P2.
+- [x] **Bước 6: Commit** `feat(learning): plan the morning with a Temporal workflow that asks for approval`.
 
 **Lệnh kiểm tra:** `make test s=learning`, `make test s=hub_common`, `make morning-plan`. Gọi `verifier`.
 **Tiêu chí xong:** mọi test workflow xanh; có 2 history thật được replay trong CI; Schedule hiện trong Temporal UI với giờ 07:00 `Asia/Ho_Chi_Minh`.

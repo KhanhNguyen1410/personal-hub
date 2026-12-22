@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 6 xong phần code (commit trên `p3-engine`, chưa push); smoke Telegram thật chờ token
-- **Bước tiếp theo:** P3 Task 7. Khánh: ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` để chạy `make telegram-smoke` (Task 6 bước 3) Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 7 xong (commit trên `p3-engine`, chưa push); smoke Telegram thật (Task 6) chờ token
+- **Bước tiếp theo:** P3 Task 8. Khánh tự làm: tạo bot Telegram, ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` để chạy `make telegram-smoke` (Task 6 bước 3); xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0–6 xong (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–7 xong (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,26 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 7: `ApprovalGate`, worker `learning`, workflow buổi sáng
+- **Đã làm:** `hub_common.temporal.approval` (`request_approval`: signal chỉ đánh thức, đọc DB; tới hạn gọi `expire` và theo bên thắng; `ApprovalActivities` HTTP tới core, 4xx → `PermanentActivityError`); `DATA_CONVERTER` pydantic cho client/env test/replayer; fixture `local_temporal_env`. `learning`: `domain/planning.py`, `application/morning_plan.py`, `TaskRepository.list_due`/`reschedule` (điều kiện trong UPDATE), `adapters/temporal/{activities,workflows,schedule,cli}.py`, entry `learning/worker.py`, `bootstrap.build_worker_dependencies`. Compose `learning-worker` (profile `engine`, 128m). `make morning-plan [ttl=]`, `make temporal-history` (`hub_tools.temporal_history`, CLI của admin-tools). 2 history thật + replay test. Skill `/temporal-testing`.
+- **Lệnh để chạy / kiểm tra:** `make test s=learning`, `make test s=hub_common`, `make morning-plan`, `make check`
+- **Bằng chứng:**
+  - Đỏ trước: gate `ModuleNotFoundError hub_common.temporal.approval`; planning/morning workflow/temporal cli/temporal_history: module chưa có; `test_reschedule.py`: `AttributeError: 'SqlTaskRepository' object has no attribute 'list_due'` (4 failed); Schedule trên time-skipping: `CreateSchedule is unimplemented` → chuyển `start_local`; cron đọc lại thành `calendars`.
+  - Gate: 6 passed (3 lần liên tiếp); test workflow buổi sáng 10 passed trong 0.67 s; Schedule 1 passed (dev server ~6 s lần đầu).
+  - `uv run pytest services/learning libs/hub_common tools`: `506 passed`.
+  - Chạy thật: `make morning-plan` → `learning.morning-plan.manual-20261222T035122Z`; core có approval "Dời 2 task quá hạn sang hôm nay" (hết hạn sau 2 h); duyệt qua Hub `200 approved hub`; workflow `COMPLETED {"approval":"approved","date":"2026-12-22","notified":true,"rescheduled":2}`; 2 task quá hạn → `2026-12-22 v 2`, task hạn hôm nay giữ `v 1`. Lần 2 `ttl=60`: `COMPLETED {"approval":"expired",...,"rescheduled":0}`, thông báo "Giữ nguyên hạn".
+  - `make temporal-history`: `morning_plan_v1_approved.json: 41 events`, `morning_plan_v1_expired.json: 40 events`; grep token/mật khẩu: 0. `test_replay.py` 1 passed (`== 2`).
+  - Phá thử (thêm một `send_notification` trước `list_due_tasks`): `NondeterminismError: [TMPRL1100] Nondeterminism error: Activity type of scheduled event 'list_due_tasks' does not match activity type of activity command 'send_notification'`; hoàn lại → pass.
+  - Schedule thật: `Spec [{"minute":"0","hour":"7",...}]`, `TimeZoneName Asia/Ho_Chi_Minh`, `OverlapPolicy Skip`, `CatchupWindow 1h`, `NextRunTime 20 hours from now`.
+  - `verifier` `make check`: exit 0, `All checks passed!`, `Success: no issues found in 278 source files`, `Contracts: 9 kept, 0 broken.`, `760 passed`, `coverage gate passed`, web `78 passed`, landing `12 passed`.
+- **Lệch so với plan:** xem `docs/notes/p3/task-07-morning-plan.md` (entry worker, `MorningPlanOptions`, converter pydantic, `start_local` cho Schedule, `required: false`, history qua CLI admin-tools).
+- **Câu hỏi mở:** không. Chú ý: protobuf in `FutureWarning` khi replay history xuất từ CLI.
+- **Bước tiếp theo:** Task 8
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–7) | 0 | – | skill `/temporal-testing` | Không |
 
 ### 2026-12-22 · P3 / Task 6: service `telegram-bot` (code xong, smoke thật chờ token)
 - **Đã làm:** service `services/telegram_bot` (package `telegram_bot`, dist `hub-telegram-bot`, aiogram 3.34.0): domain `callbacks` (`ap:<32 hex>:<a|r>`), `HandleDecisionCallback` (chat lạ → bỏ qua, không gọi core; nút hỏng → "Nút không hợp lệ"; core bận → "Hệ thống bận, thử lại"), `CoreApprovalApi` (service token `telegram-bot`, map 200/409/404), `AiogramMessenger` (hai nút Duyệt/Từ chối), router aiogram (bấm → answer + sửa tin bỏ nút), `POST /v1/messages` (`telegram:send`, 502 `telegram-unavailable`), `Polling` trong lifespan (task kết thúc → ready 503). Compose `telegram-bot` (profile `telegram`, 128m, không publish cổng); `make up` đặt `HUB_CORE_TELEGRAM_URL` khi profile có `telegram`; `make telegram-smoke` (lệnh CLI mới `core ... request-approval`). `.importlinter` 9 contract. ADR-011; sửa skill `/new-service` (mục C2 service không DB).

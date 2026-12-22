@@ -3,15 +3,16 @@
 import asyncio
 import hashlib
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from learning.application.paging import Keyset, Page
 from learning.application.ports import StoredFile
 from learning.domain.documents import Document
 from learning.domain.errors import DocumentNotFound, DocumentTooLarge
 from learning.domain.notes import Note, NoteChanges, NoteSummary
+from learning.domain.planning import TaskRef
 from learning.domain.tasks import NewTask, Task, TaskChanges, TaskStatus
 
 NOW = datetime(2026, 12, 19, 9, 0, tzinfo=UTC)
@@ -27,6 +28,9 @@ class FakeTasks:
     def __init__(self) -> None:
         self.added: list[NewTask] = []
         self.updated: list[tuple[uuid.UUID, TaskChanges, int]] = []
+        self.due: list[TaskRef] = []
+        self.due_asked: list[date] = []
+        self.rescheduled: list[tuple[tuple[uuid.UUID, ...], date, datetime]] = []
 
     async def list_column(
         self, status: TaskStatus, *, limit: int, after: Keyset[int] | None
@@ -53,6 +57,14 @@ class FakeTasks:
 
     async def delete(self, task_id: uuid.UUID) -> None:
         raise NotImplementedError
+
+    async def list_due(self, *, on_or_before: date) -> list[TaskRef]:
+        self.due_asked.append(on_or_before)
+        return self.due
+
+    async def reschedule(self, task_ids: Sequence[uuid.UUID], *, to: date, now: datetime) -> int:
+        self.rescheduled.append((tuple(task_ids), to, now))
+        return len(task_ids)
 
 
 def _task(source: NewTask | TaskChanges, status: TaskStatus, now: datetime) -> Task:
