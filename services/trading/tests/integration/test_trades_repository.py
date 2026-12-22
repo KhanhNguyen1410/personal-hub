@@ -9,6 +9,7 @@ from builders import SYMBOL, stored_signal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from hub_common.temporal.time import business_date
 from trading.adapters.db.trades import SqlTradeJournal, SqlTradeReader
 from trading.domain.errors import InvalidTransition, TradeNotFound
 from trading.domain.journal import TradeFields, TradeStatus
@@ -147,7 +148,7 @@ async def test_trades_today_counts_placed_trades_of_the_business_day(
         yesterday, TradeStatus.PLACING, event="order", detail={}, now=NOW - timedelta(days=1)
     )
 
-    assert await journal.trades_today(NOW.date()) == 1
+    assert await journal.trades_today(business_date(NOW)) == 1
 
 
 async def test_trades_today_uses_the_business_day_not_the_utc_day(

@@ -1,6 +1,7 @@
 """`TradeJournal` and `TradeReader` on Postgres."""
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import fields as dataclass_fields
 from datetime import date, datetime
@@ -41,10 +42,20 @@ class _Initial:
     reason: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class _Stored:
+    """The row an insert ended up with: its own, or the older one it collided with."""
+
+    id: uuid.UUID
+    status: TradeStatus
+    reason: str | None
+
+
 def _is_live_conflict(error: IntegrityError) -> bool:
     # WATCH: asyncpg báo tên constraint trong thông điệp; phân biệt với vi phạm khác (vd.
     # client_order_id trùng) để không nuốt nhầm lỗi thật thành "position_open".
-    return LIVE_INDEX in str(error.orig)
+    cause = getattr(error.orig, "__cause__", None)
+    return getattr(cause, "constraint_name", None) == LIVE_INDEX
 
 
 def _to_trade(row: RowMapping) -> Trade:
@@ -109,10 +120,18 @@ class SqlTradeJournal:
         try:
             async with self._engine.begin() as conn:
                 initial = _Initial(TradeStatus.AWAITING_APPROVAL)
-                return await self._insert(conn, signal, initial, now)
+                stored = await self._insert(conn, signal, initial, now)
         except IntegrityError as err:
             if not _is_live_conflict(err):
                 raise
+        else:
+            # WATCH: id cũ chỉ trả lại khi dòng đó là lệnh thật. Activity chạy lại sau khi đã thua
+            # race thì gặp dòng `rejected_by_risk` cùng khoá: phải nhận lại đúng `Rejected`,
+            # không thì Task 7 xin duyệt cho một lệnh đã bị từ chối.
+            if stored.status is TradeStatus.REJECTED_BY_RISK:
+                reason = RejectReason(stored.reason or RejectReason.POSITION_OPEN)
+                return Rejected(reason=reason, detail=f"{signal.symbol} already rejected")
+            return stored.id
         # LEARN: giao dịch trên đã rollback; ghi dòng bị từ chối ở giao dịch mới.
         rejected = Rejected(
             reason=RejectReason.POSITION_OPEN, detail=f"{signal.symbol} already has a live trade"
@@ -125,7 +144,7 @@ class SqlTradeJournal:
     ) -> uuid.UUID:
         async with self._engine.begin() as conn:
             initial = _Initial(TradeStatus.REJECTED_BY_RISK, rejected.reason.value)
-            trade_id = await self._insert(conn, signal, initial, now)
+            trade_id = (await self._insert(conn, signal, initial, now)).id
             risk = {"reason": rejected.reason.value, "detail": rejected.detail}
             await _add_event(conn, trade_id, TradeEvent(at=now, kind="risk", detail=risk))
         return trade_id
@@ -133,7 +152,7 @@ class SqlTradeJournal:
     @staticmethod
     async def _insert(
         conn: AsyncConnection, signal: Signal, initial: _Initial, now: datetime
-    ) -> uuid.UUID:
+    ) -> _Stored:
         # JAVA≈: INSERT ... ON CONFLICT DO NOTHING thay cho "select rồi insert" của JPA, vốn có
         # khe hở race giữa hai bước.
         statement = (
@@ -157,12 +176,13 @@ class SqlTradeJournal:
         )
         created = await conn.scalar(statement)
         if created is None:
-            existing = select(trades.c.id).where(
+            existing = select(trades.c.id, trades.c.status, trades.c.reject_reason).where(
                 trades.c.symbol == signal.symbol,
                 trades.c.strategy == signal.strategy,
                 trades.c.candle_open_at == signal.candle_open_at,
             )
-            return uuid.UUID(str(await conn.scalar(existing)))
+            row = (await conn.execute(existing)).one()
+            return _Stored(row.id, TradeStatus(row.status), row.reject_reason)
         levels = {
             "side": signal.side.value,
             "entry": str(signal.entry),
@@ -170,7 +190,7 @@ class SqlTradeJournal:
             "take_profit": str(signal.take_profit),
         }
         await _add_event(conn, created, TradeEvent(at=now, kind="signal", detail=levels))
-        return created  # type: ignore[no-any-return]
+        return _Stored(created, initial.status, initial.reason)
 
     async def transition(  # noqa: PLR0913 - mirrors the port
         self,
@@ -178,7 +198,7 @@ class SqlTradeJournal:
         to: TradeStatus,
         *,
         event: str,
-        detail: Any,
+        detail: Mapping[str, str],
         now: datetime,
         fields: TradeFields | None = None,
     ) -> None:

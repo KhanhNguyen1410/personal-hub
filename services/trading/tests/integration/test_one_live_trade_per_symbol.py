@@ -77,3 +77,30 @@ async def test_symbol_is_free_again_once_the_trade_is_terminal(journal: SqlTrade
     second = await journal.open_signal(stored_signal(candle_index=1), now=NOW)
 
     assert isinstance(second, uuid.UUID)
+
+
+async def test_retry_of_a_rejected_signal_returns_rejected_again(
+    journal: SqlTradeJournal, engine: AsyncEngine
+) -> None:
+    await journal.open_signal(stored_signal(strategy="rsi_trend"), now=NOW)
+    loser = stored_signal(strategy="breakout_retest")
+    first = await journal.open_signal(loser, now=NOW)
+
+    retry = await journal.open_signal(loser, now=NOW)  # the activity ran again
+
+    assert isinstance(first, Rejected)
+    assert isinstance(retry, Rejected)
+    assert retry.reason is RejectReason.POSITION_OPEN
+    page = await SqlTradeReader(engine).list_recent(limit=10, status=None, symbol=None, after=None)
+    assert len(page.items) == 2
+
+
+async def test_retry_of_the_live_signal_still_returns_its_id(journal: SqlTradeJournal) -> None:
+    winner = stored_signal(strategy="rsi_trend")
+    first = await journal.open_signal(winner, now=NOW)
+    await journal.open_signal(stored_signal(strategy="breakout_retest"), now=NOW)
+
+    retry = await journal.open_signal(winner, now=NOW)
+
+    assert isinstance(first, uuid.UUID)
+    assert retry == first
