@@ -1,10 +1,19 @@
 """Configuration of the `trading` service, read from `HUB_TRADING_*` variables."""
 
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Final, Literal
 
-from pydantic import PositiveFloat, PositiveInt
+from pydantic import Field, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# WATCH: phần trăm là phân số trong (0, 1]. Không chặn thì `HUB_TRADING_MAX_DAILY_LOSS=3` (ý là 3 %)
+# bị đọc thành 300 % và risk gate không bao giờ khoá.
+Fraction = Annotated[Decimal, Field(gt=0, le=1)]
+# Ruling P4 Task 3: trần cứng 10x dù config ghi cao hơn; đòn bẩy đã chốt là 3x.
+LEVERAGE_HARD_CAP: Final = 10
+# Cùng khoảng TTL mà `core` nhận khi tạo approval (MIN_TTL, MAX_TTL); trading không import core.
+MIN_APPROVAL_TTL_SECONDS: Final = 30
+MAX_APPROVAL_TTL_SECONDS: Final = 86_400
 
 
 class TradingSettings(BaseSettings):
@@ -51,13 +60,15 @@ class TradingSettings(BaseSettings):
     recv_window_ms: PositiveInt = 5000
     symbols: tuple[str, ...] = ("BTCUSDT", "ETHUSDT")
     interval_minutes: Literal[15] = 15
-    risk_per_trade: Decimal = Decimal("0.01")
-    max_daily_loss: Decimal = Decimal("0.03")
+    risk_per_trade: Fraction = Decimal("0.01")
+    max_daily_loss: Fraction = Decimal("0.03")
     max_trades_per_day: PositiveInt = 5
-    max_leverage: PositiveInt = 3
-    max_margin_fraction: Decimal = Decimal("0.2")
-    approval_ttl_seconds: PositiveInt = 600
-    max_price_drift: Decimal = Decimal("0.003")
+    max_leverage: Annotated[int, Field(ge=1, le=LEVERAGE_HARD_CAP)] = 3
+    max_margin_fraction: Fraction = Decimal("0.2")
+    approval_ttl_seconds: Annotated[
+        int, Field(ge=MIN_APPROVAL_TTL_SECONDS, le=MAX_APPROVAL_TTL_SECONDS)
+    ] = 600
+    max_price_drift: Fraction = Decimal("0.003")
     taker_fee: Decimal = Decimal("0.00055")
     backtest_slippage: Decimal = Decimal("0.0002")
     starting_equity: Decimal = Decimal(10000)

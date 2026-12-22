@@ -213,7 +213,7 @@ def test_registry_has_both_strategies_by_name() -> None: ...
 - Produces (`sizing.py`): `def position_size(*, equity, entry, stop_loss, rules, limits) -> tuple[Decimal, int]` (qty, leverage): `qty_risk = equity × risk_per_trade / |entry − stop_loss|`; `leverage = min(limits.max_leverage, int(rules.max_leverage))`; `qty_margin = equity × max_margin_fraction × leverage / entry`; `qty = min(qty_risk, qty_margin)` làm tròn **xuống** theo `qty_step`; `< min_qty` → `SIZE_BELOW_MINIMUM`. `def round_stop(price, side, tick) -> Decimal` (SL làm tròn **ra xa** entry), `def round_target(price, side, tick)` (TP làm tròn **về phía** entry).
 - Produces: `def recheck_before_order(signal: Signal, last_price: Decimal, max_drift: Decimal) -> Rejected | None` — `|last − entry| / entry > max_drift` → `STALE_PRICE`; long và `last ≤ stop_loss` (short: `≥`) → `STOP_ALREADY_HIT` (kiểm trước drift).
 
-- [ ] **Bước 1: Test** — một test cho mỗi giới hạn, tên theo hành vi:
+- [x] **Bước 1: Test** — một test cho mỗi giới hạn, tên theo hành vi:
 
 ```python
 def test_order_rejected_when_halted() -> None: ...
@@ -242,9 +242,9 @@ def test_recheck_cancels_when_price_drifted_more_than_limit() -> (
 ): ...  # 0.31% → STALE_PRICE; 0.29% → None
 def test_recheck_cancels_when_stop_already_hit() -> None: ...
 ```
-- [ ] **Bước 2: Code.** `# WATCH:` ở chỗ làm tròn và ở công thức lỗ ngày (dùng equity gồm lỗ chưa chốt).
-- [ ] **Bước 3:** `docs/learn/p4.md` mục "Risk gate": bảng giới hạn → test chặn nó.
-- [ ] **Bước 4: Commit** `feat(trading): risk gate, position sizing and pre-order recheck`. Gọi `verifier`.
+- [x] **Bước 2: Code.** `# WATCH:` ở chỗ làm tròn và ở công thức lỗ ngày (dùng equity gồm lỗ chưa chốt).
+- [x] **Bước 3:** `docs/learn/p4.md` mục "Risk gate": bảng giới hạn → test chặn nó.
+- [x] **Bước 4: Commit** `feat(trading): risk gate, position sizing and pre-order recheck`. Gọi `verifier`.
 
 **Tiêu chí xong:** coverage `risk.py`, `sizing.py` 100% nhánh; property test chạy ≥ 500 ví dụ.
 

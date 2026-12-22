@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–2 xong (nhánh `p4-trading`).
+- **Phase:** P4 Trading: Task 0–3 xong (nhánh `p4-trading`).
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 3 (domain: risk gate, sizing, kiểm lại; Opus). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
+- **Bước tiếp theo:** Task 4 (backtest, dữ liệu lịch sử, golden test; Sonnet). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -16,7 +16,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Có plan, chưa code (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–3 xong (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -40,6 +40,22 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 3: risk gate, sizing, kiểm lại trước khi đặt
+- **Đã làm:** `domain/sizing.py` (`RiskLimits`, `position_size`, `round_stop` ra xa entry, `round_target` về phía entry, mọi phép chia `ROUND_FLOOR`), `domain/risk.py` (`RejectReason`, `RiskContext`, `OrderPlan`, `Rejected`, `evaluate_risk` theo thứ tự halted → lỗ ngày → số lệnh → vị thế → SL sai phía → sizing, `recheck_before_order` kiểm SL trước drift), `SizeBelowMinimum` trong cây lỗi. `TradingSettings`: phân số trong (0, 1], `max_leverage` 1..10, `max_trades_per_day` ≥ 1, TTL duyệt 30..86400.
+- **File đã đổi:** `services/trading/src/trading/{domain/risk.py,domain/sizing.py,domain/errors.py,settings.py}`, `services/trading/tests/{unit/test_risk_gate.py,unit/test_sizing.py,unit/test_recheck.py,unit/test_settings.py,support/builders.py}`, `docs/{learn/p4.md,notes/p4/task-03-risk-gate.md,plan-p4.md}`, `services/trading/CLAUDE.md`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/unit`; `make check`.
+- **Bằng chứng:**
+  - RED domain: `E   ModuleNotFoundError: No module named 'trading.domain.risk'` (3 file test). RED settings: `E   Failed: DID NOT RAISE ValidationError`, 19 FAILED (16 phân số + leverage 11, TTL 29, TTL 86401).
+  - GREEN: `risk.py 58 stmt 18 branch 100%`, `sizing.py 23 stmt 2 branch 100%` (coverage nhánh).
+  - Property test: `500 passing, 0 failing, and 0 invalid test cases` (`Stopped because settings.max_examples=500`).
+  - `make check` exit 0: `All checks passed!`, mypy `no issues found in 318 source files`, `Contracts: 11 kept, 0 broken.`, `873 passed, 34 deselected`, `coverage gate passed`, web `91 passed` + `12 passed`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 2: chỉ báo và hai chiến lược
 - **Đã làm:** `domain/market.py` (Side, Candle, Signal, InstrumentRules), `indicators.py` (RSI/EMA/ATR Wilder trên Decimal), `strategies.py` (`RsiTrend`, `BreakoutRetest`, `STRATEGIES`); builders nến; test AST chặn float trong `domain/`.
