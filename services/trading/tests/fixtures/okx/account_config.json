@@ -1,0 +1,26 @@
+{
+  "_source": "docs",
+  "code": "0",
+  "msg": "",
+  "data": [
+    {
+      "acctLv": "2",
+      "acctStpMode": "cancel_maker",
+      "autoLoan": false,
+      "ctIsoMode": "automatic",
+      "greeksType": "PA",
+      "level": "Lv1",
+      "levelTmp": "",
+      "mgnIsoMode": "automatic",
+      "posMode": "net_mode",
+      "roleType": "0",
+      "spotOffsetType": "",
+      "kycLv": "0",
+      "label": "hub-demo",
+      "ip": "",
+      "perm": "read_only,trade",
+      "opAuth": "0",
+      "liquidationGear": "-1"
+    }
+  ]
+}

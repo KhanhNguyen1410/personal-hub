@@ -1,10 +1,31 @@
 """Structured logging: JSON on stdout, the same for structlog and the stdlib."""
 
 import logging
+import re
 import sys
+from typing import Final
 
 import structlog
-from structlog.typing import Processor
+from structlog.typing import EventDict, Processor, WrappedLogger
+
+REDACTED: Final = "***"
+# WATCH: `sign` chỉ khớp khi là cả từ (`OK-ACCESS-SIGN`, `sign`, `signature`); khớp chuỗi con sẽ che
+# nhầm `design`, `assignee`.
+SECRET_KEY_PATTERN: Final = re.compile(
+    r"secret|api[_-]?key|passphrase|authorization|(?:^|[_-])sign(?:ature)?(?:$|[_-])",
+    re.IGNORECASE,
+)
+
+
+def redact_secrets(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:
+    """Replace the value of any field whose name looks like a credential.
+
+    LEARN: một lớp phòng thủ cuối cùng; code vẫn không được truyền bí mật vào log.
+    """
+    for key in event_dict:
+        if key != "event" and SECRET_KEY_PATTERN.search(key):
+            event_dict[key] = REDACTED
+    return event_dict
 
 
 def configure_logging(*, level: str = "INFO", json: bool = True) -> None:
@@ -18,6 +39,7 @@ def configure_logging(*, level: str = "INFO", json: bool = True) -> None:
     # ProcessorFormatter nối hai bên để log của uvicorn/sqlalchemy cũng ra cùng định dạng.
     shared: list[Processor] = [
         structlog.contextvars.merge_contextvars,
+        redact_secrets,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
     ]

@@ -1,4 +1,7 @@
-"""Operator commands: `download-candles` and `backtest` (Task 8 adds the Temporal ones)."""
+"""Operator commands: `download-candles`, `backtest`, `record-fixtures`, `inspect`.
+
+Task 8 adds the Temporal ones.
+"""
 
 import argparse
 import asyncio
@@ -13,10 +16,14 @@ import httpx
 
 from trading.adapters.candles_csv import read_candles_csv, write_candles_csv
 from trading.adapters.instrument_json import read_instrument_json, write_instrument_json
-from trading.adapters.okx.history import download_candles, download_instrument
+from trading.adapters.okx.client import OkxClient
+from trading.adapters.okx.exchange import OkxExchange
+from trading.adapters.okx.history import CandleQuery, download_candles, download_instrument
+from trading.adapters.okx.recorder import record_private, record_public
 from trading.domain.backtest import BacktestConfig, BacktestReport, report_to_json, run_backtest
 from trading.domain.sizing import RiskLimits
 from trading.domain.strategies import STRATEGIES
+from trading.secrets import OkxCredentials
 from trading.settings import TradingSettings
 
 INSTRUMENT_SUFFIX = ".instrument.json"
@@ -43,7 +50,8 @@ async def download(settings: TradingSettings, request: DownloadRequest) -> int:
     symbol, start, end, out = request.symbol, request.start, request.end, request.out
     timeout = settings.request_timeout_seconds
     async with httpx.AsyncClient(base_url=settings.history_base_url, timeout=timeout) as http:
-        candles = [c async for c in download_candles(http, symbol=symbol, start=start, end=end)]
+        query = CandleQuery(symbol=symbol, start=start, end=end)
+        candles = [c async for c in download_candles(http, query)]
         rules = await download_instrument(http, symbol=symbol)
     comment = (
         f"OKX v5 /market/history-candles {symbol} 15m, {start:%Y-%m-%d} to {end:%Y-%m-%d} UTC, "
@@ -52,6 +60,49 @@ async def download(settings: TradingSettings, request: DownloadRequest) -> int:
     write_candles_csv(out, candles, comment=comment)
     write_instrument_json(instrument_path(out), rules)
     return len(candles)
+
+
+async def record_fixtures(settings: TradingSettings, out: Path, *, public_only: bool) -> list[str]:
+    """Record OKX answers into `out`; only the private walk reads the secret files."""
+    credentials = None if public_only else OkxCredentials()
+    client = OkxClient(settings, credentials)
+    try:
+        written = await record_public(client, out, symbols=settings.symbols)
+        if not public_only:
+            written += await record_private(client, out, symbol=settings.symbols[0])
+    finally:
+        await client.aclose()
+    return written
+
+
+async def inspect(settings: TradingSettings) -> dict[str, object]:
+    """Equity and open positions as JSON-ready values (strings for numbers); never the key."""
+    client = OkxClient(settings, OkxCredentials())
+    try:
+        exchange = OkxExchange(client)
+        await exchange.ensure_net_mode()
+        balance = await exchange.equity()
+        positions = await exchange.positions()
+    finally:
+        await client.aclose()
+    return {
+        "environment": settings.okx_environment,
+        "equity": str(balance.equity),
+        "available": str(balance.available),
+        "positions": [
+            {
+                "symbol": p.symbol,
+                "side": p.side.value,
+                "size": str(p.size),
+                "entry_price": str(p.entry_price),
+                "mark_price": str(p.mark_price),
+                "stop_loss": None if p.stop_loss is None else str(p.stop_loss),
+                "take_profit": None if p.take_profit is None else str(p.take_profit),
+                "unrealized_pnl": str(p.unrealized_pnl),
+            }
+            for p in positions
+        ],
+    }
 
 
 def backtest_config(settings: TradingSettings, csv_path: Path) -> BacktestConfig:
@@ -100,6 +151,10 @@ def _parser() -> argparse.ArgumentParser:
     bt.add_argument("--strategy", required=True, choices=sorted(STRATEGIES))
     bt.add_argument("--file", required=True, type=Path)
     bt.add_argument("--json-out", type=Path, help="also write the report as JSON (golden file)")
+    rec = sub.add_parser("record-fixtures", help="record OKX answers as test fixtures")
+    rec.add_argument("--out", required=True, type=Path)
+    rec.add_argument("--public-only", action="store_true", help="no key: market data only")
+    sub.add_parser("inspect", help="print equity and open positions as JSON")
     return parser
 
 
@@ -110,6 +165,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         request = DownloadRequest(symbol=args.symbol, start=args.start, end=args.end, out=args.out)
         count = asyncio.run(download(settings, request))
         sys.stdout.write(f"{count} candles -> {args.out}\n")
+        return 0
+    if args.command == "record-fixtures":
+        written = asyncio.run(record_fixtures(settings, args.out, public_only=args.public_only))
+        sys.stdout.write("\n".join(f"{args.out / n}.json" for n in written) + "\n")
+        return 0
+    if args.command == "inspect":
+        sys.stdout.write(json.dumps(asyncio.run(inspect(settings)), indent=2) + "\n")
         return 0
     report = run_backtest(
         read_candles_csv(args.file),

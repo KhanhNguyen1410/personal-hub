@@ -353,7 +353,8 @@ def test_csv_round_trip_keeps_decimal_strings() -> None: ...
 - Produces (`tests/support/fake_exchange.py`): `FakeExchange` hiện thực 3 port trong bộ nhớ; khớp market tức thì tại `last_price`; có núm điều khiển cho test: `fail_next_place(with_=OrderOutcomeUnknown, after_accept: bool)`, `set_price(symbol, price)`, `hit_stop(symbol)`, `drop_stop_loss_on_next_fill()`.
 
 - [ ] **Bước 1: Ghi dữ liệu:** `docker compose run --rm trading-worker python -m trading.adapters.temporal.cli record-fixtures --out /fixtures` (bind mount tạm `tests/fixtures/okx`; key chỉ ở container đó) với một lệnh nhỏ nhất trên **OKX Demo**: ticker, instruments, candles, account/config, set-leverage, trade/order (BTC-USDT-SWAP `minSz`, có SL/TP gắn kèm), tra theo `clOrdId`, orders-algo-pending, positions, balance, huỷ hết, close-position, positions-history, và một lỗi `sCode` thật (sz dưới min). Lệnh tự xoá `uid`, `acctId`, mọi header, và **từ chối ghi** nếu chuỗi key, secret hoặc passphrase xuất hiện trong output. Test `test_fixtures_contain_no_secrets` quét thư mục tìm `OK-ACCESS-`, `apiKey`, `passphrase` và chuỗi Base64 44 ký tự kết thúc bằng `=` (dạng chữ ký).
-- [ ] **Bước 2: Test**:
+  - Làm xong (22/12, không cần key): ghi **public** (ticker, candles, instruments của hai symbol) bằng `record-fixtures --public-only`, lệnh `record-fixtures` đã viết đủ; fixture private viết tay từ tài liệu OKX (`"_source": "docs"`). **Chưa xong:** chạy phần private với key (chờ key OKX của Khánh), rồi thay các file `docs` bằng bản `recorded`.
+- [x] **Bước 2: Test**:
 
 ```python
 # tests/contract/test_exchange_contract.py — tham số hoá: FakeExchange và OkxExchange(respx phát lại fixture)
@@ -380,10 +381,11 @@ async def test_logged_errors_contain_no_key_secret_or_signature(
 ) -> None: ...  # Review Focus 5
 def test_pytest_blocks_real_okx_hosts() -> None: ...
 ```
-- [ ] **Bước 3: Code** port → lỗi → signing → client → exchange → Fake → contract.
+- [x] **Bước 3: Code** port → lỗi → signing → client → exchange → Fake → contract.
 - [ ] **Bước 4: Chạy thật:** `docker compose run --rm trading-worker python -m trading.adapters.temporal.cli inspect` (in số dư và vị thế dạng JSON, không có key). `docker inspect` container không có biến chứa key (dán lệnh kiểm vào `progress.md`).
-- [ ] **Bước 5:** ADR-013 (adapter OKX tự viết trên httpx; vì sao đổi từ Bybit: tài khoản bị chặn theo khu vực, spec v1.8), ADR-016 (Docker secret, đường sang SOPS ở P6). `docs/runbooks/trading-okx-demo.md`: tạo key demo, position mode net, quyền, xoay key, xoá key khi lộ.
-- [ ] **Bước 6: Commit** `feat(trading): exchange ports, fake and OKX v5 adapters with shared contract tests`. Gọi `verifier`.
+  - Chưa chạy: cần key (chờ key OKX của Khánh). Lệnh `inspect` đã viết. Phần cấu hình không-key đã kiểm bằng `docker compose config` và `test_compose_secrets.py`.
+- [x] **Bước 5:** ADR-013 (adapter OKX tự viết trên httpx; vì sao đổi từ Bybit: tài khoản bị chặn theo khu vực, spec v1.8), ADR-016 (Docker secret, đường sang SOPS ở P6). `docs/runbooks/trading-okx-demo.md`: tạo key demo, position mode net, quyền, xoay key, xoá key khi lộ.
+- [x] **Bước 6: Commit** `feat(trading): exchange ports, fake and OKX v5 adapters with shared contract tests`. Gọi `verifier`.
 
 **Tiêu chí xong:** contract test xanh cho cả hai adapter; CI không có request thật; test lộ bí mật xanh.
 

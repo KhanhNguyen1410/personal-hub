@@ -1,31 +1,49 @@
 """Public OKX market data for backtests: closed candles and instrument rules (no API key)."""
 
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
 from typing import Any, Final
 
 import httpx
 
+from trading.adapters.okx.parsing import (
+    BAR,
+    CLOSED,
+    COL_CONFIRM,
+    MS_PER_SECOND,
+    candle_from_row,
+    parse_instrument,
+)
 from trading.domain.errors import TradingError
 from trading.domain.market import Candle, InstrumentRules
 
-BAR: Final = "15m"
 MAX_PAGE: Final = 300
-MS_PER_SECOND: Final = 1000
 OK_CODE: Final = "0"
-CLOSED: Final = "1"
-# Chỉ số cột của dòng nến OKX: [ts, o, h, l, c, vol, volCcy, volCcyQuote, confirm].
-COL_CONFIRM: Final = 8
 
 
 class HistoryError(TradingError):
-    """The public market-data endpoint answered with an error."""
+    """The public market-data endpoint failed or answered with an error."""
 
 
-def _data(response: httpx.Response) -> list[Any]:
-    response.raise_for_status()
-    body = response.json()
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CandleQuery:
+    """Which closed candles to download: `start <= open_at < end`; `page_size` exists for tests."""
+
+    symbol: str
+    start: datetime
+    end: datetime
+    page_size: int = MAX_PAGE
+
+
+async def _get(http: httpx.AsyncClient, path: str, params: dict[str, str | int]) -> list[Any]:
+    try:
+        response = await http.get(path, params=params)
+        response.raise_for_status()
+        body = response.json()
+    except (httpx.HTTPError, ValueError) as err:
+        msg = f"GET {path} failed: {type(err).__name__}"
+        raise HistoryError(msg) from err
     if body.get("code") != OK_CODE:
         msg = f"okx code {body.get('code')}: {body.get('msg')}"
         raise HistoryError(msg)
@@ -33,76 +51,45 @@ def _data(response: httpx.Response) -> list[Any]:
     return data
 
 
-def _candle(symbol: str, row: list[str]) -> Candle:
-    return Candle(
-        symbol=symbol,
-        open_at=datetime.fromtimestamp(int(row[0]) / MS_PER_SECOND, tz=UTC),
-        open=Decimal(row[1]),
-        high=Decimal(row[2]),
-        low=Decimal(row[3]),
-        close=Decimal(row[4]),
-        volume=Decimal(row[5]),
-    )
-
-
 def _ms(moment: datetime) -> int:
     return int(moment.timestamp() * MS_PER_SECOND)
 
 
-async def download_candles(  # noqa: PLR0913 - keyword-only; `page_size` exists for tests
-    http: httpx.AsyncClient,
-    *,
-    symbol: str,
-    start: datetime,
-    end: datetime,
-    page_size: int = MAX_PAGE,
-) -> AsyncIterator[Candle]:
+async def download_candles(http: httpx.AsyncClient, query: CandleQuery) -> AsyncIterator[Candle]:
     """Closed 15m candles with `start <= open_at < end`, oldest first.
 
     OKX returns newest first; `after=<ts>` gives records strictly older than `ts`, so pages walk
     backwards from `end` and the next cursor is the oldest timestamp of the previous page.
     """
     collected: dict[datetime, Candle] = {}
-    cursor = _ms(end)
+    cursor = _ms(query.end)
     while True:
         params: dict[str, str | int] = {
-            "instId": symbol,
+            "instId": query.symbol,
             "bar": BAR,
             "after": cursor,
-            "limit": page_size,
+            "limit": query.page_size,
         }
-        rows = _data(await http.get("/api/v5/market/history-candles", params=params))
+        rows = await _get(http, "/api/v5/market/history-candles", params)
         if not rows:
             break
         # WATCH: confirm "0" là nến đang chạy; lấy nó thì backtest thấy giá chưa chốt.
-        page = [_candle(symbol, r) for r in rows if r[COL_CONFIRM] == CLOSED]
+        page = [candle_from_row(query.symbol, r) for r in rows if r[COL_CONFIRM] == CLOSED]
         collected.update({c.open_at: c for c in page})
         oldest = min(int(r[0]) for r in rows)
-        if datetime.fromtimestamp(oldest / MS_PER_SECOND, tz=UTC) <= start:
+        if datetime.fromtimestamp(oldest / MS_PER_SECOND, tz=UTC) <= query.start:
             break
         cursor = oldest
     for open_at in sorted(collected):
-        if start <= open_at < end:
+        if query.start <= open_at < query.end:
             yield collected[open_at]
 
 
 async def download_instrument(http: httpx.AsyncClient, *, symbol: str) -> InstrumentRules:
-    """Tick size, quantity step, minimum quantity and max leverage of a SWAP, in coin units.
-
-    OKX sizes orders in contracts; `ctVal` is the coin per contract (BTC 0.01), so the coin rules
-    are the contract rules times `ctVal`.
-    """
-    params = {"instType": "SWAP", "instId": symbol}
-    rows = _data(await http.get("/api/v5/public/instruments", params=params))
+    """Tick size, quantity step, minimum quantity and max leverage of a SWAP, in coin units."""
+    params: dict[str, str | int] = {"instType": "SWAP", "instId": symbol}
+    rows = await _get(http, "/api/v5/public/instruments", params)
     if not rows:
         msg = f"no instrument {symbol}"
         raise HistoryError(msg)
-    item = rows[0]
-    contract_value = Decimal(item["ctVal"])
-    return InstrumentRules(
-        symbol=symbol,
-        tick_size=Decimal(item["tickSz"]),
-        qty_step=Decimal(item["lotSz"]) * contract_value,
-        min_qty=Decimal(item["minSz"]) * contract_value,
-        max_leverage=Decimal(item["lever"]),
-    )
+    return parse_instrument(symbol, rows[0]).rules

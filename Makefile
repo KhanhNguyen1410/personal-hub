@@ -158,7 +158,7 @@ engine-ui:
 	@echo "local: http://127.0.0.1:8233 (after make up profile=engine; HUB_TEMPORAL_UI_PORT)"
 	@echo "production: ssh -N -L 8233:127.0.0.1:8233 <vps>, then open http://127.0.0.1:8233"
 
-# Public mainnet market data, no key. Writes <out> and <out>.instrument.json.
+# Public OKX market data (history-candles), no key. Writes <out> and <out>.instrument.json.
 trading-candles:
 	uv run python -m trading.adapters.temporal.cli download-candles --symbol "$(symbol)" --start "$(start)" --end "$(end)" --out "$(out)"
 

@@ -64,3 +64,16 @@ async def test_log_lines_carry_request_id(
 
     entry = last_json_line(capsys.readouterr().out, "unhandled_error")
     assert entry["request_id"] == response.headers["X-Request-Id"]
+
+
+@pytest.mark.parametrize(
+    "key", ["api_key", "OKX_API_SECRET", "passphrase", "OK-ACCESS-SIGN", "Authorization", "sign"]
+)
+def test_log_redacts_secret_looking_fields(capsys: pytest.CaptureFixture[str], key: str) -> None:
+    configure_logging(level="INFO")
+
+    structlog.get_logger().info("call", **{key: "super-secret-value", "symbol": "BTC"})
+
+    entry = last_json_line(capsys.readouterr().out, "call")
+    assert entry[key] == "***"
+    assert entry["symbol"] == "BTC"

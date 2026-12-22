@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4c xong (nhánh `p4-trading`).
-- **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 5 (port `Exchange`, FakeExchange, adapter OKX Demo; Sonnet). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`) vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
+- **Phase:** P4 Trading: Task 0–4c xong; Task 5 xong phần không cần key (nhánh `p4-trading`).
+- **Đang làm dở:** Task 5 Bước 1 (phần private) và Bước 4 chờ key OKX của Khánh.
+- **Bước tiếp theo:** Task 6 (nhật ký DB, API trading). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`, `chmod 600`) theo `docs/runbooks/trading-okx-demo.md` rồi chạy `record-fixtures` (Task 5 Bước 1 private, Bước 4); đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -16,7 +16,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–4c xong (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–4c xong, Task 5 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -40,6 +40,24 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 5: port Exchange, FakeExchange, contract test, adapter OKX, bí mật (chưa có key OKX)
+- **Đã làm:** ba port + `Exchange` (`application/ports.py`); `EntryOrder`, `PlacedOrder`, `Position`, `AccountBalance`, `ClosedPnl`, `ensure_client_order_id`; cây lỗi `ExchangeUnavailable/Rejected/AuthFailed`, `OrderOutcomeUnknown`, `PositionModeUnsupported`; `okx/{signing,client,errors,parsing,exchange,recorder}.py`; `OkxCredentials` (chỉ đọc file secret); `FakeExchange`; replay `respx` có trạng thái; contract test chạy cho Fake và OKX; CLI `record-fixtures`, `inspect`; compose `secrets:` + service `trading-worker` (profile riêng); `redact_secrets` cho log; chặn DNS tới `*.okx.com` trong pytest. Sửa nợ Task 4b: `download_candles(http, CandleQuery)` (hết noqa 5 tham số), `_data` bọc lỗi httpx thành `HistoryError from err`, đổi tên test `..._reports_demo` và comment Makefile, thêm test `after` đầu tiên và ETH `ctVal=0.1`. ADR-013, ADR-016, runbook.
+- **Chưa làm (chờ key OKX của Khánh):** Bước 1 phần private (ghi thật), Bước 4 (`inspect`, `docker inspect`). Fixture private là `"_source": "docs"` (19 file); public đã ghi thật bằng `record-fixtures --public-only` (6 file, `"_source": "recorded"`).
+- **File đã đổi:** `services/trading/src/trading/{application/ports.py,secrets.py,domain/{market,errors}.py,adapters/okx/*,adapters/temporal/cli.py}`, `services/trading/tests/{conftest.py,contract/*,support/{fake_exchange,okx_replay,okx_fixtures,contract_harness}.py,unit/test_{signing,okx_errors,okx_exchange,okx_recorder,secrets_never_leak,fake_exchange,compose_secrets,history}.py,fixtures/okx/*}`, `libs/hub_common/{src/hub_common/log.py,tests/unit/test_log.py}`, `deploy/compose/compose.yaml`, `.env.example`, `Makefile`, `docs/{adr/013,adr/016,runbooks/trading-okx-demo.md,learn/p4.md,notes/p4/task-05-exchange-okx.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/contract services/trading/tests/unit`; `make check`; `uv run python -m trading.adapters.temporal.cli record-fixtures --out services/trading/tests/fixtures/okx --public-only`; `docker compose --env-file .env.example -f deploy/compose/compose.yaml --profile trading-worker config --quiet`.
+- **Bằng chứng:**
+  - RED: `ImportError: cannot import name 'EntryOrder' from 'trading.domain.market'` (unit); `ModuleNotFoundError: No module named 'trading.application.ports'` (contract); `FAILED libs/hub_common/tests/unit/test_log.py::test_log_redacts_secret_looking_fields[api_key]` (+5 tham số khác).
+  - RED thật của test chặn mạng: lần đầu `test_httpx_to_okx_is_blocked_even_without_a_mock` → `DID NOT RAISE ConnectError` và log `HTTP Request: GET https://openapi.okx.com/api/v5/public/time "HTTP/1.1 200 OK"`: `getaddrinfo` nhận host dạng `bytes`; sửa rồi xanh.
+  - Ghi public: `record-fixtures --public-only` in 6 đường dẫn `candles_/instruments_/ticker_{BTC,ETH}-USDT-SWAP.json`; BTC `ctVal 0.01`, ETH `ctVal 0.1` (từ sàn).
+  - `make check` exit 0: `All checks passed!`, `no issues found in 354 source files`, `Contracts: 11 kept, 0 broken.`, `1052 passed, 34 deselected`, `coverage gate passed`.
+  - `docker compose ... --profile trading-worker config --quiet` không lỗi; `test_compose_secrets.py` xanh (chỉ `trading-worker` giữ 3 secret, không env nào chứa key).
+- **Câu hỏi mở:** Khánh tạo key OKX Demo + One-way (net) rồi chạy `record-fixtures` để thay fixture `docs` bằng `recorded` và đọc diff (giả định chưa kiểm: `close-position` hiện lệnh dưới `clOrdId`; mã lỗi 51020/51603/51023; quyền đọc file secret với uid 1000).
+- **Bước tiếp theo:** Task 6 (không phụ thuộc key); Task 5 Bước 1 private và Bước 4 khi có key.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 4c: size lệnh tính cả phí và trượt giá
 - **Đã làm:** `per_unit_risk(entry, stop_loss, limits)` trong `domain/sizing.py` = `|entry − SL| + (fee + slippage) × (entry + SL)`; `position_size` và `OrderPlan.risk_amount` dùng chung hàm này. `RiskLimits` thêm `taker_fee`, `slippage` (CLI lấy từ `taker_fee`, `backtest_slippage`). Builder `limits()` mặc định 0.0005 / 0.0002 (đúng settings). 1% mỗi lệnh giờ là trần lỗ thật gồm chi phí.
