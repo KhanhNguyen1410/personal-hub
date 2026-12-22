@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user e2e-up e2e
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user e2e-up e2e engine-ui
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -25,7 +25,8 @@ help:
 	@echo "test       run tests (s=<package> for one package)"
 	@echo "test-unit  run tests that need no Docker"
 	@echo "build      build the service images"
-	@echo "up         start the Compose stack (profile=\"web learning\" for more services)"
+	@echo "up         start the Compose stack (profile=\"web learning engine\" for more services)"
+	@echo "           profiles: web (SPA, landing), learning, engine (Temporal + UI), e2e (demo)"
 	@echo "down       stop the stack, keeping data"
 	@echo "db-provision  create missing roles and schemas, update passwords"
 	@echo "db-reset   stop the stack and DELETE its data"
@@ -35,6 +36,7 @@ help:
 	@echo "e2e-up     start the stack with the fake demo service (registry.e2e.yaml)"
 	@echo "e2e        run Playwright against the running stack (after e2e-up and seed-dev-user)"
 	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
+	@echo "engine-ui  where the Temporal UI is (local port, or the SSH tunnel in production)"
 
 setup:
 	uv sync
@@ -78,10 +80,11 @@ up:
 down:
 	$(COMPOSE) --profile "*" down
 
-# `up` first, so the container picks up new variables from .env.
+# `up` first, so the container picks up new variables from .env. The script is the init script:
+# the whole deploy/compose/postgres directory is mounted there.
 db-provision:
 	$(COMPOSE) up -d --wait postgres
-	$(COMPOSE) exec -T postgres bash provision-db.sh
+	$(COMPOSE) exec -T -w /docker-entrypoint-initdb.d postgres bash provision-db.sh
 
 db-reset:
 	$(COMPOSE) --profile "*" down --volumes
@@ -117,3 +120,8 @@ web-dev:
 
 e2e:
 	npm run e2e -w web
+
+# Local: the UI is published on 127.0.0.1 by the `engine` profile. Production publishes nothing.
+engine-ui:
+	@echo "local: http://127.0.0.1:8233 (after make up profile=engine; HUB_TEMPORAL_UI_PORT)"
+	@echo "production: ssh -N -L 8233:127.0.0.1:8233 <vps>, then open http://127.0.0.1:8233"

@@ -195,7 +195,7 @@ def test_silent_when_git_fails(tmp_path) -> None: ...  # không phải repo → 
 - Produces (test): `hub_common.testing.temporal`: fixture `time_skipping_env` (scope session), `async def replay_directory(path: Path, workflows: Sequence[type]) -> int` (trả số history đã replay; 0 history thì fail).
 - Produces (lint): test `test_activity_retry_lint.py` quét AST mọi file `adapters/temporal/workflows.py` dưới `services/` và `libs/`, fail nếu một lời gọi `workflow.execute_activity*` thiếu keyword `retry_policy`.
 
-- [ ] **Bước 1: Test** (FAIL trước):
+- [x] **Bước 1: Test** (FAIL trước):
 
 ```python
 def test_settings_read_hub_temporal_prefix(monkeypatch) -> None: ...
@@ -208,10 +208,10 @@ async def test_connect_times_out_when_server_is_missing() -> (
 async def test_worker_executes_a_trivial_workflow(time_skipping_env) -> None: ...
 def test_execute_activity_without_retry_policy_is_reported(tmp_path) -> None: ...
 ```
-- [ ] **Bước 2: Code** thư viện, Compose, provision.
-- [ ] **Bước 3: Chạy thật:** `make db-provision`, `make up profile="web learning engine"`; `docker compose ... exec temporal-ui wget -qO- http://temporal:7233` không cần; thay vào đó `docker compose ... run --rm temporal-schema temporal operator namespace describe hub` thấy namespace; mở `http://127.0.0.1:8233`. Dừng hẳn rồi `up` lại lần hai: schema job chạy lại không lỗi.
-- [ ] **Bước 4: Đo:** `pg_stat_activity` nhóm theo `usename` khi stack rảnh và sau 5 phút; `docker stats --no-stream` cho `temporal`, `temporal-ui`. Ghi vào ADR-004 (bảng "Số đo P3") và `learn/harness.md`. Ngân sách Temporal dự trù 40: nếu đo > 30 thì hạ max connection và ghi lý do.
-- [ ] **Bước 5: Docs:** ADR-009 (tự host vs Temporal Cloud; `auto-setup` vs job schema; shard 4; Postgres chung; vì sao không publish 7233); ADR-005 thêm version. Commit `feat(engine): run Temporal on the shared Postgres with a shared client library`.
+- [x] **Bước 2: Code** thư viện, Compose, provision.
+- [x] **Bước 3: Chạy thật:** `make db-provision`, `make up profile="web learning engine"`; `docker compose ... exec temporal-ui wget -qO- http://temporal:7233` không cần; thay vào đó `docker compose ... run --rm temporal-schema temporal operator namespace describe hub` thấy namespace; mở `http://127.0.0.1:8233`. Dừng hẳn rồi `up` lại lần hai: schema job chạy lại không lỗi.
+- [x] **Bước 4: Đo:** `pg_stat_activity` nhóm theo `usename` khi stack rảnh và sau 5 phút; `docker stats --no-stream` cho `temporal`, `temporal-ui`. Ghi vào ADR-004 (bảng "Số đo P3") và `learn/harness.md`. Ngân sách Temporal dự trù 40: nếu đo > 30 thì hạ max connection và ghi lý do.
+- [x] **Bước 5: Docs:** ADR-009 (tự host vs Temporal Cloud; `auto-setup` vs job schema; shard 4; Postgres chung; vì sao không publish 7233); ADR-005 thêm version. Commit `feat(engine): run Temporal on the shared Postgres with a shared client library`.
 
 **Lệnh kiểm tra:** `make check`, `make up profile="web learning engine"`, `make smoke`.
 **Tiêu chí xong:** namespace `hub` có; UI mở được; dừng/bật lại không mất namespace; connection và RAM đã đo, nằm trong §8 (Temporal server + UI ≤ 512 MB).

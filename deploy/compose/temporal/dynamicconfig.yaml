@@ -1,0 +1,10 @@
+# Dynamic config of the local Temporal server: keys and types are checked by
+# `temporal-server validate-dynamic-config`. Polled every 60 s, so edits apply without a restart.
+# LEARN: file này chỉ để chỉnh hành vi lúc chạy (giới hạn, cờ tính năng); kết nối DB và số shard
+# nằm ở biến môi trường của container (template cấu hình nhúng trong binary từ 1.30).
+
+# One node, low traffic: read search attributes fresh instead of from a cache that lags behind a
+# `namespace create`. Same as Temporal's own docker-compose for development.
+system.forceSearchAttributesCacheRefreshOnRead:
+  - value: true
+    constraints: {}

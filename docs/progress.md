@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 1 xong (commit trên `p3-engine`, chưa push)
-- **Bước tiếp theo:** P3 Task 2 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 2 xong (commit trên `p3-engine`, chưa push)
+- **Bước tiếp theo:** P3 Task 3 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0–1 xong | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–2 xong | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,27 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 2: Temporal trong Compose và `hub_common.temporal` (xong, chưa push)
+- **Đã làm:** profile `engine`: `temporal-schema` (job admin-tools) → `temporal` (server 1.33, 384m, không publish 7233) → `temporal-namespace` (job, namespace `hub` 7 ngày) → `temporal-ui` (`127.0.0.1:8233`, 128m). `provision-db.sh` tạo role `temporal` + DB `temporal`, `temporal_visibility`. `hub_common.temporal` (`settings`, `client.connect` có timeout, `retry`, `time.business_date`, `worker.run_worker`) và `hub_common.testing.temporal` (`time_skipping_env`, `replay_directory`); lint AST `hub_tools.activity_retry_lint`. `make engine-ui`, help profile. Việc dời từ Task 1: postgres, demo, gateway mount thư mục thay cho file. ADR-009, ADR-004 (số đo P3), ADR-005.
+- **File đã đổi:** `deploy/compose/{compose.yaml,temporal/*,postgres/provision-db.sh}`, `deploy/{demo/nginx.conf,traefik/traefik.yaml}`, `libs/hub_common/src/hub_common/{temporal/*,testing/temporal.py}`, `libs/hub_common/tests/{unit,workflow,support,integration}/…`, `tools/hub_tools/src/hub_tools/{activity_retry_lint.py,testing/postgres.py}`, `tools/hub_tools/tests/unit/test_activity_retry_lint.py`, `Makefile`, `.env.example`, `pyproject.toml`, `libs/hub_common/pyproject.toml`, `uv.lock`, `docs/{adr/004,005,009,notes/p3/task-02-temporal.md,learn/p3.md,learn/harness.md,plan-p3.md}`
+- **Lệnh để chạy / kiểm tra:** `make db-provision`, `make check`, `make build`, `make up profile="web learning engine"`, `make smoke`; namespace: `docker compose ... run --rm --no-deps temporal-namespace temporal operator namespace describe --namespace hub`
+- **Bằng chứng:**
+  - Đỏ trước: unit `ImportError ... hub_common.temporal.retry`; workflow `No module named 'hub_common.testing.temporal'`; lint `ImportError hub_tools.activity_retry_lint`; integration `8 failed` (chưa có role `temporal`). Sau code: `8 passed`, integration cả gói `28 passed`.
+  - Test workflow lần đầu `3 passed in 5.47s` (gồm tải test server 86 MB vào `/tmp`), lần sau `0.53s`.
+  - `make check`: `All checks passed!`, `Success: no issues found in 197 source files`, `Contracts: 7 kept, 0 broken.`, `557 passed`, `coverage gate passed`, web `78 passed` + `12 passed`.
+  - `make build` exit 0; `make up profile="web learning engine"` exit 0 trong 19 s, mọi container `Healthy`, hai job `Exited (0)`; `make smoke`: `25 passed`.
+  - Namespace: `NamespaceInfo.Name hub`, `State Registered`, `WorkflowExecutionRetentionTtl 168h0m0s`; UI `http://127.0.0.1:8233/` → 200.
+  - `make down` rồi `up` lại: `temporal-schema` `Exited (0)` (`UpdateSchemaTask done` ×2), `temporal-namespace`: `namespace hub already exists`.
+  - Connection (`pg_stat_activity`) sau 5 phút: `temporal/temporal 24`, `temporal/temporal_visibility 5`, `core_svc 1`, `learning_svc 1` → 29 cho Temporal (< 30, giữ pool). RAM: `temporal` 109 MiB, `temporal-ui` 10 MiB (≤ 512).
+  - Mount thư mục (stack đang chạy + `demo`): `git checkout c3ba596 && git checkout p3-engine` → inode `provision-db.sh` 15235→15764, `nginx.conf` 62540→162123 (`traefik.yaml` giữ 22787); `restart postgres demo gateway` → cả ba `Up 15 seconds (healthy)`; postgres thấy script mới (`grep -c temporal` = 9), demo trả manifest, `https://localhost:8443/hub/` 200 (gateway đọc `dynamic/` ở đường dẫn mới).
+- **Lệch so với plan:** image 1.33 không có `config_template.yaml` (đọc template nhúng trong binary); hai job (`temporal-schema`, `temporal-namespace`) thay vì một, vì một job không thể đứng cả trước lẫn sau server; lint quét mọi `src/`; trần connection thật của Temporal là 60 (pool riêng mỗi service), ghi ở ADR-004. `.env` được Claude thêm `HUB_DB_PASSWORD_TEMPORAL`, `HUB_TEMPORAL_UI_PORT` (append, Khánh cho phép).
+- **Câu hỏi mở:** không có.
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | không |
 
 ### 2026-12-22 · P3 / Task 1: health router và Dockerfile dùng chung (xong, chưa push)
 - **Đã làm:** `hub_common.web.health.health_router(checks, timeout_seconds)` + `hub_common.db.database_check`; xoá `health.py` và `NotReadyError` của `core`/`learning`; một `deploy/docker/service.Dockerfile` (`ARG SERVICE`, `COPY --parents` mọi `pyproject.toml`, không CMD); xoá hai Dockerfile cũ; compose dùng `args.SERVICE` + `command:`. Việc dời từ Task 0: `core` mount cả `deploy/` vào `/deploy:ro`, `HUB_CORE_REGISTRY_FILE=/deploy/...`. Cập nhật `/new-service` và `services/learning/CLAUDE.md`.

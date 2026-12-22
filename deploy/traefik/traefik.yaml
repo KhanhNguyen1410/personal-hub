@@ -38,7 +38,7 @@ entryPoints:
 providers:
   # JAVA≈: file provider ≈ cấu hình route tĩnh của Spring Cloud Gateway; không cần Docker socket.
   file:
-    directory: /etc/traefik/dynamic
+    directory: /etc/traefik/config/dynamic
     watch: true
 
 serversTransport:
