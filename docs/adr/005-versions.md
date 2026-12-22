@@ -14,6 +14,9 @@ Python do uv tải, và `.pyd` của `mypy`, `librt`.
 - Phát triển trong WSL2 Ubuntu, repo nằm trên filesystem của WSL (`~/personal-hub`).
 - Frontend dự kiến cho P1 (đo ngày 2026-12-16): React 19.3, Vite 8.4, TypeScript 7.0,
   TanStack Query 5.108, TanStack Router 1.171, Vitest 5.1. Chốt bằng lockfile ở P1.
+- Temporal (P3, kiểm ngày 2026-12-22): `temporalio/server:1.33.0`, `temporalio/admin-tools:1.33.0` (CLI `temporal`
+  1.11.0, schema Postgres v12 bản 1.15), `temporalio/ui:2.61.0`, SDK Python `temporalio==1.38.0` (wheel `cp311-abi3`,
+  chạy trên 3.15). Persistence plugin `postgres12` chạy được trên Postgres 19.
 
 ## Hệ quả
 

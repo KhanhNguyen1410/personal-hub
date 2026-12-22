@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Give every service in HUB_DB_SERVICES its own schema and login role.
+# Give every service in HUB_DB_SERVICES its own schema and login role, and Temporal its own role
+# and two databases (temporal, temporal_visibility).
 # Safe to run again: it adds missing services and updates passwords, and drops nothing.
 set -euo pipefail
 
-: "${POSTGRES_USER:?}" "${POSTGRES_DB:?}" "${HUB_DB_SERVICES:?}"
+: "${POSTGRES_USER:?}" "${POSTGRES_DB:?}" "${HUB_DB_SERVICES:?}" "${HUB_DB_PASSWORD_TEMPORAL:?}"
 
 # LEARN: kiểm tra đủ mọi biến trước khi sửa gì, để thiếu một biến không để lại DB nửa vời.
 for svc in $HUB_DB_SERVICES; do
@@ -46,3 +47,21 @@ GRANT CONNECT ON DATABASE :"DBNAME" TO :"role";
 ALTER ROLE :"role" IN DATABASE :"DBNAME" SET search_path = :"svc";
 SQL
 done
+
+# Temporal: role `temporal` owns two databases of its own; its schema job creates the tables.
+# LEARN: database riêng (không phải schema trong `hub`) vì temporal-sql-tool dựng bảng ở schema
+# public của database nó được trỏ tới, và tách DB thì role service không thấy bảng của Temporal.
+# WATCH: CREATE DATABASE không chạy được trong transaction hay khối DO, nên dùng \gexec.
+run_psql -v role=temporal <<'SQL'
+\getenv password HUB_DB_PASSWORD_TEMPORAL
+SELECT format('CREATE ROLE %I LOGIN', :'role')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
+ALTER ROLE :"role" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'password';
+SELECT format('CREATE DATABASE %I OWNER %I', db, :'role')
+FROM unnest(ARRAY['temporal', 'temporal_visibility']) AS db
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = db) \gexec
+ALTER DATABASE temporal OWNER TO :"role";
+ALTER DATABASE temporal_visibility OWNER TO :"role";
+REVOKE ALL ON DATABASE temporal FROM PUBLIC;
+REVOKE ALL ON DATABASE temporal_visibility FROM PUBLIC;
+SQL

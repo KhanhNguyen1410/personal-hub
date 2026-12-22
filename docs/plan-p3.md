@@ -161,10 +161,10 @@ def test_silent_when_git_fails(tmp_path) -> None: ...  # không phải repo → 
 - Produces: `type ReadinessCheck = Callable[[], Awaitable[None]]`; `def health_router(*, checks: Mapping[str, ReadinessCheck], timeout_seconds: float) -> APIRouter` với `GET /health/live` → 200 `{"status":"ok"}`, `GET /health/ready` → 200 hoặc 503 `{"status": "...", "checks": {name: "ok"|"fail"}}`. Check vượt timeout tính là fail. Hành vi giữ y như `core/adapters/http/health.py` hiện tại (hai file đang giống hệt nhau trừ tên).
 - Produces: `deploy/docker/service.Dockerfile` với `ARG SERVICE` (`core`, `learning`, `telegram_bot`), chép `pyproject.toml` của **mọi** thành viên workspace bằng một `COPY` dùng glob, `uv sync --locked --package hub-${SERVICE}`; `CMD` do Compose truyền.
 
-- [ ] **Bước 1: Test:** chuyển test health hiện có của hai service sang `hub_common/tests/unit/test_health.py` (live 200; ready 200 khi mọi check ok; 503 khi một check ném lỗi; 503 khi một check chậm hơn timeout). Chạy: FAIL vì chưa có module.
-- [ ] **Bước 2: Code**, xoá bản copy, sửa `bootstrap.py`.
-- [ ] **Bước 3: Chạy thật:** `make check`, `make build`, `make up profile="web learning"`, `make smoke`.
-- [ ] **Bước 4: Commit** `refactor: share the health router and one service Dockerfile`.
+- [x] **Bước 1: Test:** chuyển test health hiện có của hai service sang `hub_common/tests/unit/test_health.py` (live 200; ready 200 khi mọi check ok; 503 khi một check ném lỗi; 503 khi một check chậm hơn timeout). Chạy: FAIL vì chưa có module.
+- [x] **Bước 2: Code**, xoá bản copy, sửa `bootstrap.py`.
+- [x] **Bước 3: Chạy thật:** `make check`, `make build`, `make up profile="web learning"`, `make smoke`.
+- [x] **Bước 4: Commit** `refactor: share the health router and one service Dockerfile`.
 
 **Tiêu chí xong:** không còn hai bản `health.py`; image build từ một Dockerfile; smoke xanh; `/new-service` trỏ tới Dockerfile chung.
 
@@ -195,7 +195,7 @@ def test_silent_when_git_fails(tmp_path) -> None: ...  # không phải repo → 
 - Produces (test): `hub_common.testing.temporal`: fixture `time_skipping_env` (scope session), `async def replay_directory(path: Path, workflows: Sequence[type]) -> int` (trả số history đã replay; 0 history thì fail).
 - Produces (lint): test `test_activity_retry_lint.py` quét AST mọi file `adapters/temporal/workflows.py` dưới `services/` và `libs/`, fail nếu một lời gọi `workflow.execute_activity*` thiếu keyword `retry_policy`.
 
-- [ ] **Bước 1: Test** (FAIL trước):
+- [x] **Bước 1: Test** (FAIL trước):
 
 ```python
 def test_settings_read_hub_temporal_prefix(monkeypatch) -> None: ...
@@ -208,10 +208,10 @@ async def test_connect_times_out_when_server_is_missing() -> (
 async def test_worker_executes_a_trivial_workflow(time_skipping_env) -> None: ...
 def test_execute_activity_without_retry_policy_is_reported(tmp_path) -> None: ...
 ```
-- [ ] **Bước 2: Code** thư viện, Compose, provision.
-- [ ] **Bước 3: Chạy thật:** `make db-provision`, `make up profile="web learning engine"`; `docker compose ... exec temporal-ui wget -qO- http://temporal:7233` không cần; thay vào đó `docker compose ... run --rm temporal-schema temporal operator namespace describe hub` thấy namespace; mở `http://127.0.0.1:8233`. Dừng hẳn rồi `up` lại lần hai: schema job chạy lại không lỗi.
-- [ ] **Bước 4: Đo:** `pg_stat_activity` nhóm theo `usename` khi stack rảnh và sau 5 phút; `docker stats --no-stream` cho `temporal`, `temporal-ui`. Ghi vào ADR-004 (bảng "Số đo P3") và `learn/harness.md`. Ngân sách Temporal dự trù 40: nếu đo > 30 thì hạ max connection và ghi lý do.
-- [ ] **Bước 5: Docs:** ADR-009 (tự host vs Temporal Cloud; `auto-setup` vs job schema; shard 4; Postgres chung; vì sao không publish 7233); ADR-005 thêm version. Commit `feat(engine): run Temporal on the shared Postgres with a shared client library`.
+- [x] **Bước 2: Code** thư viện, Compose, provision.
+- [x] **Bước 3: Chạy thật:** `make db-provision`, `make up profile="web learning engine"`; `docker compose ... exec temporal-ui wget -qO- http://temporal:7233` không cần; thay vào đó `docker compose ... run --rm temporal-schema temporal operator namespace describe hub` thấy namespace; mở `http://127.0.0.1:8233`. Dừng hẳn rồi `up` lại lần hai: schema job chạy lại không lỗi.
+- [x] **Bước 4: Đo:** `pg_stat_activity` nhóm theo `usename` khi stack rảnh và sau 5 phút; `docker stats --no-stream` cho `temporal`, `temporal-ui`. Ghi vào ADR-004 (bảng "Số đo P3") và `learn/harness.md`. Ngân sách Temporal dự trù 40: nếu đo > 30 thì hạ max connection và ghi lý do.
+- [x] **Bước 5: Docs:** ADR-009 (tự host vs Temporal Cloud; `auto-setup` vs job schema; shard 4; Postgres chung; vì sao không publish 7233); ADR-005 thêm version. Commit `feat(engine): run Temporal on the shared Postgres with a shared client library`.
 
 **Lệnh kiểm tra:** `make check`, `make up profile="web learning engine"`, `make smoke`.
 **Tiêu chí xong:** namespace `hub` có; UI mở được; dừng/bật lại không mất namespace; connection và RAM đã đo, nằm trong §8 (Temporal server + UI ≤ 512 MB).
@@ -238,7 +238,7 @@ def test_execute_activity_without_retry_policy_is_reported(tmp_path) -> None: ..
   - `class ServiceTokenAuth(httpx.Auth)`: gắn `Authorization: Bearer`; gặp 401 thì `invalidate()` và gửi lại **đúng một lần**.
 - `core` tự ký token cho chính nó khi gọi bot (`issue_service("core", {"telegram:send"})`), không đi qua HTTP (quyết định #6).
 
-- [ ] **Bước 1: Test** (FAIL trước):
+- [x] **Bước 1: Test** (FAIL trước):
 
 ```python
 # core unit
@@ -270,9 +270,9 @@ async def test_token_endpoint_is_not_routed_by_gateway(gateway) -> None: ...  # 
 ```
 
   `fake_core` dùng `httpx.MockTransport`.
-- [ ] **Bước 2: Code** domain → application → adapter → router → CLI → Makefile.
-- [ ] **Bước 3: Chạy thật:** `make setup` (sinh secret mới vào `.env` nếu thiếu), `make seed-service-clients`, từ container `learning` gọi `http://core:8000/v1/auth/token` bằng `curl`, giải mã token thấy đúng `sub` và `scope`.
-- [ ] **Bước 4: Docs:** ADR-010 (client_secret_post, endpoint chỉ nội bộ, `core` tự ký cho mình, không có refresh token cho service). `learn/p3.md` mục "service token". Commit `feat(core): issue service tokens with client credentials`.
+- [x] **Bước 2: Code** domain → application → adapter → router → CLI → Makefile.
+- [x] **Bước 3: Chạy thật:** `make setup` (sinh secret mới vào `.env` nếu thiếu), `make seed-service-clients`, từ container `learning` gọi `http://core:8000/v1/auth/token` bằng `curl`, giải mã token thấy đúng `sub` và `scope`.
+- [x] **Bước 4: Docs:** ADR-010 (client_secret_post, endpoint chỉ nội bộ, `core` tự ký cho mình, không có refresh token cho service). `learn/p3.md` mục "service token". Commit `feat(core): issue service tokens with client credentials`.
 
 **Tiêu chí xong:** mọi test trên xanh; secret không nằm trong log (`grep` log `core` sau smoke).
 
@@ -293,7 +293,7 @@ async def test_token_endpoint_is_not_routed_by_gateway(gateway) -> None: ...  # 
 - Produces: `Notifier.notify` có thể nhận `details["approval_id"]`; `TelegramNotifier` chuyển nó thành trường `approval_id` của bot. Tiêu đề và nội dung tiếng Việt do `application/notifications.py` dựng theo `event` (bảng một chỗ, hằng số).
 - Produces: endpoint `POST/GET /v1/notifications`, `POST /v1/notifications/{id}/read` theo bảng hợp đồng.
 
-- [ ] **Bước 1: Test:**
+- [x] **Bước 1: Test:**
 
 ```python
 async def test_fanout_keeps_going_when_telegram_fails() -> None: ...  # DB vẫn có bản ghi, không ném
@@ -306,9 +306,9 @@ async def test_mark_read_twice_is_still_204(api) -> None: ...
 async def test_user_token_cannot_post_notifications(api) -> None: ...  # 403
 async def test_reused_refresh_token_creates_critical_notification(api) -> None: ...
 ```
-- [ ] **Bước 2: Code**, migration lên/xuống có trong `test_migrations.py`.
-- [ ] **Bước 3: Chạy thật:** `make up`, đăng nhập Hub, gọi `GET /api/core/v1/notifications` thấy thông báo đăng nhập (nếu IP lạ) hoặc tạo bằng token worker.
-- [ ] **Bước 4: Commit** `feat(core): store notifications and fan them out to Telegram`.
+- [x] **Bước 2: Code**, migration lên/xuống có trong `test_migrations.py`.
+- [x] **Bước 3: Chạy thật:** `make up`, đăng nhập Hub, gọi `GET /api/core/v1/notifications` thấy thông báo đăng nhập (nếu IP lạ) hoặc tạo bằng token worker.
+- [x] **Bước 4: Commit** `feat(core): store notifications and fan them out to Telegram`.
 
 **Tiêu chí xong:** login không chậm thêm quá `notify_timeout_seconds` khi bot chết; test xanh.
 
@@ -329,7 +329,7 @@ async def test_reused_refresh_token_creates_critical_notification(api) -> None: 
 - Produces (use case): `DecideApproval.__call__(*, approval_id, decision, subject) -> Approval`: `decide()` trong transaction cùng dòng audit (`approval_decided`: ai, kênh, lúc nào) → commit → `wake()`. 0 dòng → đọc lại: `EXPIRED` hoặc `expires_at <= now` → `ApprovalExpired`; còn lại → `ApprovalAlreadyDecided`. `CreateApproval` sau khi commit gọi Notifier (event `approval_requested`, `details.approval_id`).
 - `# LEARN:` signal chỉ đánh thức; workflow đọc kết quả từ DB (quyết định #9, ADR-012).
 
-- [ ] **Bước 1: Test:**
+- [x] **Bước 1: Test:**
 
 ```python
 # unit
@@ -357,9 +357,9 @@ async def test_signal_failure_still_returns_200(api, failing_signaler) -> None: 
 async def test_core_starts_and_logs_in_when_temporal_is_down(api_without_temporal) -> None: ...
 async def test_scopes_are_enforced(api) -> None: ...  # thiếu approval:decide → 403
 ```
-- [ ] **Bước 2: Code** theo thứ tự `/new-endpoint`: domain → port → adapter → router → problem → migration.
-- [ ] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, tạo approval bằng token `learning-worker`, duyệt bằng token dev user qua gateway, gọi lại → 409. Dừng `temporal` rồi duyệt một approval khác: 200, log có `approval_signal_failed`.
-- [ ] **Bước 4: Docs:** ADR-012 (DB là sự thật, signal là đánh thức; vì sao commit rồi mới signal; phương án đã loại: signal trong transaction, outbox). `learn/p3.md` sơ đồ §4.4 thật. Commit `feat(core): add approval requests with atomic decisions`.
+- [x] **Bước 2: Code** theo thứ tự `/new-endpoint`: domain → port → adapter → router → problem → migration.
+- [x] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, tạo approval bằng token `learning-worker`, duyệt bằng token dev user qua gateway, gọi lại → 409. Dừng `temporal` rồi duyệt một approval khác: 200, log có `approval_signal_failed`.
+- [x] **Bước 4: Docs:** ADR-012 (DB là sự thật, signal là đánh thức; vì sao commit rồi mới signal; phương án đã loại: signal trong transaction, outbox). `learn/p3.md` sơ đồ §4.4 thật. Commit `feat(core): add approval requests with atomic decisions`.
 
 **Lệnh kiểm tra:** `make test s=core`, `make smoke`. Gọi `verifier`.
 **Tiêu chí xong:** test đồng thời xanh 20/20 vòng, chạy 3 lần liên tiếp; Temporal chết không làm `core` chết.
@@ -385,7 +385,7 @@ async def test_scopes_are_enforced(api) -> None: ...  # thiếu approval:decide 
 - Produces: process duy nhất: FastAPI (`/health/live`, `/health/ready`, `POST /v1/messages`) và `Dispatcher.start_polling` chạy trong cùng lifespan bằng `asyncio.TaskGroup`; polling chết thì `/health/ready` trả 503.
 - `HUB_TELEGRAM_*`: `bot_token: SecretStr`, `chat_id: int`, `core_url`, `polling_timeout_seconds: PositiveInt = 30`; `HUB_SERVICE_CLIENT_*` cho client `telegram-bot`.
 
-- [ ] **Bước 1: Test:**
+- [x] **Bước 1: Test:**
 
 ```python
 def test_callback_round_trips_and_fits_64_bytes() -> None: ...  # hypothesis trên uuid
@@ -402,9 +402,9 @@ async def test_ready_is_503_when_polling_stopped(api) -> None: ...
 ```
 
   `fake_bot_api`: server `aiohttp.test_utils` giả Bot API, bot tạo với `TelegramAPIServer.from_base(<url fake>)`; ghi lại request để assert `reply_markup`.
-- [ ] **Bước 2: Code** theo `/new-service`; ghi vào `notes/p3/task-06-*.md` chỗ `/new-service` không khớp với service không có DB, và sửa skill.
-- [ ] **Bước 3: Chạy thật (smoke thủ công):** `make up profile="web learning engine telegram"`; `make telegram-smoke` tạo một approval TTL 120 s → tin nhắn có nút tới Telegram của Khánh → Khánh bấm Duyệt → tin nhắn đổi thành "Đã duyệt"; bấm lại nút còn sót ở tin nhắn cũ (gửi lần 2) → "Đã xử lý trước đó". Ghi kết quả vào `progress.md`.
-- [ ] **Bước 4: Docs:** ADR-011 (aiogram vs python-telegram-bot: PTB 22.8 đòi `httpx<0.29`, repo đang 0.29; long polling vì local không có URL public, webhook xét lại ở P6; chỉ bot giữ token). `# WATCH:` aiogram chặn `pydantic<2.15`. Commit `feat(telegram-bot): send approval requests and relay decisions to core`.
+- [x] **Bước 2: Code** theo `/new-service`; ghi vào `notes/p3/task-06-*.md` chỗ `/new-service` không khớp với service không có DB, và sửa skill.
+- [x] **Bước 3: Chạy thật (smoke thủ công):** `make up profile="web learning engine telegram"`; `make telegram-smoke` tạo một approval TTL 120 s → tin nhắn có nút tới Telegram của Khánh → Khánh bấm Duyệt → tin nhắn đổi thành "Đã duyệt"; bấm lại nút còn sót ở tin nhắn cũ (gửi lần 2) → "Đã xử lý trước đó". Ghi kết quả vào `progress.md`.
+- [x] **Bước 4: Docs:** ADR-011 (aiogram vs python-telegram-bot: PTB 22.8 đòi `httpx<0.29`, repo đang 0.29; long polling vì local không có URL public, webhook xét lại ở P6; chỉ bot giữ token). `# WATCH:` aiogram chặn `pydantic<2.15`. Commit `feat(telegram-bot): send approval requests and relay decisions to core`.
 
 **Tiêu chí xong:** test xanh; smoke thật với Telegram đã chạy và có bằng chứng (hoặc ghi rõ đang chờ token của Khánh).
 
@@ -433,7 +433,7 @@ async def test_ready_is_503_when_polling_stopped(api) -> None: ...
 - Produces (CLI): `make morning-plan` = `python -m learning.adapters.temporal.cli run-now`: start workflow ID `learning.morning-plan.manual-<UTC timestamp>` và in ID.
 - Produces (tool): `make temporal-history wf=<workflow_id> out=<path>` (`hub_tools.temporal_history`): tải history JSON của một workflow đã chạy xong từ Temporal thật.
 
-- [ ] **Bước 1: Test workflow** (time-skipping, activity giả đăng ký cùng tên):
+- [x] **Bước 1: Test workflow** (time-skipping, activity giả đăng ký cùng tên):
 
 ```python
 async def test_no_due_tasks_sends_one_message_and_no_approval(env) -> None: ...
@@ -453,11 +453,11 @@ async def test_activity_failure_retries_per_policy(
     env,
 ) -> None: ...  # send_notification lỗi 2 lần rồi ok
 ```
-- [ ] **Bước 2: Test thường:** `test_planning.py` (ranh giới ngày: task hạn hôm qua là quá hạn, hôm nay là đến hạn, `done` không tính); `test_reschedule.py` (Postgres thật: task được đánh dấu `done` giữa lúc duyệt và lúc áp dụng thì không đổi; trả đúng số dòng).
-- [ ] **Bước 3: Code** gate → domain → port/adapter → activities → workflow → worker → schedule → CLI.
-- [ ] **Bước 4: Replay:** chạy thật `make morning-plan` hai lần (một lần duyệt qua Hub API, một lần để hết hạn với TTL rút ngắn bằng `HUB_LEARNING_MORNING_APPROVAL_TTL_SECONDS=60`), `make temporal-history` lưu vào `tests/workflow/histories/morning_plan_v1_{approved,expired}.json`; `test_replay.py` gọi `replay_directory(...) == 2`. Sửa thử thứ tự một activity trong workflow → replay FAIL (dán dòng lỗi vào `progress.md`), rồi hoàn lại.
-- [ ] **Bước 5: Skill** `.claude/skills/temporal-testing/SKILL.md`: khi nào time-skipping, khi nào replay, cách giả activity cùng tên, cách thu history, `workflow.patched`, các lỗi đã gặp trong task này (§11.6). Có test cấu trúc skill trong `test_harness.py` như các skill P2.
-- [ ] **Bước 6: Commit** `feat(learning): plan the morning with a Temporal workflow that asks for approval`.
+- [x] **Bước 2: Test thường:** `test_planning.py` (ranh giới ngày: task hạn hôm qua là quá hạn, hôm nay là đến hạn, `done` không tính); `test_reschedule.py` (Postgres thật: task được đánh dấu `done` giữa lúc duyệt và lúc áp dụng thì không đổi; trả đúng số dòng).
+- [x] **Bước 3: Code** gate → domain → port/adapter → activities → workflow → worker → schedule → CLI.
+- [x] **Bước 4: Replay:** chạy thật `make morning-plan` hai lần (một lần duyệt qua Hub API, một lần để hết hạn với TTL rút ngắn bằng `HUB_LEARNING_MORNING_APPROVAL_TTL_SECONDS=60`), `make temporal-history` lưu vào `tests/workflow/histories/morning_plan_v1_{approved,expired}.json`; `test_replay.py` gọi `replay_directory(...) == 2`. Sửa thử thứ tự một activity trong workflow → replay FAIL (dán dòng lỗi vào `progress.md`), rồi hoàn lại.
+- [x] **Bước 5: Skill** `.claude/skills/temporal-testing/SKILL.md`: khi nào time-skipping, khi nào replay, cách giả activity cùng tên, cách thu history, `workflow.patched`, các lỗi đã gặp trong task này (§11.6). Có test cấu trúc skill trong `test_harness.py` như các skill P2.
+- [x] **Bước 6: Commit** `feat(learning): plan the morning with a Temporal workflow that asks for approval`.
 
 **Lệnh kiểm tra:** `make test s=learning`, `make test s=hub_common`, `make morning-plan`. Gọi `verifier`.
 **Tiêu chí xong:** mọi test workflow xanh; có 2 history thật được replay trong CI; Schedule hiện trong Temporal UI với giờ 07:00 `Asia/Ho_Chi_Minh`.
@@ -478,7 +478,7 @@ async def test_activity_failure_retries_per_policy(
 - `ApprovalCard`: tiêu đề, chi tiết, đồng hồ đếm ngược tới `expires_at`, hai nút. Bấm → nút khoá tới khi có kết quả (chặn bấm đúp, bài học P2). 409 → hiện "Đã được xử lý qua <kênh>" hoặc "Đã hết hạn" và làm mới danh sách; không hiện lỗi đỏ.
 - `NotificationBell`: số chưa đọc từ `X-Unread-Count`, mở danh sách 20 mới nhất, bấm một thông báo → đánh dấu đã đọc; thông báo có `approval_id` dẫn tới `/hub/approvals`.
 
-- [ ] **Bước 1: Test** (dán dòng FAIL vào `progress.md` trước khi code):
+- [x] **Bước 1: Test** (dán dòng FAIL vào `progress.md` trước khi code):
 
 ```ts
 it("disables both buttons while a decision is in flight")
@@ -487,9 +487,9 @@ it("shows expired cards as expired without buttons")
 it("polls pending approvals every 30 seconds")
 it("bell shows unread count and marks a notification read on click")
 ```
-- [ ] **Bước 2: Code** (dùng `frontend-design` cho bố cục, theo style shell hiện có).
-- [ ] **Bước 3: Chạy thật:** `make web-check`; `make up profile="web learning engine"`, `make morning-plan` với một task quá hạn → Hub hiện chuông và thẻ duyệt → bấm Duyệt → task đổi hạn trong kanban.
-- [ ] **Bước 4: Commit** `feat(web): approvals page and notification bell`.
+- [x] **Bước 2: Code** (dùng `frontend-design` cho bố cục, theo style shell hiện có).
+- [x] **Bước 3: Chạy thật:** `make web-check`; `make up profile="web learning engine"`, `make morning-plan` với một task quá hạn → Hub hiện chuông và thẻ duyệt → bấm Duyệt → task đổi hạn trong kanban.
+- [x] **Bước 4: Commit** `feat(web): approvals page and notification bell`.
 
 **Tiêu chí xong:** test FE xanh; luồng thật ở bước 3 chạy được, có ảnh chụp hoặc mô tả trong `progress.md`.
 
@@ -505,7 +505,7 @@ it("bell shows unread count and marks a notification read on click")
 
 **Interfaces:** `make engine-smoke` = `uv run pytest services/learning/tests/smoke/test_engine.py -m smoke` với stack đang chạy (cần profile `engine`).
 
-- [ ] **Bước 1: Test smoke** (chạy trên stack thật):
+- [x] **Bước 1: Test smoke** (chạy trên stack thật):
 
 ```python
 async def test_workflow_resumes_after_worker_is_killed(gateway, compose) -> None:
@@ -521,11 +521,11 @@ async def test_unanswered_approval_is_rejected_when_it_expires(gateway) -> None:
     # → approval status expired, workflow result approval == EXPIRED, rescheduled == 0
 async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose) -> None: ...
 ```
-- [ ] **Bước 2: E2E:** `approvals.spec.ts`: tạo approval bằng API → Hub hiện thẻ → bấm Duyệt → thẻ biến khỏi "đang chờ"; mở hai tab, cùng bấm → một tab hiện "đã xử lý".
-- [ ] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, `make smoke`, `make engine-smoke` 3 lần liên tiếp, `make e2e-up && make seed-dev-user && make e2e`.
-- [ ] **Bước 4: Đo:** `docker stats --no-stream` toàn stack (kể cả `telegram-bot` chạy tay) so với bảng §8; `pg_stat_activity` sau `engine-smoke`. Ghi vào `learn/harness.md` và ADR-004. Đây là đầu vào cho đề xuất VPS trước P6 (§8).
-- [ ] **Bước 5: CI:** đẩy lên nhánh và mở PR nháp **sau khi Khánh đồng ý push**; job ≤ 25 phút.
-- [ ] **Bước 6: Commit** `test: prove P3 acceptance with engine smoke and e2e`.
+- [x] **Bước 2: E2E:** `approvals.spec.ts`: tạo approval bằng API → Hub hiện thẻ → bấm Duyệt → thẻ biến khỏi "đang chờ"; mở hai tab, cùng bấm → một tab hiện "đã xử lý".
+- [x] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, `make smoke`, `make engine-smoke` 3 lần liên tiếp, `make e2e-up && make seed-dev-user && make e2e`.
+- [x] **Bước 4: Đo:** `docker stats --no-stream` toàn stack (kể cả `telegram-bot` chạy tay) so với bảng §8; `pg_stat_activity` sau `engine-smoke`. Ghi vào `learn/harness.md` và ADR-004. Đây là đầu vào cho đề xuất VPS trước P6 (§8).
+- [x] **Bước 5: CI:** đẩy lên nhánh và mở PR nháp **sau khi Khánh đồng ý push**; job ≤ 25 phút.
+- [x] **Bước 6: Commit** `test: prove P3 acceptance with engine smoke and e2e`.
 
 **Tiêu chí xong:** ba smoke nghiệm thu xanh 3/3 lần ở máy và xanh trên CI.
 
@@ -535,9 +535,9 @@ async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose)
 
 **Model:** Sonnet viết tài liệu; **Opus** qua `reviewer` (điểm dừng §11.7a: "cuối P3").
 
-- [ ] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: endpoint `auth/token` (lộ client tồn tại, timing, không có route ở gateway), kênh duyệt lấy từ token, chỉ `core` gửi signal, `chat_id`, `callback_data`, secret trong log và env, RetryPolicy của mọi activity, quyền DB của role `temporal`.
-- [ ] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do vào `progress.md`. Chạy thêm `/code-review high`.
-- [ ] **Bước 3:** `/phase-close`: `docs/learn/p3.md` (sơ đồ luồng duyệt và service token, 5–10 đoạn code `file:dòng`, khái niệm Python mới: `asyncio.TaskGroup`, determinism, `workflow.patched`; lỗi thường gặp; thứ tự đọc), `learn/harness.md` mục P3 (số đo, việc tốn nhất, chỉnh harness gì), các ADR 009–012 ở trạng thái "chấp nhận", `CLAUDE.md` của `core` và `telegram_bot` cập nhật.
+- [x] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: endpoint `auth/token` (lộ client tồn tại, timing, không có route ở gateway), kênh duyệt lấy từ token, chỉ `core` gửi signal, `chat_id`, `callback_data`, secret trong log và env, RetryPolicy của mọi activity, quyền DB của role `temporal`.
+- [x] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do vào `progress.md`. Chạy thêm `/code-review high`.
+- [x] **Bước 3:** `/phase-close`: `docs/learn/p3.md` (sơ đồ luồng duyệt và service token, 5–10 đoạn code `file:dòng`, khái niệm Python mới: `asyncio.TaskGroup`, determinism, `workflow.patched`; lỗi thường gặp; thứ tự đọc), `learn/harness.md` mục P3 (số đo, việc tốn nhất, chỉnh harness gì), các ADR 009–012 ở trạng thái "chấp nhận", `CLAUDE.md` của `core` và `telegram_bot` cập nhật.
 - [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
 
 **Tiêu chí xong:** bảng Nghiệm thu P3 tick hết; CI xanh trên commit cuối; Khánh đồng ý merge.
@@ -546,18 +546,18 @@ async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose)
 
 ## Nghiệm thu P3 (đối chiếu spec §9 và §3.4)
 
-- [ ] Kill worker giữa workflow → workflow chạy tiếp và hoàn tất đúng (Task 9 `test_workflow_resumes_after_worker_is_killed`).
-- [ ] Duyệt đồng thời từ Hub và Telegram → chỉ một lần thành công (Task 5 integration 20 vòng, Task 9 smoke).
-- [ ] Hết hạn → từ chối (Task 7 time-skipping, Task 9 smoke).
-- [ ] Có test replay trong CI với history thật (Task 7).
-- [ ] Test P3 bắt buộc của §3.4: client credentials đúng scope (Task 3); `chat_id` lạ bị từ chối (Task 6); duyệt đồng thời (Task 5).
-- [ ] Mọi activity có `RetryPolicy` rõ ràng (lint AST, Task 2).
-- [ ] Workflow "kế hoạch buổi sáng" chạy theo Schedule và chạy tay được (Task 7).
-- [ ] Smoke thật với Telegram có bằng chứng (Task 6).
-- [ ] Connection và RAM đã đo lại, ghi ADR-004 và `harness.md` (Task 2, 9).
-- [ ] Hook nhắc `progress.md` và skill `temporal-testing` (Task 0, 7).
-- [ ] Review bảo mật bằng `reviewer` (Opus) đã xử lý (Task 10).
-- [ ] CI xanh; `docs/learn/p3.md` và `docs/notes/p3/` đủ cho mọi task.
+- [x] Kill worker giữa workflow → workflow chạy tiếp và hoàn tất đúng (Task 9 `test_workflow_resumes_after_worker_is_killed`).
+- [x] Duyệt đồng thời từ Hub và Telegram → chỉ một lần thành công (Task 5 integration 20 vòng, Task 9 smoke).
+- [x] Hết hạn → từ chối (Task 7 time-skipping, Task 9 smoke).
+- [x] Có test replay trong CI với history thật (Task 7).
+- [x] Test P3 bắt buộc của §3.4: client credentials đúng scope (Task 3); `chat_id` lạ bị từ chối (Task 6); duyệt đồng thời (Task 5).
+- [x] Mọi activity có `RetryPolicy` rõ ràng (lint AST, Task 2).
+- [x] Workflow "kế hoạch buổi sáng" chạy theo Schedule và chạy tay được (Task 7).
+- [x] Smoke thật với Telegram có bằng chứng (Task 6).
+- [x] Connection và RAM đã đo lại, ghi ADR-004 và `harness.md` (Task 2, 9).
+- [x] Hook nhắc `progress.md` và skill `temporal-testing` (Task 0, 7).
+- [x] Review bảo mật bằng `reviewer` (Opus) đã xử lý (Task 10).
+- [x] CI xanh; `docs/learn/p3.md` và `docs/notes/p3/` đủ cho mọi task.
 
 ## Quyết định đã chốt cho P3
 

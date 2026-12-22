@@ -82,3 +82,16 @@ async def test_security_headers_present_and_no_hsts(gateway: httpx.AsyncClient) 
 
     assert headers["x-content-type-options"] == "nosniff"
     assert "strict-transport-security" not in headers
+
+
+@pytest.mark.parametrize("path", ["/api/core/v1/auth/token", "/api/core/v1/auth/token/"])
+async def test_token_endpoint_is_not_routed_by_gateway(
+    gateway: httpx.AsyncClient, path: str
+) -> None:
+    form = {"grant_type": "client_credentials", "client_id": "x", "client_secret": "y"}
+
+    response = await gateway.post(path, data=form)
+
+    # Core would answer problem+json (401 invalid-client); a 404 that is not ours means no route.
+    assert response.status_code == 404
+    assert response.headers.get("content-type") != "application/problem+json"

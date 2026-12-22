@@ -14,7 +14,7 @@ và tổng pool kết nối phải nhỏ hơn `max_connections`.
 - `deploy/compose/postgres/provision-db.sh` tạo schema và role; chạy lại được (`make db-provision`).
 - Ở P0, role của service dùng cho cả app lẫn migration. Tách role migration khi lên production
   (xem lại ở P6).
-- Temporal dùng database và role riêng, thêm ở P3.
+- Temporal dùng role `temporal` và hai database riêng (`temporal`, `temporal_visibility`), thêm ở P3 (ADR-009).
 
 ## Ngân sách kết nối
 
@@ -38,6 +38,36 @@ và tổng pool kết nối phải nhỏ hơn `max_connections`.
 
 Pool chỉ mở thêm khi có truy cập đồng thời; e2e tuần tự nên `learning` dừng ở 3. Trần lý thuyết 7 mỗi process
 (5 + 2) vẫn là con số để lập ngân sách; số đo cho thấy còn rất xa trần.
+
+### Số đo P3 (2026-12-22, `pg_stat_activity`, stack `web learning engine` rảnh)
+
+| Role / database | Lúc vừa `up` (sau smoke) | Sau 5 phút |
+|---|---|---|
+| `core_svc` / `hub` | 1 | 1 |
+| `learning_svc` / `hub` | 1 | 1 |
+| `postgres` / `hub` (lệnh đo) | 1 | 1 |
+| `temporal` / `temporal` | 24 | 24 (idle) |
+| `temporal` / `temporal_visibility` | 5 | 5 (idle) |
+| Tổng | 32 | 32 / `max_connections` 150 |
+
+Temporal giữ 29 connection khi rảnh, dưới ngưỡng 30 nên giữ pool như plan (`SQL_MAX_CONNS` 10, `SQL_VIS_MAX_CONNS` 5).
+24 > 10 cho thấy mỗi service trong tiến trình Temporal (frontend, history, matching, worker) có pool riêng: trần lý
+thuyết là 4 × (10 + 5) = 60, không phải 40 như dự trù. Ngân sách sửa lại: app 56 + Temporal 60 = 116, còn 34 cho admin
+và giám sát, vẫn dưới 150. Nếu thêm service có DB (P4, P5) làm tổng vượt, hạ `SQL_MAX_CONNS` xuống 5 trước.
+
+### Số đo P3 sau nghiệm thu (2026-12-22, Task 9, sau `make engine-smoke`)
+
+| Role / database | Connection |
+|---|---|
+| `temporal` / `temporal` | 24 |
+| `temporal` / `temporal_visibility` | 4 |
+| `core_svc` / `hub` | 3 |
+| `learning_svc` / `hub` (API + worker) | 3 |
+| `postgres` | 2 |
+| Tiến trình nền của Postgres | 6 |
+| Tổng | 36 / `max_connections` 150 |
+
+Worker `learning` thêm một process có pool (trần 7) nhưng chỉ dùng khi workflow chạy. Ngân sách 116 vẫn đúng.
 
 ## Hệ quả
 

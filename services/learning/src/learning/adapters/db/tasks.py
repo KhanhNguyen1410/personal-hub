@@ -1,7 +1,8 @@
 """`TaskRepository` on Postgres."""
 
 import uuid
-from datetime import datetime
+from collections.abc import Sequence
+from datetime import date, datetime
 from typing import Final
 
 from sqlalchemy import RowMapping, delete, func, insert, select, text, tuple_, update
@@ -11,6 +12,7 @@ from learning.adapters.db.tables import tasks
 from learning.application.paging import Keyset, Page, to_page
 from learning.domain.errors import AnchorNotInColumn, TaskNotFound, VersionConflict
 from learning.domain.ordering import GAP, position_between
+from learning.domain.planning import TaskRef
 from learning.domain.tasks import NewTask, Task, TaskChanges, TaskStatus
 
 # One lock for every change of card order. A single user needs no finer one.
@@ -153,6 +155,36 @@ class SqlTaskRepository:
             )
         if deleted is None:
             raise TaskNotFound(str(task_id))
+
+    async def list_due(self, *, on_or_before: date) -> list[TaskRef]:
+        statement = (
+            select(tasks.c.id, tasks.c.title, tasks.c.due_date)
+            .where(
+                tasks.c.due_date <= on_or_before,
+                tasks.c.status != TaskStatus.DONE.value,
+            )
+            .order_by(tasks.c.due_date, tasks.c.position, tasks.c.id)
+        )
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(statement)).mappings().all()
+        return [TaskRef(id=row["id"], title=row["title"], due_date=row["due_date"]) for row in rows]
+
+    async def reschedule(self, task_ids: Sequence[uuid.UUID], *, to: date, now: datetime) -> int:
+        if not task_ids:
+            return 0
+        statement = (
+            update(tasks)
+            .where(
+                tasks.c.id.in_(task_ids),
+                tasks.c.due_date < to,
+                tasks.c.status != TaskStatus.DONE.value,
+            )
+            # Bumps the version: a form open on one of these tasks must not save over the date.
+            .values(due_date=to, version=tasks.c.version + 1, updated_at=now)
+            .returning(tasks.c.id)
+        )
+        async with self._engine.begin() as conn:
+            return len((await conn.execute(statement)).all())
 
 
 async def _lowest_position(

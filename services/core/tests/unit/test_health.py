@@ -1,9 +1,10 @@
-"""Health endpoints, with a database that nobody listens on."""
+"""The readiness probe is wired to the service database (probe behaviour: hub_common)."""
 
 from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
+from core_fakes import RecordingSignaler
 from httpx import ASGITransport, AsyncClient
 
 from core.adapters.keys.keyring import rotate
@@ -29,18 +30,11 @@ async def client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
             "password": "irrelevant",
         }
     )
-    app = create_app(settings, database)
+    app = create_app(settings, database, signaler=RecordingSignaler())
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as http:
         yield http
     await app.state.engine.dispose()
-
-
-async def test_liveness_does_not_touch_database(client: AsyncClient) -> None:
-    response = await client.get("/health/live")
-
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
 
 
 async def test_readiness_is_503_when_database_is_down(client: AsyncClient) -> None:
@@ -49,7 +43,4 @@ async def test_readiness_is_503_when_database_is_down(client: AsyncClient) -> No
     assert response.status_code == 503
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["type"] == "urn:hub:problem:not-ready"
-
-
-async def test_health_endpoints_are_not_under_a_version_prefix(client: AsyncClient) -> None:
-    assert (await client.get("/v1/health/live")).status_code == 404
+    assert response.json()["checks"] == {"database": "fail"}

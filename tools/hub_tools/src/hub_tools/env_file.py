@@ -1,7 +1,17 @@
-"""Create the local ``.env`` file from ``.env.example``."""
+"""Create the local ``.env`` file from ``.env.example`` and fill in generated secrets."""
 
+import secrets
 import sys
+from collections.abc import Sequence
 from pathlib import Path
+
+# Client secrets of the service clients (`make seed-service-clients`). Random per machine, so
+# they are generated here instead of sitting in `.env.example`.
+GENERATED_SECRETS = (
+    "HUB_SERVICE_SECRET_LEARNING_WORKER",
+    "HUB_SERVICE_SECRET_TELEGRAM_BOT",
+)
+SECRET_BYTES = 32
 
 
 def ensure_env_file(example: Path, target: Path) -> bool:
@@ -21,9 +31,30 @@ def ensure_env_file(example: Path, target: Path) -> bool:
     return True
 
 
+def ensure_secrets(target: Path, names: Sequence[str]) -> list[str]:
+    """Append a random value for every name ``target`` does not set yet.
+
+    Returns the names that were added. An existing value, even a weak one, is left alone.
+    """
+    content = target.read_text(encoding="utf-8")
+    defined = {line.split("=", 1)[0].strip() for line in content.splitlines() if "=" in line}
+    missing = [name for name in names if name not in defined]
+    if not missing:
+        return []
+    lines = [f"{name}={secrets.token_urlsafe(SECRET_BYTES)}\n" for name in missing]
+    prefix = "" if not content or content.endswith("\n") else "\n"
+    with target.open("a", encoding="utf-8") as handle:
+        handle.write(prefix + "".join(lines))
+    return missing
+
+
 def main() -> int:
-    created = ensure_env_file(Path(".env.example"), Path(".env"))
-    sys.stdout.write(".env created\n" if created else ".env already exists, left untouched\n")
+    target = Path(".env")
+    created = ensure_env_file(Path(".env.example"), target)
+    sys.stdout.write(".env created\n" if created else ".env already exists, its values are kept\n")
+    # WATCH: chỉ in tên biến, không in giá trị secret.
+    for name in ensure_secrets(target, GENERATED_SECRETS):
+        sys.stdout.write(f"generated {name} in .env\n")
     return 0
 
 

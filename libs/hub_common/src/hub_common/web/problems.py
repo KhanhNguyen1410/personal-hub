@@ -29,9 +29,27 @@ class ProblemSpec:
     title: str
 
 
-def problem_response(request: Request, *, spec: ProblemSpec, detail: Any) -> JSONResponse:
+def problem_response(
+    request: Request,
+    *,
+    spec: ProblemSpec,
+    detail: Any,
+    extensions: Mapping[str, Any] | None = None,
+) -> JSONResponse:
+    """Build one problem+json response.
+
+    Args:
+        request: The request being answered.
+        spec: Status, slug and title.
+        detail: Human-readable detail; never put secrets here.
+        extensions: Extra members (RFC 9457 §3.2), e.g. which readiness checks failed.
+
+    Returns:
+        The response, with the request id echoed in a header.
+    """
     request_id = request.scope.get(SCOPE_KEY)
-    body = {
+    body: dict[str, Any] = {
+        **(extensions or {}),
         "type": f"{TYPE_PREFIX}{spec.slug}",
         "title": spec.title,
         "status": spec.status,

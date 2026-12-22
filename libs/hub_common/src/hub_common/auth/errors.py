@@ -32,3 +32,11 @@ class KeysUnavailable(AuthError):  # noqa: N818 - a state of the service, not a 
 
     def __init__(self) -> None:
         super().__init__("Signing keys are not available yet")
+
+
+class ServiceTokenUnavailable(AuthError):  # noqa: N818 - a state of `core`, not a bad request
+    """`core` cannot hand out a service token now (network error, timeout, 5xx); retry later."""
+
+
+class ServiceTokenRejected(AuthError):  # noqa: N818
+    """`core` refused this service's credentials or scopes; retrying the same ones is useless."""

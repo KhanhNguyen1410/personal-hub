@@ -1,14 +1,15 @@
 """Ports of `learning`: what the use cases need from the outside world."""
 
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 from learning.application.paging import Keyset, Page
 from learning.domain.documents import Document
 from learning.domain.notes import Note, NoteChanges, NoteSummary
+from learning.domain.planning import TaskRef
 from learning.domain.tasks import NewTask, Task, TaskChanges, TaskStatus
 
 Clock = Callable[[], datetime]
@@ -43,6 +44,18 @@ class TaskRepository(Protocol):
 
     async def delete(self, task_id: uuid.UUID) -> None:
         """Raises TaskNotFound."""
+        ...
+
+    async def list_due(self, *, on_or_before: date) -> list[TaskRef]:
+        """Tasks not done whose due date is on or before the day, oldest due date first."""
+        ...
+
+    async def reschedule(self, task_ids: Sequence[uuid.UUID], *, to: date, now: datetime) -> int:
+        """Set `due_date = to` on those still due before `to` and not done; return how many.
+
+        WATCH: điều kiện nằm trong câu UPDATE, không đọc trước: task được làm xong hoặc dời tay
+        giữa lúc duyệt và lúc áp dụng thì không bị đổi.
+        """
         ...
 
 

@@ -1,0 +1,20 @@
+[project]
+name = "hub-telegram-bot"
+version = "0.1.0"
+description = "Telegram bot of the hub: sends notifications and approval buttons, relays decisions to core."
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "aiogram==3.34.0",
+    "hub-common",
+    "uvicorn>=0.40.0",
+]
+
+[tool.uv.sources]
+hub-common = { workspace = true }
+
+[tool.uv.build-backend]
+module-name = "telegram_bot"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

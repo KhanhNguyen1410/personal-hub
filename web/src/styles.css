@@ -18,9 +18,12 @@ body {
   padding: 0.75rem 1rem;
   border-bottom: 1px solid #8884;
 }
-.shell nav {
+.shell .sidebar {
   padding: 1rem;
   border-right: 1px solid #8884;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
 }
 .shell nav ul {
   list-style: none;
@@ -207,4 +210,95 @@ body {
   .note-editor {
     grid-template-columns: 1fr;
   }
+}
+.shell__actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.bell {
+  position: relative;
+}
+.bell__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 10;
+  width: 22rem;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 0.5rem;
+  border: 1px solid #8884;
+  border-radius: 0.5rem;
+  background: Canvas;
+  box-shadow: 0 0.5rem 1.5rem #0003;
+}
+.bell__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.bell__panel li button {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.bell__panel li[data-unread="true"] button {
+  background: #3b82f61a;
+}
+.bell__panel li span {
+  white-space: pre-line;
+  opacity: 0.8;
+  font-size: 0.9em;
+}
+.approvals {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+.approval {
+  padding: 0.75rem 1rem;
+  border: 1px solid #8884;
+  border-radius: 0.5rem;
+}
+.approval[data-status="pending"] {
+  border-color: #3b82f6;
+}
+.approval h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+.approval__details {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.5rem;
+}
+.approval__details dt {
+  font-weight: 600;
+  display: inline;
+}
+.approval__details dt::after {
+  content: ": ";
+}
+.approval__details dd {
+  display: inline;
+  margin: 0;
+}
+.approval__countdown {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.approval__actions {
+  display: flex;
+  gap: 0.5rem;
 }

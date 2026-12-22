@@ -6,18 +6,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from core_api import ISSUER, ORIGIN, PASSWORD, REGISTRY_YAML, Api, ManifestsByName
-from core_fakes import FakeNotifier
-from httpx import ASGITransport, AsyncClient
+from core_api import Api
+from core_app import build_api
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.core.container import DockerContainer
 
-from core.adapters.cli import NewUser, create_user
-from core.adapters.keys.keyring import rotate
-from core.adapters.passwords import Argon2Passwords
-from core.bootstrap import create_app
-from core.settings import CoreSettings
 from hub_common.db import DatabaseSettings, create_database_engine
 from hub_tools.testing.postgres import (
     DATABASE_NAME,
@@ -72,8 +66,8 @@ async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngi
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE core.audit_log, core.refresh_tokens, core.login_attempts, core.users "
-                "RESTART IDENTITY CASCADE"
+                "TRUNCATE core.audit_log, core.refresh_tokens, core.login_attempts, core.users, "
+                "core.service_clients, core.notifications, core.approvals RESTART IDENTITY CASCADE"
             )
         )
     yield engine
@@ -84,24 +78,5 @@ async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngi
 async def api(
     engine: AsyncEngine, migrated_database: DatabaseSettings, tmp_path: Path
 ) -> AsyncIterator[Api]:
-    rotate(tmp_path)
-    registry_file = tmp_path / "registry.yaml"
-    registry_file.write_text(REGISTRY_YAML, encoding="utf-8")
-    settings = CoreSettings(
-        public_origin=ORIGIN, issuer=ISSUER, keys_dir=tmp_path, registry_file=registry_file
-    )
-    notifier = FakeNotifier()
-    app = create_app(settings, migrated_database, notifier, ManifestsByName())
-    passwords = Argon2Passwords()
-
-    async def add_user(username: str = "khanh", scopes: tuple[str, ...] = ("hub:read",)) -> None:
-        await create_user(
-            engine, NewUser(username=username, password=PASSWORD, scopes=scopes), passwords
-        )
-
-    transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(
-        transport=transport, base_url=ORIGIN, headers={"Origin": ORIGIN}
-    ) as client:
-        yield Api(client=client, engine=engine, add_user=add_user, notifier=notifier)
-    await app.state.engine.dispose()
+    async with build_api(engine, migrated_database, tmp_path) as built:
+        yield built

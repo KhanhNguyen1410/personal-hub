@@ -22,6 +22,10 @@ PASSWORDS = {
     "trading": "test_trading",
     "ops": "test_ops",
 }
+# Temporal is not a Hub service: its own role owns two databases instead of a schema in `hub`.
+TEMPORAL_ROLE = "temporal"
+TEMPORAL_PASSWORD = "test_temporal"
+TEMPORAL_DATABASES = ("temporal", "temporal_visibility")
 
 
 class PostgresStartError(RuntimeError):
@@ -46,6 +50,7 @@ def postgres_container() -> DockerContainer:
         POSTGRES_PASSWORD="test_superuser",  # throwaway test container
         POSTGRES_DB=DATABASE_NAME,
         HUB_DB_SERVICES=" ".join(PASSWORDS),
+        HUB_DB_PASSWORD_TEMPORAL=TEMPORAL_PASSWORD,
         **{f"HUB_DB_PASSWORD_{name.upper()}": value for name, value in PASSWORDS.items()},
     )
     # WATCH: testcontainers lưu volume theo host path; mount cùng một file lần hai sẽ đè lần một.

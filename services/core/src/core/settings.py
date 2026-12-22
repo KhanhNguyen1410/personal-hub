@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import PositiveInt
+from pydantic import PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,8 @@ class CoreSettings(BaseSettings):
         refresh_ttl_seconds: Lifetime of a refresh token.
         log_level: Root log level.
         readiness_timeout_seconds: How long `/health/ready` waits for the database.
+        telegram_url: `telegram-bot` inside the Compose network; None sends nothing to Telegram.
+        notify_timeout_seconds: Timeout of one call to `telegram-bot` (login waits for it).
     """
 
     # JAVA≈: @ConfigurationProperties("hub.core"); field thiếu giá trị mặc định là biến bắt buộc.
@@ -31,3 +33,5 @@ class CoreSettings(BaseSettings):
     refresh_ttl_seconds: PositiveInt = 604_800  # 7 days
     log_level: str = "INFO"
     readiness_timeout_seconds: PositiveInt = 2
+    telegram_url: str | None = None
+    notify_timeout_seconds: PositiveFloat = 3

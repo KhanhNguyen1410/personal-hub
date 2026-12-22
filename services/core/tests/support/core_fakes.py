@@ -127,7 +127,15 @@ class PasswordsSpy:
 
 class FakeIssuer:
     def issue(self, user: User) -> IssuedAccessToken:
-        return IssuedAccessToken(token=f"access-for-{user.username}", expires_in=900)
+        return IssuedAccessToken(
+            token=f"access-for-{user.username}", expires_in=900, scopes=user.scopes
+        )
+
+    def issue_service(self, client_id: str, scopes: frozenset[str]) -> IssuedAccessToken:
+        scope = " ".join(sorted(scopes))
+        return IssuedAccessToken(
+            token=f"service-token-for-{client_id}:{scope}", expires_in=900, scopes=scopes
+        )
 
 
 class FakeAttempts:
@@ -172,3 +180,13 @@ class FakeNotifier:
         details: Mapping[str, object],  # noqa: ARG002
     ) -> None:
         self.events.append((event, severity))  # `details` is ignored on purpose
+
+
+class RecordingSignaler:
+    """Records wake-ups instead of signalling Temporal."""
+
+    def __init__(self) -> None:
+        self.woken: list[tuple[str, uuid.UUID]] = []
+
+    async def wake(self, workflow_id: str, approval_id: uuid.UUID) -> None:
+        self.woken.append((workflow_id, approval_id))

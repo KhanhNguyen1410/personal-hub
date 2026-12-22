@@ -1,0 +1,40 @@
+"""`python -m learning.worker`: the Temporal worker of `learning` (task queue `learning`).
+
+Outside the layers on purpose, like a `__main__`: it starts the process and asks `bootstrap` for
+the activities, which an adapter module may not import.
+"""
+
+import asyncio
+
+import structlog
+
+from hub_common.auth import ServiceClientSettings
+from hub_common.db import DatabaseSettings
+from hub_common.log import configure_logging
+from hub_common.temporal import TemporalSettings, connect
+from hub_common.temporal.worker import run_worker
+from learning.adapters.temporal.schedule import ensure_morning_schedule
+from learning.adapters.temporal.workflows import TASK_QUEUE, MorningPlanWorkflow
+from learning.bootstrap import build_worker_dependencies
+from learning.settings import LearningSettings
+
+log = structlog.get_logger()
+
+
+async def main() -> None:
+    settings = LearningSettings()
+    configure_logging(level=settings.log_level)
+    client = await connect(TemporalSettings())
+    await ensure_morning_schedule(client)
+    async with build_worker_dependencies(
+        settings, DatabaseSettings(), ServiceClientSettings()
+    ) as activities:
+        log.info("learning_worker_started", task_queue=TASK_QUEUE)
+        await run_worker(
+            client, task_queue=TASK_QUEUE, workflows=[MorningPlanWorkflow], activities=activities
+        )
+    log.info("learning_worker_stopped")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

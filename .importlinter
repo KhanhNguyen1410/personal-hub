@@ -4,6 +4,7 @@ root_packages =
     hub_tools
     core
     learning
+    telegram_bot
 include_external_packages = True
 
 [importlinter:contract:tools-stay-out-of-production]
@@ -65,12 +66,38 @@ forbidden_modules =
     jwt
     argon2
 
+[importlinter:contract:telegram-bot-layers]
+name = telegram_bot depends inward only
+type = layers
+layers =
+    bootstrap
+    adapters
+    application
+    domain
+containers =
+    telegram_bot
+
+[importlinter:contract:telegram-bot-domain-is-pure]
+name = telegram_bot.domain imports no framework
+type = forbidden
+source_modules =
+    telegram_bot.domain
+forbidden_modules =
+    fastapi
+    starlette
+    httpx
+    pydantic
+    structlog
+    aiogram
+    aiohttp
+
 [importlinter:contract:no-test-helpers-in-production]
 name = Production code does not import test helpers
 type = forbidden
 source_modules =
     core
     learning
+    telegram_bot
     hub_common.web
     hub_common.db
     hub_common.auth
@@ -84,5 +111,6 @@ type = independence
 modules =
     core
     learning
+    telegram_bot
 
 # WATCH: import-linter báo lỗi nếu module không tồn tại; thêm module mới vào danh sách khi tạo.

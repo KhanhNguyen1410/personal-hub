@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 0 xong (chưa push)
-- **Bước tiếp theo:** P3 Task 1 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. P3 nghiệm thu đủ 12/12; PR #12 (nháp) CI xanh; chờ Khánh đồng ý merge; smoke Telegram thật (Task 6) chờ token
+- **Bước tiếp theo:** Khánh đồng ý merge PR #12 (merge commit). Khánh đổi bot token (`/revoke` ở BotFather) rồi sửa `HUB_TELEGRAM_BOT_TOKEN` trong `.env`.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0 xong | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Chờ Khánh merge: nghiệm thu 12/12, CI xanh (PR #12) (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -40,7 +40,197 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
-### 2026-12-21 · P3 / Task 0: hook nhắc `progress.md`, sửa smoke chập chờn (xong, chưa push)
+### 2026-12-22 · P3 / sau Task 10: CI trên PR #12 và smoke Telegram thật
+- **CI** (PR #12, run 50977983981, commit `ad4bce1`): pass trong 7m39s; log: `770 passed`, `coverage gate passed`, smoke `27 passed`, `make engine-smoke` `4 passed in 75.20s`, e2e `14 passed (41.1s)`.
+- **Smoke Telegram thật** (Task 6 bước 3): Khánh đưa token qua chat, Claude ghi vào cuối `.env` (không đọc file), lấy `chat_id` bằng `getUpdates` sau `/start`. `make up profile="web learning engine telegram"`: `telegram-bot` healthy, core `HUB_CORE_TELEGRAM_URL=http://telegram-bot:8000`; log bot: `Run polling for bot @Friday_agent_10_bot`.
+  - Tin "Thử Telegram (P3) lần 2" (`53352c6b…`, TTL 600 s): `POST /v1/messages` 202; Khánh bấm Duyệt → `POST core /v1/approvals/53352c6b…/decision 200`; DB `approved | telegram | 2026-12-22 05:38:41Z`.
+  - `make telegram-smoke id=53352c6b…` gửi lại tin; bấm lại → `409`, bot hiện "Đã được xử lý" (Khánh xác nhận); DB không đổi.
+  - Tin đầu (`eded81b0…`, TTL 120 s, Khánh mở sau khi hết hạn): bấm 2 lần → `409` cả hai (hết hạn). Dòng vẫn `pending` vì không có workflow gọi `expire` (approval tạo bằng CLI); quyết định vẫn bị chặn nhờ `expires_at`.
+  - Token bot xuất hiện 0 lần trong log của `telegram-bot`.
+- **Nghiệm thu P3:** 12/12.
+- **Việc của Khánh:** đổi bot token (token đã nằm trong lịch sử chat), đồng ý merge.
+
+### 2026-12-22 · P3 / Task 10: review bảo mật và đóng phase
+- **Đã làm:** `reviewer` (Opus) trên `.claude/tmp/review.diff` với 8 trọng tâm của plan, và `/code-review high`. 0 Critical. Đã sửa (test đỏ trước): I1 lỗi lấy service token không phân loại; I2 core/Postgres chết lúc 07:00 hoặc lúc tới hạn làm workflow fail (thêm `OUTAGE_TOLERANT` + `schedule_to_close_timeout` 1 giờ); M1 signal hỏng làm workflow kẹt (chấm lại Important); CR1 tóm tắt > 4 000 ký tự → 422 vĩnh viễn; CR2 client `notify:send` gắn được nút Duyệt cho approval bất kỳ. `learn/p3.md` (thứ tự đọc, sơ đồ luồng duyệt + service token, code đáng đọc, khái niệm Python, lỗi thường gặp), `learn/harness.md` mục P3, `services/core/CLAUDE.md`, `docs/notes/p3/task-10-security-review.md`, `docs/notes/p3/rulings.md`.
+- **Không sửa (minor), lý do:** M2 (biến thể path qua gateway: Traefik so khớp path đã giải mã, chưa thấy đường vượt; thêm test ở P6 khi đụng gateway), M3 (test giới hạn form: hành vi đúng, chỉ test chưa phân biệt), M4 (endpoint chỉ trong Compose network; chặn đồng thời khi có client thứ ba), M5 (an toàn: bấm lại thấy "Đã xử lý trước đó"), M6 (chỉ client `approval:create` nội bộ ghi được). Chi tiết ở `docs/notes/p3/task-10-security-review.md`.
+- **Bằng chứng:**
+  - Đỏ trước: `test_rejected_service_credentials_are_permanent`, `test_unreachable_token_endpoint_is_retryable` (`ServiceTokenRejected: invalid_client` lọt ra); `test_empty_client_secret_is_refused` (`DID NOT RAISE ValidationError`); `test_core_down_for_minutes_at_seven_delays_but_keeps_the_plan`, `test_core_down_at_the_deadline_still_expires_once_it_is_back` (`WorkflowFailureError: Workflow execution failed` sau 5 lần); `test_malformed_signal_is_ignored_instead_of_failing_the_workflow` (treo tới timeout, exit 143); `test_summary_of_a_full_day_with_longest_titles_fits_a_notification` (`assert 4254 <= 3500`); `test_service_cannot_attach_approval_buttons_to_its_message` (FAILED, 202 thay vì 422).
+  - Sau sửa: `make check` exit 0 (`770 passed`, `Contracts: 9 kept`, `coverage gate passed`, web 91, landing 12); `make smoke` `27 passed`; `make engine-smoke` `4 passed in 86.97s`; `make e2e` `14 passed (40.0s)`; replay 2 history cũ vẫn xanh.
+- **Nghiệm thu P3:** tick 10/12. Còn: "Smoke thật với Telegram" (chờ token của Khánh) và "CI xanh" (chờ Khánh đồng ý push).
+- **Câu hỏi mở:** Khánh đồng ý push `p3-engine`, mở PR nháp và (sau CI xanh) merge?
+- **Bước tiếp theo:** chờ Khánh
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–10) | 0 | – | – | Không |
+
+### 2026-12-22 · P3 / Task 9: nghiệm thu `engine-smoke`, e2e, CI, đo RAM
+- **Đã làm:** `services/learning/tests/smoke/test_engine.py` (4 test: kill worker giữa workflow, 10 vòng đua Hub ↔ token `telegram-bot`, hết hạn TTL 30 s, core phục vụ login khi Temporal chết), `make engine-smoke` (`make smoke` bỏ file này), `web/e2e/approvals.spec.ts` (duyệt từ Hub; hai tab cùng bấm), `requestApproval` trong `e2e/support.ts`; CLI `request-approval` chạy được không cần Telegram; CI: `make up profile="web learning engine"`, `make seed-service-clients`, `make engine-smoke` (không bật `telegram`); `test_ci_workflow.py`; số đo RAM/connection vào `learn/harness.md`, ADR-004; `mem_limit` worker/bot 128m → 160m.
+- **Lệnh để chạy / kiểm tra:** `make engine-smoke` (stack có profile `engine`), `make smoke`, `make e2e-up && make seed-dev-user && make e2e`, `make check`
+- **Bằng chứng:**
+  - Đỏ trước: `test_ci_workflow.py` 2 failed (CI chưa có profile `engine`, chưa có `engine-smoke`); `test_request_approval_without_telegram_stores_in_the_hub_only`: `ImportError: cannot import name 'alert_channels'`. `test_engine.py` viết trên stack đã có tính năng (smoke nghiệm thu, không có bản đỏ).
+  - `make engine-smoke` 3 lần liên tiếp: `4 passed in 85.48s`, `4 passed in 84.02s`, `4 passed in 85.43s`.
+  - `make smoke`: `27 passed`. `make e2e`: `14 passed (44.1s)`; `approvals.spec.ts` chạy thêm 2 lần: `2 passed (6.7s)`, `2 passed (6.4s)`.
+  - `docker stats` (sau engine-smoke + e2e): core 120.5/256, learning 106.9/160, learning-worker 109.8/128, telegram-bot (chạy tay, token giả) 118.1/128, temporal 113.3/384, postgres 135.4/512 MiB → nâng worker/bot lên 160m; sau `make up`: `learning-worker 110.4MiB / 160MiB`. `pg_stat_activity`: 36 / 150.
+  - `verifier`: `make check` exit 0 (`761 passed`, `Contracts: 9 kept`, `coverage gate passed`, web 91, landing 12); `make smoke` `27 passed`.
+- **Lệch so với plan:** xem `docs/notes/p3/task-09-acceptance.md` (TTL qua `exec -e`, token bot gửi qua gateway, cả hai bên đua đều từ chối, mem_limit 160m). **Bước 5 (push, PR nháp, CI) chưa làm: cần Khánh đồng ý push.**
+- **Câu hỏi mở:** Khánh đồng ý push `p3-engine` và mở PR nháp?
+- **Bước tiếp theo:** Task 10
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–9) | 0 | – | – | Không |
+
+### 2026-12-22 · P3 / Task 8: FE trang Duyệt và chuông thông báo
+- **Đã làm:** `web/src/hub/approvals/{api.ts,ApprovalCard.tsx,ApprovalsPage.tsx}` (`useApprovals`, `useDecide`, `useNotifications`, `useMarkRead`; poll 30 s, dừng khi tab ẩn), `web/src/hub/shell/NotificationBell.tsx`, route `/hub/approvals`, menu "Duyệt" kèm số chờ, CSS. Test ở `web/tests/approvals/`, `web/tests/NotificationBell.test.tsx`.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; luồng thật như bước 3.
+- **Bằng chứng:**
+  - Đỏ trước: 13 test FAIL, vd. `FAIL tests/NotificationBell.test.tsx > bell shows unread count and marks a notification read on click — Unable to find role="button" and name "Thông báo: 2 chưa đọc"`, `FAIL tests/approvals/ApprovalsPage.test.tsx > shows a pending approval with its details and both buttons`.
+  - `make web-check`: exit 0, web `Tests 91 passed (91)`, Statements 97.25%, Branches 90.27%; landing `12 passed`.
+  - Chạy thật (Playwright, chromium headless, stack `web learning engine`): tạo task "FE duyệt thử (P3)" hạn 20/12 → `make morning-plan` (`manual-20261222T040533Z`) → đăng nhập Hub, chuông có số, mở thông báo "Có yêu cầu cần duyệt" → tới `/hub/approvals` → bấm Duyệt → thẻ hiện "Đã duyệt qua Hub"; core: `Dời 1 task quá hạn sang hôm nay approved hub`; workflow `COMPLETED {"approval":"approved",...,"rescheduled":1}`; task `FE duyệt thử (P3) 2026-12-22 v 2`. Ảnh `docs/notes/p3/img/task-08-approvals.png`.
+- **Lệch so với plan:** test ở `web/tests/` (quy ước repo); trang Duyệt thuộc shell. Xem `docs/notes/p3/task-08-approvals-ui.md`.
+- **Câu hỏi mở:** không
+- **Bước tiếp theo:** Task 9
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–8) | 0 | – | – | Không |
+
+### 2026-12-22 · P3 / Task 7: `ApprovalGate`, worker `learning`, workflow buổi sáng
+- **Đã làm:** `hub_common.temporal.approval` (`request_approval`: signal chỉ đánh thức, đọc DB; tới hạn gọi `expire` và theo bên thắng; `ApprovalActivities` HTTP tới core, 4xx → `PermanentActivityError`); `DATA_CONVERTER` pydantic cho client/env test/replayer; fixture `local_temporal_env`. `learning`: `domain/planning.py`, `application/morning_plan.py`, `TaskRepository.list_due`/`reschedule` (điều kiện trong UPDATE), `adapters/temporal/{activities,workflows,schedule,cli}.py`, entry `learning/worker.py`, `bootstrap.build_worker_dependencies`. Compose `learning-worker` (profile `engine`, 128m). `make morning-plan [ttl=]`, `make temporal-history` (`hub_tools.temporal_history`, CLI của admin-tools). 2 history thật + replay test. Skill `/temporal-testing`.
+- **Lệnh để chạy / kiểm tra:** `make test s=learning`, `make test s=hub_common`, `make morning-plan`, `make check`
+- **Bằng chứng:**
+  - Đỏ trước: gate `ModuleNotFoundError hub_common.temporal.approval`; planning/morning workflow/temporal cli/temporal_history: module chưa có; `test_reschedule.py`: `AttributeError: 'SqlTaskRepository' object has no attribute 'list_due'` (4 failed); Schedule trên time-skipping: `CreateSchedule is unimplemented` → chuyển `start_local`; cron đọc lại thành `calendars`.
+  - Gate: 6 passed (3 lần liên tiếp); test workflow buổi sáng 10 passed trong 0.67 s; Schedule 1 passed (dev server ~6 s lần đầu).
+  - `uv run pytest services/learning libs/hub_common tools`: `506 passed`.
+  - Chạy thật: `make morning-plan` → `learning.morning-plan.manual-20261222T035122Z`; core có approval "Dời 2 task quá hạn sang hôm nay" (hết hạn sau 2 h); duyệt qua Hub `200 approved hub`; workflow `COMPLETED {"approval":"approved","date":"2026-12-22","notified":true,"rescheduled":2}`; 2 task quá hạn → `2026-12-22 v 2`, task hạn hôm nay giữ `v 1`. Lần 2 `ttl=60`: `COMPLETED {"approval":"expired",...,"rescheduled":0}`, thông báo "Giữ nguyên hạn".
+  - `make temporal-history`: `morning_plan_v1_approved.json: 41 events`, `morning_plan_v1_expired.json: 40 events`; grep token/mật khẩu: 0. `test_replay.py` 1 passed (`== 2`).
+  - Phá thử (thêm một `send_notification` trước `list_due_tasks`): `NondeterminismError: [TMPRL1100] Nondeterminism error: Activity type of scheduled event 'list_due_tasks' does not match activity type of activity command 'send_notification'`; hoàn lại → pass.
+  - Schedule thật: `Spec [{"minute":"0","hour":"7",...}]`, `TimeZoneName Asia/Ho_Chi_Minh`, `OverlapPolicy Skip`, `CatchupWindow 1h`, `NextRunTime 20 hours from now`.
+  - `verifier` `make check`: exit 0, `All checks passed!`, `Success: no issues found in 278 source files`, `Contracts: 9 kept, 0 broken.`, `760 passed`, `coverage gate passed`, web `78 passed`, landing `12 passed`.
+- **Lệch so với plan:** xem `docs/notes/p3/task-07-morning-plan.md` (entry worker, `MorningPlanOptions`, converter pydantic, `start_local` cho Schedule, `required: false`, history qua CLI admin-tools).
+- **Câu hỏi mở:** không. Chú ý: protobuf in `FutureWarning` khi replay history xuất từ CLI.
+- **Bước tiếp theo:** Task 8
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–7) | 0 | – | skill `/temporal-testing` | Không |
+
+### 2026-12-22 · P3 / Task 6: service `telegram-bot` (code xong, smoke thật chờ token)
+- **Đã làm:** service `services/telegram_bot` (package `telegram_bot`, dist `hub-telegram-bot`, aiogram 3.34.0): domain `callbacks` (`ap:<32 hex>:<a|r>`), `HandleDecisionCallback` (chat lạ → bỏ qua, không gọi core; nút hỏng → "Nút không hợp lệ"; core bận → "Hệ thống bận, thử lại"), `CoreApprovalApi` (service token `telegram-bot`, map 200/409/404), `AiogramMessenger` (hai nút Duyệt/Từ chối), router aiogram (bấm → answer + sửa tin bỏ nút), `POST /v1/messages` (`telegram:send`, 502 `telegram-unavailable`), `Polling` trong lifespan (task kết thúc → ready 503). Compose `telegram-bot` (profile `telegram`, 128m, không publish cổng); `make up` đặt `HUB_CORE_TELEGRAM_URL` khi profile có `telegram`; `make telegram-smoke` (lệnh CLI mới `core ... request-approval`). `.importlinter` 9 contract. ADR-011; sửa skill `/new-service` (mục C2 service không DB).
+- **File đã đổi:** `services/telegram_bot/**`, `services/core/src/core/adapters/cli.py` (+test), `pyproject.toml`, `uv.lock`, `.importlinter`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `.claude/skills/new-service/SKILL.md`, `docs/{adr/011-telegram.md,learn/p3.md,notes/p3/task-06-telegram-bot.md}`
+- **Lệnh để chạy / kiểm tra:** `make test s=telegram_bot`, `make check`, `make build`; smoke thật: `make up profile="web learning engine telegram"`, `make telegram-smoke`
+- **Bằng chứng:**
+  - Đỏ trước: unit/integration `ModuleNotFoundError` (chưa có `telegram_bot.*`). `test_core_api.py` viết cùng bước với adapter (không thấy đỏ riêng).
+  - Lần chạy đầu với Bot API giả: `getMe` thiếu 12 cờ của `BotFullInfo` → polling dừng, `telegram_polling_stopped` được log, ready 503 (đúng thiết kế); sửa fake. Tin giả `date: 0` bị parse thành `InaccessibleMessage`; sửa fake.
+  - `uv run pytest services/telegram_bot`: `35 passed` (+2 test settings).
+  - `make check`: `All checks passed!`, `Success: no issues found in 255 source files`, `Contracts: 9 kept, 0 broken.`, `710 passed`, `coverage gate passed`, web `78 passed`, landing `12 passed`.
+  - `make build` exit 0; image `personal-hub-telegram-bot:dev` dựng được `create_app()` (`app ok hub telegram-bot`).
+  - DNS tên không tồn tại trong container `core`: `gaierror ... 8.026s` → lý do không đặt `HUB_CORE_TELEGRAM_URL` cố định.
+  - `make up profile="web learning engine telegram"`: bot thoát với `ValidationError: 2 validation errors for TelegramSettings` (`bot_token`, `chat_id`): `.env` chưa có token. **Smoke thật chưa chạy.**
+- **Lệch so với plan:** `Polling` là task thường (không `TaskGroup`); `bot_token` bắt buộc khác rỗng; `telegram-smoke` qua CLI `request-approval` của core; `HUB_CORE_TELEGRAM_URL` theo profile.
+- **Câu hỏi mở:** cần Khánh ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` rồi chạy (hoặc nhờ Claude chạy) `make telegram-smoke`.
+- **Bước tiếp theo:** Task 7
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–5) | 0 | – | sửa skill `/new-service` | Không |
+
+### 2026-12-22 · P3 / Task 5: `ApprovalRequest`, API duyệt, signal (xong, chưa push)
+- **Đã làm:** bảng `core.approvals` (migration 0006); domain `Approval`, `ApprovalStatus`, `DecisionChannel`, `channel_for` (kênh từ `sub`); `CreateApproval` (idempotent theo key, thông báo `approval_requested` sau commit), `DecideApproval` (một câu `UPDATE ... WHERE pending AND expires_at > now` + audit cùng transaction → commit → signal), `ExpireApproval`; `TemporalApprovalSignaler` (kết nối lười, 3 lần 0,2/0,4 s, timeout 3 s mỗi lần, `NOT_FOUND` không thử lại, không ném); API `/v1/approvals` theo hợp đồng; compose `core` có `HUB_TEMPORAL_*` (không `depends_on`); dev user thêm `approval:read approval:decide`. ADR-012.
+- **File đã đổi:** `services/core/src/core/{domain/{approvals,errors}.py,application/{approvals,ports}.py,adapters/{db/{approvals,tables}.py,http/approvals.py,temporal/{__init__,signals}.py},bootstrap.py}`, `services/core/migrations/versions/0006_approvals.py`, `services/core/tests/{unit/{test_approvals,test_signaler,test_health}.py,integration/{test_approvals_api,test_migrations,conftest}.py,support/{core_api,core_app,core_fakes}.py}`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `services/core/CLAUDE.md`, `docs/{adr/012-approval-truth.md,learn/p3.md,notes/p3/task-05-approvals.md}`
+- **Lệnh để chạy / kiểm tra:** `make test s=core`, `make check`, `make smoke` (verifier)
+- **Bằng chứng:**
+  - Đỏ trước: unit `ImportError` (chưa có `core.application.approvals`, `core.adapters.temporal.signals`); `test_unknown_workflow_is_not_retried` đỏ `assert 3 == 1` trước khi thêm `FINAL_STATUSES`.
+  - Test đồng thời (20 vòng Hub vs Telegram, 20 vòng decide vs expire) chạy 3 lần liên tiếp: `2 passed` ×3.
+  - Verifier: `make check` exit 0 (`All checks passed!`, `Success: no issues found in 229 source files`, `Contracts: 7 kept, 0 broken.`, `670 passed`, `coverage gate passed`, web `78 passed`, landing `12 passed`); `make smoke` `27 passed`.
+  - Chạy thật (`make up profile="web learning engine"`): token `learning-worker` tạo approval `201`; dev user qua gateway duyệt `200 approved hub 0.63s`, gọi lại `409 urn:hub:problem:approval-already-decided`. `docker compose stop temporal` rồi duyệt approval khác: `200 approved hub 6.62s`, log `core`: `approval_signal_retry` ×6, `approval_signal_failed` ×2 (một lần do workflow `smoke.task5` không tồn tại lúc Temporal còn chạy; sau đó sửa để `NOT_FOUND` không thử lại). `start temporal` lại.
+- **Lệch so với plan:** port `decide(id, DecisionRecord, *, now)`; `NOT_FOUND`/`INVALID_ARGUMENT` không thử lại; test hết hạn dùng SQL thay `frozen_clock`; problem ở `PROBLEMS` của `bootstrap.py`.
+- **Câu hỏi mở:** khi Temporal chết, request duyệt chờ ~6–10 s (đúng plan: 3 lần × 3 s). Nếu muốn nhanh hơn thì gửi signal nền sau khi trả response.
+- **Bước tiếp theo:** Task 6
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–4) | 0 | – | – | Không |
+
+### 2026-12-22 · P3 / Task 4: notifications ở `core` và `FanoutNotifier` (xong, chưa push)
+- **Đã làm:** bảng `core.notifications` (migration 0005, index `(read_at, created_at desc)`); `DbNotifier`, `TelegramNotifier` (POST `/v1/messages` của bot bằng token `client:core` tự ký, timeout 3 s), `FanoutNotifier` (chỉ bắt `NotifyFailed`, log `notify_failed`, đếm theo kênh); tiêu đề tiếng Việt từ bảng `TEMPLATES`; `POST/GET /v1/notifications` (cursor, `X-Unread-Count`), `POST /v1/notifications/{id}/read`. Cảnh báo của P1 (IP lạ, refresh dùng lại) nay vào DB, log và Telegram (khi có `HUB_CORE_TELEGRAM_URL`).
+- **File đã đổi:** `services/core/src/core/{domain/{notifications,errors}.py,application/{notifications,ports}.py,adapters/{db/{notifications,tables}.py,http/{notifications,paging}.py,notify/{db,telegram,fanout}.py},bootstrap.py,settings.py}`, `services/core/migrations/versions/0005_notifications.py`, `services/core/tests/{unit/test_notifiers.py,integration/{test_notifications_api.py,conftest.py,test_migrations.py},support/core_app.py}`, `.env.example`, `docs/{learn/p3.md,notes/p3/task-04-notifications.md}`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/core`, `make up profile="web learning engine"`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ trước: unit `ImportError` (chưa có `core.adapters.notify.fanout`), integration `relation "core.notifications" does not exist`.
+  - `uv run pytest services/core`: `180 passed`; `test_login_succeeds_when_telegram_is_down` (bot ở cổng chết) xanh, login < 3 s và DB có `login_from_new_ip`.
+  - Chạy thật: token `learning-worker` từ container `learning` → `POST /v1/notifications` `202`; qua gateway bằng dev user: `list 200 unread 1`, `morning_plan info Kế hoạch buổi sáng | Thử từ Task 4`, đánh dấu đọc `204`.
+  - `make smoke`: `27 passed, 635 deselected`.
+- **Lệch so với plan:** POST ghi DB chặt chẽ (lỗi DB → 500) rồi mới relay best-effort; thêm 422 `reserved-event`, 400 `invalid-cursor`; `TelegramNotifier` nhận `timeout_seconds`; `create_app(notifier=)` thành kênh thêm.
+- **Câu hỏi mở:** không có.
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3) | 0 | – | – | Không |
+
+### 2026-12-22 · P3 / Task 3: client credentials và `ServiceTokenProvider` (xong, chưa push)
+- **Đã làm:** `POST /v1/auth/token` của `core` (client credentials, `client_secret_post`, form đọc bằng `urllib.parse`, lỗi problem+json kèm `error` OAuth); bảng `core.service_clients` (migration 0004, secret hash argon2); `IssueServiceToken` (client lạ/tắt/sai secret cùng 401, hash giả, audit `service_token_denied` + Notifier `warning`); `issue_service` (`sub=client:<id>`); CLI `create-client`, `make seed-service-clients`; `make setup` sinh `HUB_SERVICE_SECRET_*`; gateway loại `/api/core/v1/auth/token` khỏi hai router core. `hub_common.auth.{ServiceClientSettings,ServiceTokenProvider,ServiceTokenAuth}`. ADR-010.
+- **File đã đổi:** `services/core/src/core/{domain/{clients,errors}.py,application/{client_credentials,ports}.py,adapters/{db/{service_clients,tables}.py,http/token.py,keys/issuer.py,cli.py},bootstrap.py}`, `services/core/migrations/versions/0004_service_clients.py`, `services/core/tests/{unit,integration,smoke,support}/…`, `libs/hub_common/src/hub_common/auth/{service_token,errors,__init__}.py`, `libs/hub_common/tests/unit/test_service_token.py`, `tools/hub_tools/src/hub_tools/env_file.py` (+test), `deploy/{traefik/dynamic/routes.yaml,compose/compose.yaml}`, `Makefile`, `.env.example`, `services/core/CLAUDE.md`, `docs/{adr/010-service-tokens.md,learn/p3.md,notes/p3/task-03-service-token.md}`
+- **Lệnh để chạy / kiểm tra:** `make setup`, `make build`, `make up profile="web learning engine"`, `make seed-service-clients`, `make smoke`, `make check`
+- **Bằng chứng:**
+  - Đỏ trước: unit/integration/hub_common `ImportError` (chưa có module), smoke gateway `'application/problem+json' != 'application/problem+json'` (core còn được route). Test "401 đến muộn" đỏ (`assert 3 == 2`) khi `invalidate` xoá vô điều kiện.
+  - `make setup`: `generated HUB_SERVICE_SECRET_LEARNING_WORKER in .env`, `... TELEGRAM_BOT ...`; chạy lần hai không sinh lại.
+  - `make seed-service-clients`: `client learning-worker is ready`, `client telegram-bot is ready`.
+  - Từ container `learning` (Python `urllib`, image không có `curl`): `200 Bearer 900 approval:read`, claims `{'sub': 'client:telegram-bot', 'aud': 'hub-api', 'scope': 'approval:read', ...} ttl 900`; sai secret → `401 {"error":"invalid_client","type":"urn:hub:problem:invalid-client",...}`.
+  - `make smoke`: `27 passed` (gồm POST `/api/core/v1/auth/token` qua gateway → 404 không phải problem+json).
+  - Log `core` (72 dòng) chứa secret: `0` lần cho cả hai secret.
+  - `make check`: `All checks passed!`, `Success: no issues found in 207 source files`, `Contracts: 7 kept, 0 broken.`, `614 passed`, `coverage gate passed`, web `78 passed` + `12 passed`.
+- **Lệch so với plan:** `invalidate(token=None)` có tham số tuỳ chọn; thêm `invalid_request`; handler lỗi OAuth ở `adapters/http/token.py` (không có `problems.py`); `IssuedAccessToken.scopes`; audit `service_token_issued`; secret client tối thiểu 32 ký tự. Lúc `make up`, container job `temporal-schema` cũ giữ bind mount hỏng (`Exited (127)`), tạo lại bằng `up --force-recreate --no-deps temporal-schema temporal-namespace`.
+- **Câu hỏi mở:** không có.
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P3 / Task 2: Temporal trong Compose và `hub_common.temporal` (xong, chưa push)
+- **Đã làm:** profile `engine`: `temporal-schema` (job admin-tools) → `temporal` (server 1.33, 384m, không publish 7233) → `temporal-namespace` (job, namespace `hub` 7 ngày) → `temporal-ui` (`127.0.0.1:8233`, 128m). `provision-db.sh` tạo role `temporal` + DB `temporal`, `temporal_visibility`. `hub_common.temporal` (`settings`, `client.connect` có timeout, `retry`, `time.business_date`, `worker.run_worker`) và `hub_common.testing.temporal` (`time_skipping_env`, `replay_directory`); lint AST `hub_tools.activity_retry_lint`. `make engine-ui`, help profile. Việc dời từ Task 1: postgres, demo, gateway mount thư mục thay cho file. ADR-009, ADR-004 (số đo P3), ADR-005.
+- **File đã đổi:** `deploy/compose/{compose.yaml,temporal/*,postgres/provision-db.sh}`, `deploy/{demo/nginx.conf,traefik/traefik.yaml}`, `libs/hub_common/src/hub_common/{temporal/*,testing/temporal.py}`, `libs/hub_common/tests/{unit,workflow,support,integration}/…`, `tools/hub_tools/src/hub_tools/{activity_retry_lint.py,testing/postgres.py}`, `tools/hub_tools/tests/unit/test_activity_retry_lint.py`, `Makefile`, `.env.example`, `pyproject.toml`, `libs/hub_common/pyproject.toml`, `uv.lock`, `docs/{adr/004,005,009,notes/p3/task-02-temporal.md,learn/p3.md,learn/harness.md,plan-p3.md}`
+- **Lệnh để chạy / kiểm tra:** `make db-provision`, `make check`, `make build`, `make up profile="web learning engine"`, `make smoke`; namespace: `docker compose ... run --rm --no-deps temporal-namespace temporal operator namespace describe --namespace hub`
+- **Bằng chứng:**
+  - Đỏ trước: unit `ImportError ... hub_common.temporal.retry`; workflow `No module named 'hub_common.testing.temporal'`; lint `ImportError hub_tools.activity_retry_lint`; integration `8 failed` (chưa có role `temporal`). Sau code: `8 passed`, integration cả gói `28 passed`.
+  - Test workflow lần đầu `3 passed in 5.47s` (gồm tải test server 86 MB vào `/tmp`), lần sau `0.53s`.
+  - `make check`: `All checks passed!`, `Success: no issues found in 197 source files`, `Contracts: 7 kept, 0 broken.`, `557 passed`, `coverage gate passed`, web `78 passed` + `12 passed`.
+  - `make build` exit 0; `make up profile="web learning engine"` exit 0 trong 19 s, mọi container `Healthy`, hai job `Exited (0)`; `make smoke`: `25 passed`.
+  - Namespace: `NamespaceInfo.Name hub`, `State Registered`, `WorkflowExecutionRetentionTtl 168h0m0s`; UI `http://127.0.0.1:8233/` → 200.
+  - `make down` rồi `up` lại: `temporal-schema` `Exited (0)` (`UpdateSchemaTask done` ×2), `temporal-namespace`: `namespace hub already exists`.
+  - Connection (`pg_stat_activity`) sau 5 phút: `temporal/temporal 24`, `temporal/temporal_visibility 5`, `core_svc 1`, `learning_svc 1` → 29 cho Temporal (< 30, giữ pool). RAM: `temporal` 109 MiB, `temporal-ui` 10 MiB (≤ 512).
+  - Mount thư mục (stack đang chạy + `demo`): `git checkout c3ba596 && git checkout p3-engine` → inode `provision-db.sh` 15235→15764, `nginx.conf` 62540→162123 (`traefik.yaml` giữ 22787); `restart postgres demo gateway` → cả ba `Up 15 seconds (healthy)`; postgres thấy script mới (`grep -c temporal` = 9), demo trả manifest, `https://localhost:8443/hub/` 200 (gateway đọc `dynamic/` ở đường dẫn mới).
+- **Lệch so với plan:** image 1.33 không có `config_template.yaml` (đọc template nhúng trong binary); hai job (`temporal-schema`, `temporal-namespace`) thay vì một, vì một job không thể đứng cả trước lẫn sau server; lint quét mọi `src/`; trần connection thật của Temporal là 60 (pool riêng mỗi service), ghi ở ADR-004. `.env` được Claude thêm `HUB_DB_PASSWORD_TEMPORAL`, `HUB_TEMPORAL_UI_PORT` (append, Khánh cho phép).
+- **Câu hỏi mở:** không có.
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | không |
+
+### 2026-12-22 · P3 / Task 1: health router và Dockerfile dùng chung (xong, chưa push)
+- **Đã làm:** `hub_common.web.health.health_router(checks, timeout_seconds)` + `hub_common.db.database_check`; xoá `health.py` và `NotReadyError` của `core`/`learning`; một `deploy/docker/service.Dockerfile` (`ARG SERVICE`, `COPY --parents` mọi `pyproject.toml`, không CMD); xoá hai Dockerfile cũ; compose dùng `args.SERVICE` + `command:`. Việc dời từ Task 0: `core` mount cả `deploy/` vào `/deploy:ro`, `HUB_CORE_REGISTRY_FILE=/deploy/...`. Cập nhật `/new-service` và `services/learning/CLAUDE.md`.
+- **File đã đổi:** `libs/hub_common/src/hub_common/{web/health.py,web/problems.py,db/readiness.py,db/__init__.py}`, `libs/hub_common/tests/unit/test_health.py`, `services/{core,learning}/src/*/{bootstrap.py,domain/errors.py}`, `services/learning/src/learning/adapters/http/problems.py`, `services/{core,learning}/tests/unit/test_health.py`, `deploy/docker/service.Dockerfile`, `deploy/compose/compose.yaml`, `.claude/skills/new-service/SKILL.md`, `services/learning/CLAUDE.md`, `docs/{notes/p3/task-01-shared-health-dockerfile.md,learn/p3.md,plan-p3.md}`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make build`, `make up profile="web learning"`, `make smoke`; kiểm mount: `git checkout 7d4d293 && git checkout p3-engine && docker compose ... restart core`
+- **Bằng chứng:**
+  - Đỏ trước: `ModuleNotFoundError: No module named 'hub_common.web.health'`; sau code `6 passed`.
+  - `make check`: `All checks passed!`, `Success: no issues found in 180 source files`, `Contracts: 7 kept, 0 broken.`, `531 passed`, `coverage gate passed`, web `78 passed`.
+  - `make build`: `personal-hub-core:dev Built`, `personal-hub-learning:dev Built` (cùng một Dockerfile); image core có `alembic.ini migrations`, learning có `/data/documents` chủ `app`.
+  - `make up profile="web learning"`: mọi container `healthy`; `make smoke`: `25 passed`.
+  - `/health/ready` trong core: `{"status":"ok","checks":{"database":"ok"}}`.
+  - Mount: inode `registry.yaml` 32109 → 22786 sau checkout đi và về; `restart core` → `Up 12 seconds (healthy)`, `/deploy/registry.yaml` thấy inode 22786.
+- **Lệch so với plan:** 503 vẫn là problem+json `not-ready` (giữ hành vi cũ) kèm thành viên `checks`, thay vì body `{"status","checks"}`; 200 thêm `checks`. Check báo hỏng bằng `ReadinessError`. Test health ở service giữ một test wiring. Mount cả `deploy/` (không dời registry sang thư mục riêng, vì spec ghi đường dẫn `deploy/registry.yaml`).
+- **Câu hỏi mở:** còn mount một file ở postgres/demo/traefik (ghi ở notes), chưa sửa vì ngoài phạm vi.
+- **Bước tiếp theo:** Task 2
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | không |
+
+### 2026-12-21 · P3 / Task 0: hook nhắc `progress.md`, sửa smoke chập chờn (xong, đã merge)
 - **Đã làm:** hook `Stop` `hub_tools.hooks.progress_reminder` (chỉ nhắc, không chặn); `dialTimeout: 2s` cho gateway để upstream chết trả 504 sau 2 s thay vì chờ 4–8 s.
 - **File đã đổi:** `tools/hub_tools/src/hub_tools/hooks/progress_reminder.py`, `tools/hub_tools/tests/unit/{test_progress_reminder,test_harness}.py`, `.claude/settings.json`, `deploy/traefik/traefik.yaml`, `docs/{notes/p3/task-00-harness.md,learn/p3.md,learn/harness.md,plan-p3.md}`
 - **Lệnh để chạy / kiểm tra:** `make check`, `make smoke` (×5)
@@ -51,6 +241,8 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - `make smoke` 5 lần liên tiếp: `25 passed` cả 5.
   - Hook trên repo thật: `{"systemMessage": "Chưa cập nhật docs/progress.md cho thay đổi này (spec §11.5)."}`.
 - **Lệch so với plan:** hook xét thêm `tools/` (code harness cũng cần ghi nhật ký). `make format` sửa lại khối code trong `plan-p3.md` (ruff format cả markdown). Nguyên nhân resolver Go chậm chưa rõ hết; timeout chặn trần.
+- **Kiểm thêm (22/12):** FE chỉ xử lý riêng 401 và 429, nên 502 → 504 không đổi gì ở FE; `make e2e-up && make seed-dev-user && make e2e`: `12 passed`.
+- **CI / merge:** Khánh cho merge giữa phase. `gh pr checks 11`: `check pass 6m19s`; `gh pr merge 11 --merge` → `30d8a77`. Các task sau tiếp tục trên `p3-engine`.
 - **Sự cố môi trường:** đổi nhánh khi stack chạy làm hỏng bind mount `registry.yaml` của `core`; `up --force-recreate core` (ghi ở notes).
 - **Câu hỏi mở:** không có
 - **Bước tiếp theo:** Task 1

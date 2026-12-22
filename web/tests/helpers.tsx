@@ -52,6 +52,11 @@ export function serve(initial: RegistryService[]) {
       HttpResponse.json({ username: "khanh", scopes: ["hub:read"] }),
     ),
     http.get("*/api/core/v1/registry", () => HttpResponse.json({ services: state.services })),
+    // The shell polls these on every page (bell, "Duyệt" count): nothing by default.
+    http.get("*/api/core/v1/notifications", () =>
+      HttpResponse.json({ items: [], next_cursor: null }, { headers: { "X-Unread-Count": "0" } }),
+    ),
+    http.get("*/api/core/v1/approvals", () => HttpResponse.json({ items: [], next_cursor: null })),
   );
   return state;
 }
