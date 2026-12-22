@@ -403,7 +403,7 @@ async def test_ready_is_503_when_polling_stopped(api) -> None: ...
 
   `fake_bot_api`: server `aiohttp.test_utils` giả Bot API, bot tạo với `TelegramAPIServer.from_base(<url fake>)`; ghi lại request để assert `reply_markup`.
 - [x] **Bước 2: Code** theo `/new-service`; ghi vào `notes/p3/task-06-*.md` chỗ `/new-service` không khớp với service không có DB, và sửa skill.
-- [ ] **Bước 3: Chạy thật (smoke thủ công):** `make up profile="web learning engine telegram"`; `make telegram-smoke` tạo một approval TTL 120 s → tin nhắn có nút tới Telegram của Khánh → Khánh bấm Duyệt → tin nhắn đổi thành "Đã duyệt"; bấm lại nút còn sót ở tin nhắn cũ (gửi lần 2) → "Đã xử lý trước đó". Ghi kết quả vào `progress.md`.
+- [x] **Bước 3: Chạy thật (smoke thủ công):** `make up profile="web learning engine telegram"`; `make telegram-smoke` tạo một approval TTL 120 s → tin nhắn có nút tới Telegram của Khánh → Khánh bấm Duyệt → tin nhắn đổi thành "Đã duyệt"; bấm lại nút còn sót ở tin nhắn cũ (gửi lần 2) → "Đã xử lý trước đó". Ghi kết quả vào `progress.md`.
 - [x] **Bước 4: Docs:** ADR-011 (aiogram vs python-telegram-bot: PTB 22.8 đòi `httpx<0.29`, repo đang 0.29; long polling vì local không có URL public, webhook xét lại ở P6; chỉ bot giữ token). `# WATCH:` aiogram chặn `pydantic<2.15`. Commit `feat(telegram-bot): send approval requests and relay decisions to core`.
 
 **Tiêu chí xong:** test xanh; smoke thật với Telegram đã chạy và có bằng chứng (hoặc ghi rõ đang chờ token của Khánh).
@@ -524,7 +524,7 @@ async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose)
 - [x] **Bước 2: E2E:** `approvals.spec.ts`: tạo approval bằng API → Hub hiện thẻ → bấm Duyệt → thẻ biến khỏi "đang chờ"; mở hai tab, cùng bấm → một tab hiện "đã xử lý".
 - [x] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, `make smoke`, `make engine-smoke` 3 lần liên tiếp, `make e2e-up && make seed-dev-user && make e2e`.
 - [x] **Bước 4: Đo:** `docker stats --no-stream` toàn stack (kể cả `telegram-bot` chạy tay) so với bảng §8; `pg_stat_activity` sau `engine-smoke`. Ghi vào `learn/harness.md` và ADR-004. Đây là đầu vào cho đề xuất VPS trước P6 (§8).
-- [ ] **Bước 5: CI:** đẩy lên nhánh và mở PR nháp **sau khi Khánh đồng ý push**; job ≤ 25 phút.
+- [x] **Bước 5: CI:** đẩy lên nhánh và mở PR nháp **sau khi Khánh đồng ý push**; job ≤ 25 phút.
 - [x] **Bước 6: Commit** `test: prove P3 acceptance with engine smoke and e2e`.
 
 **Tiêu chí xong:** ba smoke nghiệm thu xanh 3/3 lần ở máy và xanh trên CI.
@@ -553,11 +553,11 @@ async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose)
 - [x] Test P3 bắt buộc của §3.4: client credentials đúng scope (Task 3); `chat_id` lạ bị từ chối (Task 6); duyệt đồng thời (Task 5).
 - [x] Mọi activity có `RetryPolicy` rõ ràng (lint AST, Task 2).
 - [x] Workflow "kế hoạch buổi sáng" chạy theo Schedule và chạy tay được (Task 7).
-- [ ] Smoke thật với Telegram có bằng chứng (Task 6).
+- [x] Smoke thật với Telegram có bằng chứng (Task 6).
 - [x] Connection và RAM đã đo lại, ghi ADR-004 và `harness.md` (Task 2, 9).
 - [x] Hook nhắc `progress.md` và skill `temporal-testing` (Task 0, 7).
 - [x] Review bảo mật bằng `reviewer` (Opus) đã xử lý (Task 10).
-- [ ] CI xanh; `docs/learn/p3.md` và `docs/notes/p3/` đủ cho mọi task.
+- [x] CI xanh; `docs/learn/p3.md` và `docs/notes/p3/` đủ cho mọi task.
 
 ## Quyết định đã chốt cho P3
 

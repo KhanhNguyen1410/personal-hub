@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 0–10 xong phần Claude tự làm được; còn: smoke Telegram thật (chờ token), push + CI + merge (chờ Khánh đồng ý); smoke Telegram thật (Task 6) chờ token
-- **Bước tiếp theo:** Khánh: (1) ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` rồi `make up profile="web learning engine telegram"`, `make telegram-smoke`; (2) đồng ý push `p3-engine` + mở PR nháp để CI chạy; (3) đồng ý merge. Khánh tự làm: tạo bot Telegram, ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` để chạy `make telegram-smoke` (Task 6 bước 3); xem cảnh 3D landing
+- **Đang làm dở:** không có. P3 nghiệm thu đủ 12/12; PR #12 (nháp) CI xanh; chờ Khánh đồng ý merge; smoke Telegram thật (Task 6) chờ token
+- **Bước tiếp theo:** Khánh đồng ý merge PR #12 (merge commit). Khánh đổi bot token (`/revoke` ở BotFather) rồi sửa `HUB_TELEGRAM_BOT_TOKEN` trong `.env`.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Chờ Khánh: Task 0–10 xong; còn smoke Telegram thật, CI, merge (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Chờ Khánh merge: nghiệm thu 12/12, CI xanh (PR #12) (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,16 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / sau Task 10: CI trên PR #12 và smoke Telegram thật
+- **CI** (PR #12, run 50977983981, commit `ad4bce1`): pass trong 7m39s; log: `770 passed`, `coverage gate passed`, smoke `27 passed`, `make engine-smoke` `4 passed in 75.20s`, e2e `14 passed (41.1s)`.
+- **Smoke Telegram thật** (Task 6 bước 3): Khánh đưa token qua chat, Claude ghi vào cuối `.env` (không đọc file), lấy `chat_id` bằng `getUpdates` sau `/start`. `make up profile="web learning engine telegram"`: `telegram-bot` healthy, core `HUB_CORE_TELEGRAM_URL=http://telegram-bot:8000`; log bot: `Run polling for bot @Friday_agent_10_bot`.
+  - Tin "Thử Telegram (P3) lần 2" (`53352c6b…`, TTL 600 s): `POST /v1/messages` 202; Khánh bấm Duyệt → `POST core /v1/approvals/53352c6b…/decision 200`; DB `approved | telegram | 2026-12-22 05:38:41Z`.
+  - `make telegram-smoke id=53352c6b…` gửi lại tin; bấm lại → `409`, bot hiện "Đã được xử lý" (Khánh xác nhận); DB không đổi.
+  - Tin đầu (`eded81b0…`, TTL 120 s, Khánh mở sau khi hết hạn): bấm 2 lần → `409` cả hai (hết hạn). Dòng vẫn `pending` vì không có workflow gọi `expire` (approval tạo bằng CLI); quyết định vẫn bị chặn nhờ `expires_at`.
+  - Token bot xuất hiện 0 lần trong log của `telegram-bot`.
+- **Nghiệm thu P3:** 12/12.
+- **Việc của Khánh:** đổi bot token (token đã nằm trong lịch sử chat), đồng ý merge.
 
 ### 2026-12-22 · P3 / Task 10: review bảo mật và đóng phase
 - **Đã làm:** `reviewer` (Opus) trên `.claude/tmp/review.diff` với 8 trọng tâm của plan, và `/code-review high`. 0 Critical. Đã sửa (test đỏ trước): I1 lỗi lấy service token không phân loại; I2 core/Postgres chết lúc 07:00 hoặc lúc tới hạn làm workflow fail (thêm `OUTAGE_TOLERANT` + `schedule_to_close_timeout` 1 giờ); M1 signal hỏng làm workflow kẹt (chấm lại Important); CR1 tóm tắt > 4 000 ký tự → 422 vĩnh viễn; CR2 client `notify:send` gắn được nút Duyệt cho approval bất kỳ. `learn/p3.md` (thứ tự đọc, sơ đồ luồng duyệt + service token, code đáng đọc, khái niệm Python, lỗi thường gặp), `learn/harness.md` mục P3, `services/core/CLAUDE.md`, `docs/notes/p3/task-10-security-review.md`, `docs/notes/p3/rulings.md`.

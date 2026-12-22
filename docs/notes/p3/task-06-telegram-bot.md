@@ -26,4 +26,5 @@
 - `make telegram-smoke` chạy lệnh mới `core.adapters.cli request-approval` trong container `core` (worker chưa có ở
   Task 6; endpoint token không ra host).
 - `HUB_CORE_TELEGRAM_URL` do `make up` đặt theo profile thay vì cố định trong compose.
-- Smoke thật với Telegram: **chờ Khánh ghi token vào `.env`**.
+- Smoke thật với Telegram: chạy 2026-12-22 sau Task 10, bằng chứng trong `progress.md`.
+- `make telegram-smoke` dùng TTL 120 s: hơi ngắn nếu người bấm không mở Telegram ngay; lần thử thật phải gửi lại với TTL 600 s.
