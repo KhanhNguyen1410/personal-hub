@@ -137,7 +137,8 @@ def test_sizing_uses_the_simulated_fill_price() -> None:
     candles = [flat(0), bar(1, open_="105", high="105", low="105", close="105"), flat(2, "105")]
     strategy = Scripted({0: long_signal(stop="95")}, candles)
 
-    trade = run_backtest(candles, strategy, config()).trades[0]
+    free = config(limits=limits(taker_fee="0", slippage="0"))  # isolate the fill-price effect
+    trade = run_backtest(candles, strategy, free).trades[0]
 
     # Risk 1 % of 10 000 over fill - stop, qty rounded down to the 0.001 step.
     fill = Decimal(105) * (1 + SLIPPAGE)

@@ -322,10 +322,10 @@ def test_csv_round_trip_keeps_decimal_strings() -> None: ...
 - `position_size` giữ chữ ký; rủi ro mỗi đơn vị = `abs(entry - stop_loss) + (limits.taker_fee + limits.slippage) * (entry + stop_loss)` — phí và trượt giá ở cả lúc vào (theo `entry`) và lúc ra ở SL (theo `stop_loss`). `qty_risk = equity * risk_per_trade / per_unit_risk`, vẫn `ROUND_FLOOR`.
 - `OrderPlan.risk_amount` = `qty * per_unit_risk` (cùng công thức, một hàm `per_unit_risk(entry, stop_loss, limits) -> Decimal` trong `sizing.py` dùng chung).
 
-- [ ] **Bước 1: Test (xem FAIL):** `test_size_includes_fees_and_slippage_in_risk` (equity 10000, risk 0.01, entry 100, SL 99, fee 0.0005, slippage 0.0002, step 0.001 → per-unit 1 + 0.0007 × 199 = 1.1393 → qty = floor(100 / 1.1393) theo step 0.001 = 87.773); `test_loss_at_stop_including_costs_never_exceeds_risk_budget` (hypothesis: `qty * per_unit_risk(...) <= equity * risk_per_trade`); `test_order_plan_risk_amount_includes_costs`; test cũ với fee = slippage = 0 giữ kết quả.
-- [ ] **Bước 2: Code.** Không đổi thứ tự kiểm tra của risk gate.
-- [ ] **Bước 3:** `make backtest-golden`, chạy golden 2 lần, ghi số liệu mới vào `progress.md`.
-- [ ] **Bước 4: Commit** `feat(trading): size positions with fees and slippage in the risk budget`.
+- [x] **Bước 1: Test (xem FAIL):** `test_size_includes_fees_and_slippage_in_risk` (equity 10000, risk 0.01, entry 100, SL 99, fee 0.0005, slippage 0.0002, step 0.001 → per-unit 1 + 0.0007 × 199 = 1.1393 → qty = floor(100 / 1.1393) theo step 0.001 = 87.773); `test_loss_at_stop_including_costs_never_exceeds_risk_budget` (hypothesis: `qty * per_unit_risk(...) <= equity * risk_per_trade`); `test_order_plan_risk_amount_includes_costs`; test cũ với fee = slippage = 0 giữ kết quả.
+- [x] **Bước 2: Code.** Không đổi thứ tự kiểm tra của risk gate.
+- [x] **Bước 3:** `make backtest-golden`, chạy golden 2 lần, ghi số liệu mới vào `progress.md`.
+- [x] **Bước 4: Commit** `feat(trading): size positions with fees and slippage in the risk budget`.
 
 **Tiêu chí xong:** `make check` xanh; property test chứng minh lỗ ở SL gồm chi phí ≤ 1% equity.
 

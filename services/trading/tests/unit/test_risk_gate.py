@@ -136,7 +136,8 @@ def test_order_rejected_when_levels_are_not_sendable(  # noqa: PLR0913, PLR0917 
 def test_accepted_order_carries_rounded_levels_and_size() -> None:
     long = signal(entry="100.0", stop_loss="97.97", take_profit="104.07")
 
-    outcome = evaluate_risk(long, risk_context(), instrument(), limits())
+    free = limits(taker_fee="0", slippage="0")  # costs: test_sizing_costs
+    outcome = evaluate_risk(long, risk_context(), instrument(), free)
 
     assert outcome == OrderPlan(
         symbol="BTCUSDT",

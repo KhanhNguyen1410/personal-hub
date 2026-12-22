@@ -11,11 +11,12 @@ from trading.domain.sizing import position_size, round_stop, round_target
 
 EQUITY = Decimal(10000)
 ENTRY = Decimal(100)
+FREE = limits(taker_fee="0", slippage="0")  # distance-only sizing; costs are tested below
 
 
 def test_size_risks_one_percent_of_equity_at_stop() -> None:
     qty, _ = position_size(
-        equity=EQUITY, entry=ENTRY, stop_loss=Decimal(98), rules=instrument(), limits=limits()
+        equity=EQUITY, entry=ENTRY, stop_loss=Decimal(98), rules=instrument(), limits=FREE
     )
 
     # 10000 × 1% / 2 = 50, below the margin cap of 10000 × 20% × 3 / 100 = 60.
@@ -39,7 +40,7 @@ def test_size_rounds_down_to_qty_step(qty_step: str, expected: str) -> None:
         entry=ENTRY,
         stop_loss=Decimal(97),
         rules=instrument(qty_step=qty_step, min_qty=qty_step),
-        limits=limits(),
+        limits=FREE,
     )
 
     # 10000 × 1% / 3 = 33.333…, never rounded up.
@@ -106,3 +107,28 @@ def test_stop_rounds_away_from_entry_and_target_towards_entry(  # noqa: PLR0913,
 
     assert round_stop(Decimal(stop), side, tick) == Decimal(expected_stop)
     assert round_target(Decimal(target), side, tick) == Decimal(expected_target)
+
+
+def test_size_includes_fees_and_slippage_in_risk() -> None:
+    qty, _ = position_size(
+        equity=EQUITY,
+        entry=ENTRY,
+        stop_loss=Decimal(99),
+        rules=instrument(),
+        limits=limits(taker_fee="0.0005", slippage="0.0002", max_margin_fraction="1"),
+    )
+
+    # Per unit: 1 + 0.0007 × (100 + 99) = 1.1393; 10000 × 1% / 1.1393 = 87.7731…, floored to 0.001.
+    assert qty == Decimal("87.773")
+
+
+def test_zero_costs_keep_the_distance_only_size() -> None:
+    qty, _ = position_size(
+        equity=EQUITY,
+        entry=ENTRY,
+        stop_loss=Decimal(98),
+        rules=instrument(),
+        limits=limits(taker_fee="0", slippage="0"),
+    )
+
+    assert qty == Decimal(50)

@@ -94,6 +94,8 @@ def limits(  # noqa: PLR0913 - test builder, every argument keyword-only and opt
     max_margin_fraction: Decimal | str = "0.2",
     max_trades_per_day: int = 5,
     max_leverage: int = 3,
+    taker_fee: Decimal | str = "0.0005",
+    slippage: Decimal | str = "0.0002",
 ) -> RiskLimits:
     """The agreed P4 limits unless a test overrides one."""
     return RiskLimits(
@@ -102,6 +104,8 @@ def limits(  # noqa: PLR0913 - test builder, every argument keyword-only and opt
         max_margin_fraction=Decimal(max_margin_fraction),
         max_trades_per_day=max_trades_per_day,
         max_leverage=max_leverage,
+        taker_fee=Decimal(taker_fee),
+        slippage=Decimal(slippage),
     )
 
 

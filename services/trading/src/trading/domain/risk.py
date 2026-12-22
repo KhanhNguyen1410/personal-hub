@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from trading.domain.errors import SizeBelowMinimum
 from trading.domain.market import InstrumentRules, Side, Signal
-from trading.domain.sizing import RiskLimits, position_size, round_stop, round_target
+from trading.domain.sizing import RiskLimits, per_unit_risk, position_size, round_stop, round_target
 
 __all__ = [
     "OrderPlan",
@@ -142,7 +142,7 @@ def evaluate_risk(
         entry_reference=signal.entry,
         stop_loss=stop,
         take_profit=target,
-        risk_amount=qty * abs(signal.entry - stop),
+        risk_amount=qty * per_unit_risk(signal.entry, stop, limits),
     )
 
 

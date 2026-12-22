@@ -16,6 +16,8 @@ class RiskLimits:
     max_margin_fraction: Decimal
     max_trades_per_day: int
     max_leverage: int
+    taker_fee: Decimal  # per side, fraction: 0.0005 = 0.05 %
+    slippage: Decimal  # per side, fraction
 
 
 def _to_grid(value: Decimal, step: Decimal, rounding: str) -> Decimal:
@@ -35,6 +37,14 @@ def round_target(price: Decimal, side: Side, tick: Decimal) -> Decimal:
     return _to_grid(price, tick, ROUND_FLOOR if side is Side.BUY else ROUND_CEILING)
 
 
+def per_unit_risk(entry: Decimal, stop_loss: Decimal, limits: RiskLimits) -> Decimal:
+    """Loss per unit if the stop is hit: price distance plus fee and slippage on both legs."""
+    # WATCH: phí + trượt giá tính ở cả lúc vào (theo entry) và lúc ra ở SL (theo stop_loss);
+    # thiếu một chân là size quá lớn và lỗ thật vượt 1% equity (Khánh chốt 22/12/2026).
+    cost_rate = limits.taker_fee + limits.slippage
+    return abs(entry - stop_loss) + cost_rate * (entry + stop_loss)
+
+
 def position_size(  # noqa: PLR0913 - signature fixed by plan-p4 Task 3; keyword-only
     *,
     equity: Decimal,
@@ -43,7 +53,7 @@ def position_size(  # noqa: PLR0913 - signature fixed by plan-p4 Task 3; keyword
     rules: InstrumentRules,
     limits: RiskLimits,
 ) -> tuple[Decimal, int]:
-    """Quantity and leverage so the loss at `stop_loss` is at most `risk_per_trade` of equity.
+    """Quantity and leverage so the loss at the stop, costs included, is at most `risk_per_trade`.
 
     Precondition (checked by the risk gate, not here): `entry > 0` and `entry != stop_loss`.
 
@@ -56,7 +66,7 @@ def position_size(  # noqa: PLR0913 - signature fixed by plan-p4 Task 3; keyword
     # nên qty không bao giờ vượt giá trị đúng; rồi qty làm tròn xuống theo qty_step của sàn.
     with localcontext() as ctx:
         ctx.rounding = ROUND_FLOOR
-        qty_risk = equity * limits.risk_per_trade / abs(entry - stop_loss)
+        qty_risk = equity * limits.risk_per_trade / per_unit_risk(entry, stop_loss, limits)
         qty_margin = equity * limits.max_margin_fraction * leverage / entry
         qty = _to_grid(min(qty_risk, qty_margin), rules.qty_step, ROUND_FLOOR)
     # WATCH: min_qty = 0 hoặc đòn bẩy 0 vẫn cho qty 0; lệnh 0 không bao giờ được coi là hợp lệ.

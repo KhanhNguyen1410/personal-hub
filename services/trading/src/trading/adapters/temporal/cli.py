@@ -61,6 +61,8 @@ def backtest_config(settings: TradingSettings, csv_path: Path) -> BacktestConfig
         max_margin_fraction=settings.max_margin_fraction,
         max_trades_per_day=settings.max_trades_per_day,
         max_leverage=settings.max_leverage,
+        taker_fee=settings.taker_fee,
+        slippage=settings.backtest_slippage,
     )
     return BacktestConfig(
         limits=limits,

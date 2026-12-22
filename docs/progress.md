@@ -5,7 +5,7 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4b xong (nhánh `p4-trading`).
+- **Phase:** P4 Trading: Task 0–4c xong (nhánh `p4-trading`).
 - **Đang làm dở:** không có
 - **Bước tiếp theo:** Task 5 (port `Exchange`, FakeExchange, adapter OKX Demo; Sonnet). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`) vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
@@ -16,7 +16,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–4b xong (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–4c xong (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -40,6 +40,21 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 4c: size lệnh tính cả phí và trượt giá
+- **Đã làm:** `per_unit_risk(entry, stop_loss, limits)` trong `domain/sizing.py` = `|entry − SL| + (fee + slippage) × (entry + SL)`; `position_size` và `OrderPlan.risk_amount` dùng chung hàm này. `RiskLimits` thêm `taker_fee`, `slippage` (CLI lấy từ `taker_fee`, `backtest_slippage`). Builder `limits()` mặc định 0.0005 / 0.0002 (đúng settings). 1% mỗi lệnh giờ là trần lỗ thật gồm chi phí.
+- **File đã đổi:** `services/trading/src/trading/{domain/sizing.py,domain/risk.py,adapters/temporal/cli.py}`, `services/trading/tests/{support/builders.py,unit/test_sizing.py,unit/test_sizing_costs.py,unit/test_risk_gate.py,unit/test_backtest_engine.py,fixtures/golden/*breakout_retest.json}`, `docs/{learn/p4.md,notes/p4/task-04c-sizing-costs.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `make backtest-golden`; `uv run pytest services/trading/tests/unit/test_backtest_golden.py` (2 lần); `make check`.
+- **Bằng chứng:**
+  - RED: `AssertionError: assert Decimal('100.00') == Decimal('87.773')` (test_size_includes_fees_and_slippage_in_risk); `ImportError: cannot import name 'per_unit_risk'` (test_sizing_costs.py); golden `FAILED ...test_backtest_matches_golden_file[breakout_retest]`.
+  - Golden sinh lại, chạy 2 lần: `4 passed` mỗi lần. rsi_trend không đổi (6 lệnh, net −178.76, PF 0.2809, DD 1.92%: size bị trần margin chặn); breakout_retest 110 lệnh, win 0.2818, PF 0.5571 (trước 0.5551), DD 8.73% (trước 8.79%), net −866.76 (trước −873.18).
+  - `make check` exit 0: `All checks passed!`, `no issues found in 331 source files`, `Contracts: 11 kept, 0 broken.`, `924 passed, 34 deselected`, `coverage gate passed`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 4: backtest, dữ liệu lịch sử, golden test
 - **Đã làm:** `domain/backtest.py` (engine dùng chung `Strategy` + `evaluate_risk`, vào ở open nến kế ± trượt giá, SL ưu tiên khi cùng nến, phí hai chiều, ngày VN, đóng ở close cuối, `build_report`, `report_to_json`); `adapters/bybit/history.py` (kline public phân trang ngược, bỏ nến chưa đóng, instruments-info); `candles_csv.py`, `instrument_json.py`; CLI `download-candles`, `backtest`; make `trading-candles`, `backtest`, `backtest-golden`. Dữ liệu thật BTCUSDT 15m 11/2026 (2 880 nến) + golden hai chiến lược.
