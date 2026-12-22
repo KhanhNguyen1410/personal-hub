@@ -7,11 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from trading.adapters.db.tables import account_snapshot
+from trading.adapters.db.tables import SINGLETON_ID, account_snapshot
 from trading.domain.journal import AccountSnapshot, plain
 from trading.domain.market import Position, Side
-
-SINGLETON_ID = 1
 
 
 def _optional(value: Decimal | None) -> str | None:
@@ -64,7 +62,12 @@ class SqlSnapshotStore:
         statement = (
             pg_insert(account_snapshot)
             .values(id=SINGLETON_ID, **values)
-            .on_conflict_do_update(index_elements=[account_snapshot.c.id], set_=values)
+            .on_conflict_do_update(
+                index_elements=[account_snapshot.c.id],
+                set_=values,
+                # WATCH: một sync chậm commit muộn không được đè snapshot mới hơn của sync sau.
+                where=account_snapshot.c.taken_at <= snapshot.taken_at,
+            )
         )
         async with self._engine.begin() as conn:
             await conn.execute(statement)

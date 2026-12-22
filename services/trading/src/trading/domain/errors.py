@@ -71,7 +71,7 @@ class NoSnapshotAfterHalt(ReleaseRefused):
 
 
 class PositionsStillOpen(ReleaseRefused):
-    """The first snapshot after the halt still shows a position."""
+    """The latest snapshot (taken after the halt) still shows a position."""
 
     code = "positions_still_open"
 
@@ -80,3 +80,10 @@ class TradesStillLive(ReleaseRefused):
     """The journal has a trade in `placing`, `open` or `unknown`."""
 
     code = "trades_still_live"
+
+
+class TradingHalted(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """An order was about to be placed while the kill switch is on.
+
+    Task 7 turns this into `rejected_by_risk` (reason `halted`); the plan has no separate status.
+    """

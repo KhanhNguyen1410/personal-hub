@@ -109,6 +109,8 @@ class TradeJournal(Protocol):
         Raises:
             TradeNotFound: no such trade.
             InvalidTransition: the lifecycle table refuses the move.
+            TradingHalted: `to` is `placing` and the kill switch is on (checked under a share
+                lock on the halt row, so a release cannot unlock around it).
         """
         ...
 

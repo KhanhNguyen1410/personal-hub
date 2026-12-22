@@ -12,12 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from trading.adapters.db.risk_state import SqlRiskStateStore
 from trading.adapters.db.snapshots import SqlSnapshotStore
-from trading.adapters.db.trades import SqlTradeJournal
+from trading.adapters.db.trades import SqlTradeJournal, SqlTradeReader
 from trading.domain.errors import (
     NoSnapshotAfterHalt,
     NotHalted,
     PositionsStillOpen,
     TradesStillLive,
+    TradingHalted,
 )
 from trading.domain.journal import AccountSnapshot, TradeStatus
 from trading.domain.market import Position, Side
@@ -176,3 +177,93 @@ async def test_release_when_not_halted_still_raises_not_halted(
 ) -> None:
     with pytest.raises(NotHalted):
         await risk_state.release(now=AFTER)
+
+
+async def test_placing_is_refused_while_halted_and_the_trade_stays_put(
+    risk_state: SqlRiskStateStore, journal: SqlTradeJournal, engine: AsyncEngine
+) -> None:
+    trade_id = await journal.open_signal(stored_signal(), now=HALTED_AT)
+    assert isinstance(trade_id, uuid.UUID)
+    await risk_state.halt(by="hub", now=HALTED_AT)
+
+    with pytest.raises(TradingHalted):
+        await journal.transition(trade_id, TradeStatus.PLACING, event="order", detail={}, now=AFTER)
+
+    detail = await SqlTradeReader(engine).get(trade_id)
+    assert detail.trade.status is TradeStatus.AWAITING_APPROVAL
+    assert [e.kind for e in detail.events] == ["signal"]
+
+
+async def test_a_trade_can_still_be_declined_while_halted(
+    risk_state: SqlRiskStateStore, journal: SqlTradeJournal
+) -> None:
+    trade_id = await journal.open_signal(stored_signal(), now=HALTED_AT)
+    assert isinstance(trade_id, uuid.UUID)
+    await risk_state.halt(by="hub", now=HALTED_AT)
+
+    await journal.transition(
+        trade_id, TradeStatus.REJECTED_BY_RISK, event="risk", detail={}, now=AFTER
+    )
+
+
+async def test_placing_waits_for_a_release_in_progress_then_goes_ahead(
+    risk_state: SqlRiskStateStore, journal: SqlTradeJournal, engine: AsyncEngine
+) -> None:
+    """Release first: the unlock is legitimate, so placing afterwards is too."""
+    trade_id = await journal.open_signal(stored_signal(), now=HALTED_AT)
+    assert isinstance(trade_id, uuid.UUID)
+    await risk_state.halt(by="hub", now=HALTED_AT)
+
+    async with engine.begin() as releasing:
+        await releasing.execute(text("SELECT 1 FROM trading.halt_state WHERE id = 1 FOR UPDATE"))
+        placing = asyncio.create_task(
+            journal.transition(trade_id, TradeStatus.PLACING, event="order", detail={}, now=AFTER)
+        )
+        await asyncio.sleep(LOCK_WAIT_SECONDS)
+        waited = not placing.done()
+        await releasing.execute(text("UPDATE trading.halt_state SET halted = false WHERE id = 1"))
+    await placing
+
+    assert waited
+    detail = await SqlTradeReader(engine).get(trade_id)
+    assert detail.trade.status is TradeStatus.PLACING
+
+
+async def test_release_waits_for_a_placing_in_progress_then_refuses(
+    risk_state: SqlRiskStateStore,
+    snapshots: SqlSnapshotStore,
+    journal: SqlTradeJournal,
+    engine: AsyncEngine,
+) -> None:
+    """Placing first (it saw not halted): release must see that trade and refuse."""
+    trade_id = await journal.open_signal(stored_signal(), now=HALTED_AT)
+    assert isinstance(trade_id, uuid.UUID)
+    await risk_state.halt(by="hub", now=HALTED_AT)
+    await snapshots.save(snapshot(AFTER))
+
+    async with engine.begin() as placing:
+        # What `transition` holds while it moves a trade to placing: a share lock on the halt row.
+        await placing.execute(text("SELECT 1 FROM trading.halt_state WHERE id = 1 FOR SHARE"))
+        release = asyncio.create_task(risk_state.release(now=AFTER))
+        await asyncio.sleep(LOCK_WAIT_SECONDS)
+        waited = not release.done()
+        await placing.execute(
+            text("UPDATE trading.trades SET status = 'placing' WHERE id = :id"), {"id": trade_id}
+        )
+
+    assert waited
+    with pytest.raises(TradesStillLive):
+        await release
+    assert await risk_state.is_halted()
+
+
+async def test_a_second_halt_after_release_is_never_dated_before_the_release(
+    risk_state: SqlRiskStateStore, snapshots: SqlSnapshotStore
+) -> None:
+    await risk_state.halt(by="hub", now=HALTED_AT)
+    await snapshots.save(snapshot(AFTER))
+    await risk_state.release(now=AFTER + timedelta(minutes=5))
+
+    again = await risk_state.halt(by="hub", now=HALTED_AT)  # the caller's clock read was early
+
+    assert again.halted_at == AFTER + timedelta(minutes=5)

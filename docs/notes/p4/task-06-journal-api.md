@@ -21,3 +21,7 @@
 - Chưa có workflow nào ghi vào journal (Task 7); chưa có sync ghi snapshot (Task 8); `/account` luôn `snapshot_at: null` tới lúc đó.
 - Channel kill switch: `client:telegram-bot` → `telegram`, mọi subject khác → `hub` (core dùng UUID cho user, không phải `user:*` như plan).
 - Phân trang theo `(created_at, id)`; `created_at` là `now` do người gọi truyền vào, nên đồng hồ lệch giữa worker và API làm thứ tự "mới nhất" lệch theo.
+
+## Vòng sửa 3
+- `transition(→placing)` đọc `halt_state` (`FOR SHARE`) trong cùng giao dịch, trước khoá dòng lệnh; halted thì ném `TradingHalted`. **Task 7** bắt lỗi này và chuyển lệnh sang `rejected_by_risk` (lý do `halted`): plan không có trạng thái `cancelled_halted`. Thứ tự khoá chung: `halt_state` rồi `trades`/`account_snapshot`.
+- `SnapshotStore.save` giữ snapshot mới hơn (`taken_at` cũ hơn không ghi đè). `halt()` sau release đóng dấu `halted_at = GREATEST(now, released_at)`.

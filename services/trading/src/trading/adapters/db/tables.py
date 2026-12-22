@@ -26,6 +26,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 SCHEMA = "trading"
+# `halt_state` and `account_snapshot` hold exactly one row, with this id.
+SINGLETON_ID = 1
 metadata = MetaData(schema=SCHEMA)
 
 trades = Table(

@@ -57,8 +57,10 @@ class ActivateKillSwitch:
 class ReleaseKillSwitch:
     """Turn the switch off, only after a clean post-halt snapshot and with no order in flight.
 
-    The three conditions and the flip happen in one database transaction (`RiskStateStore.release`),
-    so a halt or a trade change cannot slip between the check and the unlock.
+    The three conditions and the flip happen in one database transaction (`RiskStateStore.release`)
+    that holds the halt row. A halt waits for it; a trade moving to `placing` takes a share lock on
+    the same row (`SqlTradeJournal.transition`), so it either commits before release counts it or
+    waits and then sees the true `halted` flag. Trades in other states are not locked.
     """
 
     risk_state: RiskStateStore

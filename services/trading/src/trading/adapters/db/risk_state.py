@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from trading.adapters.db.tables import account_snapshot, halt_state, risk_days, trades
+from trading.adapters.db.tables import SINGLETON_ID, account_snapshot, halt_state, risk_days, trades
 from trading.adapters.db.trades import count_trades_on
 from trading.domain.errors import (
     NoSnapshotAfterHalt,
@@ -19,7 +19,6 @@ from trading.domain.errors import (
 from trading.domain.journal import ORDER_IN_FLIGHT_STATUSES, HaltState
 from trading.domain.risk import RiskContext
 
-SINGLETON_ID = 1
 NOT_HALTED = HaltState(halted=False, halt_id=None, halted_at=None, halted_by=None, released_at=None)
 
 
@@ -74,6 +73,9 @@ class SqlRiskStateStore:
         values = {
             "halted": True,
             "halt_id": uuid.uuid4(),
+            # WATCH: ở nhánh UPDATE, `halted_at` = GREATEST(now, released_at) trên bản ghi đã khoá:
+            # halt phải đợi release thì `now` đọc trước khi đợi có thể sớm hơn lúc release commit,
+            # và một snapshot sạch cũ sẽ qua điều kiện "sau halt". NULL bị GREATEST bỏ qua.
             "halted_at": now,
             "halted_by": by,
             "released_at": None,
@@ -83,7 +85,7 @@ class SqlRiskStateStore:
             .values(id=SINGLETON_ID, **values)
             .on_conflict_do_update(
                 index_elements=[halt_state.c.id],
-                set_=values,
+                set_={**values, "halted_at": func.greatest(now, halt_state.c.released_at)},
                 where=halt_state.c.halted.is_(False),
             )
             .returning(halt_state)

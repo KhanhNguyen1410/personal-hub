@@ -116,3 +116,13 @@ async def test_latest_snapshot_is_the_last_one_saved(snapshots: SqlSnapshotStore
     await snapshots.save(new)
 
     assert await snapshots.latest() == new
+
+
+async def test_an_older_snapshot_never_replaces_a_newer_one(snapshots: SqlSnapshotStore) -> None:
+    newer = AccountSnapshot(taken_at=LATER, equity=Decimal(2), available=Decimal(2), positions=())
+    older = AccountSnapshot(taken_at=NOW, equity=Decimal(1), available=Decimal(1), positions=())
+
+    await snapshots.save(newer)
+    await snapshots.save(older)
+
+    assert await snapshots.latest() == newer

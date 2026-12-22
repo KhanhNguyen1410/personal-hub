@@ -13,9 +13,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from hub_common.temporal.time import BUSINESS_TZ
-from trading.adapters.db.tables import trade_events, trades
+from trading.adapters.db.tables import SINGLETON_ID, halt_state, trade_events, trades
 from trading.application.paging import Keyset, Page, to_page
-from trading.domain.errors import InvalidTransition, TradeNotFound
+from trading.domain.errors import InvalidTransition, TradeNotFound, TradingHalted
 from trading.domain.journal import (
     COUNTED_STATUSES,
     LIVE_STATUSES,
@@ -203,6 +203,19 @@ class SqlTradeJournal:
         fields: TradeFields | None = None,
     ) -> None:
         async with self._engine.begin() as conn:
+            if to is TradeStatus.PLACING:
+                # WATCH: khoá `halt_state` (FOR SHARE) TRƯỚC khoá dòng lệnh: thứ tự chung của mọi
+                # đường là halt_state rồi mới tới trades/snapshot: không có vòng chờ. Release giữ
+                # FOR UPDATE trên dòng này, nên lệnh đang chuyển sang placing hoặc đợi release xong
+                # (rồi thấy halted thật), hoặc commit trước và release thấy nó trong bảng đếm lệnh.
+                halted = await conn.scalar(
+                    select(halt_state.c.halted)
+                    .where(halt_state.c.id == SINGLETON_ID)
+                    .with_for_update(read=True)
+                )
+                if halted:
+                    message = f"trade {trade_id} cannot be placed while the kill switch is on"
+                    raise TradingHalted(message)
             # WATCH: FOR UPDATE khoá dòng cho tới hết giao dịch, nên hai chuyển trạng thái đồng
             # thời của một lệnh (workflow và sync) xếp hàng thay vì ghi đè nhau.
             current = await conn.scalar(
