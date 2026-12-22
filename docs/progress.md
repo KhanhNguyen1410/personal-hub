@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4c, 6, 7 xong; Task 5 xong phần không cần key (nhánh `p4-trading`).
-- **Đang làm dở:** Task 5 Bước 1 (phần private) và Bước 4 chờ key OKX của Khánh.
-- **Bước tiếp theo:** Task 8 (scan, sync, `KillSwitchWorkflow`, worker, CLI). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`, `chmod 600`) theo `docs/runbooks/trading-okx-demo.md` rồi chạy `record-fixtures` (Task 5 Bước 1 private, Bước 4); đổi bot token Telegram trước Task 10.
+- **Phase:** P4 Trading: Task 0–4c, 6, 7 xong; Task 5 và Task 8 xong phần không cần key (nhánh `p4-trading`).
+- **Đang làm dở:** Task 8 Bước 3 (chạy thật) chờ key sàn; Task 5 Bước 1 (private) và Bước 4 chờ key.
+- **Bước tiếp theo:** Task 8b (Bybit testnet, spec v1.9), rồi chạy Step 3 của Task 8. Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`, `chmod 600`) theo `docs/runbooks/trading-okx-demo.md` rồi chạy `record-fixtures` (Task 5 Bước 1 private, Bước 4); đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -38,6 +38,24 @@
 ```
 
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
+
+---
+
+### 2026-12-22 · P4 / Task 8: scan, sync, `KillSwitchWorkflow`, worker, CLI
+- **Đã làm:** `ScanWorkflow` (child `TradeWorkflow` ABANDON + REJECT_DUPLICATE theo nến), `SyncWorkflow` (snapshot dấu giờ trước khi đọc sàn, ghi `closed` theo pnl, nhắc `unknown` mỗi giờ, quét `placing` mồ côi quá 15 phút, halted + còn vị thế → vòng kill mới + critical), `KillSwitchWorkflow` (cancel → ≤3 vòng quét/đóng/settle → cancel lần cuối; id đóng có run id), Schedule `trading.scan`/`trading.sync`, `TemporalKillSwitchStarter` (nối lười), `trading.worker`, CLI `force-signal`/`scan-now`, compose `trading-worker`, Makefile, `.env.example`. Sửa vòng Opus M1–M12 (Ruling trong `.superpowers/sdd/plan-p4/task-8-report.md`).
+- **File đã đổi:** `services/trading/src/trading/{application/{scan,sync,kill_switch,ports}.py,adapters/temporal/{ops_workflows,ops_activities,schedules,starter,cli,workflows,activities}.py,adapters/db/trades.py,domain/{journal,trade,strategies}.py,bootstrap.py,worker.py}`, `services/trading/tests/**`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `tools/hub_tools/.../env_file.py`, `docs/{learn/p4.md,notes/p4/task-08-scan-sync-kill-worker.md}`, `services/trading/CLAUDE.md`
+- **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest services/trading/tests/workflow`.
+- **Bằng chứng:**
+  - RED (trước khi code): `ModuleNotFoundError: No module named 'trading.application.scan'` (và `.sync`, `ops_workflows`, `worker`, `schedules`); `FAILED test_orphan_threshold…` (10 phút < 1,5 × 435 s); `FAILED test_trade_workflow.py::…reconcile…auth…` (tra cứu retry 15 lần cho lỗi auth/rejected); `FAILED test_compose_worker.py::…`; `FAILED test_scan.py::test_scan_twice_for_same_candle_starts_no_duplicate` (id workflow dùng chung giữa test).
+  - GREEN: `make check` → `All checks passed!`, `Success: no issues found in 415 source files`, `Contracts: 11 kept, 0 broken.`, `1377 passed, 34 deselected in 302.87s`, `coverage gate passed`, FE `Tests 91 passed` + `12 passed`.
+  - Bẫy đã gặp: test dùng chung env time-skipping của session làm file sau treo (trade chờ duyệt còn timer, hoặc activity chờ workflow khác) → hai test có env riêng (có `# WATCH:`).
+  - Step 3 (chạy thật): **chưa chạy, chờ key OKX của Khánh** (hiện Khánh đã có key Bybit testnet; adapter đổi ở Task 8b). Worker không khởi động được khi thiếu file `var/secrets/*`. Không halt thử trên DB local vì release cần snapshot sạch từ sàn. `docker compose config` cần `.env` nên chưa chạy; test `test_compose_worker.py` đã đọc compose bằng YAML.
+- **Câu hỏi mở:** không có (M6 đã chốt: sync tự mở vòng kill mới khi halted + còn vị thế).
+- **Bước tiếp theo:** Task 8b (Bybit testnet), rồi chạy Step 3 của Task 8 với key testnet.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet (subagent) + Opus review | 2 (bước 1 test; sửa M1–M12 + code) | 1 | sai quy ước (sync/kill ghi đè `placing` còn trẻ; id đóng trùng giữa hai run; test dùng chung env time-skipping) | thêm `# WATCH:` và mục trong `docs/learn/p4.md`, `services/trading/CLAUDE.md` | không |
 
 ---
 

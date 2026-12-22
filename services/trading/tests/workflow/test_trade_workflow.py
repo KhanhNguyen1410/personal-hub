@@ -17,11 +17,18 @@ from trade_fakes import SIGNAL, TRADE_ID, FakeTrading, PlaceMode
 from hub_common.temporal.approval import SIGNAL as APPROVAL_SIGNAL
 from trading.adapters.temporal.activities import Prepared
 from trading.adapters.temporal.workflows import (
+    RECONCILE,
     RECONCILE_BUDGET,
     TradeInput,
     TradeResult,
     TradeWorkflow,
     trade_workflow_id,
+)
+from trading.domain.errors import (
+    ExchangeAuthFailed,
+    ExchangeError,
+    ExchangeRejected,
+    ExchangeUnavailable,
 )
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -385,3 +392,40 @@ def critical_alert(trading: FakeTrading) -> str:
 
 async def test_workflow_id_names_symbol_strategy_and_candle() -> None:
     assert trade_workflow_id(SIGNAL) == "trading.trade.BTC-USDT-SWAP.rsi_trend.1797907500"
+
+
+def test_reconcile_policy_gives_up_at_once_on_auth_and_rejection_errors() -> None:
+    # Carried item (c): a lookup that fails the same way every time must not spend the 2-minute
+    # budget before the alert goes out.
+    assert set(RECONCILE.non_retryable_error_types or []) == {
+        ExchangeAuthFailed.__name__,
+        ExchangeRejected.__name__,
+    }
+
+
+@pytest.mark.parametrize("error", [ExchangeAuthFailed, ExchangeRejected])
+async def test_reconcile_that_fails_for_good_alerts_without_waiting_the_budget(
+    start: Start, trading: FakeTrading, error: type[ExchangeError]
+) -> None:
+    trading.place_mode = "landed"
+    trading.reconcile_error = error
+
+    result = await (await start()).result()
+
+    assert (result.status, result.reason) == ("unknown", "order_not_found")
+    assert trading.calls["reconcile_entry"] == 1
+    assert trading.calls["place_entry"] == 1
+    assert critical_alert(trading).startswith(f"Kiểm tra tay lệnh {CLIENT_ORDER_ID}")
+
+
+async def test_reconcile_that_only_fails_for_a_while_is_still_retried(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.place_mode = "landed"
+    trading.reconcile_error = ExchangeUnavailable
+    trading.reconcile_error_calls = 3  # then it answers
+
+    result = await (await start()).result()
+
+    assert result.status == "open"
+    assert trading.calls["reconcile_entry"] == 4

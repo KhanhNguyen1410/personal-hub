@@ -527,7 +527,7 @@ async def test_worker_restart_between_place_and_verify_does_not_replace(
 - Produces (`schedules.py`): `ensure_trading_schedules(client, settings)`: `trading.scan` = `ScheduleIntervalSpec(every=15 phút, offset=10 s)`, `overlap=SKIP`, `catchup_window=5 phút` (tín hiệu cũ hơn vô nghĩa); `trading.sync` = mỗi 60 s, `overlap=SKIP`, `catchup_window=1 phút`. Worker gọi lúc khởi động.
 - Produces (CLI `python -m trading.adapters.temporal.cli`): `force-signal --symbol --side [--stop-pct 0.01]` (tín hiệu `strategy="manual"` từ giá hiện tại, SL `stop-pct`, TP 2R; **vẫn qua risk gate và duyệt**; in workflow ID); `scan-now`; `inspect` (JSON số dư, vị thế, lệnh mở; không key); `record-fixtures` (Task 5); `download-candles`, `backtest` (Task 4).
 
-- [ ] **Bước 1: Test:**
+- [x] **Bước 1: Test:**
 
 ```python
 async def test_scan_starts_one_trade_workflow_per_signal(env) -> None: ...
@@ -545,9 +545,9 @@ async def test_schedules_are_15m_offset_10s_and_60s_skip_overlap(
 ) -> None: ...  # start_local như P3
 def test_force_signal_builds_two_r_target_from_stop_pct() -> None: ...
 ```
-- [ ] **Bước 2: Code**, compose, Makefile. `make seed-service-clients` tạo `trading-worker` (`HUB_SERVICE_SECRET_TRADING_WORKER` sinh bởi `make setup`) và thêm `trading:kill` cho `telegram-bot`.
-- [ ] **Bước 3: Chạy thật (OKX Demo):** `make up profile="web learning engine trading"`; Temporal UI có 2 Schedule; `make trading-signal symbol=BTC-USDT-SWAP side=buy` → approval hiện ở Hub → duyệt → lệnh có SL trên OKX Demo (`make trading-inspect`) → `POST /api/trading/v1/kill-switch` → vị thế đóng → sync ghi `closed`. Dán workflow ID và trích nhật ký vào `progress.md`.
-- [ ] **Bước 4: Commit** `feat(trading): scan and sync schedules, kill switch workflow and worker`. Gọi `verifier`.
+- [x] **Bước 2: Code**, compose, Makefile. `make seed-service-clients` tạo `trading-worker` (`HUB_SERVICE_SECRET_TRADING_WORKER` sinh bởi `make setup`) và thêm `trading:kill` cho `telegram-bot`.
+- [ ] **Bước 3: Chạy thật (OKX Demo):** (chờ key sàn của Khánh) `make up profile="web learning engine trading"`; Temporal UI có 2 Schedule; `make trading-signal symbol=BTC-USDT-SWAP side=buy` → approval hiện ở Hub → duyệt → lệnh có SL trên OKX Demo (`make trading-inspect`) → `POST /api/trading/v1/kill-switch` → vị thế đóng → sync ghi `closed`. Dán workflow ID và trích nhật ký vào `progress.md`.
+- [x] **Bước 4: Commit** `feat(trading): scan and sync schedules, kill switch workflow and worker`. Gọi `verifier`.
 
 **Tiêu chí xong:** vòng thật ở bước 3 chạy được; scan chạy ≥ 4 nến liên tiếp không lỗi (log worker).
 

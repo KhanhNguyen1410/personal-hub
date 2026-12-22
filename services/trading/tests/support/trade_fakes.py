@@ -26,7 +26,7 @@ from trading.adapters.temporal.activities import (
     SignalDTO,
     TradeNote,
 )
-from trading.domain.errors import InvalidTransition
+from trading.domain.errors import ExchangeError, InvalidTransition
 from trading.domain.journal import TradeStatus, can_transition
 
 TRADE_ID: Final = "5b0c7a7e-2f4d-4e43-9c55-2d6b8f1a9e01"
@@ -86,6 +86,10 @@ class FakeTrading:
     first_lookup: datetime | None = None
     last_lookup: datetime | None = None
     mark_lost_fails: bool = False
+    # `reconcile_entry` raises this (an `ExchangeError` subclass) for the first
+    # `reconcile_error_calls` lookups, or every time when that is None.
+    reconcile_error: type[ExchangeError] | None = None
+    reconcile_error_calls: int | None = None
     calls: Counter[str] = field(default_factory=Counter)
     on_exchange: set[str] = field(default_factory=set)
     marks: list[tuple[str, Any]] = field(default_factory=list)
@@ -153,6 +157,7 @@ class FakeTrading:
         @activity.defn(name="reconcile_entry")
         async def reconcile_entry(request: PlaceRequest) -> PlaceResult:
             self.calls["reconcile_entry"] += 1
+            self._maybe_fail_lookup()
             return self._find(uuid.UUID(request.trade_id).hex)
 
         @activity.defn(name="verify_stop_loss")
@@ -199,6 +204,14 @@ class FakeTrading:
         if mode == "timeout_landed":
             await asyncio.sleep(HANG)
         raise FakeOutageError
+
+    def _maybe_fail_lookup(self) -> None:
+        limit = self.reconcile_error_calls
+        if self.reconcile_error is not None and (
+            limit is None or self.calls["reconcile_entry"] <= limit
+        ):
+            message = "lookup failed"
+            raise self.reconcile_error(message)
 
     def _find(self, client_order_id: str) -> PlaceResult:
         now = activity.info().current_attempt_scheduled_time

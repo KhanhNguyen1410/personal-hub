@@ -137,6 +137,27 @@ async def test_live_trades_lists_only_trades_holding_the_symbol(journal: SqlTrad
     ]
 
 
+async def test_live_trades_carry_when_the_trade_was_placed_for_the_orphan_sweep(
+    journal: SqlTradeJournal,
+) -> None:
+    waiting = await opened(journal, symbol="ETH-USDT-SWAP")
+    placing = await opened(journal, symbol="BTC-USDT-SWAP")
+    await journal.transition(
+        placing,
+        TradeStatus.PLACING,
+        event="order",
+        detail={},
+        now=NOW,
+        fields=TradeFields(client_order_id=placing.hex),
+    )
+
+    refs = {r.id: r for r in await journal.live_trades()}
+
+    assert refs[placing].opened_at == NOW  # stamped at `placing`, the sweep's clock
+    assert refs[placing].client_order_id == placing.hex
+    assert refs[waiting].opened_at is None
+
+
 async def test_trades_today_counts_placed_trades_of_the_business_day(
     journal: SqlTradeJournal,
 ) -> None:

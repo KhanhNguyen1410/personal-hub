@@ -5,10 +5,11 @@ into `Decimal` at both ends. No payload carries an API key: the worker holds it 
 """
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from temporalio import activity
 
@@ -177,6 +178,25 @@ class TradeActivities:
 
     def __init__(self, use_cases: TradeUseCases) -> None:
         self._uc = use_cases
+
+    def all(self) -> list[Callable[..., Any]]:
+        """Every activity of the class, for `Worker(activities=...)`."""
+        return [
+            self.prepare_trade,
+            self.recheck_and_size,
+            self.set_leverage,
+            self.place_entry,
+            self.reconcile_entry,
+            self.verify_stop_loss,
+            self.emergency_close,
+            self.reconcile_close,
+            self.mark_open,
+            self.mark_order_lost,
+            self.mark_unknown,
+            self.mark_failed,
+            self.mark_declined,
+            self.mark_cancelled,
+        ]
 
     @activity.defn(name="prepare_trade")
     async def prepare_trade(self, signal: SignalDTO) -> Prepared:

@@ -1,10 +1,11 @@
 """Pure parts of one trade's life: the order ids we choose, the approval title, fill outcome."""
 
+import re
 import uuid
 from decimal import ROUND_UP, Decimal
 from typing import Final
 
-from trading.domain.market import PlacedOrder, Side
+from trading.domain.market import PlacedOrder, Side, ensure_client_order_id
 from trading.domain.risk import OrderPlan
 
 # core's limit on an approval title (`MAX_TEXT`); trading does not import core.
@@ -26,6 +27,29 @@ def entry_client_order_id(trade_id: uuid.UUID) -> str:
 def close_client_order_id(trade_id: uuid.UUID) -> str:
     """The emergency close's `clOrdId`: `x` + 31 hex characters, never equal to the entry's."""
     return CLOSE_ID_PREFIX + trade_id.hex[: _CLIENT_ID_LENGTH - len(CLOSE_ID_PREFIX)]
+
+
+KILL_ID_PREFIX: Final = "k"
+_HALT_CHARS: Final = 12
+_NOT_ALNUM: Final = re.compile(r"[^A-Za-z0-9]")
+
+
+def kill_close_client_order_id(halt_id: uuid.UUID, symbol: str, *, run: str, attempt: int) -> str:
+    """The `clOrdId` of one kill-switch close: `k` + halt + run + symbol + attempt.
+
+    Example: `k0123456789abdeadbeefBTCUSDT1` (29 characters). The halt id survives a second call of
+    the API (`halt()` keeps it while halted), so the workflow RUN (8 hex of its run id) is part of
+    the id: a new run never reuses a close id of an earlier one, which the exchange would refuse and
+    a lookup would mistake for "already closed". `SWAP` and punctuation are dropped from the symbol
+    (`BTC-USDT-SWAP` → `BTCUSDT`).
+
+    Raises:
+        ValueError: the result is not 1 to 32 letters or digits (a long symbol is refused, not cut).
+    """
+    base = _NOT_ALNUM.sub("", symbol.replace("SWAP", ""))
+    value = f"{KILL_ID_PREFIX}{halt_id.hex[:_HALT_CHARS]}{run}{base}{attempt}"
+    ensure_client_order_id(value)
+    return value
 
 
 def _plain(value: Decimal) -> str:

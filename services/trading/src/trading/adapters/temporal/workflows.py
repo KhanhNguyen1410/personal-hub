@@ -45,6 +45,7 @@ with workflow.unsafe.imports_passed_through():
         TradeNote,
     )
     from trading.application.trade import NOT_SENT
+    from trading.domain.errors import ExchangeAuthFailed, ExchangeRejected
     from trading.domain.journal import TradeStatus
     from trading.domain.trade import entry_client_order_id, entry_title
 
@@ -66,6 +67,9 @@ RECONCILE: Final = RetryPolicy(
     backoff_coefficient=2.0,
     maximum_interval=timedelta(seconds=10),
     maximum_attempts=0,
+    # WATCH: sai khoá hay sàn từ chối thì tra lại không giúp gì; dừng ngay để cảnh báo không bị
+    # trễ 2 phút. Temporal so khớp theo TÊN lớp exception.
+    non_retryable_error_types=[ExchangeAuthFailed.__name__, ExchangeRejected.__name__],
 )
 APPROVAL_FAILED: Final = "approval_failed"
 ORDER_NOT_FOUND: Final = "order_not_found"

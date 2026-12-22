@@ -89,6 +89,7 @@ services:
       # `make seed-service-clients` reads these inside the container and stores only an argon2
       # hash. Empty when .env lacks them: the CLI then refuses with a clear error (`make setup`).
       HUB_SERVICE_SECRET_LEARNING_WORKER: ${HUB_SERVICE_SECRET_LEARNING_WORKER:-}
+      HUB_SERVICE_SECRET_TRADING_WORKER: ${HUB_SERVICE_SECRET_TRADING_WORKER:-}
       HUB_SERVICE_SECRET_TELEGRAM_BOT: ${HUB_SERVICE_SECRET_TELEGRAM_BOT:-}
     volumes:
       # WATCH: read-only. The signing keys are created on the host by `make dev-keys`.
@@ -225,6 +226,9 @@ services:
       <<: *trading-db-env
       HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
       HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
+      # The API starts the kill-switch workflow; it connects on first use, so it boots without Temporal.
+      HUB_TEMPORAL_ADDRESS: temporal:7233
+      HUB_TEMPORAL_NAMESPACE: hub
     depends_on:
       postgres:
         condition: service_healthy
@@ -243,19 +247,35 @@ services:
 
   # `trading-worker` (P4, ADR-016): the only holder of the OKX Demo key. Own profile on purpose:
   # `profile="web trading"` (CI smoke, dev) must start without the three secret files; a missing
-  # file makes `up` fail. Task 8 adds the worker `command`; until then it only serves `docker compose
-  # run --rm trading-worker python -m trading.adapters.temporal.cli inspect|record-fixtures`.
+  # file makes `up` fail. Run with `make up profile="web learning engine trading trading-worker"`.
   trading-worker:
     build: *trading-build
     image: personal-hub-trading:dev
+    command: ["python", "-m", "trading.worker"]
     profiles: ["trading-worker"]
     mem_limit: 160m
+    # Exits when Temporal, core or the exchange cannot be reached at start; Compose starts it again.
+    restart: on-failure
     # WATCH: Compose mounts the secret files with the host's owner and mode (0600, owner = you).
     # The image user (10001) could not read them, so run as your own uid (default 1000, WSL).
     user: "${HUB_TRADING_WORKER_UID:-1000}:${HUB_TRADING_WORKER_GID:-1000}"
     secrets: [okx_api_key, okx_api_secret, okx_api_passphrase]
     environment:
+      <<: *trading-db-env
       HUB_TRADING_OKX_ENVIRONMENT: demo
+      HUB_TRADING_CORE_URL: http://core:8000
+      HUB_TEMPORAL_ADDRESS: temporal:7233
+      HUB_TEMPORAL_NAMESPACE: hub
+      HUB_SERVICE_CLIENT_TOKEN_URL: http://core:8000/v1/auth/token
+      HUB_SERVICE_CLIENT_CLIENT_ID: trading-worker
+      HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_TRADING_WORKER:-}
+    depends_on:
+      # `required: false`: the profile `trading-worker` alone is a valid project (like learning-worker).
+      trading-migrate:
+        condition: service_completed_successfully
+        required: false
+      temporal-namespace:
+        condition: service_completed_successfully
 
   # `telegram-bot` (profile `telegram`, ADR-011): the only holder of the bot token. Web side
   # (POST /v1/messages, health) and long polling in one process. No published port; it needs

@@ -3,7 +3,7 @@
 ## Việc của service
 Giao dịch (P4): chiến lược, risk gate, đặt lệnh có stop-loss trên OKX **Demo Trading**, nhật ký và kill switch.
 Tự verify JWT của `core` bằng `JWKSClient`; schema và role Postgres riêng (`trading`, `trading_svc`).
-Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), `/v1/trades`, `/v1/account`, `/v1/kill-switch`. `TradeWorkflow` + activity (Task 7); scan, sync, kill switch workflow và worker ở Task 8.
+Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), `/v1/trades`, `/v1/account`, `/v1/kill-switch`. `TradeWorkflow` + activity (Task 7); `ScanWorkflow`, `SyncWorkflow`, `KillSwitchWorkflow` + worker (Task 8).
 
 ## Bản đồ file
 - `domain/`: `market.py`, `indicators.py`, `strategies.py`, `risk.py` (risk gate, kiểm lại), `sizing.py` (size, làm tròn), `errors.py` (cây `TradingError`).
@@ -12,7 +12,7 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 - `domain/journal.py`: `TradeStatus` + `can_transition` (quyết định #12), record đọc ra, `plain()` (Decimal → chuỗi phẳng). `application/`: `kill_switch.py`, `queries.py`, `paging.py`.
 - `adapters/db/`: `tables.py`, `trades.py`, `risk_state.py`, `snapshots.py` (SQLAlchemy Core). `adapters/http/`: `manifest.py`, `status.py`, `trades.py`, `account.py`, `kill_switch.py`, `problems.py`.
 - `domain/trade.py`: `clOrdId` (quyết định #14), tiêu đề duyệt (#13), `order_landed`. `application/trade.py`: use case của từng activity (`TradeUseCases`).
-- `adapters/temporal/`: `workflows.py` (`TradeWorkflow`), `activities.py` (`TradeActivities` + DTO chuỗi), `starter.py`, `cli.py`.
+- `adapters/temporal/`: `workflows.py` (`TradeWorkflow`), `ops_workflows.py` (scan, sync, kill switch), `activities.py` + `ops_activities.py` (DTO chuỗi), `schedules.py` (`trading.scan` 15 phút, `trading.sync` 60 s), `starter.py` (`TemporalKillSwitchStarter`, nối lười), `cli.py` (`force-signal`, `scan-now`, `inspect`). `worker.py`: `python -m trading.worker`. `application/`: `scan.py`, `sync.py`, `kill_switch.py` (API + phần worker).
 - `bootstrap.py`: `create_app(settings, database, auth, keys)`, `trade_activities(exchange=, engine=, settings=)`.
 - Test: `tests/workflow` (time-skipping; fake ở `support/trade_fakes.py`; đầu-cuối Postgres + `FakeExchange`), `tests/contract` (Fake và OKX chung một hợp đồng), `tests/unit`, `tests/integration` (Postgres thật), `tests/smoke` (qua gateway); helper `tests/support/trading_api.py`.
 
@@ -31,3 +31,6 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 - `trading` không import `core`/`learning` và ngược lại; compose không `depends_on: core`.
 - Scope: `trading:read` cho GET, `trading:execute` cho thao tác lệnh, `trading:kill` cho kill switch.
 - Lỗi đặt lệnh không rõ kết quả là `OrderOutcomeUnknown`: tra theo `clOrdId`, không gửi lại. `place_entry`/`emergency_close` luôn `NO_RETRY`; `placing` ghi TRƯỚC khi gửi. Key OKX chỉ đến từ file `/run/secrets`, không bao giờ vào env, log, fixture.
+- Chỉ TradeWorkflow ghi lệnh `placing` còn trẻ; sync và kill switch chỉ ghi lệnh cũ hơn `PLACING_ORPHAN_AFTER` (15 phút), bằng `transition` có kiểm tra. Ngưỡng lớn hơn tổng timeout của `placing` (có test).
+- `clOrdId` đóng của kill switch có run id của workflow (`kill_close_client_order_id`); không bao giờ dùng lại id giữa hai run. Kill switch chỉ huỷ và đóng, không có activity đặt lệnh vào.
+- Sync lưu snapshot MỖI lần chạy, dấu giờ lấy trước khi đọc sàn; halted + còn vị thế thì khởi động vòng kill mới (nếu không có vòng nào đang chạy) và báo critical.

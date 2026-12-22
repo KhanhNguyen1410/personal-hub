@@ -75,6 +75,10 @@ class PositionReader(Protocol):
     async def closed_pnl(self, symbol: str, *, since: datetime) -> list[ClosedPnl]: ...
 
 
+class AccountExchange(PositionReader, OrderPlacer, Protocol):
+    """What the sync needs: read the account, look orders up, close a naked position."""
+
+
 class Exchange(MarketDataReader, OrderPlacer, PositionReader, Protocol):
     """All three; the adapters implement this, use cases ask only for the part they use."""
 
@@ -190,7 +194,18 @@ class KillSwitchStarter(Protocol):
     async def start(self, halt_id: uuid.UUID) -> str:
         """Start `trading.kill-switch.<halt_id>` and return its workflow id.
 
-        An id that is already running counts as started. Any failure to reach the workflow engine
-        may be raised; the use case turns it into `KillSwitchNotStarted`.
+        An id that is already running counts as started.
+
+        Raises:
+            KillSwitchNotStarted: the workflow engine could not be reached (the adapter translates
+                its own transport errors; anything else is a bug and propagates).
+        """
+        ...
+
+    async def is_running(self, halt_id: uuid.UUID) -> bool:
+        """Whether `trading.kill-switch.<halt_id>` is running right now.
+
+        Raises:
+            KillSwitchNotStarted: the workflow engine could not be reached.
         """
         ...

@@ -5,6 +5,7 @@ are hard to produce on a real exchange. Unlike OKX it refuses a second entry on 
 because the journal allows only one live trade per symbol.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -54,6 +55,7 @@ class _Staged:
 @dataclass(slots=True)
 class FakeExchange:
     cash: Decimal = START_EQUITY
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     prices: dict[str, Decimal] = field(default_factory=dict)
     leverage: dict[str, int] = field(default_factory=dict)
     _closed: dict[str, list[Candle]] = field(default_factory=dict)
@@ -215,7 +217,7 @@ class FakeExchange:
             ClosedPnl(
                 symbol=position.symbol,
                 order_id=f"fake-{len(self._pnl) + 1}",
-                closed_at=datetime.now(UTC),
+                closed_at=self.clock(),
                 qty=position.size,
                 entry_price=position.entry_price,
                 exit_price=price,

@@ -1,7 +1,5 @@
-"""Operator commands: `download-candles`, `backtest`, `record-fixtures`, `inspect`.
-
-Task 8 adds the Temporal ones.
-"""
+"""Operator commands: `download-candles`, `backtest`, `record-fixtures`, `inspect`, and the
+Temporal ones: `force-signal`, `scan-now`."""
 
 import argparse
 import asyncio
@@ -10,23 +8,39 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
+from typing import Final
 
 import httpx
+from temporalio.client import Client
+from temporalio.common import WorkflowIDReusePolicy
 
+from hub_common.temporal import TemporalSettings, connect
 from trading.adapters.candles_csv import read_candles_csv, write_candles_csv
 from trading.adapters.instrument_json import read_instrument_json, write_instrument_json
 from trading.adapters.okx.client import OkxClient
 from trading.adapters.okx.exchange import OkxExchange
 from trading.adapters.okx.history import CandleQuery, download_candles, download_instrument
 from trading.adapters.okx.recorder import record_private, record_public
+from trading.adapters.temporal.activities import SignalDTO
+from trading.adapters.temporal.ops_workflows import ScanInput, ScanWorkflow
+from trading.adapters.temporal.workflows import (
+    TASK_QUEUE,
+    TradeInput,
+    TradeWorkflow,
+    trade_workflow_id,
+)
+from trading.application.ports import PositionReader
 from trading.domain.backtest import BacktestConfig, BacktestReport, report_to_json, run_backtest
+from trading.domain.market import Side, Signal
 from trading.domain.sizing import RiskLimits
-from trading.domain.strategies import STRATEGIES
+from trading.domain.strategies import STRATEGIES, manual_signal
 from trading.secrets import OkxCredentials
 from trading.settings import TradingSettings
 
 INSTRUMENT_SUFFIX = ".instrument.json"
+DEFAULT_STOP_PCT: Final = Decimal("0.01")
 
 
 def _day(text: str) -> datetime:
@@ -75,18 +89,12 @@ async def record_fixtures(settings: TradingSettings, out: Path, *, public_only: 
     return written
 
 
-async def inspect(settings: TradingSettings) -> dict[str, object]:
-    """Equity and open positions as JSON-ready values (strings for numbers); never the key."""
-    client = OkxClient(settings, OkxCredentials())
-    try:
-        exchange = OkxExchange(client)
-        await exchange.ensure_net_mode()
-        balance = await exchange.equity()
-        positions = await exchange.positions()
-    finally:
-        await client.aclose()
+async def describe_account(exchange: PositionReader, *, environment: str) -> dict[str, object]:
+    """Equity and open positions as JSON-ready values (strings for numbers); never a key."""
+    balance = await exchange.equity()
+    positions = await exchange.positions()
     return {
-        "environment": settings.okx_environment,
+        "environment": environment,
         "equity": str(balance.equity),
         "available": str(balance.available),
         "positions": [
@@ -103,6 +111,67 @@ async def inspect(settings: TradingSettings) -> dict[str, object]:
             for p in positions
         ],
     }
+
+
+async def inspect(settings: TradingSettings) -> dict[str, object]:
+    client = OkxClient(settings, OkxCredentials())
+    try:
+        exchange = OkxExchange(client)
+        await exchange.ensure_net_mode()
+        return await describe_account(exchange, environment=settings.okx_environment)
+    finally:
+        await client.aclose()
+
+
+async def start_manual_trade(client: Client, signal: Signal, *, approval_ttl_seconds: int) -> str:
+    """Start the normal `TradeWorkflow` for a hand-made signal: risk gate and approval still run."""
+    dto = SignalDTO.from_domain(signal)
+    workflow_id = trade_workflow_id(dto)
+    await client.start_workflow(
+        TradeWorkflow.run,
+        TradeInput(signal=dto, approval_ttl_seconds=approval_ttl_seconds),
+        id=workflow_id,
+        task_queue=TASK_QUEUE,
+        id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
+    )
+    return workflow_id
+
+
+async def start_scan_now(client: Client, *, approval_ttl_seconds: int, now: datetime) -> str:
+    workflow_id = f"trading.scan-now.{int(now.timestamp())}"
+    await client.start_workflow(
+        ScanWorkflow.run,
+        ScanInput(approval_ttl_seconds=approval_ttl_seconds),
+        id=workflow_id,
+        task_queue=TASK_QUEUE,
+    )
+    return workflow_id
+
+
+async def force_signal(
+    settings: TradingSettings, *, symbol: str, side: Side, stop_pct: Decimal
+) -> str:
+    """Price from the exchange (public data, no key), then the normal trade workflow."""
+    http = OkxClient(settings, None)
+    try:
+        price = await OkxExchange(http).last_price(symbol)
+    finally:
+        await http.aclose()
+    now = datetime.now(UTC).replace(microsecond=0)
+    signal = manual_signal(
+        symbol=symbol, side=side, price=price, stop_pct=stop_pct, candle_open_at=now
+    )
+    client: Client = await connect(TemporalSettings())
+    return await start_manual_trade(
+        client, signal, approval_ttl_seconds=settings.approval_ttl_seconds
+    )
+
+
+async def scan_now(settings: TradingSettings) -> str:
+    client: Client = await connect(TemporalSettings())
+    return await start_scan_now(
+        client, approval_ttl_seconds=settings.approval_ttl_seconds, now=datetime.now(UTC)
+    )
 
 
 def backtest_config(settings: TradingSettings, csv_path: Path) -> BacktestConfig:
@@ -139,7 +208,7 @@ def summary(report: BacktestReport) -> str:
     )
 
 
-def _parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="trading-cli")
     sub = parser.add_subparsers(dest="command", required=True)
     dl = sub.add_parser("download-candles", help="download closed 15m candles from public OKX")
@@ -155,24 +224,43 @@ def _parser() -> argparse.ArgumentParser:
     rec.add_argument("--out", required=True, type=Path)
     rec.add_argument("--public-only", action="store_true", help="no key: market data only")
     sub.add_parser("inspect", help="print equity and open positions as JSON")
+    fs = sub.add_parser(
+        "force-signal", help="start a trade from a hand-made signal (still approved)"
+    )
+    fs.add_argument("--symbol", required=True)
+    fs.add_argument("--side", required=True, choices=[s.value for s in Side])
+    fs.add_argument("--stop-pct", type=Decimal, default=DEFAULT_STOP_PCT)
+    sub.add_parser("scan-now", help="start a scan now instead of waiting for the Schedule")
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
-    settings = TradingSettings()
-    if args.command == "download-candles":
-        request = DownloadRequest(symbol=args.symbol, start=args.start, end=args.end, out=args.out)
-        count = asyncio.run(download(settings, request))
-        sys.stdout.write(f"{count} candles -> {args.out}\n")
-        return 0
-    if args.command == "record-fixtures":
-        written = asyncio.run(record_fixtures(settings, args.out, public_only=args.public_only))
-        sys.stdout.write("\n".join(f"{args.out / n}.json" for n in written) + "\n")
-        return 0
-    if args.command == "inspect":
-        sys.stdout.write(json.dumps(asyncio.run(inspect(settings)), indent=2) + "\n")
-        return 0
+def _download(settings: TradingSettings, args: argparse.Namespace) -> None:
+    request = DownloadRequest(symbol=args.symbol, start=args.start, end=args.end, out=args.out)
+    count = asyncio.run(download(settings, request))
+    sys.stdout.write(f"{count} candles -> {args.out}\n")
+
+
+def _record(settings: TradingSettings, args: argparse.Namespace) -> None:
+    written = asyncio.run(record_fixtures(settings, args.out, public_only=args.public_only))
+    sys.stdout.write("\n".join(f"{args.out / n}.json" for n in written) + "\n")
+
+
+def _inspect(settings: TradingSettings, _: argparse.Namespace) -> None:
+    sys.stdout.write(json.dumps(asyncio.run(inspect(settings)), indent=2) + "\n")
+
+
+def _force_signal(settings: TradingSettings, args: argparse.Namespace) -> None:
+    workflow_id = asyncio.run(
+        force_signal(settings, symbol=args.symbol, side=Side(args.side), stop_pct=args.stop_pct)
+    )
+    sys.stdout.write(f"{workflow_id}\n")
+
+
+def _scan_now(settings: TradingSettings, _: argparse.Namespace) -> None:
+    sys.stdout.write(asyncio.run(scan_now(settings)) + "\n")
+
+
+def _backtest(settings: TradingSettings, args: argparse.Namespace) -> None:
     report = run_backtest(
         read_candles_csv(args.file),
         STRATEGIES[args.strategy],
@@ -182,6 +270,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.json_out is not None:
         text = json.dumps(report_to_json(report), indent=2) + "\n"
         args.json_out.write_text(text, encoding="utf-8")
+
+
+COMMANDS: Final = {
+    "download-candles": _download,
+    "record-fixtures": _record,
+    "inspect": _inspect,
+    "force-signal": _force_signal,
+    "scan-now": _scan_now,
+    "backtest": _backtest,
+}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    COMMANDS[args.command](TradingSettings(), args)
     return 0
 
 

@@ -88,6 +88,10 @@ class TradeRef:
     status: TradeStatus
     client_order_id: str | None
     exchange_order_id: str | None
+    # `opened_at` is stamped when the trade moves to `placing`: the orphan sweep's clock and the
+    # `since` of the exchange's close history. `stop_loss` is the planned (rounded) one.
+    opened_at: datetime | None = None
+    stop_loss: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

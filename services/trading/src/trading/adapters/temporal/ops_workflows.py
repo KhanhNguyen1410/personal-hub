@@ -1,0 +1,213 @@
+"""`ScanWorkflow`, `SyncWorkflow` and `KillSwitchWorkflow`: three small loops around activities.
+
+WATCH: code ở đây chạy lại khi replay: không I/O, không `datetime.now()`, không `uuid4()`.
+WATCH: không có activity đặt lệnh VÀO nào ở đây; kill switch chỉ huỷ và đóng.
+"""
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Final
+
+from temporalio import workflow
+from temporalio.common import WorkflowIDReusePolicy
+from temporalio.exceptions import ActivityError, WorkflowAlreadyStartedError
+
+with workflow.unsafe.imports_passed_through():
+    from hub_common.temporal.approval import ApprovalActivities, NotificationRequest
+    from hub_common.temporal.retry import HTTP_CALL, NO_RETRY, OUTAGE_BUDGET, OUTAGE_TOLERANT
+    from trading.adapters.temporal.activities import PlaceResult
+    from trading.adapters.temporal.ops_activities import (
+        KillCloseRequest,
+        KillScanDTO,
+        KillSwitchActivities,
+        ScanActivities,
+        SyncActivities,
+    )
+    from trading.adapters.temporal.workflows import (
+        DEFAULT_APPROVAL_TTL_SECONDS,
+        NOTIFY_TIMEOUT,
+        ORDER_TIMEOUT,
+        RECONCILE,
+        RECONCILE_BUDGET,
+        TradeInput,
+        TradeWorkflow,
+        trade_workflow_id,
+    )
+
+SCAN_TIMEOUT: Final = timedelta(seconds=60)
+SYNC_TIMEOUT: Final = timedelta(seconds=60)
+KILL_CHECKS: Final = 3
+KILL_CHECK_INTERVAL: Final = timedelta(seconds=5)
+SYNC_EVENT: Final = "trading.sync"
+KILL_EVENT: Final = "trading.kill-switch"
+RUN_ID_CHARS: Final = 8
+
+
+def kill_switch_workflow_id(halt_id: str) -> str:
+    """`trading.kill-switch.<halt id>`: one workflow per halt, however often the API is called."""
+    return f"trading.kill-switch.{halt_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScanInput:
+    # A workflow cannot read settings: the Schedule hands the TTL in.
+    approval_ttl_seconds: int = DEFAULT_APPROVAL_TTL_SECONDS
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScanResult:
+    signals: int
+    started: list[str]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SyncResult:
+    closed: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class KillSwitchResult:
+    cancelled: int
+    closed: list[str] = field(default_factory=list)
+    clean: bool = False
+
+
+@workflow.defn
+class ScanWorkflow:
+    @workflow.run
+    async def run(self, input: ScanInput | None = None) -> ScanResult:
+        ttl = (input or ScanInput()).approval_ttl_seconds
+        signals = await workflow.execute_activity_method(
+            ScanActivities.scan_market, start_to_close_timeout=SCAN_TIMEOUT, retry_policy=HTTP_CALL
+        )
+        started: list[str] = []
+        for signal in signals:
+            workflow_id = trade_workflow_id(signal)
+            try:
+                # WATCH: ABANDON để lệnh sống tiếp sau khi scan xong; REJECT_DUPLICATE để chạy bù
+                # (hay hai lần scan) không bao giờ mở lại workflow của một nến đã xử lý.
+                await workflow.start_child_workflow(
+                    TradeWorkflow.run,
+                    TradeInput(signal=signal, approval_ttl_seconds=ttl),
+                    id=workflow_id,
+                    parent_close_policy=workflow.ParentClosePolicy.ABANDON,
+                    id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
+                )
+            except WorkflowAlreadyStartedError:
+                continue
+            started.append(workflow_id)
+        return ScanResult(signals=len(signals), started=started)
+
+
+@workflow.defn
+class SyncWorkflow:
+    @workflow.run
+    async def run(self) -> SyncResult:
+        report = await workflow.execute_activity_method(
+            SyncActivities.sync_account, start_to_close_timeout=SYNC_TIMEOUT, retry_policy=HTTP_CALL
+        )
+        for note in report.notes:
+            await _notify(SYNC_EVENT, note.title, note.severity)
+        return SyncResult(closed=report.closed)
+
+
+@workflow.defn
+class KillSwitchWorkflow:
+    @workflow.run
+    async def run(self, halt_id: str) -> KillSwitchResult:
+        run = workflow.info().run_id.replace("-", "")[:RUN_ID_CHARS]
+        closed: list[str] = []
+        cancelled = await _cancel_all()
+        state = await _scan()
+        for attempt in range(1, KILL_CHECKS + 1):
+            if state.clean:
+                break
+            for symbol in state.symbols:
+                request = KillCloseRequest(halt_id=halt_id, symbol=symbol, run=run, attempt=attempt)
+                if await _close(request) and symbol not in closed:
+                    closed.append(symbol)
+            await _settle()
+            await workflow.sleep(KILL_CHECK_INTERVAL)
+            state = await _scan()
+        # An entry that landed during the run brought its own stop/target orders; sweep them last.
+        late = await _cancel_all()
+        cancel_ok = cancelled is not None and late is not None
+        total = (cancelled or 0) + (late or 0)
+        clean = state.clean and cancel_ok
+        await _summary(total, closed, clean=clean)
+        return KillSwitchResult(cancelled=total, closed=closed, clean=clean)
+
+
+async def _cancel_all() -> int | None:
+    """Orders cancelled, or None when the exchange would not (the closes still go ahead)."""
+    try:
+        return await workflow.execute_activity_method(
+            KillSwitchActivities.cancel_all,
+            start_to_close_timeout=ORDER_TIMEOUT,
+            retry_policy=HTTP_CALL,
+        )
+    except ActivityError:
+        return None
+
+
+async def _scan() -> KillScanDTO:
+    return await workflow.execute_activity_method(
+        KillSwitchActivities.scan, start_to_close_timeout=ORDER_TIMEOUT, retry_policy=HTTP_CALL
+    )
+
+
+async def _settle() -> None:
+    try:
+        await workflow.execute_activity_method(
+            KillSwitchActivities.settle,
+            start_to_close_timeout=ORDER_TIMEOUT,
+            retry_policy=HTTP_CALL,
+        )
+    except ActivityError:
+        return  # the next scan still sees the trade as `placing`: not clean
+
+
+async def _close(request: KillCloseRequest) -> bool:
+    """Whether a close of the position was accepted or found. Never an entry."""
+    try:
+        # WATCH: NO_RETRY. Lỗi hay timeout thì chỉ TRA theo clOrdId; không thấy thì vòng sau gửi
+        # lệnh đóng mới với id mới (an toàn: chỉ đóng vị thế hiện có, hết vị thế sàn trả 51023).
+        placed: PlaceResult | None = await workflow.execute_activity_method(
+            KillSwitchActivities.close,
+            request,
+            start_to_close_timeout=ORDER_TIMEOUT,
+            retry_policy=NO_RETRY,
+        )
+    except ActivityError:
+        placed = await _reconcile_close(request)
+    return placed is not None and placed.status == "placed"
+
+
+async def _reconcile_close(request: KillCloseRequest) -> PlaceResult | None:
+    try:
+        return await workflow.execute_activity_method(
+            KillSwitchActivities.reconcile_close,
+            request,
+            start_to_close_timeout=ORDER_TIMEOUT,
+            schedule_to_close_timeout=RECONCILE_BUDGET,
+            retry_policy=RECONCILE,
+        )
+    except ActivityError:
+        return None
+
+
+async def _summary(cancelled: int, closed: list[str], *, clean: bool) -> None:
+    state = "sạch" if clean else "CHƯA SẠCH, kiểm tra tay trên sàn"
+    what = ", ".join(closed) or "không vị thế nào"
+    title = f"Kill switch: huỷ {cancelled} lệnh, đóng {what}; {state}"
+    await _notify(KILL_EVENT, title, "warning" if clean else "critical")
+
+
+async def _notify(event: str, title: str, severity: str) -> None:
+    await workflow.execute_activity_method(
+        ApprovalActivities.send_notification,
+        NotificationRequest(event=event, title=title, severity=severity),
+        start_to_close_timeout=NOTIFY_TIMEOUT,
+        schedule_to_close_timeout=OUTAGE_BUDGET,
+        retry_policy=OUTAGE_TOLERANT,
+    )

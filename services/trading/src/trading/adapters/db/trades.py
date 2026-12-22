@@ -268,6 +268,8 @@ class SqlTradeJournal:
                 status=TradeStatus(row["status"]),
                 client_order_id=row["client_order_id"],
                 exchange_order_id=row["exchange_order_id"],
+                opened_at=row["opened_at"],
+                stop_loss=row["stop_loss"],
             )
             for row in rows
         ]

@@ -1,6 +1,7 @@
 """Two strategies as pure functions of closed candles; backtest and live trading share them."""
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from decimal import Decimal
 from types import MappingProxyType
 from typing import Protocol
@@ -131,3 +132,32 @@ class BreakoutRetest:
 STRATEGIES: Mapping[str, Strategy] = MappingProxyType(
     {RsiTrend.name: RsiTrend(), BreakoutRetest.name: BreakoutRetest()}
 )
+
+
+MANUAL_STRATEGY = "manual"
+
+
+def manual_signal(  # noqa: PLR0913 - one value per field of the signal, all keyword-only
+    *, symbol: str, side: Side, price: Decimal, stop_pct: Decimal, candle_open_at: datetime
+) -> Signal:
+    """A hand-made signal for `force-signal`: stop `stop_pct` away from `price`, target at 2R.
+
+    It still goes through the risk gate and the approval like any other signal.
+
+    Raises:
+        ValueError: `stop_pct` is not a fraction strictly between 0 and 1.
+    """
+    if not Decimal(0) < stop_pct < Decimal(1):
+        message = f"stop_pct must be a fraction between 0 and 1, got {stop_pct}"
+        raise ValueError(message)
+    risk = price * stop_pct
+    sign = 1 if side is Side.BUY else -1
+    return Signal(
+        symbol=symbol,
+        side=side,
+        strategy=MANUAL_STRATEGY,
+        candle_open_at=candle_open_at,
+        entry=price,
+        stop_loss=price - sign * risk,
+        take_profit=price + sign * risk * REWARD_RISK,
+    )

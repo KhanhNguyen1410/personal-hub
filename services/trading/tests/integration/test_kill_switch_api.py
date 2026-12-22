@@ -7,13 +7,20 @@ from decimal import Decimal
 import pytest
 from builders import stored_signal
 from fake_starter import FakeKillSwitchStarter
-from trading_api import TradingApi
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncEngine
+from trading_api import DEFAULT_SCOPES, ISSUER, JWKS_URL, TradingApi
 
+from hub_common.auth import AuthSettings
+from hub_common.db import DatabaseSettings
+from hub_common.testing.tokens import TokenFactory
 from trading.adapters.db.risk_state import SqlRiskStateStore
 from trading.adapters.db.snapshots import SqlSnapshotStore
 from trading.adapters.db.trades import SqlTradeJournal
+from trading.bootstrap import create_app
 from trading.domain.journal import AccountSnapshot, TradeStatus
 from trading.domain.market import Position, Side
+from trading.settings import TradingSettings
 
 pytestmark = pytest.mark.integration
 
@@ -163,3 +170,32 @@ async def test_release_with_a_live_order_is_409_trades_still_live(
     assert response.status_code == 409
     assert response.json()["type"] == "urn:hub:problem:trades-still-live"
     assert "trades_still_live" in response.json()["detail"]
+
+
+async def test_api_without_an_injected_starter_halts_and_answers_503_while_temporal_is_down(
+    engine: AsyncEngine,
+    migrated_database: DatabaseSettings,
+    risk_state: SqlRiskStateStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The real wiring: the API must boot and halt with no Temporal reachable (it connects lazily),
+    # and a connect that goes nowhere must be bounded.
+    monkeypatch.setenv("HUB_TEMPORAL_ADDRESS", "127.0.0.1:1")
+    monkeypatch.setenv("HUB_TEMPORAL_CONNECT_TIMEOUT_SECONDS", "1")
+    tokens = TokenFactory(ISSUER)
+    app = create_app(
+        TradingSettings(),
+        migrated_database,
+        AuthSettings(jwks_url=JWKS_URL, issuer=ISSUER),
+        tokens.key_source(),
+    )
+    headers = {"Authorization": f"Bearer {tokens.issue(scopes=DEFAULT_SCOPES)}"}
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post("/v1/kill-switch", headers=headers)
+
+    assert response.status_code == 503
+    assert response.json()["type"] == "urn:hub:problem:kill-switch-not-started"
+    assert await risk_state.is_halted()
+    assert engine is not None
+    await app.state.engine.dispose()

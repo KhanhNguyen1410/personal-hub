@@ -1,16 +1,30 @@
 """Composition root: the only place that builds concrete objects and wires them together."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 import httpx
 from fastapi import FastAPI
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
+from temporalio.client import Client
 
-from hub_common.auth import AuthSettings, JWKSClient, KeySource, install_auth
+from hub_common.auth import (
+    AuthSettings,
+    JWKSClient,
+    KeySource,
+    ServiceClientSettings,
+    ServiceTokenAuth,
+    ServiceTokenProvider,
+    install_auth,
+)
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
+from hub_common.temporal import TemporalSettings, TemporalUnavailable, connect
+from hub_common.temporal.approval import ApprovalActivities
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
 from trading.adapters.db.risk_state import SqlRiskStateStore
@@ -22,11 +36,34 @@ from trading.adapters.http.manifest import build_manifest_router
 from trading.adapters.http.problems import PROBLEMS
 from trading.adapters.http.status import build_status_router
 from trading.adapters.http.trades import build_trades_router
+from trading.adapters.okx.client import OkxClient
+from trading.adapters.okx.exchange import OkxExchange
 from trading.adapters.temporal.activities import TradeActivities
-from trading.adapters.temporal.starter import UnavailableKillSwitchStarter
-from trading.application.kill_switch import ActivateKillSwitch, ReleaseKillSwitch
-from trading.application.ports import Exchange, KillSwitchStarter
+from trading.adapters.temporal.ops_activities import (
+    KillSwitchActivities,
+    ScanActivities,
+    SyncActivities,
+)
+from trading.adapters.temporal.starter import TemporalKillSwitchStarter
+from trading.application.kill_switch import (
+    ActivateKillSwitch,
+    CancelAllOrders,
+    CloseForKill,
+    KillSwitchUseCases,
+    ReleaseKillSwitch,
+    ScanKillState,
+    SettleKilledTrades,
+)
+from trading.application.ports import (
+    AccountExchange,
+    Exchange,
+    KillSwitchStarter,
+    RiskContextReader,
+    TradeJournal,
+)
 from trading.application.queries import GetAccount
+from trading.application.scan import ScanMarket
+from trading.application.sync import SyncAccount
 from trading.application.trade import (
     Clock,
     CloseNow,
@@ -42,6 +79,8 @@ from trading.application.trade import (
     VerifyStopLoss,
 )
 from trading.domain.risk import RiskLimits
+from trading.domain.strategies import STRATEGIES
+from trading.secrets import OkxCredentials
 from trading.settings import TradingSettings
 
 
@@ -62,12 +101,16 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def trade_activities(
-    *, exchange: Exchange, engine: AsyncEngine, settings: TradingSettings, clock: Clock = _now
+def build_trade_activities(  # noqa: PLR0913 - one wiring point; all keyword-only
+    *,
+    exchange: Exchange,
+    journal: TradeJournal,
+    risk_state: RiskContextReader,
+    settings: TradingSettings,
+    clock: Clock = _now,
 ) -> TradeActivities:
-    """The trade activities on a real journal; the worker (Task 8) registers them."""
-    journal = SqlTradeJournal(engine)
-    sources = RiskSources(market=exchange, account=exchange, risk_state=SqlRiskStateStore(engine))
+    """The trade activities on the given journal and risk state (SQL in production)."""
+    sources = RiskSources(market=exchange, account=exchange, risk_state=risk_state)
     limits = risk_limits(settings)
     return TradeActivities(
         TradeUseCases(
@@ -90,6 +133,118 @@ def trade_activities(
     )
 
 
+def trade_activities(
+    *, exchange: Exchange, engine: AsyncEngine, settings: TradingSettings, clock: Clock = _now
+) -> TradeActivities:
+    return build_trade_activities(
+        exchange=exchange,
+        journal=SqlTradeJournal(engine),
+        risk_state=SqlRiskStateStore(engine),
+        settings=settings,
+        clock=clock,
+    )
+
+
+def scan_activities(*, exchange: Exchange, settings: TradingSettings) -> ScanActivities:
+    scan = ScanMarket(market=exchange, symbols=settings.symbols, strategies=STRATEGIES)
+    return ScanActivities(scan)
+
+
+def sync_activities(
+    *, exchange: Exchange, engine: AsyncEngine, starter: KillSwitchStarter, clock: Clock = _now
+) -> SyncActivities:
+    return SyncActivities(
+        SyncAccount(
+            exchange=exchange,
+            journal=SqlTradeJournal(engine),
+            snapshots=SqlSnapshotStore(engine),
+            risk_state=SqlRiskStateStore(engine),
+            starter=starter,
+            clock=clock,
+        )
+    )
+
+
+def build_kill_switch_activities(
+    *, exchange: AccountExchange, journal: TradeJournal, clock: Clock = _now
+) -> KillSwitchActivities:
+    return KillSwitchActivities(
+        KillSwitchUseCases(
+            cancel=CancelAllOrders(orders=exchange),
+            scan=ScanKillState(exchange=exchange, journal=journal),
+            close=CloseForKill(orders=exchange),
+            reconcile=ReconcileOrder(orders=exchange),
+            settle=SettleKilledTrades(orders=exchange, journal=journal, clock=clock),
+        )
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class WorkerDependencies:
+    """What `trading.worker` registers, and the check it runs before it polls."""
+
+    activities: list[Callable[..., Any]]
+    preflight: Callable[[], Awaitable[None]]
+
+
+@asynccontextmanager
+async def build_worker_dependencies(
+    settings: TradingSettings,
+    database: DatabaseSettings,
+    service_client: ServiceClientSettings,
+    credentials: OkxCredentials,
+) -> AsyncIterator[WorkerDependencies]:
+    """The activities of the `trading` worker, open for as long as the block runs.
+
+    The worker is the only holder of the OKX key (`credentials`); it never leaves this block as
+    an activity argument or result. It reaches core with its own service token (`trading-worker`).
+    """
+    engine = create_database_engine(database)
+    timeout = settings.request_timeout_seconds
+    token_http = httpx.AsyncClient(timeout=timeout)
+    core = httpx.AsyncClient(
+        base_url=settings.core_url,
+        auth=ServiceTokenAuth(ServiceTokenProvider(token_http, service_client)),
+        timeout=timeout,
+    )
+    okx = OkxClient(settings, credentials)
+    exchange = OkxExchange(okx)
+    approvals = ApprovalActivities(core)
+    journal = SqlTradeJournal(engine)
+    starter = TemporalKillSwitchStarter(_temporal_client_factory())
+    try:
+        yield WorkerDependencies(
+            activities=[
+                *trade_activities(exchange=exchange, engine=engine, settings=settings).all(),
+                *scan_activities(exchange=exchange, settings=settings).all(),
+                *sync_activities(exchange=exchange, engine=engine, starter=starter).all(),
+                *build_kill_switch_activities(exchange=exchange, journal=journal).all(),
+                approvals.create_approval,
+                approvals.read_approval,
+                approvals.expire_approval,
+                approvals.send_notification,
+            ],
+            preflight=exchange.ensure_net_mode,
+        )
+    finally:
+        await okx.aclose()
+        await core.aclose()
+        await token_http.aclose()
+        await engine.dispose()
+
+
+def _temporal_client_factory() -> Callable[[], Awaitable[Client]]:
+    async def connect_lazily() -> Client:
+        try:
+            return await connect(TemporalSettings())
+        except ValidationError as err:
+            # No HUB_TEMPORAL_* (profile without the engine): the same "cannot reach it" answer.
+            message = "Temporal is not configured"
+            raise TemporalUnavailable(message) from err
+
+    return connect_lazily
+
+
 def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `learning`
     settings: TradingSettings | None = None,
     database: DatabaseSettings | None = None,
@@ -105,8 +260,8 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
         database: Database settings; read from `HUB_DB_*` when omitted.
         auth: Where to find the token issuer and its JWKS; read from `HUB_AUTH_*` when omitted.
         keys: Signing-key source; a `JWKSClient` on `auth.jwks_url` when omitted.
-        kill_switch_starter: Starts the kill-switch workflow; one that always reports "not
-            started" until Task 8 when omitted (the halt is still written).
+        kill_switch_starter: Starts the kill-switch workflow; a lazy Temporal one when omitted
+            (the halt is written first, so a dead Temporal still blocks trading).
 
     Returns:
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
@@ -143,7 +298,7 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
     journal = SqlTradeJournal(engine)
     risk_state = SqlRiskStateStore(engine)
     snapshots = SqlSnapshotStore(engine)
-    starter = kill_switch_starter or UnavailableKillSwitchStarter()
+    starter = kill_switch_starter or TemporalKillSwitchStarter(_temporal_client_factory())
     app.include_router(build_trades_router(SqlTradeReader(engine)))
     app.include_router(
         build_account_router(

@@ -1,0 +1,58 @@
+"""`python -m trading.worker`: the Temporal worker of `trading` (task queue `trading`).
+
+The only process that holds the OKX key (read from `/run/secrets` files). Outside the layers on
+purpose, like a `__main__`: it starts the process and asks `bootstrap` for the activities.
+"""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+
+import structlog
+from temporalio.client import Client
+
+from hub_common.auth import ServiceClientSettings
+from hub_common.db import DatabaseSettings
+from hub_common.log import configure_logging
+from hub_common.temporal import TemporalSettings, connect
+from hub_common.temporal.worker import run_worker
+from trading.adapters.temporal.ops_workflows import KillSwitchWorkflow, ScanWorkflow, SyncWorkflow
+from trading.adapters.temporal.schedules import ensure_trading_schedules
+from trading.adapters.temporal.workflows import TASK_QUEUE, TradeWorkflow
+from trading.bootstrap import build_worker_dependencies
+from trading.secrets import OkxCredentials
+from trading.settings import TradingSettings
+
+log = structlog.get_logger()
+
+WORKFLOWS = [TradeWorkflow, ScanWorkflow, SyncWorkflow, KillSwitchWorkflow]
+
+
+async def prepare_worker(
+    client: Client, settings: TradingSettings, preflight: Callable[[], Awaitable[None]]
+) -> None:
+    """Check the account first, then register the Schedules.
+
+    WATCH: thứ tự này là chủ ý: tài khoản chưa ở chế độ net thì không có Schedule nào được tạo, nên
+    không có lệnh nào tự chạy trên một tài khoản sai cấu hình.
+    """
+    await preflight()
+    await ensure_trading_schedules(client, settings)
+
+
+async def main() -> None:
+    settings = TradingSettings()
+    configure_logging(level=settings.log_level)
+    client = await connect(TemporalSettings())
+    async with build_worker_dependencies(
+        settings, DatabaseSettings(), ServiceClientSettings(), OkxCredentials()
+    ) as deps:
+        await prepare_worker(client, settings, deps.preflight)
+        log.info("trading_worker_started", task_queue=TASK_QUEUE)
+        await run_worker(
+            client, task_queue=TASK_QUEUE, workflows=WORKFLOWS, activities=deps.activities
+        )
+    log.info("trading_worker_stopped")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

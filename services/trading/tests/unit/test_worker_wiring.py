@@ -1,0 +1,94 @@
+"""The worker registers every activity the four workflows call, and nothing twice.
+
+A workflow that names an activity the worker does not know fails at run time, at night, with no
+one watching: this is the check that catches it at `make test`.
+"""
+
+from collections import Counter
+from decimal import Decimal
+from typing import Final
+
+from pydantic import SecretStr
+from temporalio import activity
+
+from hub_common.auth import ServiceClientSettings
+from hub_common.db import DatabaseSettings
+from trading.bootstrap import build_worker_dependencies, risk_limits
+from trading.secrets import OkxCredentials
+from trading.settings import TradingSettings
+
+REQUIRED: Final = {
+    # TradeWorkflow
+    "prepare_trade",
+    "recheck_and_size",
+    "set_leverage",
+    "place_entry",
+    "reconcile_entry",
+    "verify_stop_loss",
+    "emergency_close",
+    "reconcile_close",
+    "mark_open",
+    "mark_order_lost",
+    "mark_unknown",
+    "mark_failed",
+    "mark_declined",
+    "mark_cancelled",
+    # ScanWorkflow, SyncWorkflow
+    "scan_market",
+    "sync_account",
+    # KillSwitchWorkflow
+    "kill_cancel_all",
+    "kill_scan",
+    "kill_close",
+    "kill_reconcile_close",
+    "kill_settle",
+    # request_approval and notifications (core)
+    "create_approval",
+    "read_approval",
+    "expire_approval",
+    "send_notification",
+}
+
+
+def credentials() -> OkxCredentials:
+    # Built from keywords, never from /run/secrets; the values are placeholders.
+    return OkxCredentials(
+        okx_api_key=SecretStr("k"),
+        okx_api_secret=SecretStr("s"),
+        okx_api_passphrase=SecretStr("p"),
+    )
+
+
+async def test_worker_registers_every_activity_the_workflows_call_exactly_once() -> None:
+    database = DatabaseSettings(
+        host="localhost", name="hub", user="trading_svc", password=SecretStr("x")
+    )
+    service = ServiceClientSettings(
+        token_url="http://core:8000/v1/auth/token",
+        client_id="trading-worker",
+        client_secret=SecretStr("secret"),
+    )
+
+    async with build_worker_dependencies(
+        TradingSettings(), database, service, credentials()
+    ) as deps:
+        names = Counter(activity._Definition.must_from_callable(a).name for a in deps.activities)
+        assert callable(deps.preflight)
+
+    assert set(names) >= REQUIRED
+    assert [n for n, count in names.items() if count > 1] == []
+    assert not {n for n in names if n not in REQUIRED}, "an activity no workflow calls"
+
+
+def test_worker_builds_risk_limits_from_settings_including_fee_and_slippage() -> None:
+    settings = TradingSettings(
+        taker_fee=Decimal("0.0007"),
+        backtest_slippage=Decimal("0.0003"),
+        risk_per_trade=Decimal("0.02"),
+        max_leverage=2,
+    )
+
+    limits = risk_limits(settings)
+
+    assert (limits.taker_fee, limits.slippage) == (Decimal("0.0007"), Decimal("0.0003"))
+    assert (limits.risk_per_trade, limits.max_leverage) == (Decimal("0.02"), 2)

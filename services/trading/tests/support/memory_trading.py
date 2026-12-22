@@ -11,6 +11,8 @@ from trading.domain.errors import InvalidTransition, TradeNotFound, TradingHalte
 from trading.domain.journal import (
     COUNTED_STATUSES,
     LIVE_STATUSES,
+    AccountSnapshot,
+    HaltState,
     TradeFields,
     TradeRef,
     TradeStatus,
@@ -18,6 +20,8 @@ from trading.domain.journal import (
 )
 from trading.domain.market import Signal
 from trading.domain.risk import Rejected, RejectReason, RiskContext
+
+HALT_ID = uuid.UUID("11111111-2222-3333-4444-555555555555")
 
 
 @dataclass
@@ -34,6 +38,7 @@ class MemoryTradingState:
     """Journal and risk state sharing one `halted` flag, as the two tables do in Postgres."""
 
     halted: bool = False
+    halt_id: uuid.UUID = HALT_ID
     day_start_equity: Decimal | None = None
     placed_today: int = 0
     trades: dict[uuid.UUID, MemoryTrade] = field(default_factory=dict)
@@ -72,7 +77,7 @@ class MemoryTradingState:
         *,
         event: str,
         detail: Mapping[str, str],
-        now: datetime,  # noqa: ARG002 - matches the port
+        now: datetime,
         fields: TradeFields | None = None,
     ) -> None:
         trade = self._get(trade_id)
@@ -82,6 +87,8 @@ class MemoryTradingState:
             message = f"{trade.status} -> {to}"
             raise InvalidTransition(message)
         trade.status = to
+        if to is TradeStatus.PLACING:
+            trade.fields["opened_at"] = now  # stamped at `placing`, like the SQL journal
         if fields is not None:
             values = {f.name: getattr(fields, f.name) for f in dataclass_fields(fields)}
             trade.fields.update({k: v for k, v in values.items() if v is not None})
@@ -102,7 +109,51 @@ class MemoryTradingState:
         return self._get(trade_id).status
 
     async def live_trades(self) -> list[TradeRef]:
-        return []
+        return [
+            TradeRef(
+                id=trade_id,
+                symbol=trade.signal.symbol,
+                side=trade.signal.side,
+                status=trade.status,
+                client_order_id=_text(trade.fields.get("client_order_id")),
+                exchange_order_id=_text(trade.fields.get("exchange_order_id")),
+                opened_at=_when(trade.fields.get("opened_at")),
+                stop_loss=_decimal(trade.fields.get("stop_loss")),
+            )
+            for trade_id, trade in self.trades.items()
+            if trade.status in LIVE_STATUSES
+        ]
+
+    def seed(  # noqa: PLR0913 - test helper, every argument keyword-only
+        self,
+        status: TradeStatus,
+        *,
+        signal: Signal,
+        client_order_id: str | None = None,
+        exchange_order_id: str | None = None,
+        opened_at: datetime | None = None,
+        stop_loss: Decimal | None = None,
+    ) -> uuid.UUID:
+        """Put a trade straight into `status` (what the workflow would have left behind)."""
+        trade_id = uuid.uuid4()
+        trade = MemoryTrade(signal, status)
+        trade.fields.update(
+            {
+                k: v
+                for k, v in {
+                    "client_order_id": client_order_id,
+                    "exchange_order_id": exchange_order_id,
+                    "opened_at": opened_at,
+                    "stop_loss": stop_loss,
+                }.items()
+                if v is not None
+            }
+        )
+        self.trades[trade_id] = trade
+        return trade_id
+
+    def fields(self, trade_id: uuid.UUID) -> dict[str, object]:
+        return self._get(trade_id).fields
 
     async def trades_today(self, day: date) -> int:  # noqa: ARG002 - one day only
         return self.placed_today + sum(
@@ -126,6 +177,15 @@ class MemoryTradingState:
     async def is_halted(self) -> bool:
         return self.halted
 
+    async def halt_state(self) -> HaltState:
+        return HaltState(
+            halted=self.halted,
+            halt_id=self.halt_id if self.halted else None,
+            halted_at=None,
+            halted_by=None,
+            released_at=None,
+        )
+
     # --- for assertions --------------------------------------------------------------------
     def _get(self, trade_id: uuid.UUID) -> MemoryTrade:
         try:
@@ -138,3 +198,28 @@ class MemoryTradingState:
 
     def event_kinds(self, trade_id: uuid.UUID) -> list[str]:
         return [kind for kind, _ in self._get(trade_id).events]
+
+
+def _text(value: object) -> str | None:
+    return None if value is None else str(value)
+
+
+def _when(value: object) -> datetime | None:
+    return value if isinstance(value, datetime) else None
+
+
+@dataclass
+class MemorySnapshots:
+    """`SnapshotStore` that keeps the newest `taken_at`, like the SQL one."""
+
+    saved: list[AccountSnapshot] = field(default_factory=list)
+
+    async def save(self, snapshot: AccountSnapshot) -> None:
+        self.saved.append(snapshot)
+
+    async def latest(self) -> AccountSnapshot | None:
+        return max(self.saved, key=lambda s: s.taken_at, default=None)
+
+
+def _decimal(value: object) -> Decimal | None:
+    return value if isinstance(value, Decimal) else None
