@@ -1,0 +1,14 @@
+{
+  "_source": "docs",
+  "code": "1",
+  "msg": "All operations failed",
+  "data": [
+    {
+      "clOrdId": "restingorder1",
+      "ordId": "2412345678909999999",
+      "ts": "1766400100000",
+      "sCode": "51400",
+      "sMsg": "Order cancellation failed as the order has been filled, canceled or does not exist"
+    }
+  ]
+}

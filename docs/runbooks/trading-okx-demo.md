@@ -14,7 +14,7 @@ Chỉ Demo (tiền ảo). Live bị `TradingSettings` từ chối cho đến P8.
    var/secrets/okx_api_key        var/secrets/okx_api_secret        var/secrets/okx_api_passphrase
    chmod 600 var/secrets/okx_api_*
    ```
-6. Dùng `printf '%s' '<giá trị>' > var/secrets/okx_api_key` (không dùng `echo`, vì `echo` thêm `\n`).
+6. Dán giá trị bằng `read -rs v && printf '%s' "$v" > var/secrets/okx_api_key` (không dùng `echo`, vì thêm `\n`; `read -rs` không để secret trong shell history).
 
 ## Chạy thử và ghi fixture
 

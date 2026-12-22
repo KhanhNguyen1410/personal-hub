@@ -12,7 +12,7 @@ from itertools import batched
 from typing import Any, Final
 
 from trading.adapters.okx.client import Call, OkxClient
-from trading.adapters.okx.errors import check_body
+from trading.adapters.okx.errors import check_body, error_for
 from trading.adapters.okx.parsing import (
     BAR,
     CLOSED,
@@ -47,6 +47,8 @@ INST_TYPE: Final = "SWAP"
 QUOTE_CCY: Final = "USDT"
 NET_MODE: Final = "net_mode"
 ORDER_NOT_FOUND: Final = "51603"
+# 51400-51402, 51410: filled, cancelled, missing or already being cancelled: nothing left to cancel.
+ALREADY_GONE_CODES: Final = frozenset({"51400", "51401", "51402", "51410"})
 ALGO_TYPES: Final = "oco,conditional"
 HISTORY_PAGE: Final = "100"
 CANCEL_BATCH: Final = 20
@@ -70,6 +72,22 @@ class _Cancellable:
     cancel_path: str
     batch_size: int
     id_key: str
+
+
+def _count_cancelled(rows: list[Any]) -> int:
+    """Rows cancelled by a batch; a row that failed for any other reason raises.
+
+    WATCH: kill switch dựa vào `cancel_all`: hoặc huỷ hết những gì đã liệt kê, hoặc ném lỗi để
+    activity thử lại. Lệnh đã khớp/đã huỷ/không còn thì coi là xong, vì không còn gì để huỷ.
+    """
+    cancelled = 0
+    for row in rows:
+        code = row["sCode"]
+        if code == "0":
+            cancelled += 1
+        elif code not in ALREADY_GONE_CODES:
+            raise error_for(code, str(row.get("sMsg", "")))
+    return cancelled
 
 
 def _plain(value: Decimal) -> str:
@@ -248,7 +266,7 @@ class OkxExchange:
                 body = [{"instId": r["instId"], kind.id_key: r[kind.id_key]} for r in chunk]
                 call = Call(method="POST", path=kind.cancel_path, body=body, private=True)
                 answer = await self._client.send(call)
-                cancelled += sum(1 for r in check_body(answer, lenient=True) if r["sCode"] == "0")
+                cancelled += _count_cancelled(check_body(answer, lenient=True))
         return cancelled
 
     # --- PositionReader --------------------------------------------------------------------

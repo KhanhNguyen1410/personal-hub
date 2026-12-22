@@ -9,6 +9,7 @@ import httpx
 import pytest
 import respx
 from okx_fixtures import FIXTURE_DIR, SOURCES, fixture_names, fixture_source
+from pydantic import ValidationError
 
 from trading.adapters.okx.client import OkxClient
 from trading.adapters.okx.exchange import OkxExchange
@@ -91,3 +92,20 @@ def test_fixtures_contain_no_secrets() -> None:
 @pytest.mark.parametrize("name", fixture_names())
 def test_every_fixture_declares_where_it_came_from(name: str) -> None:
     assert fixture_source(name) in SOURCES
+
+
+@pytest.mark.parametrize("missing", ["okx_api_key", "okx_api_secret", "okx_api_passphrase"])
+def test_credentials_with_a_missing_file_do_not_echo_the_other_secrets(
+    tmp_path: Path, missing: str
+) -> None:
+    values = {"okx_api_key": KEY, "okx_api_secret": SECRET, "okx_api_passphrase": PASSPHRASE}
+    for name, value in values.items():
+        if name != missing:
+            (tmp_path / name).write_text(value, encoding="utf-8")
+
+    with pytest.raises(ValidationError) as caught:
+        OkxCredentials(_secrets_dir=tmp_path)
+
+    text = f"{caught.value!s} {caught.value!r}"
+    assert missing in text
+    assert not any(v in text for v in (KEY, SECRET, PASSPHRASE))

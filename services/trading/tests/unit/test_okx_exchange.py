@@ -13,7 +13,7 @@ from okx_fixtures import load_fixture
 from okx_replay import BASE, ENTRY, SYMBOL, replay_router
 
 from trading.adapters.okx.exchange import OkxExchange
-from trading.domain.errors import ExchangeRejected, PositionModeUnsupported
+from trading.domain.errors import ExchangeRejected, ExchangeUnavailable, PositionModeUnsupported
 from trading.domain.market import Side
 
 ETH = "ETH-USDT-SWAP"
@@ -263,3 +263,48 @@ async def test_missing_usdt_balance_is_rejected(exchange: OkxExchange) -> None:
 
     with pytest.raises(ExchangeRejected):
         await exchange.equity()
+
+
+def mount_pending_cancel(fixture: str) -> None:
+    respx.get(f"{BASE}/api/v5/trade/orders-pending").mock(
+        return_value=httpx.Response(200, json=load_fixture("orders_pending_one"))
+    )
+    respx.post(f"{BASE}/api/v5/trade/cancel-batch-orders").mock(
+        return_value=httpx.Response(200, json=load_fixture(fixture))
+    )
+    respx.get(f"{BASE}/api/v5/trade/orders-algo-pending").mock(
+        return_value=httpx.Response(200, json=load_fixture("algo_pending_empty"))
+    )
+
+
+@respx.mock
+async def test_cancel_all_raises_unavailable_when_part_of_the_batch_is_rate_limited(
+    exchange: OkxExchange,
+) -> None:
+    mount_pending_cancel("cancel_batch_partial_busy")
+
+    with pytest.raises(ExchangeUnavailable) as caught:
+        await exchange.cancel_all()
+
+    assert caught.value.code == "50011"
+
+
+@respx.mock
+async def test_cancel_all_raises_rejected_when_the_exchange_refuses_a_cancel(
+    exchange: OkxExchange,
+) -> None:
+    mount_pending_cancel("cancel_batch_refused")
+
+    with pytest.raises(ExchangeRejected) as caught:
+        await exchange.cancel_all()
+
+    assert caught.value.code == "51000"
+
+
+@respx.mock
+async def test_cancel_all_accepts_an_order_that_is_already_filled_or_gone(
+    exchange: OkxExchange,
+) -> None:
+    mount_pending_cancel("cancel_batch_already_gone")
+
+    assert await exchange.cancel_all() == 0

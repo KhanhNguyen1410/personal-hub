@@ -1,0 +1,14 @@
+{
+  "_source": "docs",
+  "code": "1",
+  "msg": "All operations failed",
+  "data": [
+    {
+      "clOrdId": "restingorder1",
+      "ordId": "2412345678909999999",
+      "ts": "1766400100000",
+      "sCode": "51000",
+      "sMsg": "Parameter error"
+    }
+  ]
+}
