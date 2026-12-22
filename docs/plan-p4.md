@@ -300,10 +300,10 @@ def test_csv_round_trip_keeps_decimal_strings() -> None: ...
 - `async def download_candles(http, *, symbol, start, end) -> AsyncIterator[Candle]`: `GET /api/v5/market/history-candles` (`instId`, `bar=15m`, `limit=300`, phân trang lùi bằng `after=<ts nhỏ nhất trang trước>`), chỉ lấy `confirm == "1"`, lọc `start ≤ open_at < end`, tăng dần, không trùng. Lỗi `code != "0"` → exception có kiểu của trading.
 - File `<csv>.instrument.json` lấy từ `GET /api/v5/public/instruments?instType=SWAP&instId=...`, ghi `InstrumentRules` **đơn vị coin**: `qty_step = lotSz × ctVal`, `min_qty = minSz × ctVal`, `tick_size = tickSz`, `max_leverage = lever`.
 
-- [ ] **Bước 1: Test** (sửa test cũ trước, xem FAIL): downloader đọc dòng OKX `[ts,o,h,l,c,vol,volCcy,volCcyQuote,confirm]`, bỏ nến `confirm == "0"`, phân trang không hở không trùng; instrument đổi contract → coin (`ctVal 0.01`, `lotSz 0.01`, `minSz 0.01` → `qty_step 0.0001`); settings từ chối `HUB_TRADING_OKX_ENVIRONMENT=live`.
-- [ ] **Bước 2: Code** và đổi tên; không còn chữ `bybit` trong `services/trading/` (test `test_no_bybit_left` quét `src/`).
-- [ ] **Bước 3: Dữ liệu thật:** `make trading-candles symbol=BTC-USDT-SWAP start=2026-11-01 end=2026-12-01 out=services/trading/tests/fixtures/candles/BTC-USDT-SWAP_15m_2026-11.csv`; xoá fixture Bybit cũ; `make backtest-golden` sinh lại hai golden; chạy golden 2 lần. Dán số liệu mới vào `progress.md` (chỉ ghi nhận).
-- [ ] **Bước 4: Commit** `refactor(trading): switch settings and history data to OKX`.
+- [x] **Bước 1: Test** (sửa test cũ trước, xem FAIL): downloader đọc dòng OKX `[ts,o,h,l,c,vol,volCcy,volCcyQuote,confirm]`, bỏ nến `confirm == "0"`, phân trang không hở không trùng; instrument đổi contract → coin (`ctVal 0.01`, `lotSz 0.01`, `minSz 0.01` → `qty_step 0.0001`); settings từ chối `HUB_TRADING_OKX_ENVIRONMENT=live`.
+- [x] **Bước 2: Code** và đổi tên; không còn chữ `bybit` trong `services/trading/` (test `test_no_bybit_left` quét `src/`).
+- [x] **Bước 3: Dữ liệu thật:** `make trading-candles symbol=BTC-USDT-SWAP start=2026-11-01 end=2026-12-01 out=services/trading/tests/fixtures/candles/BTC-USDT-SWAP_15m_2026-11.csv`; xoá fixture Bybit cũ; `make backtest-golden` sinh lại hai golden; chạy golden 2 lần. Dán số liệu mới vào `progress.md` (chỉ ghi nhận).
+- [x] **Bước 4: Commit** `refactor(trading): switch settings and history data to OKX`.
 
 **Tiêu chí xong:** `make check` xanh; golden mới tái lập; `grep -ri bybit services/trading/src` rỗng.
 

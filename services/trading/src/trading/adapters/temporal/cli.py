@@ -11,9 +11,9 @@ from pathlib import Path
 
 import httpx
 
-from trading.adapters.bybit.history import download_candles, download_instrument
 from trading.adapters.candles_csv import read_candles_csv, write_candles_csv
 from trading.adapters.instrument_json import read_instrument_json, write_instrument_json
+from trading.adapters.okx.history import download_candles, download_instrument
 from trading.domain.backtest import BacktestConfig, BacktestReport, report_to_json, run_backtest
 from trading.domain.sizing import RiskLimits
 from trading.domain.strategies import STRATEGIES
@@ -46,7 +46,7 @@ async def download(settings: TradingSettings, request: DownloadRequest) -> int:
         candles = [c async for c in download_candles(http, symbol=symbol, start=start, end=end)]
         rules = await download_instrument(http, symbol=symbol)
     comment = (
-        f"Bybit v5 /market/kline linear {symbol} 15m, {start:%Y-%m-%d} to {end:%Y-%m-%d} UTC, "
+        f"OKX v5 /market/history-candles {symbol} 15m, {start:%Y-%m-%d} to {end:%Y-%m-%d} UTC, "
         f"downloaded {datetime.now(UTC):%Y-%m-%d} from {settings.history_base_url}"
     )
     write_candles_csv(out, candles, comment=comment)
@@ -89,7 +89,7 @@ def summary(report: BacktestReport) -> str:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="trading-cli")
     sub = parser.add_subparsers(dest="command", required=True)
-    dl = sub.add_parser("download-candles", help="download closed 15m candles from public Bybit")
+    dl = sub.add_parser("download-candles", help="download closed 15m candles from public OKX")
     dl.add_argument("--symbol", required=True)
     dl.add_argument("--start", required=True, type=_day, help="YYYY-MM-DD (UTC, inclusive)")
     dl.add_argument("--end", required=True, type=_day, help="YYYY-MM-DD (UTC, exclusive)")

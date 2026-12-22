@@ -1,7 +1,7 @@
 # trading
 
 ## Việc của service
-Giao dịch (P4): chiến lược, risk gate, đặt lệnh có stop-loss trên Bybit **testnet**, nhật ký và kill switch.
+Giao dịch (P4): chiến lược, risk gate, đặt lệnh có stop-loss trên OKX **Demo Trading**, nhật ký và kill switch.
 Tự verify JWT của `core` bằng `JWKSClient`; schema và role Postgres riêng (`trading`, `trading_svc`).
 Task 1 mới có khung: `/manifest`, `/v1/status`, health, migration baseline. Phần còn lại theo `docs/plan-p4.md`.
 
@@ -17,7 +17,7 @@ Task 1 mới có khung: `/manifest`, `/v1/status`, health, migration baseline. P
 - Sau khi sửa `deploy/registry.yaml`, restart `core` (registry chỉ đọc lúc khởi động).
 
 ## Bất biến không được phá
-- `bybit_environment` chỉ nhận `testnet` (mainnet ở P8).
+- `okx_environment` chỉ nhận `demo` (live ở P8).
 - Tiền, giá, khối lượng là `Decimal`; không `float`.
 - Làm tròn theo hướng ít rủi ro: qty xuống, SL ra xa entry, TP về phía entry; size tính từ SL đã làm tròn.
 - `trading` không import `core`/`learning` và ngược lại; compose không `depends_on: core`.

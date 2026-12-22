@@ -62,5 +62,5 @@ def create_app(
         )
     )
     app.include_router(build_manifest_router())
-    app.include_router(build_status_router(settings.bybit_environment))
+    app.include_router(build_status_router(settings.okx_environment))
     return app

@@ -22,4 +22,4 @@ async def test_status_with_trading_read_reports_testnet(api: TradingApi) -> None
     response = await api.client.get("/v1/status", headers=api.auth("trading:read"))
 
     assert response.status_code == 200
-    assert response.json() == {"service": "trading", "environment": "testnet"}
+    assert response.json() == {"service": "trading", "environment": "demo"}

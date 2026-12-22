@@ -55,7 +55,7 @@ async def test_trading_health_through_gateway(gateway: httpx.AsyncClient) -> Non
     response = await gateway.get("/api/trading/v1/status", headers=await bearer(gateway))
 
     assert response.status_code == 200
-    assert response.json() == {"service": "trading", "environment": "testnet"}
+    assert response.json() == {"service": "trading", "environment": "demo"}
 
 
 async def test_registry_lists_trading_as_available(gateway: httpx.AsyncClient) -> None:

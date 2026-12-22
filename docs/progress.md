@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4 xong (nhánh `p4-trading`).
+- **Phase:** P4 Trading: Task 0–4b xong (nhánh `p4-trading`).
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 5 (port `Exchange`, FakeExchange, adapter Bybit; Sonnet). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
+- **Bước tiếp theo:** Task 5 (port `Exchange`, FakeExchange, adapter OKX Demo; Sonnet). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`) vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -16,7 +16,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–4 xong (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–4b xong (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -557,6 +557,19 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 | Sonnet | 1 | 0 | – | – | Không |
 
 ## Nhật ký
+
+### 2026-12-22 · P4 / Task 4b: Chuyển Task 1 và 4 sang OKX
+- **Đã làm:** settings `okx_*` (chỉ `demo`), symbols `*-USDT-SWAP`, `taker_fee` 0.0005; `adapters/okx/history.py` (history-candles, `confirm`, `after`, contract→coin); tải lại nến tháng 11 từ OKX; sinh lại hai golden, chạy 2 lần giống nhau.
+- **File đã đổi:** `settings.py`, `adapters/okx/history.py`, `cli.py`, `bootstrap.py`, `Makefile`, `.env.example`, fixtures candles/golden, test_history/settings/golden/auth/smoke, `CLAUDE.md`, learn/notes.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make backtest-golden` (2 lần, `diff -r` giống nhau); `grep -ri bybit services/trading/src`
+- **Bằng chứng:** RED: `FAILED test_history.py::test_download_pages_backwards_without_gap_or_duplicate` (+4 history, 2 settings) trước khi code; `make check` exit 0; `2880 candles -> .../BTC-USDT-SWAP_15m_2026-11.csv`; instrument `qty_step 0.0001, tick 0.1, max_lev 100`.
+  Golden mới (chỉ ghi nhận): rsi_trend 6 lệnh, equity 9821.24, win 0.1667, PF 0.281, DD 1.9%; breakout_retest 110 lệnh, equity 9126.82, win 0.2818, PF 0.555, DD 8.8%.
+- **Câu hỏi mở:** phí taker 0.05% chưa xác nhận từ trang OKX (trang `/fees` không liệt kê số).
+- **Bước tiếp theo:** Task 5 (cần 3 file key OKX Demo).
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet 5.5 | 1 | 0 | | | không |
 
 ### 2026-12-19 · Harness / Nới quyền để bớt hỏi
 - **Đã làm:** theo lựa chọn của Khánh, cho chạy không hỏi: push nhánh `p*`, `gh pr` (kể cả merge khi CI xanh), `uv add`, `npm install`, Docker Compose của dự án, sửa file trong repo. Vẫn hỏi: push `main`, xoá nhánh trên remote, `--admin`, xoá volume, `db-reset`, sửa `.env`, `var/`, `.claude/settings*.json`. Force push vẫn bị chặn.

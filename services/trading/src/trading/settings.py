@@ -27,10 +27,9 @@ class TradingSettings(BaseSettings):
         readiness_timeout_seconds: How long `/health/ready` waits for the database.
         core_url: `core` inside the Compose network (worker: approvals, notifications).
         request_timeout_seconds: Timeout of one HTTP call to core or to the exchange.
-        bybit_environment: Only `testnet` in P4; mainnet is refused at startup.
-        bybit_base_url: Bybit REST host used for trading.
-        history_base_url: Public mainnet host, only for historical candles (no key needed).
-        recv_window_ms: Bybit `recv_window` of signed requests.
+        okx_environment: Only `demo` in P4; `live` is refused at startup.
+        okx_base_url: OKX REST host used for trading (Demo: same host plus a header).
+        history_base_url: Public OKX host, only for historical candles (no key, no demo header).
         symbols: Pairs the scan watches.
         interval_minutes: Candle interval.
         risk_per_trade: Share of equity risked per trade (distance to stop-loss sets the size).
@@ -52,13 +51,11 @@ class TradingSettings(BaseSettings):
     readiness_timeout_seconds: PositiveInt = 2
     core_url: str = "http://core:8000"
     request_timeout_seconds: PositiveFloat = 10
-    # WATCH: P4 chỉ testnet; mainnet mở ở P8. Literal làm settings từ chối giá trị khác lúc
-    # khởi động.
-    bybit_environment: Literal["testnet"] = "testnet"
-    bybit_base_url: str = "https://api-testnet.bybit.com"
-    history_base_url: str = "https://api.bybit.com"
-    recv_window_ms: PositiveInt = 5000
-    symbols: tuple[str, ...] = ("BTCUSDT", "ETHUSDT")
+    # WATCH: P4 chỉ demo; live mở ở P8. Literal làm settings từ chối giá trị khác lúc khởi động.
+    okx_environment: Literal["demo"] = "demo"
+    okx_base_url: str = "https://openapi.okx.com"
+    history_base_url: str = "https://www.okx.com"
+    symbols: tuple[str, ...] = ("BTC-USDT-SWAP", "ETH-USDT-SWAP")
     interval_minutes: Literal[15] = 15
     risk_per_trade: Fraction = Decimal("0.01")
     max_daily_loss: Fraction = Decimal("0.03")
@@ -69,6 +66,6 @@ class TradingSettings(BaseSettings):
         int, Field(ge=MIN_APPROVAL_TTL_SECONDS, le=MAX_APPROVAL_TTL_SECONDS)
     ] = 600
     max_price_drift: Fraction = Decimal("0.003")
-    taker_fee: Decimal = Decimal("0.00055")
+    taker_fee: Decimal = Decimal("0.0005")
     backtest_slippage: Decimal = Decimal("0.0002")
     starting_equity: Decimal = Decimal(10000)
