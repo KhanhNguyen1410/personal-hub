@@ -36,6 +36,7 @@ class FakeCore:
 
     reads: list[str] = field(default_factory=list)
     expire_status: str = "expired"
+    expire_failures: int = 0
     created: list[CreateApprovalRequest] = field(default_factory=list)
     read_calls: int = 0
     expire_calls: int = 0
@@ -64,6 +65,9 @@ class FakeCore:
         @activity.defn(name="expire_approval")
         async def expire_approval(_: str) -> ApprovalState:
             self.expire_calls += 1
+            if self.expire_calls <= self.expire_failures:
+                message = "core is down"
+                raise RuntimeError(message)
             return self._state(self.expire_status)
 
         return [create_approval, read_approval, expire_approval]

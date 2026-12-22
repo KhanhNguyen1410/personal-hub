@@ -177,3 +177,14 @@ async def test_activity_failure_retries_per_policy(start: Start, learning: FakeL
     result = await (await start()).result()
 
     assert (result.notified, learning.notify_attempts) == (True, 3)
+
+
+async def test_core_down_for_minutes_at_seven_delays_but_keeps_the_plan(
+    start: Start, learning: FakeLearning
+) -> None:
+    # 20 failed attempts with backoff ≈ a quarter of an hour of core being down.
+    learning.notify_failures = 20
+
+    result = await (await start()).result()
+
+    assert (result.notified, learning.notify_attempts) == (True, 21)

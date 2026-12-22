@@ -16,7 +16,8 @@ from typing import Final
 import httpx
 from temporalio import activity, workflow
 
-from hub_common.temporal.retry import HTTP_CALL, PermanentActivityError
+from hub_common.auth.errors import ServiceTokenRejected, ServiceTokenUnavailable
+from hub_common.temporal.retry import OUTAGE_BUDGET, OUTAGE_TOLERANT, PermanentActivityError
 
 SIGNAL: Final = "approval_decided"
 # One HTTP call to core, retries excluded (HTTP_CALL spaces those out).
@@ -77,9 +78,16 @@ class _Wakeup:
     woken: bool = field(default=False)
 
     def on_signal(self, approval_id: str) -> None:
+        # WATCH: handler ném lỗi thì workflow task fail ở MỌI lần replay (signal nằm trong history):
+        # workflow kẹt vĩnh viễn. Payload lạ chỉ log rồi bỏ qua.
+        try:
+            signalled = uuid.UUID(approval_id)
+        except ValueError, TypeError, AttributeError:
+            workflow.logger.warning("approval_decided signal ignored: %r", approval_id)
+            return
         # Before the id is known (signal raced the activity result), any wake-up is accepted:
         # the worst case is one extra read.
-        if self.approval_id is None or uuid.UUID(approval_id) == self.approval_id:
+        if self.approval_id is None or signalled == self.approval_id:
             self.woken = True
 
     def is_woken(self) -> bool:
@@ -105,7 +113,8 @@ async def request_approval(spec: ApprovalSpec) -> ApprovalOutcome:
         ApprovalActivities.create_approval,
         request,
         start_to_close_timeout=CALL_TIMEOUT,
-        retry_policy=HTTP_CALL,
+        schedule_to_close_timeout=OUTAGE_BUDGET,
+        retry_policy=OUTAGE_TOLERANT,
     )
     wakeup.approval_id = uuid.UUID(state.id)
     while (outcome := _outcome(state.status)) is None:
@@ -128,14 +137,16 @@ async def _next_state(wakeup: _Wakeup, state: ApprovalState) -> ApprovalState:
                 ApprovalActivities.read_approval,
                 state.id,
                 start_to_close_timeout=CALL_TIMEOUT,
-                retry_policy=HTTP_CALL,
+                schedule_to_close_timeout=OUTAGE_BUDGET,
+                retry_policy=OUTAGE_TOLERANT,
             )
     # Expire returns the final row: the decision, when one won the race.
     return await workflow.execute_activity_method(
         ApprovalActivities.expire_approval,
         state.id,
         start_to_close_timeout=CALL_TIMEOUT,
-        retry_policy=HTTP_CALL,
+        schedule_to_close_timeout=OUTAGE_BUDGET,
+        retry_policy=OUTAGE_TOLERANT,
     )
 
 
@@ -184,7 +195,12 @@ class ApprovalActivities:
     ) -> httpx.Response:
         try:
             response = await self._http.request(method, path, json=json)
-        except httpx.HTTPError as err:
+        # WATCH: lỗi lấy service token xảy ra BÊN TRONG `request` (httpx.Auth) và không phải
+        # httpx.HTTPError: phải phân loại riêng, nếu không secret sai bị thử lại 5 lần mỗi activity.
+        except ServiceTokenRejected as err:
+            message = f"{method} {path}: core refused this service's credentials"
+            raise PermanentActivityError(message) from err
+        except (httpx.HTTPError, ServiceTokenUnavailable) as err:
             message = f"{method} {path}: {type(err).__name__}"
             raise CoreCallFailed(message) from err
         if response.status_code in _CLIENT_ERRORS:

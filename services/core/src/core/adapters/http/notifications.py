@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from core.adapters.http.paging import DEFAULT_LIMIT, LimitQuery, decode_cursor, encode_cursor
 from core.application.notifications import (
@@ -27,11 +27,14 @@ EVENT_PATTERN = r"^[a-z0-9][a-z0-9_.-]{0,63}$"
 
 
 class NotificationIn(BaseModel):
+    # WATCH: không có `approval_id`: nút Duyệt chỉ đi kèm `approval_requested` của chính core.
+    # `forbid` để client gửi nó nhận 422 rõ ràng thay vì bị lặng lẽ bỏ qua.
+    model_config = ConfigDict(extra="forbid")
+
     event: Annotated[str, Field(pattern=EVENT_PATTERN)]
     severity: Severity = "info"
     title: Annotated[str, Field(min_length=1, max_length=MAX_TITLE)]
     body: Annotated[str, Field(max_length=MAX_BODY)] = ""
-    approval_id: uuid.UUID | None = None
 
 
 class NotificationOut(BaseModel):

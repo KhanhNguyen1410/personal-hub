@@ -99,3 +99,23 @@ async def test_signal_for_another_approval_is_ignored(
 
     assert await probe.result() == ApprovalOutcome.EXPIRED
     assert core.read_calls == 0
+
+
+async def test_core_down_at_the_deadline_still_expires_once_it_is_back(
+    probe: WorkflowHandle[ApprovalProbeWorkflow, ApprovalOutcome], core: FakeCore
+) -> None:
+    core.expire_failures = 15  # several minutes of retries
+
+    assert await probe.result() == ApprovalOutcome.EXPIRED
+    assert core.expire_calls == 16
+
+
+async def test_malformed_signal_is_ignored_instead_of_failing_the_workflow(
+    probe: WorkflowHandle[ApprovalProbeWorkflow, ApprovalOutcome], core: FakeCore
+) -> None:
+    # A failing signal handler would fail every replay of this history: the workflow would be stuck.
+    await probe.signal(SIGNAL, "not-a-uuid")
+    core.reads.append("approved")
+    await probe.signal(SIGNAL, APPROVAL_ID)
+
+    assert await probe.result() == ApprovalOutcome.APPROVED

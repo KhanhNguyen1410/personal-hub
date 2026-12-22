@@ -45,7 +45,8 @@ class ServiceClientSettings(BaseSettings):
 
     token_url: str
     client_id: str
-    client_secret: SecretStr
+    # Compose passes "" when .env lacks it: refuse to start instead of failing every call.
+    client_secret: Annotated[SecretStr, Field(min_length=1)]
     scopes: tuple[str, ...] = ()
     timeout_seconds: PositiveFloat = 5
     refresh_margin: Annotated[float, Field(gt=0, lt=1)] = 0.2

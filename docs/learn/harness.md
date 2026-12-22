@@ -249,3 +249,13 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
 - **Connection** sau `engine-smoke`: `temporal`/`temporal` 24, `temporal`/`temporal_visibility` 4, `core_svc` 3,
   `learning_svc` 3 (API + worker), `postgres` 2, nền 6 → 36 / 150 (ADR-004).
 - **Thời gian:** `make engine-smoke` 84–85 s (3/3 xanh); e2e 14 test 44 s.
+
+## P3: tổng kết harness (2026-12-22, Task 10)
+
+- **Việc tốn nhất:** Task 7 (gate + workflow + replay): ba lần mắc ở hạ tầng test (event loop của fixture, converter,
+  Schedule trên time-skipping) chứ không ở logic. Skill `/temporal-testing` ghi lại cả ba.
+- **Chỉnh harness:** skill `/temporal-testing` (có test cấu trúc), mục C2 "service không DB" trong `/new-service`,
+  `make engine-smoke`, `make morning-plan`, `make temporal-history`, `make telegram-smoke`.
+- **Chạy liên tục nhiều task trong một phiên** (Task 3–10, theo yêu cầu của Khánh): ledger `.superpowers/sdd/plan-p3/`
+  giữ được chỗ dừng qua một lần nén context; mọi lệch plan nằm ở dòng `Ruling:`.
+- **Còn chặn ngoài tầm Claude:** smoke Telegram thật (cần bot token trong `.env`), push/CI/merge (cần Khánh đồng ý).

@@ -75,7 +75,6 @@ class PostedNotification:
     severity: Severity
     title: str
     body: str
-    approval_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -95,8 +94,6 @@ class PostNotification:
             message = f"event {posted.event} is reserved for core"
             raise ReservedEvent(message)
         details: dict[str, object] = {"title": posted.title, "body": posted.body}
-        if posted.approval_id is not None:
-            details["approval_id"] = str(posted.approval_id)
         # LEARN: ghi DB trước và để lỗi DB nổi lên (worker sẽ thử lại); kênh khác best-effort.
         await self.repository.add(
             new_notification(

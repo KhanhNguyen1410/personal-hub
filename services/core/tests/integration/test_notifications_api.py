@@ -55,10 +55,9 @@ async def post_notification(api: Api, token: str, **body: object) -> int:
 
 
 async def test_worker_notification_is_listed_unread(api: Api) -> None:
-    approval_id = uuid.uuid4()
     reader = await user_token(api)
 
-    status = await post_notification(api, await worker_token(api), approval_id=str(approval_id))
+    status = await post_notification(api, await worker_token(api))
     response = await api.client.get(f"{NOTIFICATIONS}?unread=true", headers=bearer(reader))
 
     assert status == 202
@@ -66,8 +65,16 @@ async def test_worker_notification_is_listed_unread(api: Api) -> None:
     assert len(items) == 1
     item = items[0]
     assert (item["title"], item["body"], item["severity"]) == ("Kế hoạch sáng", "2 task", "info")
-    assert item["approval_id"] == str(approval_id)
+    assert item["approval_id"] is None
     assert item["read_at"] is None
+
+
+async def test_service_cannot_attach_approval_buttons_to_its_message(api: Api) -> None:
+    # Buttons come only with core's own approval_requested; otherwise any notify:send client could
+    # put "Duyệt" for another workflow's approval under text it wrote.
+    status = await post_notification(api, await worker_token(api), approval_id=str(uuid.uuid4()))
+
+    assert status == 422
 
 
 async def test_unread_count_header_counts_only_unread(api: Api) -> None:

@@ -10,6 +10,10 @@ NO_TASKS: Final = "Hôm nay không có task đến hạn"
 KEEP_DATES: Final = "Giữ nguyên hạn"
 # A Telegram message is read on a phone: past this many lines per group, only a count.
 MAX_LISTED: Final = 10
+# Below core's 4,000-character body and Telegram's 4,096 (title and icon included).
+MAX_SUMMARY_CHARS: Final = 3500
+# A title longer than this is cut in the summary: 2 groups x 10 lines x 150 < 3,500.
+MAX_TITLE_CHARS: Final = 150
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -42,11 +46,16 @@ def summary_text(plan: MorningPlan) -> str:
         return NO_TASKS
     groups = []
     if plan.due_today:
-        groups.append(_group("Đến hạn hôm nay", [task.title for task in plan.due_today]))
+        groups.append(_group("Đến hạn hôm nay", [_short(task.title) for task in plan.due_today]))
     if plan.overdue:
-        lines = [f"{task.title} (hạn {task.due_date:%d/%m})" for task in plan.overdue]
+        lines = [f"{_short(task.title)} (hạn {task.due_date:%d/%m})" for task in plan.overdue]
         groups.append(_group("Quá hạn", lines))
-    return "\n\n".join(groups)
+    # WATCH: core trả 422 cho body > 4 000 ký tự, activity coi 4xx là lỗi vĩnh viễn: workflow fail.
+    return "\n\n".join(groups)[:MAX_SUMMARY_CHARS]
+
+
+def _short(title: str) -> str:
+    return title if len(title) <= MAX_TITLE_CHARS else f"{title[: MAX_TITLE_CHARS - 1]}…"
 
 
 def _group(heading: str, lines: list[str]) -> str:

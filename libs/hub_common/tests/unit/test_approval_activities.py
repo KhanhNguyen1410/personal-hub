@@ -1,10 +1,12 @@
 """`ApprovalActivities`: core's answers become states, permanent or retryable failures."""
 
 import json
+from collections.abc import AsyncGenerator
 
 import httpx
 import pytest
 
+from hub_common.auth import ServiceTokenRejected, ServiceTokenUnavailable
 from hub_common.temporal.approval import (
     ApprovalActivities,
     ApprovalState,
@@ -90,6 +92,40 @@ async def test_transport_errors_are_retryable() -> None:
         raise httpx.ConnectError("refused", request=request)
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(refuse), base_url="http://core")
+
+    with pytest.raises(CoreCallFailed):
+        await ApprovalActivities(http).read_approval(APPROVAL_ID)
+
+
+def failing_auth(error: Exception) -> httpx.Auth:
+    class Refuse(httpx.Auth):
+        async def async_auth_flow(
+            self, request: httpx.Request
+        ) -> AsyncGenerator[httpx.Request, httpx.Response]:
+            raise error
+            yield request  # pragma: no cover - makes this a generator
+
+    return Refuse()
+
+
+async def test_rejected_service_credentials_are_permanent() -> None:
+    # A wrong secret or a disabled client: retrying only floods core with denied-token alerts.
+    http = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200)),
+        base_url="http://core",
+        auth=failing_auth(ServiceTokenRejected("invalid_client")),
+    )
+
+    with pytest.raises(PermanentActivityError):
+        await ApprovalActivities(http).read_approval(APPROVAL_ID)
+
+
+async def test_unreachable_token_endpoint_is_retryable() -> None:
+    http = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200)),
+        base_url="http://core",
+        auth=failing_auth(ServiceTokenUnavailable("core down")),
+    )
 
     with pytest.raises(CoreCallFailed):
         await ApprovalActivities(http).read_approval(APPROVAL_ID)

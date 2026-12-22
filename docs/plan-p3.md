@@ -535,9 +535,9 @@ async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose)
 
 **Model:** Sonnet viết tài liệu; **Opus** qua `reviewer` (điểm dừng §11.7a: "cuối P3").
 
-- [ ] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: endpoint `auth/token` (lộ client tồn tại, timing, không có route ở gateway), kênh duyệt lấy từ token, chỉ `core` gửi signal, `chat_id`, `callback_data`, secret trong log và env, RetryPolicy của mọi activity, quyền DB của role `temporal`.
-- [ ] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do vào `progress.md`. Chạy thêm `/code-review high`.
-- [ ] **Bước 3:** `/phase-close`: `docs/learn/p3.md` (sơ đồ luồng duyệt và service token, 5–10 đoạn code `file:dòng`, khái niệm Python mới: `asyncio.TaskGroup`, determinism, `workflow.patched`; lỗi thường gặp; thứ tự đọc), `learn/harness.md` mục P3 (số đo, việc tốn nhất, chỉnh harness gì), các ADR 009–012 ở trạng thái "chấp nhận", `CLAUDE.md` của `core` và `telegram_bot` cập nhật.
+- [x] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: endpoint `auth/token` (lộ client tồn tại, timing, không có route ở gateway), kênh duyệt lấy từ token, chỉ `core` gửi signal, `chat_id`, `callback_data`, secret trong log và env, RetryPolicy của mọi activity, quyền DB của role `temporal`.
+- [x] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do vào `progress.md`. Chạy thêm `/code-review high`.
+- [x] **Bước 3:** `/phase-close`: `docs/learn/p3.md` (sơ đồ luồng duyệt và service token, 5–10 đoạn code `file:dòng`, khái niệm Python mới: `asyncio.TaskGroup`, determinism, `workflow.patched`; lỗi thường gặp; thứ tự đọc), `learn/harness.md` mục P3 (số đo, việc tốn nhất, chỉnh harness gì), các ADR 009–012 ở trạng thái "chấp nhận", `CLAUDE.md` của `core` và `telegram_bot` cập nhật.
 - [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
 
 **Tiêu chí xong:** bảng Nghiệm thu P3 tick hết; CI xanh trên commit cuối; Khánh đồng ý merge.
@@ -546,17 +546,17 @@ async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose)
 
 ## Nghiệm thu P3 (đối chiếu spec §9 và §3.4)
 
-- [ ] Kill worker giữa workflow → workflow chạy tiếp và hoàn tất đúng (Task 9 `test_workflow_resumes_after_worker_is_killed`).
-- [ ] Duyệt đồng thời từ Hub và Telegram → chỉ một lần thành công (Task 5 integration 20 vòng, Task 9 smoke).
-- [ ] Hết hạn → từ chối (Task 7 time-skipping, Task 9 smoke).
-- [ ] Có test replay trong CI với history thật (Task 7).
-- [ ] Test P3 bắt buộc của §3.4: client credentials đúng scope (Task 3); `chat_id` lạ bị từ chối (Task 6); duyệt đồng thời (Task 5).
-- [ ] Mọi activity có `RetryPolicy` rõ ràng (lint AST, Task 2).
-- [ ] Workflow "kế hoạch buổi sáng" chạy theo Schedule và chạy tay được (Task 7).
+- [x] Kill worker giữa workflow → workflow chạy tiếp và hoàn tất đúng (Task 9 `test_workflow_resumes_after_worker_is_killed`).
+- [x] Duyệt đồng thời từ Hub và Telegram → chỉ một lần thành công (Task 5 integration 20 vòng, Task 9 smoke).
+- [x] Hết hạn → từ chối (Task 7 time-skipping, Task 9 smoke).
+- [x] Có test replay trong CI với history thật (Task 7).
+- [x] Test P3 bắt buộc của §3.4: client credentials đúng scope (Task 3); `chat_id` lạ bị từ chối (Task 6); duyệt đồng thời (Task 5).
+- [x] Mọi activity có `RetryPolicy` rõ ràng (lint AST, Task 2).
+- [x] Workflow "kế hoạch buổi sáng" chạy theo Schedule và chạy tay được (Task 7).
 - [ ] Smoke thật với Telegram có bằng chứng (Task 6).
-- [ ] Connection và RAM đã đo lại, ghi ADR-004 và `harness.md` (Task 2, 9).
-- [ ] Hook nhắc `progress.md` và skill `temporal-testing` (Task 0, 7).
-- [ ] Review bảo mật bằng `reviewer` (Opus) đã xử lý (Task 10).
+- [x] Connection và RAM đã đo lại, ghi ADR-004 và `harness.md` (Task 2, 9).
+- [x] Hook nhắc `progress.md` và skill `temporal-testing` (Task 0, 7).
+- [x] Review bảo mật bằng `reviewer` (Opus) đã xử lý (Task 10).
 - [ ] CI xanh; `docs/learn/p3.md` và `docs/notes/p3/` đủ cho mọi task.
 
 ## Quyết định đã chốt cho P3

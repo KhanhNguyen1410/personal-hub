@@ -22,6 +22,7 @@ Là service duy nhất giữ khoá ký; service khác chỉ verify bằng `JWKSC
 - `make seed-dev-user`: tạo hoặc đặt lại user dev (cần `make up` trước).
 - `make seed-service-clients`: đăng ký `learning-worker`, `telegram-bot` với secret trong `.env` (`make setup` sinh).
 - `make smoke`: chạy trên stack đang chạy; `make rotate-keys`: xoay khoá ký.
+- `make telegram-smoke` = CLI `request-approval` (tạo approval thử; không có Telegram thì chỉ lưu vào Hub, e2e dùng).
 - Migration: `services/core/migrations`, chạy qua `make db-provision`.
 
 ## Bất biến không được phá

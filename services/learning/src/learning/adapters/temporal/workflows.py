@@ -20,7 +20,7 @@ with workflow.unsafe.imports_passed_through():
         NotificationRequest,
         request_approval,
     )
-    from hub_common.temporal.retry import DB_WRITE, HTTP_CALL
+    from hub_common.temporal.retry import OUTAGE_BUDGET, OUTAGE_TOLERANT
     from hub_common.temporal.time import business_date
     from learning.adapters.temporal.activities import MorningPlanActivities, RescheduleRequest
     from learning.domain.planning import (
@@ -65,7 +65,8 @@ class MorningPlanWorkflow:
             MorningPlanActivities.list_due_tasks,
             today,
             start_to_close_timeout=DB_TIMEOUT,
-            retry_policy=DB_WRITE,  # a read: same budget as a write
+            schedule_to_close_timeout=OUTAGE_BUDGET,
+            retry_policy=OUTAGE_TOLERANT,
         )
         plan = build_morning_plan(tasks, today)
         await _notify(f"Kế hoạch ngày {today:%d/%m}", summary_text(plan))
@@ -78,7 +79,8 @@ class MorningPlanWorkflow:
                 MorningPlanActivities.reschedule_tasks,
                 RescheduleRequest(task_ids=tuple(task.id for task in plan.overdue), to=today),
                 start_to_close_timeout=DB_TIMEOUT,
-                retry_policy=DB_WRITE,
+                schedule_to_close_timeout=OUTAGE_BUDGET,
+                retry_policy=OUTAGE_TOLERANT,
             )
         else:
             await _notify(reschedule_title(len(plan.overdue)), KEEP_DATES)
@@ -104,5 +106,6 @@ async def _notify(title: str, body: str) -> None:
         ApprovalActivities.send_notification,
         NotificationRequest(event=NOTIFY_EVENT, title=title, body=body),
         start_to_close_timeout=HTTP_TIMEOUT,
-        retry_policy=HTTP_CALL,
+        schedule_to_close_timeout=OUTAGE_BUDGET,
+        retry_policy=OUTAGE_TOLERANT,
     )

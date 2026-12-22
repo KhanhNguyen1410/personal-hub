@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from hub_common.auth import (
     ServiceClientSettings,
@@ -281,3 +282,10 @@ def test_secret_is_hidden_in_settings_repr() -> None:
 def test_refresh_margin_must_be_a_fraction(margin: float) -> None:
     with pytest.raises(ValueError, match="refresh_margin"):
         settings(refresh_margin=margin)
+
+
+def test_empty_client_secret_is_refused() -> None:
+    with pytest.raises(ValidationError, match="client_secret"):
+        ServiceClientSettings.model_validate(
+            {"token_url": "http://core/v1/auth/token", "client_id": "x", "client_secret": ""}
+        )
