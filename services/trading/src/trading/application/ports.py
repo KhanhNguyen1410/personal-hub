@@ -160,6 +160,10 @@ class RiskContextReader(Protocol):
         """The risk gate's input; the first call of a day fixes that day's start equity."""
         ...
 
+    async def is_halted(self) -> bool:
+        """Whether the kill switch is on; the DB row is the truth (the API writes it first)."""
+        ...
+
 
 class RiskStateStore(RiskContextReader, Protocol):
     async def day_start_equity(self, day: date) -> Decimal | None: ...

@@ -402,6 +402,14 @@ class SetLeverage:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class ReadKillSwitch:
+    risk_state: RiskContextReader
+
+    async def __call__(self) -> bool:
+        return await self.risk_state.is_halted()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class TradeUseCases:
     """Everything `TradeActivities` calls; built once by bootstrap."""
 
@@ -414,3 +422,4 @@ class TradeUseCases:
     close: CloseNow
     record: RecordOutcome
     resolve_lost: ResolveLostEntry
+    kill_switch: ReadKillSwitch

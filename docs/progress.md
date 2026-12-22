@@ -50,6 +50,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - GREEN: `make check` → `All checks passed!`, `Success: no issues found in 415 source files`, `Contracts: 11 kept, 0 broken.`, `1377 passed, 34 deselected in 302.87s`, `coverage gate passed`, FE `Tests 91 passed` + `12 passed`.
   - Bẫy đã gặp: test dùng chung env time-skipping của session làm file sau treo (trade chờ duyệt còn timer, hoặc activity chờ workflow khác) → hai test có env riêng (có `# WATCH:`).
   - Step 3 (chạy thật): **chưa chạy, chờ key OKX của Khánh** (hiện Khánh đã có key Bybit testnet; adapter đổi ở Task 8b). Worker không khởi động được khi thiếu file `var/secrets/*`. Không halt thử trên DB local vì release cần snapshot sạch từ sàn. `docker compose config` cần `.env` nên chưa chạy; test `test_compose_worker.py` đã đọc compose bằng YAML.
+- **Vòng sửa 1 (review):** kill chồng `_verify` → trade `open` (không `unknown`/critical giả), sync ghi `closed`; kill scan lỗi → chưa sạch + critical, không chết im. `make check`: `1382 passed`, coverage gate passed.
 - **Câu hỏi mở:** không có (M6 đã chốt: sync tự mở vòng kill mới khi halted + còn vị thế).
 - **Bước tiếp theo:** Task 8b (Bybit testnet), rồi chạy Step 3 của Task 8 với key testnet.
 

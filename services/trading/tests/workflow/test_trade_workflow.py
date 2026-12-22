@@ -364,6 +364,44 @@ async def test_position_never_visible_marks_unknown_without_closing(
     assert trading.calls["emergency_close"] == 0
 
 
+async def test_position_gone_because_the_kill_switch_closed_it_ends_open_without_alarm(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = "invisible"
+    trading.kill_switch_on = True  # the DB says halted: the kill closed what we just opened
+
+    result = await (await start()).result()
+
+    assert (result.status, result.reason) == ("open", None)  # sync books it closed from the pnl
+    assert [name for name, _ in trading.marks] == ["open"]
+    assert not [n for n in trading.notifications if n.severity == "critical"]
+    assert trading.calls["emergency_close"] == 0
+
+
+async def test_position_without_its_stop_because_the_kill_cancelled_it_is_not_closed_twice(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = False  # the kill's cancel_all took the stop off
+    trading.kill_switch_on = True
+
+    result = await (await start()).result()
+
+    assert (result.status, trading.calls["emergency_close"]) == ("open", 0)
+    assert not [n for n in trading.notifications if n.severity == "critical"]
+
+
+async def test_position_never_visible_with_the_kill_switch_off_still_alerts(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = "invisible"
+    trading.kill_switch_on = False
+
+    await (await start()).result()
+
+    assert trading.calls["is_halted"] == 1
+    assert critical_alert(trading).startswith("Không thấy vị thế")
+
+
 async def test_worker_restart_between_place_and_verify_does_not_replace(
     time_skipping_env: WorkflowEnvironment, trading: FakeTrading, core: FakeCore
 ) -> None:
@@ -394,7 +432,7 @@ async def test_workflow_id_names_symbol_strategy_and_candle() -> None:
     assert trade_workflow_id(SIGNAL) == "trading.trade.BTC-USDT-SWAP.rsi_trend.1797907500"
 
 
-def test_reconcile_policy_gives_up_at_once_on_auth_and_rejection_errors() -> None:
+async def test_reconcile_policy_gives_up_at_once_on_auth_and_rejection_errors() -> None:
     # Carried item (c): a lookup that fails the same way every time must not spend the 2-minute
     # budget before the alert goes out.
     assert set(RECONCILE.non_retryable_error_types or []) == {

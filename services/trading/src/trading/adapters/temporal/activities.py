@@ -188,6 +188,7 @@ class TradeActivities:
             self.place_entry,
             self.reconcile_entry,
             self.verify_stop_loss,
+            self.is_halted,
             self.emergency_close,
             self.reconcile_close,
             self.mark_open,
@@ -232,6 +233,10 @@ class TradeActivities:
     @activity.defn(name="verify_stop_loss")
     async def verify_stop_loss(self, request: PlaceRequest) -> bool:
         return await self._uc.verify(request.plan.to_domain())
+
+    @activity.defn(name="is_halted")
+    async def is_halted(self) -> bool:
+        return await self._uc.kill_switch()
 
     @activity.defn(name="emergency_close")
     async def emergency_close(self, request: PlaceRequest) -> PlaceResult:

@@ -19,7 +19,6 @@ from ops_fakes import Notifier
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
-from hub_common.temporal.client import DATA_CONVERTER
 from trading.adapters.temporal.ops_activities import KillSwitchActivities
 from trading.adapters.temporal.ops_workflows import KillSwitchResult, KillSwitchWorkflow
 from trading.application.kill_switch import (
@@ -229,26 +228,18 @@ async def test_a_second_run_for_the_same_halt_sends_close_ids_the_first_did_not(
     assert await rig.exchange.positions() == []
 
 
-# WATCH: env riêng. Activity chờ một workflow khác làm server test kẹt timer; dùng chung env
-# session thì file test sau (đợi nhảy thời gian) bị treo.
-@pytest_asyncio.fixture(loop_scope="session")
-async def private_env() -> AsyncIterator[WorkflowEnvironment]:
-    env = await WorkflowEnvironment.start_time_skipping(data_converter=DATA_CONVERTER)
-    try:
-        yield env
-    finally:
-        await env.shutdown()
-
-
-async def test_kill_during_a_reconciling_trade_workflow_leaves_one_writer(
-    private_env: WorkflowEnvironment,
+async def test_kill_during_a_reconciling_trade_workflow_leaves_a_closed_trade_and_no_alarm(
+    time_skipping_env: WorkflowEnvironment,
 ) -> None:
-    # Real TradeWorkflow, answer of place_entry lost; the kill switch runs while it reconciles.
+    # Real TradeWorkflow, answer of place_entry lost; the kill switch runs while it reconciles and
+    # closes the position the trade just opened: it must not end `unknown` (blocks release).
     from trade_support import run_trade_during_kill  # noqa: PLC0415
 
-    outcome = await run_trade_during_kill(private_env)
+    outcome = await run_trade_during_kill(time_skipping_env)
 
     assert outcome.place_calls == 1
-    assert outcome.trade_status in {"open", "unknown"}
+    assert outcome.workflow_status == "open"
+    assert outcome.trade_status is TradeStatus.CLOSED  # one sync books it from closed_pnl
     assert outcome.positions == []
-    assert outcome.kill_clean is True or outcome.trade_status == "unknown"
+    assert outcome.kill_clean is True
+    assert outcome.critical_titles == []

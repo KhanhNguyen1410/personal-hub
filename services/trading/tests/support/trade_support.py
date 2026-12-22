@@ -1,7 +1,8 @@
 """A real `TradeWorkflow` and a real `KillSwitchWorkflow` over one `FakeExchange` and one journal.
 
 The kill switch starts while the trade workflow is looking up its lost entry (the hook fires inside
-`find_order`), which is the one moment both want the same trade.
+`find_order`), which is the one moment both want the same trade. The hook only HALTS (as the API
+does) and STARTS the kill workflow; it never waits for it, so no activity blocks on a workflow.
 """
 
 import uuid
@@ -12,16 +13,20 @@ from decimal import Decimal
 from approval_probe import FakeCore
 from exchange_probe import ExchangeProbe
 from fake_exchange import FakeExchange
-from memory_trading import MemoryTradingState
+from fake_starter import FakeKillSwitchStarter
+from memory_trading import MemorySnapshots, MemoryTradingState
 from ops_fakes import Notifier
+from temporalio.client import WorkflowHandle
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 from trade_fakes import SIGNAL
 
 from trading.adapters.temporal.ops_workflows import KillSwitchResult, KillSwitchWorkflow
 from trading.adapters.temporal.workflows import TradeInput, TradeWorkflow
+from trading.application.sync import SyncAccount
 from trading.bootstrap import build_kill_switch_activities, build_trade_activities
 from trading.domain.errors import OrderOutcomeUnknown
+from trading.domain.journal import TradeStatus
 from trading.settings import TradingSettings
 
 NOW = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)
@@ -31,9 +36,11 @@ TASK_QUEUE = "test-trade-during-kill"
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Outcome:
     place_calls: int
-    trade_status: str
+    workflow_status: str  # what TradeWorkflow ended with
+    trade_status: TradeStatus  # the journal, after one sync
     positions: list[object]
     kill_clean: bool
+    critical_titles: list[str]
 
 
 async def run_trade_during_kill(env: WorkflowEnvironment) -> Outcome:
@@ -51,22 +58,23 @@ async def run_trade_during_kill(env: WorkflowEnvironment) -> Outcome:
         clock=lambda: NOW,
     )
     kill = build_kill_switch_activities(exchange=probe, journal=journal, clock=lambda: NOW)
-    kill_result: list[KillSwitchResult] = []
+    kills: list[WorkflowHandle[KillSwitchWorkflow, KillSwitchResult]] = []
 
-    async def kill_now() -> None:
-        if kill_result:
+    async def halt_and_start_kill() -> None:
+        if kills:
             return
         probe.on_find = None
-        kill_result.append(
-            await env.client.execute_workflow(
+        journal.halted = True  # the API writes `halted` first
+        kills.append(
+            await env.client.start_workflow(
                 KillSwitchWorkflow.run,
-                str(uuid.uuid4()),
+                str(journal.halt_id),
                 id=f"test.kill-during-trade.{uuid.uuid4()}",
                 task_queue=TASK_QUEUE,
             )
         )
 
-    probe.on_find = kill_now
+    probe.on_find = halt_and_start_kill
     exchange.fail_next_place(with_=OrderOutcomeUnknown, after_accept=True)  # lost answer
     async with Worker(
         env.client,
@@ -80,9 +88,22 @@ async def run_trade_during_kill(env: WorkflowEnvironment) -> Outcome:
             id=f"test.trade-during-kill.{uuid.uuid4()}",
             task_queue=TASK_QUEUE,
         )
+        kill_result = await kills[0].result()
+    sync = SyncAccount(
+        exchange=probe,
+        journal=journal,
+        snapshots=MemorySnapshots(),
+        risk_state=journal,
+        starter=FakeKillSwitchStarter(),
+        clock=lambda: NOW,
+    )
+    await sync()
+    (trade_id,) = journal.trades
     return Outcome(
         place_calls=probe.calls["place_entry"],
-        trade_status=result.status,
+        workflow_status=result.status,
+        trade_status=journal.status(trade_id),
         positions=list(await exchange.positions()),
-        kill_clean=kill_result[0].clean if kill_result else False,
+        kill_clean=kill_result.clean,
+        critical_titles=[n.title for n in notifier.sent if n.severity == "critical"],
     )

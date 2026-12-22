@@ -3,6 +3,7 @@
 import contextlib
 
 import pytest
+from temporalio.service import RPCError
 from temporalio.testing import WorkflowEnvironment
 
 from trading.adapters.temporal.schedules import SCAN_SCHEDULE_ID, SYNC_SCHEDULE_ID
@@ -33,7 +34,7 @@ async def test_worker_creates_no_schedule_when_the_account_is_not_in_net_mode(
 ) -> None:
     client = local_temporal_env.client
     for schedule_id in (SCAN_SCHEDULE_ID, SYNC_SCHEDULE_ID):
-        with contextlib.suppress(Exception):  # absent when this test runs alone
+        with contextlib.suppress(RPCError):  # absent when this test runs alone
             await client.get_schedule_handle(schedule_id).delete()
 
     async def preflight() -> None:

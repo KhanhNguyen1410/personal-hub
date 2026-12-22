@@ -18,7 +18,6 @@ with workflow.unsafe.imports_passed_through():
     from trading.adapters.temporal.activities import PlaceResult
     from trading.adapters.temporal.ops_activities import (
         KillCloseRequest,
-        KillScanDTO,
         KillSwitchActivities,
         ScanActivities,
         SyncActivities,
@@ -37,6 +36,7 @@ with workflow.unsafe.imports_passed_through():
 SCAN_TIMEOUT: Final = timedelta(seconds=60)
 SYNC_TIMEOUT: Final = timedelta(seconds=60)
 KILL_CHECKS: Final = 3
+KILL_MAX_SCAN_FAILURES: Final = 3
 KILL_CHECK_INTERVAL: Final = timedelta(seconds=5)
 SYNC_EVENT: Final = "trading.sync"
 KILL_EVENT: Final = "trading.kill-switch"
@@ -118,24 +118,51 @@ class KillSwitchWorkflow:
         run = workflow.info().run_id.replace("-", "")[:RUN_ID_CHARS]
         closed: list[str] = []
         cancelled = await _cancel_all()
-        state = await _scan()
-        for attempt in range(1, KILL_CHECKS + 1):
-            if state.clean:
-                break
-            for symbol in state.symbols:
+        looks = _Looks()
+        await looks.scan()
+        attempt = 0
+        # WATCH: một lần quét lỗi (sàn không trả lời) không bỏ vòng; vẫn đóng các symbol đã biết
+        # và quét lại sau 5 s. Quét lỗi không tính vào KILL_CHECKS nhưng có trần riêng, để vòng
+        # lặp luôn dừng.
+        while not looks.clean and attempt < KILL_CHECKS and looks.failed <= KILL_MAX_SCAN_FAILURES:
+            if looks.symbols:
+                attempt += 1
+            for symbol in looks.symbols:
                 request = KillCloseRequest(halt_id=halt_id, symbol=symbol, run=run, attempt=attempt)
                 if await _close(request) and symbol not in closed:
                     closed.append(symbol)
             await _settle()
             await workflow.sleep(KILL_CHECK_INTERVAL)
-            state = await _scan()
+            await looks.scan()
         # An entry that landed during the run brought its own stop/target orders; sweep them last.
         late = await _cancel_all()
         cancel_ok = cancelled is not None and late is not None
         total = (cancelled or 0) + (late or 0)
-        clean = state.clean and cancel_ok
-        await _summary(total, closed, clean=clean)
+        clean = looks.clean and cancel_ok
+        await _summary(total, closed, clean=clean, scans_failed=looks.failed)
         return KillSwitchResult(cancelled=total, closed=closed, clean=clean)
+
+
+class _Looks:
+    """What the last successful scan saw, and how many scans failed on the way."""
+
+    def __init__(self) -> None:
+        self.symbols: list[str] = []
+        self.clean = False  # until a scan says so: an unread exchange is not a clean one
+        self.failed = 0
+
+    async def scan(self) -> None:
+        try:
+            state = await workflow.execute_activity_method(
+                KillSwitchActivities.scan,
+                start_to_close_timeout=ORDER_TIMEOUT,
+                retry_policy=HTTP_CALL,
+            )
+        except ActivityError:
+            self.failed += 1
+            self.clean = False  # keep the last known symbols: they still need closing
+            return
+        self.symbols, self.clean = state.symbols, state.clean
 
 
 async def _cancel_all() -> int | None:
@@ -148,12 +175,6 @@ async def _cancel_all() -> int | None:
         )
     except ActivityError:
         return None
-
-
-async def _scan() -> KillScanDTO:
-    return await workflow.execute_activity_method(
-        KillSwitchActivities.scan, start_to_close_timeout=ORDER_TIMEOUT, retry_policy=HTTP_CALL
-    )
 
 
 async def _settle() -> None:
@@ -196,11 +217,15 @@ async def _reconcile_close(request: KillCloseRequest) -> PlaceResult | None:
         return None
 
 
-async def _summary(cancelled: int, closed: list[str], *, clean: bool) -> None:
+async def _summary(cancelled: int, closed: list[str], *, clean: bool, scans_failed: int) -> None:
     state = "sạch" if clean else "CHƯA SẠCH, kiểm tra tay trên sàn"
     what = ", ".join(closed) or "không vị thế nào"
     title = f"Kill switch: huỷ {cancelled} lệnh, đóng {what}; {state}"
-    await _notify(KILL_EVENT, title, "warning" if clean else "critical")
+    if scans_failed:
+        title += f" ({scans_failed} lần quét sàn lỗi)"
+    # A scan that failed is a critical event even when a later one recovered.
+    severity = "warning" if clean and not scans_failed else "critical"
+    await _notify(KILL_EVENT, title, severity)
 
 
 async def _notify(event: str, title: str, severity: str) -> None:

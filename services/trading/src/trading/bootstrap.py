@@ -69,6 +69,7 @@ from trading.application.trade import (
     CloseNow,
     PlaceEntry,
     PrepareTrade,
+    ReadKillSwitch,
     RecheckAndSize,
     ReconcileOrder,
     RecordOutcome,
@@ -129,6 +130,7 @@ def build_trade_activities(  # noqa: PLR0913 - one wiring point; all keyword-onl
             close=CloseNow(orders=exchange),
             record=RecordOutcome(journal=journal, clock=clock),
             resolve_lost=ResolveLostEntry(journal=journal, clock=clock),
+            kill_switch=ReadKillSwitch(risk_state=risk_state),
         )
     )
 

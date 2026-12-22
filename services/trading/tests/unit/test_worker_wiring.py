@@ -18,6 +18,7 @@ from trading.secrets import OkxCredentials
 from trading.settings import TradingSettings
 
 REQUIRED: Final = {
+    "is_halted",
     # TradeWorkflow
     "prepare_trade",
     "recheck_and_size",

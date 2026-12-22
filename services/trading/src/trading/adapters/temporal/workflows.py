@@ -185,6 +185,8 @@ class TradeWorkflow:
                 TradeActivities.verify_stop_loss, request, HTTP_CALL, ORDER_TIMEOUT
             )
         except ActivityError:
+            if await _kill_switch_is_on():
+                return await self._opened_then_killed(request, placed)
             await _mark(TradeActivities.mark_unknown, trade_id, "position_not_visible")
             await _alert(f"Không thấy vị thế của lệnh {_client_order_id(trade_id)}")
             return _ended(trade_id, S.UNKNOWN, "position_not_visible")
@@ -197,12 +199,30 @@ class TradeWorkflow:
             await _call(TradeActivities.mark_open, opened, DB_WRITE, DB_TIMEOUT)
             await _notify(f"Đã vào lệnh {request.plan.symbol} {request.plan.qty}", "info")
             return _ended(trade_id, S.OPEN, None)
+        if await _kill_switch_is_on():
+            # Kill switch's cancel_all may have removed the stop before we looked; it is closing
+            # this position itself, so do not alarm and do not send a second close.
+            return await self._opened_then_killed(request, placed)
         # WATCH: vị thế không có SL đúng trên sàn: đóng NGAY (NO_RETRY, tra theo clOrdId "x...")
         # và để `unknown` cho người xem; sync (Task 8) ghi `closed` khi vị thế đã hết.
         closed = await self._close_now(request)
         await _mark(TradeActivities.mark_unknown, trade_id, "stop_loss_missing")
         await _alert(f"Lệnh {_client_order_id(trade_id)} thiếu SL, đóng khẩn cấp: {closed}")
         return _ended(trade_id, S.UNKNOWN, "stop_loss_missing")
+
+    async def _opened_then_killed(self, request: PlaceRequest, placed: PlaceResult) -> TradeResult:
+        """The kill switch closed the position before we could look: it filled and was closed."""
+        # WATCH: DB báo halted thì vị thế biến mất là do kill switch đóng, không phải lỗi sàn.
+        # Ghi `open` để sync ghi `closed` theo closed_pnl; `unknown` + critical ở đây là báo động
+        # giả và chặn release. Không halted thì nhánh `unknown` ở trên vẫn đúng.
+        opened = OpenRequest(
+            trade_id=request.trade_id,
+            exchange_order_id=placed.exchange_order_id,
+            avg_price=placed.avg_price,
+        )
+        await _call(TradeActivities.mark_open, opened, DB_WRITE, DB_TIMEOUT)
+        await _notify(f"Lệnh {request.plan.symbol} đã vào rồi bị kill switch đóng", "info")
+        return _ended(request.trade_id, S.OPEN, None)
 
     async def _close_now(self, request: PlaceRequest) -> str:
         try:
@@ -214,6 +234,15 @@ class TradeWorkflow:
         if closed is None:
             return "không rõ"
         return "đã đóng" if closed.status == "placed" else "không còn vị thế"
+
+
+async def _kill_switch_is_on() -> bool:
+    try:
+        return await workflow.execute_activity_method(
+            TradeActivities.is_halted, start_to_close_timeout=DB_TIMEOUT, retry_policy=DB_WRITE
+        )
+    except ActivityError:
+        return False  # cannot tell: keep the cautious path (unknown + alert)
 
 
 def _client_order_id(trade_id: str) -> str:

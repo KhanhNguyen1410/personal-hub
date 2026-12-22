@@ -73,6 +73,7 @@ class FakeOutageError(RuntimeError):
 class FakeTrading:
     prepared: Prepared = ACCEPTED
     halted: bool = False
+    kill_switch_on: bool = False  # what `is_halted` answers once the entry is placed
     stale: bool = False
     recheck_fails: bool = False
     place_mode: PlaceMode = "placed"
@@ -170,6 +171,11 @@ class FakeTrading:
                 raise FakeOutageError
             return self.verify
 
+        @activity.defn(name="is_halted")
+        async def is_halted() -> bool:
+            self.calls["is_halted"] += 1
+            return self.kill_switch_on
+
         @activity.defn(name="emergency_close")
         async def emergency_close(_: PlaceRequest) -> PlaceResult:
             self.calls["emergency_close"] += 1
@@ -182,7 +188,14 @@ class FakeTrading:
             self.calls["reconcile_close"] += 1
             raise FakeOutageError
 
-        return [place_entry, reconcile_entry, verify_stop_loss, emergency_close, reconcile_close]
+        return [
+            place_entry,
+            reconcile_entry,
+            verify_stop_loss,
+            is_halted,
+            emergency_close,
+            reconcile_close,
+        ]
 
     async def _place(self, client_order_id: str) -> PlaceResult:
         mode = self.place_mode

@@ -13,6 +13,10 @@
 - Sync mỗi phút: lưu snapshot (dấu giờ lấy TRƯỚC khi đọc sàn); `open` mà sàn hết vị thế → `closed` với pnl = tổng `closed_pnl(symbol, since=opened_at)` (positions-history không có order id); `unknown` chỉ nhắc lại mỗi giờ; `placing` mồ côi → `open` (đúng SL kế hoạch, hoặc chưa thấy vị thế) / `failed` / `unknown`+critical; vị thế thiếu SL đúng → ghi `unknown` TRƯỚC, tra id `x...`, rồi đóng một lần.
 - Halted mà snapshot còn vị thế (Khánh chốt 22/12): sync khởi động vòng kill MỚI nếu không có workflow kill nào đang chạy (`is_running`), và báo critical mỗi phút.
 
+## Vòng sửa 1 (review)
+- Kill switch chạy chồng với TradeWorkflow đang `_verify`: vị thế biến mất (kill đóng) hoặc mất SL (kill `cancel_all`). Nếu DB báo halted (activity `is_halted`) thì trade ghi `open` + notify info, KHÔNG `unknown`/critical và KHÔNG đóng lần hai; sync ghi `closed` theo closed_pnl. Không halted: như cũ (`unknown` + critical / đóng khẩn cấp). Không đọc được halt → đường thận trọng.
+- `KillSwitchWorkflow`: quét lỗi (sàn không trả lời sau HTTP_CALL) = chưa sạch, giữ symbol đã biết, quét lại sau 5 s; quét lỗi không tính vào 3 vòng nhưng có trần `KILL_MAX_SCAN_FAILURES`=3. Luôn có một thông báo tổng kết; critical nếu chưa sạch HOẶC có lần quét lỗi.
+
 ## Bẫy
 - `RECONCILE` có `non_retryable_error_types` theo TÊN lớp (`ExchangeAuthFailed`, `ExchangeRejected`); đổi tên lớp là đổi hành vi.
 - Test scan: workflow id theo `(symbol, strategy, nến)` và server test dùng chung, nên mỗi test cần nến riêng. `env.sleep()` của time-skipping timeout khi có worker; đừng đợi `result()` của child đang chờ duyệt.

@@ -33,6 +33,8 @@ Severity = Literal["info", "warning", "critical"]
 # (15 s) + tra cứu lệnh đóng (2 phút) + ghi nhật ký ≈ 7 phút (theo hằng số). Ngưỡng 15 phút
 # (≥ 1,5 lần); sync chỉ động vào lệnh cũ hơn
 # ngưỡng này; test `test_orphan_threshold_outlasts_the_whole_placing_phase...` giữ nó đủ lớn.
+# Giới hạn: tính theo đồng hồ treo tường; worker chết > 15 phút rồi dậy thì workflow và sync cùng
+# ghi. Vẫn an toàn: chuyển trạng thái có kiểm tra, `RecordOutcome` coi "đã ở đích" là no-op.
 PLACING_ORPHAN_AFTER: Final = timedelta(minutes=15)
 # `unknown` được nhắc lại mỗi giờ (phút 0 của đồng hồ sync), không phải mỗi phút.
 UNKNOWN_REMINDER_MINUTE: Final = 0

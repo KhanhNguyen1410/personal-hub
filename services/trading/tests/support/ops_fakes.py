@@ -104,6 +104,7 @@ class FakeKill:
     gate: asyncio.Event | None = None  # `kill_cancel_all` waits for it when set
     started: asyncio.Event = field(default_factory=asyncio.Event)
     hang_symbol: str | None = None  # `kill_close` of this symbol hangs (worker-restart test)
+    scan_failures: int = 0  # the next N `kill_scan` attempts raise (the exchange is unreachable)
     hanging: asyncio.Event = field(default_factory=asyncio.Event)
 
     def activities(self) -> list[Callable[..., Any]]:
@@ -126,6 +127,9 @@ class FakeKill:
         async def kill_scan() -> KillScanDTO:
             self.calls["kill_scan"] += 1
             self.order.append("kill_scan")
+            if self.scan_failures > 0:
+                self.scan_failures -= 1
+                raise OpsOutageError
             symbols = sorted(self.positions | self.in_flight)
             return KillScanDTO(symbols=symbols, clean=not self.positions and not self.in_flight)
 

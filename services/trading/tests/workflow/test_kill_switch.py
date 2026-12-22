@@ -14,6 +14,7 @@ from temporalio.client import WorkflowHandle
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
+from hub_common.temporal.retry import HTTP_CALL
 from trading.adapters.temporal.ops_workflows import (
     KILL_CHECK_INTERVAL,
     KILL_CHECKS,
@@ -170,6 +171,32 @@ async def test_kill_switch_reports_not_clean_after_three_checks(
     assert kill.closes == [(BTC, n) for n in range(1, KILL_CHECKS + 1)]
     assert kill.calls["kill_scan"] == KILL_CHECKS + 1  # one look after the last close
     assert "critical" in notifier.severities()
+
+
+async def test_a_scan_that_never_answers_ends_not_clean_with_a_critical_alert(
+    run: Run, kill: FakeKill, notifier: Notifier
+) -> None:
+    kill.scan_failures = 10**6
+
+    result = await run()  # the workflow must END, not fail, after the API answered 202
+
+    assert result.clean is False
+    assert notifier.severities() == ["critical"]  # one summary, critical
+    assert kill.calls["kill_close"] == 0  # nothing known to close
+    assert kill.order[-1] == "kill_cancel_all"
+
+
+async def test_kill_switch_recovers_when_the_exchange_comes_back_after_failed_scans(
+    run: Run, kill: FakeKill, notifier: Notifier
+) -> None:
+    kill.scan_failures = HTTP_CALL.maximum_attempts * 2  # the first two scans give up
+
+    result = await run()
+
+    assert kill.positions == set()  # closed once the exchange answered
+    assert sorted(result.closed) == [BTC, ETH]
+    assert result.clean is True
+    assert notifier.severities() == ["critical"]  # a scan failed during the run: still alerted
 
 
 async def test_kill_switch_checks_are_five_seconds_apart_and_three_at_most() -> None:
