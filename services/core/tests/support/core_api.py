@@ -29,6 +29,7 @@ class ManifestsByName:
 ISSUER = "https://hub.test/api/core"
 ORIGIN = "https://hub.test"
 PASSWORD = "correct horse battery"
+CLIENT_SECRET = "s3rvice-secret-that-is-at-least-32-characters"
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,4 +37,5 @@ class Api:
     client: AsyncClient
     engine: AsyncEngine
     add_user: Callable[..., Awaitable[None]]
+    add_client: Callable[..., Awaitable[None]]
     notifier: FakeNotifier

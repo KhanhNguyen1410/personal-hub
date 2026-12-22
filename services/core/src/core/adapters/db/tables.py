@@ -67,3 +67,13 @@ audit_log = Table(
     Column("request_id", Text),
     Column("details", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
 )
+
+service_clients = Table(
+    "service_clients",
+    metadata,
+    Column("client_id", Text, primary_key=True),
+    Column("secret_hash", Text, nullable=False),
+    Column("allowed_scopes", ARRAY(Text), nullable=False),
+    Column("disabled_at", DateTime(timezone=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)

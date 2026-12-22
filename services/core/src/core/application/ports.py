@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
+from core.domain.clients import ServiceClient
 from core.domain.users import RefreshRecord, User
 from hub_common.manifest import ServiceManifest
 
@@ -19,6 +20,8 @@ Clock = Callable[[], datetime]
 class IssuedAccessToken:
     token: str
     expires_in: int
+    # The `scope` claim, echoed by the token endpoint (RFC 6749 §5.1).
+    scopes: frozenset[str]
 
 
 class UserRepository(Protocol):
@@ -94,6 +97,14 @@ class Notifier(Protocol):
 
 class AccessTokenIssuer(Protocol):
     def issue(self, user: User) -> IssuedAccessToken: ...
+
+
+class ServiceTokenIssuer(Protocol):
+    def issue_service(self, client_id: str, scopes: frozenset[str]) -> IssuedAccessToken: ...
+
+
+class ServiceClientRepository(Protocol):
+    async def get(self, client_id: str) -> ServiceClient | None: ...
 
 
 class ManifestFetcher(Protocol):

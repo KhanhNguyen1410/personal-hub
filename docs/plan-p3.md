@@ -238,7 +238,7 @@ def test_execute_activity_without_retry_policy_is_reported(tmp_path) -> None: ..
   - `class ServiceTokenAuth(httpx.Auth)`: gắn `Authorization: Bearer`; gặp 401 thì `invalidate()` và gửi lại **đúng một lần**.
 - `core` tự ký token cho chính nó khi gọi bot (`issue_service("core", {"telegram:send"})`), không đi qua HTTP (quyết định #6).
 
-- [ ] **Bước 1: Test** (FAIL trước):
+- [x] **Bước 1: Test** (FAIL trước):
 
 ```python
 # core unit
@@ -270,9 +270,9 @@ async def test_token_endpoint_is_not_routed_by_gateway(gateway) -> None: ...  # 
 ```
 
   `fake_core` dùng `httpx.MockTransport`.
-- [ ] **Bước 2: Code** domain → application → adapter → router → CLI → Makefile.
-- [ ] **Bước 3: Chạy thật:** `make setup` (sinh secret mới vào `.env` nếu thiếu), `make seed-service-clients`, từ container `learning` gọi `http://core:8000/v1/auth/token` bằng `curl`, giải mã token thấy đúng `sub` và `scope`.
-- [ ] **Bước 4: Docs:** ADR-010 (client_secret_post, endpoint chỉ nội bộ, `core` tự ký cho mình, không có refresh token cho service). `learn/p3.md` mục "service token". Commit `feat(core): issue service tokens with client credentials`.
+- [x] **Bước 2: Code** domain → application → adapter → router → CLI → Makefile.
+- [x] **Bước 3: Chạy thật:** `make setup` (sinh secret mới vào `.env` nếu thiếu), `make seed-service-clients`, từ container `learning` gọi `http://core:8000/v1/auth/token` bằng `curl`, giải mã token thấy đúng `sub` và `scope`.
+- [x] **Bước 4: Docs:** ADR-010 (client_secret_post, endpoint chỉ nội bộ, `core` tự ký cho mình, không có refresh token cho service). `learn/p3.md` mục "service token". Commit `feat(core): issue service tokens with client credentials`.
 
 **Tiêu chí xong:** mọi test trên xanh; secret không nằm trong log (`grep` log `core` sau smoke).
 

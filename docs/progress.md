@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 2 xong (commit trên `p3-engine`, chưa push)
-- **Bước tiếp theo:** P3 Task 3 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 3 xong (commit trên `p3-engine`, chưa push)
+- **Bước tiếp theo:** P3 Task 4 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0–2 xong | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–3 xong | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,26 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 3: client credentials và `ServiceTokenProvider` (xong, chưa push)
+- **Đã làm:** `POST /v1/auth/token` của `core` (client credentials, `client_secret_post`, form đọc bằng `urllib.parse`, lỗi problem+json kèm `error` OAuth); bảng `core.service_clients` (migration 0004, secret hash argon2); `IssueServiceToken` (client lạ/tắt/sai secret cùng 401, hash giả, audit `service_token_denied` + Notifier `warning`); `issue_service` (`sub=client:<id>`); CLI `create-client`, `make seed-service-clients`; `make setup` sinh `HUB_SERVICE_SECRET_*`; gateway loại `/api/core/v1/auth/token` khỏi hai router core. `hub_common.auth.{ServiceClientSettings,ServiceTokenProvider,ServiceTokenAuth}`. ADR-010.
+- **File đã đổi:** `services/core/src/core/{domain/{clients,errors}.py,application/{client_credentials,ports}.py,adapters/{db/{service_clients,tables}.py,http/token.py,keys/issuer.py,cli.py},bootstrap.py}`, `services/core/migrations/versions/0004_service_clients.py`, `services/core/tests/{unit,integration,smoke,support}/…`, `libs/hub_common/src/hub_common/auth/{service_token,errors,__init__}.py`, `libs/hub_common/tests/unit/test_service_token.py`, `tools/hub_tools/src/hub_tools/env_file.py` (+test), `deploy/{traefik/dynamic/routes.yaml,compose/compose.yaml}`, `Makefile`, `.env.example`, `services/core/CLAUDE.md`, `docs/{adr/010-service-tokens.md,learn/p3.md,notes/p3/task-03-service-token.md}`
+- **Lệnh để chạy / kiểm tra:** `make setup`, `make build`, `make up profile="web learning engine"`, `make seed-service-clients`, `make smoke`, `make check`
+- **Bằng chứng:**
+  - Đỏ trước: unit/integration/hub_common `ImportError` (chưa có module), smoke gateway `'application/problem+json' != 'application/problem+json'` (core còn được route). Test "401 đến muộn" đỏ (`assert 3 == 2`) khi `invalidate` xoá vô điều kiện.
+  - `make setup`: `generated HUB_SERVICE_SECRET_LEARNING_WORKER in .env`, `... TELEGRAM_BOT ...`; chạy lần hai không sinh lại.
+  - `make seed-service-clients`: `client learning-worker is ready`, `client telegram-bot is ready`.
+  - Từ container `learning` (Python `urllib`, image không có `curl`): `200 Bearer 900 approval:read`, claims `{'sub': 'client:telegram-bot', 'aud': 'hub-api', 'scope': 'approval:read', ...} ttl 900`; sai secret → `401 {"error":"invalid_client","type":"urn:hub:problem:invalid-client",...}`.
+  - `make smoke`: `27 passed` (gồm POST `/api/core/v1/auth/token` qua gateway → 404 không phải problem+json).
+  - Log `core` (72 dòng) chứa secret: `0` lần cho cả hai secret.
+  - `make check`: `All checks passed!`, `Success: no issues found in 207 source files`, `Contracts: 7 kept, 0 broken.`, `614 passed`, `coverage gate passed`, web `78 passed` + `12 passed`.
+- **Lệch so với plan:** `invalidate(token=None)` có tham số tuỳ chọn; thêm `invalid_request`; handler lỗi OAuth ở `adapters/http/token.py` (không có `problems.py`); `IssuedAccessToken.scopes`; audit `service_token_issued`; secret client tối thiểu 32 ký tự. Lúc `make up`, container job `temporal-schema` cũ giữ bind mount hỏng (`Exited (127)`), tạo lại bằng `up --force-recreate --no-deps temporal-schema temporal-namespace`.
+- **Câu hỏi mở:** không có.
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P3 / Task 2: Temporal trong Compose và `hub_common.temporal` (xong, chưa push)
 - **Đã làm:** profile `engine`: `temporal-schema` (job admin-tools) → `temporal` (server 1.33, 384m, không publish 7233) → `temporal-namespace` (job, namespace `hub` 7 ngày) → `temporal-ui` (`127.0.0.1:8233`, 128m). `provision-db.sh` tạo role `temporal` + DB `temporal`, `temporal_visibility`. `hub_common.temporal` (`settings`, `client.connect` có timeout, `retry`, `time.business_date`, `worker.run_worker`) và `hub_common.testing.temporal` (`time_skipping_env`, `replay_directory`); lint AST `hub_tools.activity_retry_lint`. `make engine-ui`, help profile. Việc dời từ Task 1: postgres, demo, gateway mount thư mục thay cho file. ADR-009, ADR-004 (số đo P3), ADR-005.

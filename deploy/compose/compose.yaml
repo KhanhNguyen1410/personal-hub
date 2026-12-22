@@ -78,6 +78,10 @@ services:
       # defaults match .env.example, so an older .env without them still works.
       HUB_DEV_USERNAME: ${HUB_DEV_USERNAME:-khanh}
       HUB_DEV_PASSWORD: ${HUB_DEV_PASSWORD:-dev-password-change-me}
+      # `make seed-service-clients` reads these inside the container and stores only an argon2
+      # hash. Empty when .env lacks them: the CLI then refuses with a clear error (`make setup`).
+      HUB_SERVICE_SECRET_LEARNING_WORKER: ${HUB_SERVICE_SECRET_LEARNING_WORKER:-}
+      HUB_SERVICE_SECRET_TELEGRAM_BOT: ${HUB_SERVICE_SECRET_TELEGRAM_BOT:-}
     volumes:
       # WATCH: read-only. The signing keys are created on the host by `make dev-keys`.
       - ../../var/keys/core:/keys:ro

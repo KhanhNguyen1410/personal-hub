@@ -12,10 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.adapters.db.audit import SqlAuditLog
 from core.adapters.db.login_attempts import SqlLoginAttempts
 from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
+from core.adapters.db.service_clients import SqlServiceClientRepository
 from core.adapters.db.users import SqlUserRepository
 from core.adapters.http.auth import CookiePolicy, build_auth_router, install_auth_problems
 from core.adapters.http.me import build_me_router
 from core.adapters.http.registry import build_registry_router
+from core.adapters.http.token import build_token_router, install_token_problems
 from core.adapters.http.wellknown import build_wellknown_router
 from core.adapters.keys.issuer import RsaAccessTokenIssuer
 from core.adapters.keys.keyring import load_keyring, static_key_source_keys
@@ -23,6 +25,7 @@ from core.adapters.notify.log import LogNotifier
 from core.adapters.passwords import Argon2Passwords
 from core.adapters.registry.file import load_registry
 from core.adapters.registry.manifests import HttpManifestFetcher
+from core.application.client_credentials import IssueServiceToken
 from core.application.login import Login, LoginPolicy
 from core.application.ports import ManifestFetcher, Notifier
 from core.application.refresh import Logout, LogoutAll, RefreshSession
@@ -79,6 +82,7 @@ def create_app(
     app.add_middleware(RequestIdMiddleware)
     install_problem_handlers(app, PROBLEMS)
     install_auth_problems(app)
+    install_token_problems(app)
     app.include_router(
         health_router(
             checks={"database": database_check(engine)},
@@ -145,6 +149,18 @@ def _wire_auth(
             cookies=CookiePolicy(
                 public_origin=settings.public_origin, max_age=settings.refresh_ttl_seconds
             ),
+        )
+    )
+    app.include_router(
+        build_token_router(
+            issue=IssueServiceToken(
+                clients=SqlServiceClientRepository(engine),
+                passwords=passwords,
+                issuer=issuer,
+                audit=audit,
+                notifier=notifier,
+                dummy_hash=login.policy.dummy_hash,
+            )
         )
     )
     app.include_router(build_me_router(users=users))

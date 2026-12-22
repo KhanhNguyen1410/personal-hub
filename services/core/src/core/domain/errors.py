@@ -43,3 +43,31 @@ class OriginNotAllowed(CoreError):  # noqa: N818
 
     def __init__(self) -> None:
         super().__init__("Origin not allowed")
+
+
+class InvalidClient(CoreError):  # noqa: N818 - the OAuth error `invalid_client`
+    """Unknown client, disabled client or wrong secret: one error for all three.
+
+    # WATCH: giống InvalidCredentials, không để lộ client_id nào tồn tại.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("Client authentication failed")
+
+
+class ScopeNotAllowed(CoreError):  # noqa: N818 - the OAuth error `invalid_scope`
+    """The client asked for a scope it may not have."""
+
+    def __init__(self, scopes: frozenset[str]) -> None:
+        super().__init__(f"Scope not allowed: {' '.join(sorted(scopes))}")
+
+
+class UnsupportedGrantType(CoreError):  # noqa: N818 - the OAuth error `unsupported_grant_type`
+    """`grant_type` is not `client_credentials`; the token endpoint knows no other grant."""
+
+    def __init__(self) -> None:
+        super().__init__("Only grant_type=client_credentials is supported")
+
+
+class InvalidTokenRequest(CoreError):  # noqa: N818 - the OAuth error `invalid_request`
+    """The token request is not a well-formed form (missing or repeated parameter, too big)."""

@@ -2,19 +2,21 @@
 
 ## Việc của service
 Đăng nhập, cấp access token (JWT, ký bằng khoá riêng) và refresh token, JWKS, registry các service.
+Cấp service token cho service khác (client credentials, `POST /v1/auth/token`, chỉ nội bộ, ADR-010).
 Là service duy nhất giữ khoá ký; service khác chỉ verify bằng `JWKSClient`.
 
 ## Bản đồ file
-- `domain/`: `users.py` (entity), `backoff.py` (luật backoff thuần), `errors.py` (cây `CoreError`).
-- `application/`: `ports.py` (mọi Protocol), `login.py`, `refresh.py`, `registry.py` (use case).
-- `adapters/db/`: repository SQL (`refresh_tokens.py`, `login_attempts.py`, `users.py`, `audit.py`).
-- `adapters/http/`: `auth.py` (login/refresh/logout, `client_ip`), `me.py`, `health.py`, `wellknown.py` (JWKS).
+- `domain/`: `users.py` (entity), `clients.py` (service client, `grant_scopes`), `backoff.py` (luật backoff thuần), `errors.py` (cây `CoreError`).
+- `application/`: `ports.py` (mọi Protocol), `login.py`, `refresh.py`, `client_credentials.py`, `registry.py`.
+- `adapters/db/`: repository SQL (`refresh_tokens.py`, `login_attempts.py`, `users.py`, `service_clients.py`, `audit.py`).
+- `adapters/http/`: `auth.py` (login/refresh/logout, `client_ip`), `token.py` (client credentials), `me.py`, `wellknown.py` (JWKS).
 - `bootstrap.py` ráp object cụ thể; `settings.py` đọc env `HUB_CORE_*`.
 - Test: `tests/unit` (fake ở `tests/support/core_fakes.py`), `tests/integration` (Postgres thật).
 
 ## Lệnh riêng
 - `make test s=core`: unit và integration (cần Docker).
 - `make seed-dev-user`: tạo hoặc đặt lại user dev (cần `make up` trước).
+- `make seed-service-clients`: đăng ký `learning-worker`, `telegram-bot` với secret trong `.env` (`make setup` sinh).
 - `make smoke`: chạy trên stack đang chạy; `make rotate-keys`: xoay khoá ký.
 - Migration: `services/core/migrations`, chạy qua `make db-provision`.
 
@@ -23,7 +25,9 @@ Là service duy nhất giữ khoá ký; service khác chỉ verify bằng `JWKSC
 - `RefreshTokenRepository.consume` là **một** câu `UPDATE ... RETURNING`: chỉ một request đồng thời thắng.
 - `LoginAttempts.reserve` chạy **trước** argon2 và ghi trước một lần thất bại; không đếm sau.
 - Sai username và sai mật khẩu không phân biệt được (cùng lỗi, cùng thời gian: user lạ vẫn chạy argon2 với hash giả).
-- `repr` không lộ hash: `User.password_hash` có `repr=False`.
+- `repr` không lộ hash: `User.password_hash`, `ServiceClient.secret_hash` có `repr=False`.
+- Client lạ, bị tắt, sai secret: cùng 401 `invalid_client`, client lạ vẫn chạy argon2 với hash giả.
+- Gateway không route `/api/core/v1/auth/token`; router core mới cũng phải loại nó ra.
 
 ## Chỗ dễ sai
 - Đừng giữ khoá dòng qua argon2: pool chỉ 7 connection, thành đường DoS.

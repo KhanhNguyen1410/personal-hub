@@ -6,14 +6,22 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from core_api import ISSUER, ORIGIN, PASSWORD, REGISTRY_YAML, Api, ManifestsByName
+from core_api import (
+    CLIENT_SECRET,
+    ISSUER,
+    ORIGIN,
+    PASSWORD,
+    REGISTRY_YAML,
+    Api,
+    ManifestsByName,
+)
 from core_fakes import FakeNotifier
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.core.container import DockerContainer
 
-from core.adapters.cli import NewUser, create_user
+from core.adapters.cli import NewClient, NewUser, create_client, create_user
 from core.adapters.keys.keyring import rotate
 from core.adapters.passwords import Argon2Passwords
 from core.bootstrap import create_app
@@ -72,8 +80,8 @@ async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngi
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE core.audit_log, core.refresh_tokens, core.login_attempts, core.users "
-                "RESTART IDENTITY CASCADE"
+                "TRUNCATE core.audit_log, core.refresh_tokens, core.login_attempts, core.users, "
+                "core.service_clients RESTART IDENTITY CASCADE"
             )
         )
     yield engine
@@ -99,9 +107,19 @@ async def api(
             engine, NewUser(username=username, password=PASSWORD, scopes=scopes), passwords
         )
 
+    async def add_client(client_id: str, scopes: tuple[str, ...]) -> None:
+        new = NewClient(client_id=client_id, secret=CLIENT_SECRET, scopes=scopes)
+        await create_client(engine, new, passwords)
+
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(
         transport=transport, base_url=ORIGIN, headers={"Origin": ORIGIN}
     ) as client:
-        yield Api(client=client, engine=engine, add_user=add_user, notifier=notifier)
+        yield Api(
+            client=client,
+            engine=engine,
+            add_user=add_user,
+            add_client=add_client,
+            notifier=notifier,
+        )
     await app.state.engine.dispose()

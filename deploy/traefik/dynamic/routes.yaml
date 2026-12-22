@@ -1,15 +1,18 @@
 http:
   routers:
+    # WATCH: `/v1/auth/token` (client credentials) chỉ nội bộ (ADR-010). Cả hai router của core loại
+    # nó ra, nên request rơi xuống `landing` và nhận 404 của nginx. Thêm router core mới thì loại
+    # nó ra tương tự.
     core-auth:
       entryPoints: [websecure]
-      rule: "PathPrefix(`/api/core/v1/auth`)"
+      rule: "PathPrefix(`/api/core/v1/auth`) && !PathPrefix(`/api/core/v1/auth/token`)"
       priority: 20
       middlewares: [auth-ratelimit, strip-core, security-headers, cors]
       service: core
       tls: {}
     core-api:
       entryPoints: [websecure]
-      rule: "PathPrefix(`/api/core/v1`)"
+      rule: "PathPrefix(`/api/core/v1`) && !PathPrefix(`/api/core/v1/auth/token`)"
       priority: 10
       middlewares: [api-ratelimit, strip-core, security-headers, cors]
       service: core

@@ -127,7 +127,15 @@ class PasswordsSpy:
 
 class FakeIssuer:
     def issue(self, user: User) -> IssuedAccessToken:
-        return IssuedAccessToken(token=f"access-for-{user.username}", expires_in=900)
+        return IssuedAccessToken(
+            token=f"access-for-{user.username}", expires_in=900, scopes=user.scopes
+        )
+
+    def issue_service(self, client_id: str, scopes: frozenset[str]) -> IssuedAccessToken:
+        scope = " ".join(sorted(scopes))
+        return IssuedAccessToken(
+            token=f"service-token-for-{client_id}:{scope}", expires_in=900, scopes=scopes
+        )
 
 
 class FakeAttempts:
