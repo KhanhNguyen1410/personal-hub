@@ -180,6 +180,12 @@ def test_settings_run_after_edit_hook_on_python_edits() -> None:
     assert "hub_tools.hooks.after_edit" in group["hooks"][0]["command"]
 
 
+def test_settings_remind_to_update_progress_when_claude_stops() -> None:
+    [group] = load_settings()["hooks"]["Stop"]
+
+    assert "hub_tools.hooks.progress_reminder" in group["hooks"][0]["command"]
+
+
 def test_settings_deny_reading_generated_secrets() -> None:
     deny = set(load_settings()["permissions"]["deny"])
 

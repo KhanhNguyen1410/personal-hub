@@ -211,3 +211,13 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
 
 **Bài học:** `make e2e` chỉ đúng khi stack dựng bằng `make e2e-up` (registry có `demo`); dựng bằng `make up` thì `registry.spec.ts` đỏ vì không có link Demo.
 Đây là lỗi môi trường, không phải lỗi code; phải dựng lại stack rồi chạy lại mới có kết quả xanh (11/11).
+
+## P3: hook nhắc `progress.md` (2026-12-21)
+
+- **Thêm gì:** hook `Stop` → `hub_tools.hooks.progress_reminder`. Có code đổi mà `docs/progress.md` không đổi thì hiện nhắc.
+- **Vì sao:** việc dời từ P2 (quyết định P2 #11). §11.5 đòi mỗi phiên kết thúc bằng cập nhật `progress.md`.
+- **Chỉ nhắc, không chặn:** `decision: block` buộc Claude chạy thêm một lượt mỗi lần dừng, tốn hạn mức (§11.7).
+  `systemMessage` hiện cho người dùng, không vào context của model.
+- **Chưa đo được hiệu quả:** P0–P2 chưa ghi nhận lần nào quên; xem lại ở cuối P3.
+- **Bài học khác:** chuyển nhánh khi stack đang chạy làm hỏng bind mount một file (`registry.yaml`) trên Docker Desktop;
+  phải `--force-recreate` `core`. Ghi ở `docs/notes/p3/task-00-harness.md`.
