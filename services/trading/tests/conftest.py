@@ -5,6 +5,9 @@ from collections.abc import Callable, Iterator
 from typing import Any, Final
 
 import pytest
+from testcontainers.core.container import DockerContainer
+
+from hub_tools.testing.postgres import PostgresStartError, start_postgres
 
 REAL_HOST_SUFFIX: Final = "okx.com"
 
@@ -34,3 +37,16 @@ def block_real_okx_hosts(
 
     monkeypatch.setattr(socket, "getaddrinfo", guarded)
     yield
+
+
+# LEARN: một container Postgres cho cả phiên test; integration và workflow (đầu-cuối) dùng chung.
+@pytest.fixture(scope="session")
+def postgres() -> Iterator[DockerContainer]:
+    try:
+        container = start_postgres()
+    except PostgresStartError as error:
+        pytest.fail(str(error))
+    try:
+        yield container
+    finally:
+        container.stop()

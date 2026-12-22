@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import httpx
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from hub_common.auth import AuthSettings, JWKSClient, KeySource, install_auth
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
@@ -21,10 +22,24 @@ from trading.adapters.http.manifest import build_manifest_router
 from trading.adapters.http.problems import PROBLEMS
 from trading.adapters.http.status import build_status_router
 from trading.adapters.http.trades import build_trades_router
+from trading.adapters.temporal.activities import TradeActivities
 from trading.adapters.temporal.starter import UnavailableKillSwitchStarter
 from trading.application.kill_switch import ActivateKillSwitch, ReleaseKillSwitch
-from trading.application.ports import KillSwitchStarter
+from trading.application.ports import Exchange, KillSwitchStarter
 from trading.application.queries import GetAccount
+from trading.application.trade import (
+    Clock,
+    CloseNow,
+    PlaceEntry,
+    PrepareTrade,
+    RecheckAndSize,
+    ReconcileOrder,
+    RecordOutcome,
+    RiskSources,
+    SetLeverage,
+    TradeUseCases,
+    VerifyStopLoss,
+)
 from trading.domain.risk import RiskLimits
 from trading.settings import TradingSettings
 
@@ -44,6 +59,33 @@ def risk_limits(settings: TradingSettings) -> RiskLimits:
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def trade_activities(
+    *, exchange: Exchange, engine: AsyncEngine, settings: TradingSettings, clock: Clock = _now
+) -> TradeActivities:
+    """The trade activities on a real journal; the worker (Task 8) registers them."""
+    journal = SqlTradeJournal(engine)
+    sources = RiskSources(market=exchange, account=exchange, risk_state=SqlRiskStateStore(engine))
+    limits = risk_limits(settings)
+    return TradeActivities(
+        TradeUseCases(
+            prepare=PrepareTrade(sources=sources, journal=journal, limits=limits, clock=clock),
+            recheck=RecheckAndSize(
+                sources=sources,
+                journal=journal,
+                limits=limits,
+                max_drift=settings.max_price_drift,
+                clock=clock,
+            ),
+            set_leverage=SetLeverage(orders=exchange),
+            place=PlaceEntry(orders=exchange, journal=journal, clock=clock),
+            reconcile=ReconcileOrder(orders=exchange),
+            verify=VerifyStopLoss(account=exchange),
+            close=CloseNow(orders=exchange),
+            record=RecordOutcome(journal=journal, clock=clock),
+        )
+    )
 
 
 def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `learning`

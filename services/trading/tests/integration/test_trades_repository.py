@@ -213,3 +213,20 @@ async def test_trade_row_rejects_float_style_money_columns(engine: AsyncEngine) 
         )
 
     assert list(kinds) == ["numeric"]
+
+
+async def test_record_event_adds_an_event_without_changing_status(
+    journal: SqlTradeJournal, engine: AsyncEngine
+) -> None:
+    trade_id = await opened(journal)
+
+    await journal.record_event(trade_id, event="risk", detail={"qty": "0.5"}, now=NOW)
+
+    detail = await SqlTradeReader(engine).get(trade_id)
+    assert detail.trade.status is TradeStatus.AWAITING_APPROVAL
+    assert [(e.kind, dict(e.detail)) for e in detail.events][-1] == ("risk", {"qty": "0.5"})
+
+
+async def test_record_event_of_unknown_trade_raises(journal: SqlTradeJournal) -> None:
+    with pytest.raises(TradeNotFound):
+        await journal.record_event(uuid.uuid4(), event="risk", detail={}, now=NOW)

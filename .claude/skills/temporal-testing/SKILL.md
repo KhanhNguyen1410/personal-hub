@@ -34,6 +34,23 @@ Fixture ở `hub_common.testing.temporal`; conftest của thư mục `workflow/`
 - Module workflow: import domain/hằng số trong `workflow.unsafe.imports_passed_through()`.
 - Workflow ở test phải nằm trong module riêng (`tests/support/…`), không trong file test (sandbox nạp lại module).
 
+## Activity không retry và đối soát (P4 Task 7)
+Ví dụ: `services/trading/tests/workflow/test_trade_workflow.py`, fake ở `services/trading/tests/support/trade_fakes.py`.
+- Activity có hậu quả tiền (`place_entry`, `emergency_close`): `retry_policy=NO_RETRY`. Mọi `ActivityError` (lỗi, mất
+  kết nối, worker chết, `start_to_close` timeout) đi một đường: activity tra cứu (`reconcile_*`, `HTTP_CALL`,
+  `schedule_to_close_timeout` = ngân sách tra) → không thấy thì `unknown` + báo động. Không có nhánh quay lại gửi.
+- Chốt thứ hai ở DB: activity chuyển `placing` TRƯỚC khi gửi; lần gọi thứ hai gặp `InvalidTransition` trước khi chạm sàn.
+- Giả timeout thật của Temporal: fake ghi "lệnh đã vào" rồi `await asyncio.sleep(3600)`; time-skipping nhảy tới
+  `start_to_close` khi test đang chờ `result()`. Giả "mất câu trả lời": ném lỗi sau khi ghi.
+- Đếm lần gọi bằng `Counter` trong fake; test "không gửi lại" parametrize qua MỌI chế độ lỗi
+  (`get_args(PlaceMode)`) và assert `calls["place_entry"] == 1`.
+- **Đồng hồ chỉ nhảy khi test chờ `handle.result()`**: chờ `asyncio.Event` thì không. Bước cần tới trước (vd. đang
+  verify) mà phải qua duyệt thì duyệt bằng signal, đừng đợi tới hạn TTL.
+- **Worker chết giữa chừng**: worker đầu tạo với `max_cached_workflows=0`. Có cache thì workflow task kế tiếp vào
+  sticky queue của worker đã chết và kẹt (time-skipping server không nhận lệnh huỷ sticky lúc shutdown).
+- Đầu-cuối với Postgres: fixture migrate phải là fixture **sync** (alembic gọi `asyncio.run`); engine là
+  `@pytest_asyncio.fixture(loop_scope="session")`.
+
 ## Thu history và replay
 1. Chạy thật: `make up profile="web learning engine"`, `make morning-plan` (`ttl=60` để hết hạn nhanh).
 2. Khi workflow `COMPLETED`: `make temporal-history wf=<id> out=services/<svc>/tests/workflow/histories/<tên>_v<N>_<nhánh>.json`.

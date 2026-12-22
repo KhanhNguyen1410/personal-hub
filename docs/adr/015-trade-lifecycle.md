@@ -1,0 +1,33 @@
+# ADR-015: Vòng đời một lệnh: `TradeWorkflow` ngắn, journal là sự thật, đặt lệnh một lần rồi chỉ tra cứu
+
+- Trạng thái: chấp nhận (2026-12-22, P4 Task 7; cách A do Khánh chốt, quyết định #11–#14 của plan-p4)
+
+## Bối cảnh
+
+Đặt lệnh trên sàn là thao tác có hậu quả tiền và không idempotent theo nghĩa HTTP: gửi lại sau timeout có thể mở hai vị thế.
+Temporal mặc định retry activity; worker có thể chết giữa chừng; người duyệt có thể duyệt muộn khi giá đã đi; kill switch
+có thể bật trong lúc chờ duyệt.
+
+## Quyết định
+
+- **Một workflow mỗi tín hiệu, kết thúc ở `open`** (cách A, #11): `prepare_trade` (risk gate 1) → `request_approval` (P3) →
+  `recheck_and_size` (risk gate 2, quyết định) → `set_leverage` → `place_entry` → (`reconcile_entry`) → `verify_stop_loss` →
+  `mark_open` hoặc `emergency_close` + `unknown`. Đóng lệnh do `trading.sync` ghi. Thứ tự là hợp đồng; đổi phải `workflow.patched`.
+- **Journal (Postgres) là sự thật**, workflow là điều phối. Mỗi bước ghi trạng thái/event; `placing` được ghi TRƯỚC khi gửi lệnh,
+  cùng `client_order_id`. Bảng chuyển trạng thái (#12) chặn lần gửi thứ hai (`placing → placing` không hợp lệ).
+- **Đặt và đóng: `NO_RETRY`.** Mọi lỗi của hai activity này là "không rõ kết quả" → tra theo `clOrdId` (`HTTP_CALL`, ngân sách
+  2 phút) → thấy thì đi tiếp như đã đặt, không thấy thì `unknown` + báo động `critical`. Không có nhánh gửi lại.
+- **`clOrdId` tất định từ `trade_id`** (#14): worker mới tra được lệnh của worker đã chết.
+- **Kill switch:** `transition(→placing)` đọc `halted` dưới khoá `halt_state`; halted → `rejected_by_risk(halted)`, không gửi.
+  Risk gate 2 cũng xét `halted` trước mọi điều kiện khác.
+- **Không làm được thì không giao dịch:** sàn không đọc được lúc kiểm lại, core không trả lời duyệt → kết thúc lệnh không đặt
+  (`cancelled_stale`, `declined`), để cặp tiền không bị giữ chỗ ở `awaiting_approval`.
+- **Thiếu SL sau khi khớp:** đóng ngay bằng `close-position` (`autoCxl`), `clOrdId = "x"+hex[:31]`, cũng `NO_RETRY` + tra cứu; lệnh để
+  `unknown` cho người xem.
+- **Payload Temporal chỉ có chuỗi cho số** (`SignalDTO`, `OrderPlanDTO`); không bao giờ có key sàn.
+
+## Hệ quả
+
+- Lệnh `unknown` giữ chỗ cặp tiền tới khi sync/người giải quyết: chấp nhận mất cơ hội để không mở vị thế mù.
+- Kill switch bật sau khi lệnh đã `placing` vẫn có thể để lệnh vào sàn; `KillSwitchWorkflow` (Task 8) phải đóng theo symbol.
+- History ngắn (vài chục event), replay dễ; theo dõi vị thế dài hạn không nằm trong workflow.

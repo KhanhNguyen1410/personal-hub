@@ -87,3 +87,11 @@ class TradingHalted(TradingError):  # noqa: N818 - names the situation, not a fa
 
     Task 7 turns this into `rejected_by_risk` (reason `halted`); the plan has no separate status.
     """
+
+
+class OrderNotFoundYet(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """Reconcile found no order with our `clOrdId` (yet): retryable, never a reason to resend."""
+
+
+class PositionNotVisible(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """An entry landed but the exchange shows no position for it yet: retryable."""

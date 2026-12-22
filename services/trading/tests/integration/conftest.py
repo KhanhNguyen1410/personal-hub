@@ -1,38 +1,25 @@
 """A migrated `trading` database on a real Postgres, and the app on top of it."""
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
 from fake_starter import FakeKillSwitchStarter
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.core.container import DockerContainer
 from trading_api import DEFAULT_SCOPES, ISSUER, JWKS_URL, TradingApi
+from trading_db import reset_trading_tables
 
 from hub_common.auth import AuthSettings
 from hub_common.db import DatabaseSettings, create_database_engine
 from hub_common.testing.tokens import TokenFactory
-from hub_tools.testing.postgres import PostgresStartError, start_postgres
 from hub_tools.testing.service_db import migrated_service_database, service_database
 from trading.adapters.db.risk_state import SqlRiskStateStore
 from trading.adapters.db.snapshots import SqlSnapshotStore
 from trading.adapters.db.trades import SqlTradeJournal
 from trading.bootstrap import create_app
 from trading.settings import TradingSettings
-
-
-@pytest.fixture(scope="session")
-def postgres() -> Iterator[DockerContainer]:
-    try:
-        container = start_postgres()
-    except PostgresStartError as error:
-        pytest.fail(str(error))
-    try:
-        yield container
-    finally:
-        container.stop()
 
 
 @pytest.fixture
@@ -53,13 +40,7 @@ def migrated_database(postgres: DockerContainer) -> DatabaseSettings:
 @pytest.fixture
 async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngine]:
     engine = create_database_engine(migrated_database)
-    async with engine.begin() as conn:
-        await conn.execute(
-            text(
-                "TRUNCATE trading.trade_events, trading.trades, trading.risk_days, "
-                "trading.halt_state, trading.account_snapshot"
-            )
-        )
+    await reset_trading_tables(engine)
     yield engine
     await engine.dispose()
 

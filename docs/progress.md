@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4c, 6 xong; Task 5 xong phần không cần key (nhánh `p4-trading`).
+- **Phase:** P4 Trading: Task 0–4c, 6, 7 xong; Task 5 xong phần không cần key (nhánh `p4-trading`).
 - **Đang làm dở:** Task 5 Bước 1 (phần private) và Bước 4 chờ key OKX của Khánh.
-- **Bước tiếp theo:** Task 7 (`TradeWorkflow`, Opus). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`, `chmod 600`) theo `docs/runbooks/trading-okx-demo.md` rồi chạy `record-fixtures` (Task 5 Bước 1 private, Bước 4); đổi bot token Telegram trước Task 10.
+- **Bước tiếp theo:** Task 8 (scan, sync, `KillSwitchWorkflow`, worker, CLI). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`, `chmod 600`) theo `docs/runbooks/trading-okx-demo.md` rồi chạy `record-fixtures` (Task 5 Bước 1 private, Bước 4); đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -16,7 +16,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–4c, 6 xong, Task 5 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–4c, 6, 7 xong, Task 5 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -40,6 +40,22 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 7: `TradeWorkflow` (duyệt → kiểm lại → đặt một lần → đối soát)
+- **Đã làm:** `TradeWorkflow` (`adapters/temporal/workflows.py`) theo thứ tự hợp đồng; `TradeActivities` + DTO chuỗi (`activities.py`); use case `application/trade.py` (`PrepareTrade`, `RecheckAndSize`, `SetLeverage`, `PlaceEntry`, `ReconcileOrder`, `VerifyStopLoss`, `CloseNow`, `RecordOutcome`); `domain/trade.py` (`clOrdId` #14, tiêu đề duyệt #13, `order_landed`); `TradeJournal.record_event`; port `RiskContextReader`; `bootstrap.trade_activities`; migration `0003_seed_halt_state` (nợ Task 6) + test; fixture `postgres` dùng chung ở `tests/conftest.py`; skill `temporal-testing` thêm mục "activity không retry và đối soát"; ADR-015.
+- **File đã đổi:** `services/trading/{migrations/versions/0003_seed_halt_state.py,src/trading/{domain/{trade,errors}.py,application/{trade,ports}.py,adapters/{db/trades.py,temporal/{workflows,activities}.py},bootstrap.py},tests/{conftest.py,integration/{conftest,test_migrations,test_trades_repository}.py,unit/{test_trade_lifecycle,test_trade_use_cases}.py,workflow/{conftest,test_trade_workflow,test_trade_end_to_end}.py,support/{trade_fakes,memory_trading,trading_db}.py},CLAUDE.md}`, `.claude/skills/temporal-testing/SKILL.md`, `docs/{adr/015-trade-lifecycle.md,learn/p4.md,notes/p4/task-07-trade-workflow.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/workflow`; `make test s=trading`; `make check`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'trading.domain.trade'`; `... 'trading.application.trade'`; `... 'trading.adapters.temporal.workflows'`; `ImportError: cannot import name 'trade_activities' from 'trading.bootstrap'`; `AttributeError: 'SqlTradeJournal' object has no attribute 'record_event'`; `FAILED test_migrations.py::test_upgrade_seeds_the_halt_row_unhalted - assert [] == [(1, False)]`.
+  - `tests/workflow`: 30 passed (~35 s); "không gửi lại" parametrize qua 6 chế độ `place_entry` + 2 nhánh sau verify, luôn `place_entry == 1`. Đầu-cuối (Postgres + FakeExchange): `open`, event `signal, risk, approval, recheck, order, order, stop_loss_verified`; `OrderOutcomeUnknown(after_accept)` → đúng 1 lệnh; kill switch lúc chờ duyệt → `rejected_by_risk(halted)`, sàn không có lệnh.
+  - Lần đầu test "worker chết" treo: workflow task kẹt ở sticky queue của worker đã dừng → worker đầu dùng `max_cached_workflows=0` (ghi vào skill).
+  - `make check` exit 0: `All checks passed!`, `no issues found in 391 source files`, `Contracts: 11 kept, 0 broken.`, `1215 passed, 34 deselected`, `coverage gate passed`; `application/trade.py` 98.7 %, `workflows.py` 98.7 %, `domain/trade.py` 100 %.
+- **Câu hỏi mở:** (1) Kill switch bật sau khi lệnh đã `placing` vẫn có thể để lệnh vào sàn: Task 8 `KillSwitchWorkflow` phải đóng theo symbol cả lệnh `placing`. (2) `approval_id` chưa ghi vào trade (P3 `request_approval` chỉ trả outcome). (3) Ngân sách tra lệnh thực tế ~15 s (`HTTP_CALL` 5 lần) dù `schedule_to_close` 2 phút.
+- **Bước tiếp theo:** Task 8.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | skill `temporal-testing` (sticky queue, đồng hồ chỉ nhảy khi chờ `result()`) | Không |
 
 ### 2026-12-22 · P4 / Task 6 (sửa vòng 2): luật release kill switch do Khánh chốt
 - **Đã làm:** `RiskStateStore.release` giờ khoá dòng `halt_state` (`FOR UPDATE`), kiểm trong cùng giao dịch: snapshot `taken_at > halted_at`, không còn vị thế, không có lệnh `placing/open/unknown`; thiếu điều kiện nào ném `NoSnapshotAfterHalt` / `PositionsStillOpen` / `TradesStillLive` (409, slug và mã riêng). `ReleaseKillSwitch` chỉ còn gọi store. Sửa Minor #2 (check-then-act). Vòng 1: `open_signal` retry không còn trả UUID của dòng đã `rejected_by_risk`.

@@ -114,6 +114,16 @@ class TradeJournal(Protocol):
         """
         ...
 
+    async def record_event(
+        self, trade_id: uuid.UUID, *, event: str, detail: Mapping[str, str], now: datetime
+    ) -> None:
+        """Add a journal event that does not change the status (risk, approval, recheck).
+
+        Raises:
+            TradeNotFound: no such trade.
+        """
+        ...
+
     async def live_trades(self) -> list[TradeRef]: ...
 
     async def trades_today(self, day: date) -> int:
@@ -133,13 +143,17 @@ class TradeReader(Protocol):
         ...
 
 
-class RiskStateStore(Protocol):
+class RiskContextReader(Protocol):
+    """The part of the risk state the trade use cases read (interface segregation)."""
+
     async def context(
         self, *, equity: Decimal, day: date, open_symbols: frozenset[str]
     ) -> RiskContext:
         """The risk gate's input; the first call of a day fixes that day's start equity."""
         ...
 
+
+class RiskStateStore(RiskContextReader, Protocol):
     async def day_start_equity(self, day: date) -> Decimal | None: ...
 
     async def halt(self, *, by: str, now: datetime) -> HaltState:

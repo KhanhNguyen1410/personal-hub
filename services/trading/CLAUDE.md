@@ -3,7 +3,7 @@
 ## Việc của service
 Giao dịch (P4): chiến lược, risk gate, đặt lệnh có stop-loss trên OKX **Demo Trading**, nhật ký và kill switch.
 Tự verify JWT của `core` bằng `JWKSClient`; schema và role Postgres riêng (`trading`, `trading_svc`).
-Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), `/v1/trades`, `/v1/account`, `/v1/kill-switch`. Workflow và worker theo `docs/plan-p4.md` (Task 7, 8).
+Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), `/v1/trades`, `/v1/account`, `/v1/kill-switch`. `TradeWorkflow` + activity (Task 7); scan, sync, kill switch workflow và worker ở Task 8.
 
 ## Bản đồ file
 - `domain/`: `market.py`, `indicators.py`, `strategies.py`, `risk.py` (risk gate, kiểm lại), `sizing.py` (size, làm tròn), `errors.py` (cây `TradingError`).
@@ -11,8 +11,10 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 - `settings.py`: `HUB_TRADING_*`, mọi mức % là `Decimal` phân số.
 - `domain/journal.py`: `TradeStatus` + `can_transition` (quyết định #12), record đọc ra, `plain()` (Decimal → chuỗi phẳng). `application/`: `kill_switch.py`, `queries.py`, `paging.py`.
 - `adapters/db/`: `tables.py`, `trades.py`, `risk_state.py`, `snapshots.py` (SQLAlchemy Core). `adapters/http/`: `manifest.py`, `status.py`, `trades.py`, `account.py`, `kill_switch.py`, `problems.py`.
-- `bootstrap.py`: `create_app(settings, database, auth, keys)`.
-- Test: `tests/contract` (Fake và OKX chung một hợp đồng), `tests/unit`, `tests/integration` (Postgres thật), `tests/smoke` (qua gateway); helper `tests/support/trading_api.py`.
+- `domain/trade.py`: `clOrdId` (quyết định #14), tiêu đề duyệt (#13), `order_landed`. `application/trade.py`: use case của từng activity (`TradeUseCases`).
+- `adapters/temporal/`: `workflows.py` (`TradeWorkflow`), `activities.py` (`TradeActivities` + DTO chuỗi), `starter.py`, `cli.py`.
+- `bootstrap.py`: `create_app(settings, database, auth, keys)`, `trade_activities(exchange=, engine=, settings=)`.
+- Test: `tests/workflow` (time-skipping; fake ở `support/trade_fakes.py`; đầu-cuối Postgres + `FakeExchange`), `tests/contract` (Fake và OKX chung một hợp đồng), `tests/unit`, `tests/integration` (Postgres thật), `tests/smoke` (qua gateway); helper `tests/support/trading_api.py`.
 
 ## Lệnh riêng
 - `make test s=trading`; `make up profile="web trading"` rồi `make smoke`.
@@ -28,4 +30,4 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 - Làm tròn theo hướng ít rủi ro: qty xuống, SL ra xa entry, TP về phía entry; size tính từ SL đã làm tròn.
 - `trading` không import `core`/`learning` và ngược lại; compose không `depends_on: core`.
 - Scope: `trading:read` cho GET, `trading:execute` cho thao tác lệnh, `trading:kill` cho kill switch.
-- Lỗi đặt lệnh không rõ kết quả là `OrderOutcomeUnknown`: tra theo `clOrdId`, không gửi lại. Key OKX chỉ đến từ file `/run/secrets`, không bao giờ vào env, log, fixture.
+- Lỗi đặt lệnh không rõ kết quả là `OrderOutcomeUnknown`: tra theo `clOrdId`, không gửi lại. `place_entry`/`emergency_close` luôn `NO_RETRY`; `placing` ghi TRƯỚC khi gửi. Key OKX chỉ đến từ file `/run/secrets`, không bao giờ vào env, log, fixture.

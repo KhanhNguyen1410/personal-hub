@@ -60,7 +60,7 @@ async def current_version(database: DatabaseSettings) -> str | None:
 def test_upgrade_is_committed(trading_database: DatabaseSettings) -> None:
     command.upgrade(alembic_config(trading_database), "head")
 
-    assert asyncio.run(current_version(trading_database)) == "0002"
+    assert asyncio.run(current_version(trading_database)) == "0003"
 
 
 def test_upgrade_head_twice_is_a_no_op(trading_database: DatabaseSettings) -> None:
@@ -110,3 +110,49 @@ def test_each_revision_goes_down_one_step_and_up_again(trading_database: Databas
     command.upgrade(config, "head")
 
     assert asyncio.run(current_version(trading_database)) == revisions[0]
+
+
+def halt_rows(database: DatabaseSettings) -> list[tuple[int, bool]]:
+    async def read() -> list[tuple[int, bool]]:
+        engine = create_database_engine(database)
+        try:
+            async with engine.connect() as conn:
+                result = await conn.execute(text("SELECT id, halted FROM trading.halt_state"))
+                return [(row[0], row[1]) for row in result]
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(read())
+
+
+def test_upgrade_seeds_the_halt_row_unhalted(trading_database: DatabaseSettings) -> None:
+    command.upgrade(alembic_config(trading_database), "head")
+
+    assert halt_rows(trading_database) == [(1, False)]
+
+
+def test_seed_keeps_an_existing_halt(trading_database: DatabaseSettings) -> None:
+    config = alembic_config(trading_database)
+    command.upgrade(config, "0002")
+
+    async def halt(value: str) -> None:
+        engine = create_database_engine(trading_database)
+        try:
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text(
+                        f"INSERT INTO trading.halt_state (id, halted) VALUES (1, {value}) "
+                        f"ON CONFLICT (id) DO UPDATE SET halted = {value}"
+                    )
+                )
+        finally:
+            await engine.dispose()
+
+    asyncio.run(halt("true"))
+    command.upgrade(config, "head")
+
+    assert halt_rows(trading_database) == [(1, True)]
+    command.downgrade(config, "0002")
+    command.upgrade(config, "head")  # downgrade keeps the row: a halt is data, not schema
+    assert halt_rows(trading_database) == [(1, True)]
+    asyncio.run(halt("false"))  # leave the shared database unhalted

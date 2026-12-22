@@ -480,7 +480,7 @@ async def test_release_clears_halt(api) -> None: ...
   6. `rejected` từ sàn → trả `failed` (+ notify).
   7. `verify_stop_loss` false → `emergency_close` + notify `critical`, trả `unknown` (để người xem); true → `mark_open`, notify "Đã vào lệnh", trả `open`. Đóng lệnh do `SyncWorkflow` (Task 8) ghi.
 
-- [ ] **Bước 1: Test workflow** (time-skipping; activity giả cùng tên ở `trade_fakes.py`; approval giả như P3):
+- [x] **Bước 1: Test workflow** (time-skipping; activity giả cùng tên ở `trade_fakes.py`; approval giả như P3):
 
 ```python
 async def test_rejected_by_risk_never_asks_for_approval(env) -> None: ...
@@ -502,10 +502,10 @@ async def test_worker_restart_between_place_and_verify_does_not_replace(
     env,
 ) -> None: ...  # dừng worker sau place, chạy worker mới
 ```
-- [ ] **Bước 2: Test đầu-cuối với FakeExchange** (`test_trade_end_to_end.py`, §9 P4): activity **thật** (use case + `FakeExchange` + Postgres thật qua `migrated_service_database`), approval giả trả `APPROVED`: signal → `open` → `FakeExchange` có vị thế với SL → journal có đủ event `signal, risk, approval, recheck, order, stop_loss_verified`. Thêm biến thể `fail_next_place(OrderOutcomeUnknown, after_accept=True)` → vẫn đúng một lệnh trên Fake.
-- [ ] **Bước 3: Code** use case → activities → workflow. `# WATCH:` ở bước 5 và 7.
-- [ ] **Bước 4:** cập nhật skill `temporal-testing` (activity `NO_RETRY`, cách giả timeout của activity, đếm lần gọi).
-- [ ] **Bước 5: Commit** `feat(trading): trade workflow with approval, recheck and reconcile-not-resend`. Gọi `verifier`.
+- [x] **Bước 2: Test đầu-cuối với FakeExchange** (`test_trade_end_to_end.py`, §9 P4): activity **thật** (use case + `FakeExchange` + Postgres thật qua `migrated_service_database`), approval giả trả `APPROVED`: signal → `open` → `FakeExchange` có vị thế với SL → journal có đủ event `signal, risk, approval, recheck, order, stop_loss_verified`. Thêm biến thể `fail_next_place(OrderOutcomeUnknown, after_accept=True)` → vẫn đúng một lệnh trên Fake.
+- [x] **Bước 3: Code** use case → activities → workflow. `# WATCH:` ở bước 5 và 7.
+- [x] **Bước 4:** cập nhật skill `temporal-testing` (activity `NO_RETRY`, cách giả timeout của activity, đếm lần gọi).
+- [x] **Bước 5: Commit** `feat(trading): trade workflow with approval, recheck and reconcile-not-resend`. Gọi `verifier`.
 
 **Tiêu chí xong:** mọi test workflow xanh; test "không gửi lại" chạy qua mọi nhánh lỗi.
 

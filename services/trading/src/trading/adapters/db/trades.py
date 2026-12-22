@@ -236,6 +236,15 @@ class SqlTradeJournal:
             )
             await _add_event(conn, trade_id, TradeEvent(at=now, kind=event, detail=detail))
 
+    async def record_event(
+        self, trade_id: uuid.UUID, *, event: str, detail: Mapping[str, str], now: datetime
+    ) -> None:
+        async with self._engine.begin() as conn:
+            found = await conn.scalar(select(trades.c.id).where(trades.c.id == trade_id))
+            if found is None:
+                raise TradeNotFound(str(trade_id))
+            await _add_event(conn, trade_id, TradeEvent(at=now, kind=event, detail=detail))
+
     async def live_trades(self) -> list[TradeRef]:
         statement = (
             select(trades)

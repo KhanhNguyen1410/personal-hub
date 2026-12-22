@@ -1,0 +1,279 @@
+"""`TradeWorkflow`: risk gate → approval → recheck → place once → reconcile → verify stop-loss.
+
+The order of the steps is a contract (plan-p4 Task 7, ADR-015): changing it for a workflow that
+already ran needs `workflow.patched(...)` and a new recorded history.
+
+WATCH: code ở đây chạy lại khi replay. Không I/O, không `datetime.now()`, không `uuid4()`.
+WATCH: KHÔNG có nhánh nào gọi `place_entry` lần thứ hai. Đặt lệnh lỗi hay timeout thì chỉ tra
+theo clOrdId; không thấy thì `unknown` + báo động cho người xem.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Final
+
+from temporalio import workflow
+from temporalio.common import RetryPolicy
+from temporalio.exceptions import ActivityError
+
+with workflow.unsafe.imports_passed_through():
+    from hub_common.temporal.approval import (
+        ApprovalActivities,
+        ApprovalOutcome,
+        ApprovalSpec,
+        NotificationRequest,
+        request_approval,
+    )
+    from hub_common.temporal.retry import (
+        DB_WRITE,
+        HTTP_CALL,
+        NO_RETRY,
+        OUTAGE_BUDGET,
+        OUTAGE_TOLERANT,
+    )
+    from trading.adapters.temporal.activities import (
+        LeverageRequest,
+        OpenRequest,
+        OrderPlanDTO,
+        PlaceRequest,
+        PlaceResult,
+        Prepared,
+        RecheckRequest,
+        SignalDTO,
+        TradeActivities,
+        TradeNote,
+    )
+    from trading.domain.journal import TradeStatus
+    from trading.domain.trade import entry_client_order_id, entry_title
+
+TASK_QUEUE: Final = "trading"
+APPROVAL_KIND: Final = "trading.entry"
+NOTIFY_EVENT: Final = "trading.trade"
+DEFAULT_APPROVAL_TTL_SECONDS: Final = 600
+RISK_TIMEOUT: Final = timedelta(seconds=30)
+ORDER_TIMEOUT: Final = timedelta(seconds=15)
+DB_TIMEOUT: Final = timedelta(seconds=30)
+NOTIFY_TIMEOUT: Final = timedelta(seconds=15)
+# How long we keep looking for an order by its clOrdId before handing it to a human.
+RECONCILE_BUDGET: Final = timedelta(minutes=2)
+APPROVAL_FAILED: Final = "approval_failed"
+S = TradeStatus
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TradeInput:
+    signal: SignalDTO
+    # The scan passes `TradingSettings.approval_ttl_seconds`; a workflow cannot read settings.
+    approval_ttl_seconds: int = DEFAULT_APPROVAL_TTL_SECONDS
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TradeResult:
+    trade_id: str
+    status: str
+    reason: str | None
+
+
+def trade_workflow_id(signal: SignalDTO) -> str:
+    """`trading.trade.<SYMBOL>.<strategy>.<candle-open epoch>`: one workflow per signal."""
+    return (
+        f"trading.trade.{signal.symbol}.{signal.strategy}.{int(signal.candle_open_at.timestamp())}"
+    )
+
+
+@workflow.defn
+class TradeWorkflow:
+    @workflow.run
+    async def run(self, input: TradeInput) -> TradeResult:
+        signal = input.signal
+        prepared = await _call(TradeActivities.prepare_trade, signal, HTTP_CALL, RISK_TIMEOUT)
+        if prepared.plan is None or prepared.trade_id is None:
+            await _notify(f"Bỏ qua tín hiệu {signal.symbol}: {prepared.rejected}", "info")
+            return _ended(prepared.trade_id or "", S.REJECTED_BY_RISK, prepared.rejected)
+        trade_id = prepared.trade_id
+        spec = _approval_spec(trade_id, prepared.plan, signal.strategy, input.approval_ttl_seconds)
+        outcome = await _approval(spec)
+        if outcome != ApprovalOutcome.APPROVED:
+            await _mark(TradeActivities.mark_declined, trade_id, outcome)
+            return _ended(trade_id, S.DECLINED, outcome)
+        rechecked = await self._recheck(trade_id, signal)
+        if rechecked.plan is None:
+            await _notify(f"Huỷ lệnh {signal.symbol}: {rechecked.rejected}", "info")
+            return _ended(trade_id, S(rechecked.status or S.REJECTED_BY_RISK), rechecked.rejected)
+        return await self._enter(PlaceRequest(trade_id=trade_id, plan=rechecked.plan))
+
+    async def _recheck(self, trade_id: str, signal: SignalDTO) -> Prepared:
+        """Risk gate pass 2; an exchange we cannot read now means: do not trade."""
+        request = RecheckRequest(trade_id=trade_id, signal=signal)
+        try:
+            prepared = await _call(
+                TradeActivities.recheck_and_size, request, HTTP_CALL, RISK_TIMEOUT
+            )
+            if prepared.plan is not None:
+                leverage = LeverageRequest(symbol=signal.symbol, leverage=prepared.plan.leverage)
+                await _call(TradeActivities.set_leverage, leverage, HTTP_CALL, ORDER_TIMEOUT)
+        except ActivityError:
+            # WATCH: không đọc được giá mới hay không đặt được đòn bẩy thì KHÔNG đặt lệnh;
+            # huỷ để cặp tiền không bị giữ chỗ mãi ở `awaiting_approval`.
+            reason = "recheck_failed"
+            await _mark(TradeActivities.mark_cancelled, trade_id, reason)
+            return Prepared(trade_id=trade_id, plan=None, rejected=reason, status=S.CANCELLED_STALE)
+        return prepared
+
+    async def _enter(self, request: PlaceRequest) -> TradeResult:
+        trade_id = request.trade_id
+        placed = await self._place_once(request)
+        if placed is None:
+            await _mark(TradeActivities.mark_unknown, trade_id, "order_not_found")
+            await _alert(f"Kiểm tra tay lệnh {_client_order_id(trade_id)}")
+            return _ended(trade_id, S.UNKNOWN, "order_not_found")
+        if placed.status == "halted":
+            await _notify(f"Kill switch đang bật, không đặt lệnh {request.plan.symbol}", "warning")
+            return _ended(trade_id, S.REJECTED_BY_RISK, placed.reason)
+        if placed.status == "rejected":
+            await _notify(f"Sàn từ chối lệnh {request.plan.symbol}: {placed.reason}", "warning")
+            return _ended(trade_id, S.FAILED, placed.reason)
+        return await self._verify(request, placed)
+
+    async def _place_once(self, request: PlaceRequest) -> PlaceResult | None:
+        """The entry's result, or None when nobody can tell whether it exists."""
+        try:
+            # WATCH: NO_RETRY: một lần gửi duy nhất. Activity ghi `placing` trước khi gửi.
+            return await _call(TradeActivities.place_entry, request, NO_RETRY, ORDER_TIMEOUT)
+        except ActivityError:
+            # WATCH: mọi lỗi ở đây (lỗi sàn, mất kết nối, worker chết, Temporal timeout) đều là
+            # "không rõ". Chỉ TRA theo clOrdId; không có đường quay lại gửi lệnh.
+            placed = await _reconcile(TradeActivities.reconcile_entry, request)
+        if placed is not None and placed.status == "rejected":
+            # Found dead with no fill: the journal is still `placing`.
+            await _mark(TradeActivities.mark_failed, request.trade_id, placed.reason or "")
+        return placed
+
+    async def _verify(self, request: PlaceRequest, placed: PlaceResult) -> TradeResult:
+        trade_id = request.trade_id
+        try:
+            has_stop = await _call(
+                TradeActivities.verify_stop_loss, request, HTTP_CALL, ORDER_TIMEOUT
+            )
+        except ActivityError:
+            await _mark(TradeActivities.mark_unknown, trade_id, "position_not_visible")
+            await _alert(f"Không thấy vị thế của lệnh {_client_order_id(trade_id)}")
+            return _ended(trade_id, S.UNKNOWN, "position_not_visible")
+        if has_stop:
+            opened = OpenRequest(
+                trade_id=trade_id,
+                exchange_order_id=placed.exchange_order_id,
+                avg_price=placed.avg_price,
+            )
+            await _call(TradeActivities.mark_open, opened, DB_WRITE, DB_TIMEOUT)
+            await _notify(f"Đã vào lệnh {request.plan.symbol} {request.plan.qty}", "info")
+            return _ended(trade_id, S.OPEN, None)
+        # WATCH: vị thế không có SL đúng trên sàn: đóng NGAY (NO_RETRY, tra theo clOrdId "x...")
+        # và để `unknown` cho người xem; sync (Task 8) ghi `closed` khi vị thế đã hết.
+        closed = await self._close_now(request)
+        await _mark(TradeActivities.mark_unknown, trade_id, "stop_loss_missing")
+        await _alert(f"Lệnh {_client_order_id(trade_id)} thiếu SL, đóng khẩn cấp: {closed}")
+        return _ended(trade_id, S.UNKNOWN, "stop_loss_missing")
+
+    async def _close_now(self, request: PlaceRequest) -> str:
+        try:
+            closed: PlaceResult | None = await _call(
+                TradeActivities.emergency_close, request, NO_RETRY, ORDER_TIMEOUT
+            )
+        except ActivityError:
+            closed = await _reconcile(TradeActivities.reconcile_close, request)
+        if closed is None:
+            return "không rõ"
+        return "đã đóng" if closed.status == "placed" else "không còn vị thế"
+
+
+def _client_order_id(trade_id: str) -> str:
+    # Parsing a UUID is deterministic; only `uuid.uuid4()` is banned in a workflow.
+    return entry_client_order_id(uuid.UUID(trade_id))
+
+
+def _ended(trade_id: str, status: TradeStatus, reason: str | None) -> TradeResult:
+    return TradeResult(trade_id=trade_id, status=status.value, reason=reason)
+
+
+async def _approval(spec: ApprovalSpec) -> str:
+    """The approval outcome, or `approval_failed` when core stayed unreachable past its budget."""
+    try:
+        return (await request_approval(spec)).value
+    except ActivityError:
+        # WATCH: không hỏi được người duyệt thì coi như KHÔNG duyệt; kết thúc lệnh để cặp tiền
+        # không bị giữ ở `awaiting_approval` khi workflow fail.
+        return APPROVAL_FAILED
+
+
+def _approval_spec(
+    trade_id: str, plan: OrderPlanDTO, strategy: str, ttl_seconds: int
+) -> ApprovalSpec:
+    title = entry_title(plan.to_domain(), strategy=strategy)
+    details = {
+        "trade_id": trade_id,
+        "symbol": plan.symbol,
+        "side": plan.side,
+        "strategy": strategy,
+        "entry": plan.entry_reference,
+        "stop_loss": plan.stop_loss,
+        "take_profit": plan.take_profit,
+        "qty": plan.qty,
+        "risk": plan.risk_amount,
+    }
+    ttl = timedelta(seconds=ttl_seconds)
+    return ApprovalSpec(kind=APPROVAL_KIND, title=title, details=details, ttl=ttl)
+
+
+async def _call[T, R](
+    activity: workflow.MethodAsyncSingleParam[TradeActivities, T, R],
+    arg: T,
+    retry: RetryPolicy,
+    limit: timedelta,
+) -> R:
+    return await workflow.execute_activity_method(
+        activity, arg, start_to_close_timeout=limit, retry_policy=retry
+    )
+
+
+async def _reconcile(
+    activity: workflow.MethodAsyncSingleParam[TradeActivities, PlaceRequest, PlaceResult],
+    request: PlaceRequest,
+) -> PlaceResult | None:
+    """Look the order up for up to `RECONCILE_BUDGET`; None when it never showed."""
+    try:
+        return await workflow.execute_activity_method(
+            activity,
+            request,
+            start_to_close_timeout=ORDER_TIMEOUT,
+            schedule_to_close_timeout=RECONCILE_BUDGET,
+            retry_policy=HTTP_CALL,
+        )
+    except ActivityError:
+        return None
+
+
+async def _mark(
+    activity: workflow.MethodAsyncSingleParam[TradeActivities, TradeNote, None],
+    trade_id: str,
+    reason: str,
+) -> None:
+    note = TradeNote(trade_id=trade_id, reason=reason)
+    await workflow.execute_activity_method(
+        activity, note, start_to_close_timeout=DB_TIMEOUT, retry_policy=DB_WRITE
+    )
+
+
+async def _notify(title: str, severity: str) -> None:
+    await workflow.execute_activity_method(
+        ApprovalActivities.send_notification,
+        NotificationRequest(event=NOTIFY_EVENT, title=title, severity=severity),
+        start_to_close_timeout=NOTIFY_TIMEOUT,
+        schedule_to_close_timeout=OUTAGE_BUDGET,
+        retry_policy=OUTAGE_TOLERANT,
+    )
+
+
+async def _alert(title: str) -> None:
+    await _notify(title, "critical")
