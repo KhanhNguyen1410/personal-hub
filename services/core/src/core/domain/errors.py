@@ -5,10 +5,6 @@ class CoreError(Exception):
     """Base of all `core` errors."""
 
 
-class NotReadyError(CoreError):
-    """The service is alive but cannot do its work yet, e.g. the database is unreachable."""
-
-
 class InvalidCredentials(CoreError):  # noqa: N818 - reads like the OAuth error `invalid_credentials`
     """Wrong username or wrong password.
 

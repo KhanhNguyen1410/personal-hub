@@ -12,13 +12,11 @@ from learning.domain.errors import (
     InvalidMove,
     InvalidText,
     NotFoundError,
-    NotReadyError,
     StoredFileMissing,
     VersionConflict,
 )
 
 PROBLEMS: dict[type[Exception], ProblemSpec] = {
-    NotReadyError: ProblemSpec(status=503, slug="not-ready", title="Service not ready"),
     InvalidText: ProblemSpec(status=422, slug="invalid-text", title="Invalid text"),
     InvalidCursor: ProblemSpec(status=400, slug="invalid-cursor", title="Invalid cursor"),
     NotFoundError: ProblemSpec(status=404, slug="not-found", title="Not found"),

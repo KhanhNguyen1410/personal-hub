@@ -1,4 +1,4 @@
-"""Health endpoints, with a database that nobody listens on."""
+"""The readiness probe is wired to the service database (probe behaviour: hub_common)."""
 
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -39,16 +39,10 @@ async def client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
     await app.state.engine.dispose()
 
 
-async def test_liveness_does_not_touch_database(client: AsyncClient) -> None:
-    response = await client.get("/health/live")
-
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
-
-
 async def test_readiness_is_503_when_database_is_down(client: AsyncClient) -> None:
     response = await client.get("/health/ready")
 
     assert response.status_code == 503
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["type"] == "urn:hub:problem:not-ready"
+    assert response.json()["checks"] == {"database": "fail"}

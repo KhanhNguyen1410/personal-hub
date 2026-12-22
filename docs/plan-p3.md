@@ -161,10 +161,10 @@ def test_silent_when_git_fails(tmp_path) -> None: ...  # không phải repo → 
 - Produces: `type ReadinessCheck = Callable[[], Awaitable[None]]`; `def health_router(*, checks: Mapping[str, ReadinessCheck], timeout_seconds: float) -> APIRouter` với `GET /health/live` → 200 `{"status":"ok"}`, `GET /health/ready` → 200 hoặc 503 `{"status": "...", "checks": {name: "ok"|"fail"}}`. Check vượt timeout tính là fail. Hành vi giữ y như `core/adapters/http/health.py` hiện tại (hai file đang giống hệt nhau trừ tên).
 - Produces: `deploy/docker/service.Dockerfile` với `ARG SERVICE` (`core`, `learning`, `telegram_bot`), chép `pyproject.toml` của **mọi** thành viên workspace bằng một `COPY` dùng glob, `uv sync --locked --package hub-${SERVICE}`; `CMD` do Compose truyền.
 
-- [ ] **Bước 1: Test:** chuyển test health hiện có của hai service sang `hub_common/tests/unit/test_health.py` (live 200; ready 200 khi mọi check ok; 503 khi một check ném lỗi; 503 khi một check chậm hơn timeout). Chạy: FAIL vì chưa có module.
-- [ ] **Bước 2: Code**, xoá bản copy, sửa `bootstrap.py`.
-- [ ] **Bước 3: Chạy thật:** `make check`, `make build`, `make up profile="web learning"`, `make smoke`.
-- [ ] **Bước 4: Commit** `refactor: share the health router and one service Dockerfile`.
+- [x] **Bước 1: Test:** chuyển test health hiện có của hai service sang `hub_common/tests/unit/test_health.py` (live 200; ready 200 khi mọi check ok; 503 khi một check ném lỗi; 503 khi một check chậm hơn timeout). Chạy: FAIL vì chưa có module.
+- [x] **Bước 2: Code**, xoá bản copy, sửa `bootstrap.py`.
+- [x] **Bước 3: Chạy thật:** `make check`, `make build`, `make up profile="web learning"`, `make smoke`.
+- [x] **Bước 4: Commit** `refactor: share the health router and one service Dockerfile`.
 
 **Tiêu chí xong:** không còn hai bản `health.py`; image build từ một Dockerfile; smoke xanh; `/new-service` trỏ tới Dockerfile chung.
 

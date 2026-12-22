@@ -34,6 +34,6 @@ role Postgres riêng (`learning`, `learning_svc`). Không gọi `core` khi xử 
 - `LocalStorage` xoá `.<hex>.part` còn sót lúc khởi động: chỉ an toàn khi một tiến trình `learning` dùng volume.
 - Thư mục `files_dir` phải có và ghi được lúc khởi động, không thì `create_app` ném `StorageNotWritable`; test truyền `files_dir=tmp_path`.
 - Backup phải gồm volume `learning_files`, không chỉ `pg_dump`.
-- Khung được copy từ `core` có chủ ý (lần 2); đừng trừu tượng hoá vào `hub_common` trước P4.
-- Dockerfile phải chép `pyproject.toml` của mọi thành viên workspace, nếu không `uv sync --locked` hỏng.
+- Health router và Dockerfile đã dùng chung (P3 Task 1: `hub_common.web.health`, `deploy/docker/service.Dockerfile`).
+  Phần DB (`migrations/env.py`, fixture Postgres) vẫn copy có chủ ý; đừng rút vào `hub_common` trước P4.
 - `learning` lên trước `core`: 503 trong lúc chờ, tự hết sau ≤ 1 s kể từ khi `core` sẵn sàng.

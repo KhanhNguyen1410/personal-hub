@@ -37,7 +37,9 @@ services:
   core-migrate:
     build: &core-build
       context: ../..
-      dockerfile: services/core/Dockerfile
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        SERVICE: core
     image: personal-hub-core:dev
     command: ["alembic", "-c", "services/core/alembic.ini", "upgrade", "head"]
     restart: "no"
@@ -55,6 +57,10 @@ services:
   core:
     build: *core-build
     image: personal-hub-core:dev
+    # WATCH: không đặt --forwarded-allow-ips ở đây: cờ CLI thắng biến FORWARDED_ALLOW_IPS. Mặc định
+    # của uvicorn là 127.0.0.1 (không tin ai); biến bên dưới đặt thành IP cố định của gateway.
+    command:
+      ["uvicorn", "core.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
     # WATCH: argon2id mặc định dùng 64 MiB mỗi lần hash; 160m bị OOM kill khi đăng nhập (e2e Task 14).
     mem_limit: 256m
     # WATCH: không publish cổng, và uvicorn chỉ tin X-Forwarded-For từ IP cố định của gateway
@@ -65,7 +71,7 @@ services:
       HUB_CORE_PUBLIC_ORIGIN: ${HUB_CORE_PUBLIC_ORIGIN:-http://localhost}
       HUB_CORE_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
       HUB_CORE_KEYS_DIR: /keys
-      HUB_CORE_REGISTRY_FILE: /registry/${HUB_REGISTRY_FILE:-registry.yaml}
+      HUB_CORE_REGISTRY_FILE: /deploy/${HUB_REGISTRY_FILE:-registry.yaml}
       # Dev only (removed in P6): `make seed-dev-user` reads these inside the container. The
       # defaults match .env.example, so an older .env without them still works.
       HUB_DEV_USERNAME: ${HUB_DEV_USERNAME:-khanh}
@@ -73,8 +79,9 @@ services:
     volumes:
       # WATCH: read-only. The signing keys are created on the host by `make dev-keys`.
       - ../../var/keys/core:/keys:ro
-      - ../registry.yaml:/registry/registry.yaml:ro
-      - ../registry.e2e.yaml:/registry/registry.e2e.yaml:ro
+      # WATCH: mount cả thư mục, không mount từng file. `git checkout` ghi file thành inode mới;
+      # Docker Desktop giữ inode cũ của mount một file nên restart `core` báo "no such file".
+      - ../:/deploy:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,7 +103,10 @@ services:
   learning-migrate:
     build: &learning-build
       context: ../..
-      dockerfile: services/learning/Dockerfile
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        SERVICE: learning
+        DATA_DIR: /data/documents
     image: personal-hub-learning:dev
     profiles: ["learning"]
     command: ["alembic", "-c", "services/learning/alembic.ini", "upgrade", "head"]
@@ -115,6 +125,7 @@ services:
   learning:
     build: *learning-build
     image: personal-hub-learning:dev
+    command: ["uvicorn", "learning.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
     profiles: ["learning"]
     mem_limit: 160m
     environment:

@@ -14,7 +14,6 @@ from core.adapters.db.login_attempts import SqlLoginAttempts
 from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
 from core.adapters.db.users import SqlUserRepository
 from core.adapters.http.auth import CookiePolicy, build_auth_router, install_auth_problems
-from core.adapters.http.health import build_health_router
 from core.adapters.http.me import build_me_router
 from core.adapters.http.registry import build_registry_router
 from core.adapters.http.wellknown import build_wellknown_router
@@ -28,18 +27,17 @@ from core.application.login import Login, LoginPolicy
 from core.application.ports import ManifestFetcher, Notifier
 from core.application.refresh import Logout, LogoutAll, RefreshSession
 from core.application.registry import GetRegistry
-from core.domain.errors import NotReadyError
 from core.settings import CoreSettings
 from hub_common.auth import StaticKeySource, install_auth
-from hub_common.db import DatabaseSettings, create_database_engine
+from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
+from hub_common.web.health import health_router
 
 DUMMY_PASSWORD_BYTES = 16
 
-PROBLEMS: dict[type[Exception], ProblemSpec] = {
-    NotReadyError: ProblemSpec(status=503, slug="not-ready", title="Service not ready"),
-}
+# LEARN: `not-ready` của /health/ready nay do hub_common.web.health trả trực tiếp (P3 Task 1).
+PROBLEMS: dict[type[Exception], ProblemSpec] = {}
 
 
 def create_app(
@@ -82,7 +80,10 @@ def create_app(
     install_problem_handlers(app, PROBLEMS)
     install_auth_problems(app)
     app.include_router(
-        build_health_router(engine=engine, timeout_seconds=settings.readiness_timeout_seconds)
+        health_router(
+            checks={"database": database_check(engine)},
+            timeout_seconds=settings.readiness_timeout_seconds,
+        )
     )
     _wire_auth(app, settings, engine, notifier or LogNotifier())
     entries = load_registry(settings.registry_file) if settings.registry_file else ()

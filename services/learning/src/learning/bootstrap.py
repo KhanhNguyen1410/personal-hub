@@ -8,14 +8,14 @@ import httpx
 from fastapi import FastAPI
 
 from hub_common.auth import AuthSettings, JWKSClient, KeySource, install_auth
-from hub_common.db import DatabaseSettings, create_database_engine
+from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
+from hub_common.web.health import health_router
 from learning.adapters.db.documents import SqlDocumentRepository
 from learning.adapters.db.notes import SqlNoteRepository
 from learning.adapters.db.tasks import SqlTaskRepository
 from learning.adapters.http.documents import DocumentsDeps, build_documents_router
-from learning.adapters.http.health import build_health_router
 from learning.adapters.http.manifest import build_manifest_router
 from learning.adapters.http.notes import build_notes_router
 from learning.adapters.http.problems import PROBLEMS
@@ -71,7 +71,10 @@ def create_app(
     install_problem_handlers(app, PROBLEMS)
     install_auth(app, keys=key_source, issuer=auth.issuer)
     app.include_router(
-        build_health_router(engine=engine, timeout_seconds=settings.readiness_timeout_seconds)
+        health_router(
+            checks={"database": database_check(engine)},
+            timeout_seconds=settings.readiness_timeout_seconds,
+        )
     )
     app.include_router(build_manifest_router())
     tasks = SqlTaskRepository(engine)

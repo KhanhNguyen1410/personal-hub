@@ -5,10 +5,6 @@ class LearningError(Exception):
     """Base of all `learning` errors."""
 
 
-class NotReadyError(LearningError):
-    """The service is alive but cannot do its work yet, e.g. the database is unreachable."""
-
-
 class InvalidText(LearningError):  # noqa: N818 - reads like the problem slug `invalid-text`
     """A title, description or body breaks the text rules. The message never echoes the content."""
 

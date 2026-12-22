@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Plan + Task 0 đã merge (PR #11, `30d8a77`)
-- **Bước tiếp theo:** P3 Task 1 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 1 xong (commit trên `p3-engine`, chưa push)
+- **Bước tiếp theo:** P3 Task 2 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0 xong | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–1 xong | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,25 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 1: health router và Dockerfile dùng chung (xong, chưa push)
+- **Đã làm:** `hub_common.web.health.health_router(checks, timeout_seconds)` + `hub_common.db.database_check`; xoá `health.py` và `NotReadyError` của `core`/`learning`; một `deploy/docker/service.Dockerfile` (`ARG SERVICE`, `COPY --parents` mọi `pyproject.toml`, không CMD); xoá hai Dockerfile cũ; compose dùng `args.SERVICE` + `command:`. Việc dời từ Task 0: `core` mount cả `deploy/` vào `/deploy:ro`, `HUB_CORE_REGISTRY_FILE=/deploy/...`. Cập nhật `/new-service` và `services/learning/CLAUDE.md`.
+- **File đã đổi:** `libs/hub_common/src/hub_common/{web/health.py,web/problems.py,db/readiness.py,db/__init__.py}`, `libs/hub_common/tests/unit/test_health.py`, `services/{core,learning}/src/*/{bootstrap.py,domain/errors.py}`, `services/learning/src/learning/adapters/http/problems.py`, `services/{core,learning}/tests/unit/test_health.py`, `deploy/docker/service.Dockerfile`, `deploy/compose/compose.yaml`, `.claude/skills/new-service/SKILL.md`, `services/learning/CLAUDE.md`, `docs/{notes/p3/task-01-shared-health-dockerfile.md,learn/p3.md,plan-p3.md}`
+- **Lệnh để chạy / kiểm tra:** `make check`, `make build`, `make up profile="web learning"`, `make smoke`; kiểm mount: `git checkout 7d4d293 && git checkout p3-engine && docker compose ... restart core`
+- **Bằng chứng:**
+  - Đỏ trước: `ModuleNotFoundError: No module named 'hub_common.web.health'`; sau code `6 passed`.
+  - `make check`: `All checks passed!`, `Success: no issues found in 180 source files`, `Contracts: 7 kept, 0 broken.`, `531 passed`, `coverage gate passed`, web `78 passed`.
+  - `make build`: `personal-hub-core:dev Built`, `personal-hub-learning:dev Built` (cùng một Dockerfile); image core có `alembic.ini migrations`, learning có `/data/documents` chủ `app`.
+  - `make up profile="web learning"`: mọi container `healthy`; `make smoke`: `25 passed`.
+  - `/health/ready` trong core: `{"status":"ok","checks":{"database":"ok"}}`.
+  - Mount: inode `registry.yaml` 32109 → 22786 sau checkout đi và về; `restart core` → `Up 12 seconds (healthy)`, `/deploy/registry.yaml` thấy inode 22786.
+- **Lệch so với plan:** 503 vẫn là problem+json `not-ready` (giữ hành vi cũ) kèm thành viên `checks`, thay vì body `{"status","checks"}`; 200 thêm `checks`. Check báo hỏng bằng `ReadinessError`. Test health ở service giữ một test wiring. Mount cả `deploy/` (không dời registry sang thư mục riêng, vì spec ghi đường dẫn `deploy/registry.yaml`).
+- **Câu hỏi mở:** còn mount một file ở postgres/demo/traefik (ghi ở notes), chưa sửa vì ngoài phạm vi.
+- **Bước tiếp theo:** Task 2
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | không |
 
 ### 2026-12-21 · P3 / Task 0: hook nhắc `progress.md`, sửa smoke chập chờn (xong, đã merge)
 - **Đã làm:** hook `Stop` `hub_tools.hooks.progress_reminder` (chỉ nhắc, không chặn); `dialTimeout: 2s` cho gateway để upstream chết trả 504 sau 2 s thay vì chờ 4–8 s.
