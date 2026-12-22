@@ -13,6 +13,7 @@ members = [
     "hub-learning",
     "hub-telegram-bot",
     "hub-tools",
+    "hub-trading",
     "personal-hub",
 ]
 
@@ -764,6 +765,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "hub-trading"
+version = "0.1.0"
+source = { editable = "services/trading" }
+dependencies = [
+    { name = "alembic" },
+    { name = "hub-common" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.18.0" },
+    { name = "hub-common", editable = "libs/hub_common" },
+    { name = "uvicorn", specifier = ">=0.40.0" },
+]
+
+[[package]]
 name = "hypothesis"
 version = "6.177.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1132,6 +1150,7 @@ dev = [
     { name = "hub-learning" },
     { name = "hub-telegram-bot" },
     { name = "hub-tools" },
+    { name = "hub-trading" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mypy" },
@@ -1157,6 +1176,7 @@ dev = [
     { name = "hub-learning", editable = "services/learning" },
     { name = "hub-telegram-bot", editable = "services/telegram_bot" },
     { name = "hub-tools", editable = "tools/hub_tools" },
+    { name = "hub-trading", editable = "services/trading" },
     { name = "hypothesis", specifier = ">=6.177" },
     { name = "import-linter" },
     { name = "mypy" },

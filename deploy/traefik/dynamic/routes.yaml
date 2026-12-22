@@ -24,6 +24,13 @@ http:
       middlewares: [api-ratelimit, strip-learning, security-headers, cors]
       service: learning
       tls: {}
+    trading-api:
+      entryPoints: [websecure]
+      rule: "PathPrefix(`/api/trading/v1`)"
+      priority: 10
+      middlewares: [api-ratelimit, strip-trading, security-headers, cors]
+      service: trading
+      tls: {}
     web:
       entryPoints: [websecure]
       rule: "PathPrefix(`/hub`)"
@@ -55,3 +62,7 @@ http:
       loadBalancer:
         servers:
           - url: "http://learning:8000"
+    trading:
+      loadBalancer:
+        servers:
+          - url: "http://trading:8000"

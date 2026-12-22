@@ -1,0 +1,22 @@
+# trading
+
+## Việc của service
+Giao dịch (P4): chiến lược, risk gate, đặt lệnh có stop-loss trên Bybit **testnet**, nhật ký và kill switch.
+Tự verify JWT của `core` bằng `JWKSClient`; schema và role Postgres riêng (`trading`, `trading_svc`).
+Task 1 mới có khung: `/manifest`, `/v1/status`, health, migration baseline. Phần còn lại theo `docs/plan-p4.md`.
+
+## Bản đồ file
+- `domain/errors.py`: cây `TradingError`. `settings.py`: `HUB_TRADING_*`, mọi mức % là `Decimal` phân số.
+- `adapters/http/`: `manifest.py` (menu Hub), `status.py` (route có auth, đích smoke tới Task 6), `problems.py`.
+- `bootstrap.py`: `create_app(settings, database, auth, keys)`.
+- Test: `tests/unit`, `tests/integration` (Postgres thật), `tests/smoke` (qua gateway); helper `tests/support/trading_api.py`.
+
+## Lệnh riêng
+- `make test s=trading`; `make up profile="web trading"` rồi `make smoke`.
+- Sau khi sửa `deploy/registry.yaml`, restart `core` (registry chỉ đọc lúc khởi động).
+
+## Bất biến không được phá
+- `bybit_environment` chỉ nhận `testnet` (mainnet ở P8).
+- Tiền, giá, khối lượng là `Decimal`; không `float`.
+- `trading` không import `core`/`learning` và ngược lại; compose không `depends_on: core`.
+- Scope: `trading:read` cho GET, `trading:execute` cho thao tác lệnh, `trading:kill` cho kill switch.

@@ -146,10 +146,10 @@ docs/runbooks/trading-testnet.md
 - Produces: `create_app(settings=None, database=None, auth=None, keys=None) -> FastAPI` như `learning`; manifest menu `[{"Nhật ký lệnh", "/hub/trading/journal"}, {"Tài khoản", "/hub/trading/account"}]`.
 - Produces: cây lỗi `TradingError(Exception)` ở `domain/errors.py`; các task sau thêm lớp con.
 
-- [ ] **Bước 1: Test:** `test_settings_refuse_mainnet` (`HUB_TRADING_BYBIT_ENVIRONMENT=mainnet` → `ValidationError`); `test_settings_parse_risk_limits_as_decimal` (env `"0.01"` → `Decimal("0.01")`, không phải float); `test_manifest_lists_journal_and_account`; `test_migrations_up_and_down` (như `learning`); smoke `test_trading_health_through_gateway` và `test_trading_requires_token` (401 không có token).
-- [ ] **Bước 2: Code** theo khuôn `learning` (dùng `run_migrations` và `migrated_service_database` của Task 0).
-- [ ] **Bước 3: Chạy thật:** `make up profile="web learning trading"`, `make smoke` xanh; Hub hiện mục "Giao dịch" với trạng thái `available`.
-- [ ] **Bước 4: Commit** `feat(trading): service skeleton behind the gateway`.
+- [x] **Bước 1: Test:** `test_settings_refuse_mainnet` (`HUB_TRADING_BYBIT_ENVIRONMENT=mainnet` → `ValidationError`); `test_settings_parse_risk_limits_as_decimal` (env `"0.01"` → `Decimal("0.01")`, không phải float); `test_manifest_lists_journal_and_account`; `test_migrations_up_and_down` (như `learning`); smoke `test_trading_health_through_gateway` và `test_trading_requires_token` (401 không có token).
+- [x] **Bước 2: Code** theo khuôn `learning` (dùng `run_migrations` và `migrated_service_database` của Task 0).
+- [x] **Bước 3: Chạy thật:** `make up profile="web learning trading"`, `make smoke` xanh; Hub hiện mục "Giao dịch" với trạng thái `available`.
+- [x] **Bước 4: Commit** `feat(trading): service skeleton behind the gateway`.
 
 **Tiêu chí xong:** `make check` xanh; `trading` có trong menu; `import-linter` kiểm `trading`.
 

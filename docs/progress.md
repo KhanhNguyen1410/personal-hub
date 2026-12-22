@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0 xong (nhánh `p4-trading`).
+- **Phase:** P4 Trading: Task 0–1 xong (nhánh `p4-trading`).
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 1 (khung service `trading`). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
+- **Bước tiếp theo:** Task 2 (domain: nến, chỉ báo, 2 chiến lược). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -40,6 +40,18 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 1: khung service `trading`
+- **Đã làm:** package `trading` (settings `HUB_TRADING_*` Decimal, testnet-only; `create_app`; manifest 2 mục menu; `GET /v1/status` có auth; cây `TradingError`), migration 0001 rỗng, compose `trading-migrate` + `trading` (profile `trading`, 128m), route Traefik `/api/trading/v1` + `strip-trading`, registry `trading` (order 30), import-linter, scope trading cho `seed-dev-user`, `.env.example`, `services/trading/CLAUDE.md`.
+- **File đã đổi:** xem commit; `docs/notes/p4/task-01-trading-skeleton.md`, `docs/learn/p4.md`.
+- **Lệnh để chạy / kiểm tra:** `make up profile="web learning trading"`; restart core; `make seed-dev-user`; `make smoke`; `make check`.
+- **Bằng chứng:** RED: `ModuleNotFoundError: No module named 'trading.bootstrap'` (và `trading_api`). GREEN: `uv run pytest services/trading` → `13 passed, 3 deselected`; `make smoke` → `30 passed, 787 deselected`; trading smoke 3 passed; `make imports` → `11 kept, 0 broken`; RAM trading 88 MiB/128 MiB; Hub registry: trading `available`, menu `/hub/trading/journal`, `/hub/trading/account`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 0: harness P4 và rút phần DB chung
 - **Commit sửa:** `build: declare alembic where migrations helpers import it` (khai báo alembic ở hub_common và hub_tools).

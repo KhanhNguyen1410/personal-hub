@@ -6,6 +6,9 @@ http:
     strip-learning:
       stripPrefix:
         prefixes: ["/api/learning"]
+    strip-trading:
+      stripPrefix:
+        prefixes: ["/api/trading"]
     auth-ratelimit:
       rateLimit:
         average: 30

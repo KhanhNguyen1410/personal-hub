@@ -192,6 +192,55 @@ services:
       temporal-namespace:
         condition: service_completed_successfully
 
+  # `trading` (P4): API of the journal and kill switch. `make up profile="web trading"` starts it.
+  # Like `learning` it does not wait for `core`. The worker that holds the exchange key comes later.
+  trading-migrate:
+    build: &trading-build
+      context: ../..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        SERVICE: trading
+    image: personal-hub-trading:dev
+    profiles: ["trading"]
+    command: ["alembic", "-c", "services/trading/alembic.ini", "upgrade", "head"]
+    restart: "no"
+    mem_limit: 128m
+    environment: &trading-db-env
+      HUB_DB_HOST: postgres
+      HUB_DB_PORT: "5432"
+      HUB_DB_NAME: ${HUB_DB_NAME:?}
+      HUB_DB_USER: trading_svc
+      HUB_DB_PASSWORD: ${HUB_DB_PASSWORD_TRADING:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  trading:
+    build: *trading-build
+    image: personal-hub-trading:dev
+    command: ["uvicorn", "trading.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    profiles: ["trading"]
+    mem_limit: 128m
+    environment:
+      <<: *trading-db-env
+      HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
+      HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      trading-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
   # `telegram-bot` (profile `telegram`, ADR-011): the only holder of the bot token. Web side
   # (POST /v1/messages, health) and long polling in one process. No published port; it needs
   # outbound HTTPS to api.telegram.org only.
