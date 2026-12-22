@@ -538,7 +538,7 @@ async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose)
 - [x] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: endpoint `auth/token` (lộ client tồn tại, timing, không có route ở gateway), kênh duyệt lấy từ token, chỉ `core` gửi signal, `chat_id`, `callback_data`, secret trong log và env, RetryPolicy của mọi activity, quyền DB của role `temporal`.
 - [x] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do vào `progress.md`. Chạy thêm `/code-review high`.
 - [x] **Bước 3:** `/phase-close`: `docs/learn/p3.md` (sơ đồ luồng duyệt và service token, 5–10 đoạn code `file:dòng`, khái niệm Python mới: `asyncio.TaskGroup`, determinism, `workflow.patched`; lỗi thường gặp; thứ tự đọc), `learn/harness.md` mục P3 (số đo, việc tốn nhất, chỉnh harness gì), các ADR 009–012 ở trạng thái "chấp nhận", `CLAUDE.md` của `core` và `telegram_bot` cập nhật.
-- [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
+- [x] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
 
 **Tiêu chí xong:** bảng Nghiệm thu P3 tick hết; CI xanh trên commit cuối; Khánh đồng ý merge.
 
