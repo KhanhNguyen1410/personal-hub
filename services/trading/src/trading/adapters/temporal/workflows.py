@@ -44,6 +44,7 @@ with workflow.unsafe.imports_passed_through():
         TradeActivities,
         TradeNote,
     )
+    from trading.application.trade import NOT_SENT
     from trading.domain.journal import TradeStatus
     from trading.domain.trade import entry_client_order_id, entry_title
 
@@ -57,7 +58,17 @@ DB_TIMEOUT: Final = timedelta(seconds=30)
 NOTIFY_TIMEOUT: Final = timedelta(seconds=15)
 # How long we keep looking for an order by its clOrdId before handing it to a human.
 RECONCILE_BUDGET: Final = timedelta(minutes=2)
+# WATCH: maximum_attempts=0 là thử VÔ HẠN; chỉ an toàn vì mọi lời gọi dùng policy này đều có
+# `schedule_to_close_timeout=RECONCILE_BUDGET`: thời gian, không phải số lần, quyết định lúc dừng.
+# Tra cứu không gửi gì nên thử nhiều lần là vô hại; dừng sớm thì có lệnh `unknown` oan.
+RECONCILE: Final = RetryPolicy(
+    initial_interval=timedelta(seconds=1),
+    backoff_coefficient=2.0,
+    maximum_interval=timedelta(seconds=10),
+    maximum_attempts=0,
+)
 APPROVAL_FAILED: Final = "approval_failed"
+ORDER_NOT_FOUND: Final = "order_not_found"
 S = TradeStatus
 
 
@@ -125,9 +136,7 @@ class TradeWorkflow:
         trade_id = request.trade_id
         placed = await self._place_once(request)
         if placed is None:
-            await _mark(TradeActivities.mark_unknown, trade_id, "order_not_found")
-            await _alert(f"Kiểm tra tay lệnh {_client_order_id(trade_id)}")
-            return _ended(trade_id, S.UNKNOWN, "order_not_found")
+            return await self._order_lost(trade_id)
         if placed.status == "halted":
             await _notify(f"Kill switch đang bật, không đặt lệnh {request.plan.symbol}", "warning")
             return _ended(trade_id, S.REJECTED_BY_RISK, placed.reason)
@@ -135,6 +144,21 @@ class TradeWorkflow:
             await _notify(f"Sàn từ chối lệnh {request.plan.symbol}: {placed.reason}", "warning")
             return _ended(trade_id, S.FAILED, placed.reason)
         return await self._verify(request, placed)
+
+    async def _order_lost(self, trade_id: str) -> TradeResult:
+        """Nobody found the entry within the budget: alert FIRST, then let the DB decide."""
+        # WATCH: báo động trước khi ghi journal: ghi lỗi (DB chết) thì người vẫn được gọi.
+        await _alert(f"Kiểm tra tay lệnh {_client_order_id(trade_id)}")
+        note = TradeNote(trade_id=trade_id, reason=ORDER_NOT_FOUND)
+        try:
+            ended = await _call(TradeActivities.mark_order_lost, note, DB_WRITE, DB_TIMEOUT)
+        except ActivityError:
+            await _alert(f"Không ghi được nhật ký lệnh {_client_order_id(trade_id)}")
+            return _ended(trade_id, S.UNKNOWN, ORDER_NOT_FOUND)
+        status = S(ended)
+        # `cancelled_stale` here means `placing` never committed: provably nothing was sent.
+        reason = NOT_SENT if status is S.CANCELLED_STALE else ORDER_NOT_FOUND
+        return _ended(trade_id, status, reason)
 
     async def _place_once(self, request: PlaceRequest) -> PlaceResult | None:
         """The entry's result, or None when nobody can tell whether it exists."""
@@ -248,7 +272,7 @@ async def _reconcile(
             request,
             start_to_close_timeout=ORDER_TIMEOUT,
             schedule_to_close_timeout=RECONCILE_BUDGET,
-            retry_policy=HTTP_CALL,
+            retry_policy=RECONCILE,
         )
     except ActivityError:
         return None

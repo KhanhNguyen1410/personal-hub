@@ -9,7 +9,7 @@ import uuid
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 
 from temporalio import activity
@@ -26,6 +26,8 @@ from trading.adapters.temporal.activities import (
     SignalDTO,
     TradeNote,
 )
+from trading.domain.errors import InvalidTransition
+from trading.domain.journal import TradeStatus, can_transition
 
 TRADE_ID: Final = "5b0c7a7e-2f4d-4e43-9c55-2d6b8f1a9e01"
 SIGNAL: Final = SignalDTO(
@@ -56,7 +58,8 @@ ACCEPTED: Final = Prepared(trade_id=TRADE_ID, plan=PLAN, rejected=None)
 #   lost           raises; the order never reached the exchange
 #   landed         raises after the exchange accepted the order (lost answer)
 #   timeout_landed the order lands, then the activity hangs past its start-to-close timeout
-PlaceMode = Literal["placed", "rejected", "halted", "lost", "landed", "timeout_landed"]
+#   crashed        raises BEFORE `placing` commits (DB down, worker died): nothing was sent
+PlaceMode = Literal["placed", "rejected", "halted", "lost", "landed", "timeout_landed", "crashed"]
 # How `verify_stop_loss` behaves: True, False, or "invisible" (raises every time).
 VerifyMode = bool | Literal["invisible"]
 HANG: Final = 3600.0  # seconds; far past every activity timeout
@@ -76,6 +79,13 @@ class FakeTrading:
     verify: VerifyMode = True
     close_mode: Literal["closed", "lost"] = "closed"
     verify_blocks: bool = False
+    # The order shows in lookups only this long after the first lookup (None: as soon as it exists).
+    visible_after: timedelta | None = None
+    # The journal, as the real one enforces it: a mark the lifecycle refuses raises.
+    status: TradeStatus = TradeStatus.AWAITING_APPROVAL
+    first_lookup: datetime | None = None
+    last_lookup: datetime | None = None
+    mark_lost_fails: bool = False
     calls: Counter[str] = field(default_factory=Counter)
     on_exchange: set[str] = field(default_factory=set)
     marks: list[tuple[str, Any]] = field(default_factory=list)
@@ -85,6 +95,12 @@ class FakeTrading:
 
     def statuses(self) -> list[str]:
         return [name for name, _ in self.marks]
+
+    def move(self, to: TradeStatus) -> None:
+        if not can_transition(self.status, to):
+            message = f"{self.status} -> {to}"
+            raise InvalidTransition(message)
+        self.status = to
 
     def activities(self) -> list[Callable[..., Any]]:
         return [*self._lifecycle(), *self._orders(), *self._marks()]
@@ -101,6 +117,7 @@ class FakeTrading:
             if self.recheck_fails:
                 raise FakeOutageError
             if self.halted:
+                self.move(TradeStatus.REJECTED_BY_RISK)
                 return Prepared(
                     trade_id=request.trade_id,
                     plan=None,
@@ -108,6 +125,7 @@ class FakeTrading:
                     status="rejected_by_risk",
                 )
             if self.stale:
+                self.move(TradeStatus.CANCELLED_STALE)
                 return Prepared(
                     trade_id=request.trade_id,
                     plan=None,
@@ -163,20 +181,31 @@ class FakeTrading:
 
     async def _place(self, client_order_id: str) -> PlaceResult:
         mode = self.place_mode
-        if mode in {"placed", "landed", "timeout_landed"}:
-            self.on_exchange.add(client_order_id)
         self.placed.set()
+        if mode == "crashed":
+            raise FakeOutageError
+        if mode == "halted":
+            self.move(TradeStatus.REJECTED_BY_RISK)
+            return PlaceResult(status="halted", exchange_order_id=None, reason="halted")
+        self.move(TradeStatus.PLACING)  # committed before anything is sent
+        if mode == "rejected":
+            self.move(TradeStatus.FAILED)
+            reason = "exchange_rejected:51008"
+            return PlaceResult(status="rejected", exchange_order_id=None, reason=reason)
+        if mode != "lost":
+            self.on_exchange.add(client_order_id)
         if mode == "placed":
             return PlaceResult(status="placed", exchange_order_id="ord-1", reason=None)
-        if mode in {"rejected", "halted"}:
-            reason = "exchange_rejected:51008" if mode == "rejected" else "halted"
-            return PlaceResult(status=mode, exchange_order_id=None, reason=reason)
         if mode == "timeout_landed":
             await asyncio.sleep(HANG)
         raise FakeOutageError
 
     def _find(self, client_order_id: str) -> PlaceResult:
-        if client_order_id not in self.on_exchange:
+        now = activity.info().current_attempt_scheduled_time
+        self.first_lookup = self.first_lookup or now
+        self.last_lookup = now
+        hidden = self.visible_after is not None and now - self.first_lookup < self.visible_after
+        if client_order_id not in self.on_exchange or hidden:
             raise FakeOutageError
         return PlaceResult(
             status="placed", exchange_order_id="ord-1", reason=None, avg_price="100010"
@@ -185,13 +214,36 @@ class FakeTrading:
     def _marks(self) -> list[Callable[..., Any]]:
         @activity.defn(name="mark_open")
         async def mark_open(request: OpenRequest) -> None:
+            self.move(TradeStatus.OPEN)
             self.marks.append(("open", request))
+
+        @activity.defn(name="mark_order_lost")
+        async def mark_order_lost(request: TradeNote) -> str:
+            if self.mark_lost_fails:
+                raise FakeOutageError
+            # As `ResolveLostEntry`: never sent → cancelled_stale; sent (placing) → unknown.
+            target = (
+                TradeStatus.CANCELLED_STALE
+                if self.status is TradeStatus.AWAITING_APPROVAL
+                else TradeStatus.UNKNOWN
+            )
+            self.move(target)
+            self.marks.append(("order_lost", request))
+            return target.value
+
+        targets = {
+            "unknown": TradeStatus.UNKNOWN,
+            "failed": TradeStatus.FAILED,
+            "declined": TradeStatus.DECLINED,
+            "cancelled": TradeStatus.CANCELLED_STALE,
+        }
 
         def note(name: str) -> Callable[..., Any]:
             @activity.defn(name=f"mark_{name}")
             async def mark(request: TradeNote) -> None:
+                self.move(targets[name])
                 self.marks.append((name, request))
 
             return mark
 
-        return [mark_open, *(note(n) for n in ("unknown", "failed", "declined", "cancelled"))]
+        return [mark_open, mark_order_lost, *(note(n) for n in targets)]

@@ -14,6 +14,7 @@ import pytest
 import pytest_asyncio
 from approval_probe import APPROVAL_ID, FakeCore
 from fake_exchange import FakeExchange
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from temporalio import activity
 from temporalio.testing import WorkflowEnvironment
@@ -101,6 +102,7 @@ async def worker(
             acts.reconcile_close,
             acts.mark_open,
             acts.mark_unknown,
+            acts.mark_order_lost,
             acts.mark_failed,
             acts.mark_declined,
             acts.mark_cancelled,
@@ -171,3 +173,44 @@ async def test_kill_switch_during_approval_never_places(
     result = await handle.result()
     assert (result.status, result.reason) == ("rejected_by_risk", "halted")
     assert exchange._orders == {}
+
+
+@pytest.mark.usefixtures("worker")
+async def test_order_lost_before_the_exchange_ends_unknown_with_an_alert(
+    time_skipping_env: WorkflowEnvironment,
+    exchange: FakeExchange,
+    engine: AsyncEngine,
+    worker: list[NotificationRequest],
+) -> None:
+    exchange.fail_next_place(with_=OrderOutcomeUnknown, after_accept=False)
+
+    result = await run_trade(time_skipping_env)
+
+    assert (result.status, result.reason) == ("unknown", "order_not_found")
+    assert exchange._orders == {}
+    detail = await SqlTradeReader(engine).get(uuid.UUID(result.trade_id))
+    assert detail.trade.status is TradeStatus.UNKNOWN
+    assert any(n.severity == "critical" for n in worker)
+
+
+async def test_place_stuck_before_placing_is_cancelled_and_fenced_off(
+    time_skipping_env: WorkflowEnvironment,
+    exchange: FakeExchange,
+    engine: AsyncEngine,
+    worker: list[NotificationRequest],
+) -> None:
+    # A transaction holds the halt row FOR UPDATE (as a release does), so `place_entry` waits on
+    # its FOR SHARE past the start-to-close timeout: `placing` is never committed.
+    async with engine.connect() as locker:
+        transaction = await locker.begin()
+        await locker.execute(text("SELECT 1 FROM trading.halt_state WHERE id = 1 FOR UPDATE"))
+        result = await run_trade(time_skipping_env)
+        # The stalled activity then wakes up and meets `cancelled_stale → placing`: refused
+        # before sending (unit: test_cancelled_unsent_trade_fences_off_a_late_place_call).
+        await transaction.rollback()
+
+    assert (result.status, result.reason) == ("cancelled_stale", "order_not_sent")
+    assert exchange._orders == {}
+    detail = await SqlTradeReader(engine).get(uuid.UUID(result.trade_id))
+    assert detail.trade.status is TradeStatus.CANCELLED_STALE
+    assert any(n.severity == "critical" for n in worker)

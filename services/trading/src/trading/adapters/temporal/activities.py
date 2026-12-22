@@ -238,6 +238,12 @@ class TradeActivities:
         )
         await self._uc.record(uuid.UUID(request.trade_id), outcome)
 
+    @activity.defn(name="mark_order_lost")
+    async def mark_order_lost(self, note: TradeNote) -> str:
+        """End a trade whose entry was never found; returns the status it ended in."""
+        status = await self._uc.resolve_lost(uuid.UUID(note.trade_id), note.reason)
+        return status.value
+
     @activity.defn(name="mark_unknown")
     async def mark_unknown(self, note: TradeNote) -> None:
         await self._note(note, TradeStatus.UNKNOWN, "alert")

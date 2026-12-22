@@ -21,6 +21,7 @@ from trading.application.ports import (
 )
 from trading.domain.errors import (
     ExchangeRejected,
+    InvalidTransition,
     OrderNotFoundYet,
     PositionNotVisible,
     TradingHalted,
@@ -36,7 +37,7 @@ from trading.domain.risk import (
     evaluate_risk,
     recheck_before_order,
 )
-from trading.domain.trade import close_client_order_id, entry_client_order_id
+from trading.domain.trade import close_client_order_id, entry_client_order_id, order_landed
 
 Clock = Callable[[], datetime]
 
@@ -225,7 +226,13 @@ class PlaceEntry:
         try:
             placed = await self.orders.place_entry(order)
         except ExchangeRejected as err:
-            return await self._mark_failed(trade_id, err)
+            reason = f"exchange_rejected:{err.code}" if err.code else "exchange_rejected"
+            return await self._mark_failed(trade_id, reason, err.message)
+        if not order_landed(placed):
+            # WATCH: sàn trả lệnh "chết" không khớp gì mà không ném lỗi: không có vị thế; ghi
+            # `failed` ngay ở đây để journal không kẹt ở `placing`.
+            dead = f"order_{placed.status}"
+            return await self._mark_failed(trade_id, dead, dead)
         detail = {"status": placed.status, "exchange_order_id": placed.exchange_order_id or ""}
         await self.journal.record_event(trade_id, event="order", detail=detail, now=self.clock())
         return placed
@@ -253,13 +260,12 @@ class PlaceEntry:
             fields=fields,
         )
 
-    async def _mark_failed(self, trade_id: uuid.UUID, err: ExchangeRejected) -> NotPlaced:
-        reason = f"exchange_rejected:{err.code}" if err.code else "exchange_rejected"
+    async def _mark_failed(self, trade_id: uuid.UUID, reason: str, message: str) -> NotPlaced:
         await self.journal.transition(
             trade_id,
             TradeStatus.FAILED,
             event="order",
-            detail={"state": "rejected", "code": err.code, "message": err.message},
+            detail={"state": "rejected", "reason": reason, "message": message},
             now=self.clock(),
             fields=TradeFields(reject_reason=reason),
         )
@@ -324,14 +330,67 @@ class RecordOutcome:
     clock: Clock
 
     async def __call__(self, trade_id: uuid.UUID, outcome: Outcome) -> None:
-        await self.journal.transition(
-            trade_id,
-            outcome.to,
-            event=outcome.event,
-            detail=outcome.detail,
-            now=self.clock(),
-            fields=outcome.fields,
-        )
+        try:
+            await self.journal.transition(
+                trade_id,
+                outcome.to,
+                event=outcome.event,
+                detail=outcome.detail,
+                now=self.clock(),
+                fields=outcome.fields,
+            )
+        except InvalidTransition:
+            # An activity retried after its commit finds the trade already there: done.
+            if await self.journal.status_of(trade_id) is not outcome.to:
+                raise
+
+
+# The reason a trade gets when its entry provably never left: `placing` was never committed.
+NOT_SENT = "order_not_sent"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ResolveLostEntry:
+    """End a trade whose entry nobody can find after the reconcile budget, from the DB's truth."""
+
+    journal: TradeJournal
+    clock: Clock
+
+    async def __call__(self, trade_id: uuid.UUID, reason: str) -> TradeStatus:
+        """The status the trade ends in.
+
+        `awaiting_approval` → `cancelled_stale` (`order_not_sent`): `placing` commits before the
+        send, so nothing was sent, and the move fences off a late `place_entry` (→ placing refused).
+        `placing` → `unknown`: something may be on the exchange; a human looks.
+        Anything else: already resolved (an activity retry, or another writer); returned as is.
+        """
+        # WATCH: mỗi bước là một transition có khoá dòng; bước đọc chỉ để chọn hướng. Nếu một
+        # place_entry "zombie" kịp commit `placing` giữa lúc đọc và lúc khoá, transition sang
+        # cancelled_stale bị từ chối và ta đọc lại, rồi đi nhánh `unknown`.
+        if await self.journal.status_of(trade_id) is TradeStatus.AWAITING_APPROVAL and (
+            await self._move(trade_id, TradeStatus.CANCELLED_STALE, NOT_SENT, reason)
+        ):
+            return TradeStatus.CANCELLED_STALE
+        if await self.journal.status_of(trade_id) is TradeStatus.PLACING and (
+            await self._move(trade_id, TradeStatus.UNKNOWN, reason, reason)
+        ):
+            return TradeStatus.UNKNOWN
+        return await self.journal.status_of(trade_id)
+
+    async def _move(self, trade_id: uuid.UUID, to: TradeStatus, reason: str, detail: str) -> bool:
+        event = "order" if to is TradeStatus.CANCELLED_STALE else "alert"
+        try:
+            await self.journal.transition(
+                trade_id,
+                to,
+                event=event,
+                detail={"reason": reason, "detail": detail},
+                now=self.clock(),
+                fields=TradeFields(reject_reason=reason),
+            )
+        except InvalidTransition:
+            return False
+        return True
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -354,3 +413,4 @@ class TradeUseCases:
     verify: VerifyStopLoss
     close: CloseNow
     record: RecordOutcome
+    resolve_lost: ResolveLostEntry

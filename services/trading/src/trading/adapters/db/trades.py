@@ -245,6 +245,13 @@ class SqlTradeJournal:
                 raise TradeNotFound(str(trade_id))
             await _add_event(conn, trade_id, TradeEvent(at=now, kind=event, detail=detail))
 
+    async def status_of(self, trade_id: uuid.UUID) -> TradeStatus:
+        async with self._engine.connect() as conn:
+            status = await conn.scalar(select(trades.c.status).where(trades.c.id == trade_id))
+        if status is None:
+            raise TradeNotFound(str(trade_id))
+        return TradeStatus(status)
+
     async def live_trades(self) -> list[TradeRef]:
         statement = (
             select(trades)

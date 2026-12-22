@@ -35,6 +35,7 @@ from trading.application.trade import (
     RecheckAndSize,
     ReconcileOrder,
     RecordOutcome,
+    ResolveLostEntry,
     RiskSources,
     SetLeverage,
     TradeUseCases,
@@ -84,6 +85,7 @@ def trade_activities(
             verify=VerifyStopLoss(account=exchange),
             close=CloseNow(orders=exchange),
             record=RecordOutcome(journal=journal, clock=clock),
+            resolve_lost=ResolveLostEntry(journal=journal, clock=clock),
         )
     )
 

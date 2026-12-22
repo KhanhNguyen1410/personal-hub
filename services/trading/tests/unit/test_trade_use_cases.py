@@ -21,6 +21,7 @@ from trading.application.trade import (
     ReconcileOrder,
     RecordOutcome,
     Refused,
+    ResolveLostEntry,
     RiskSources,
     VerifyStopLoss,
 )
@@ -421,3 +422,91 @@ async def test_record_outcome_moves_the_trade_and_writes_the_event(
 
     assert state.status(trade.trade_id) is TradeStatus.DECLINED
     assert state.event_kinds(trade.trade_id)[-1] == "approval"
+
+
+# --- Fix round 1: lost entries, dead orders, idempotent outcomes --------------------------------
+
+
+async def test_lost_entry_never_sent_is_cancelled_not_unknown(
+    prepare: PrepareTrade, state: MemoryTradingState
+) -> None:
+    trade = await accepted(prepare)  # `placing` never committed
+
+    status = await ResolveLostEntry(journal=state, clock=now)(trade.trade_id, "order_not_found")
+
+    assert status is TradeStatus.CANCELLED_STALE
+    assert state.status(trade.trade_id) is TradeStatus.CANCELLED_STALE
+    assert state.trades[trade.trade_id].reject_reason == "order_not_sent"
+
+
+async def test_lost_entry_after_placing_is_unknown(
+    prepare: PrepareTrade, place: PlaceEntry, exchange: FakeExchange, state: MemoryTradingState
+) -> None:
+    trade = await accepted(prepare)
+    exchange.fail_next_place(with_=OrderOutcomeUnknown)
+    with pytest.raises(OrderOutcomeUnknown):
+        await place(trade.trade_id, trade.plan)
+
+    status = await ResolveLostEntry(journal=state, clock=now)(trade.trade_id, "order_not_found")
+
+    assert status is TradeStatus.UNKNOWN
+    assert state.status(trade.trade_id) is TradeStatus.UNKNOWN
+
+
+async def test_lost_entry_resolved_twice_keeps_the_first_answer(
+    prepare: PrepareTrade, state: MemoryTradingState
+) -> None:
+    trade = await accepted(prepare)
+    resolve = ResolveLostEntry(journal=state, clock=now)
+    await resolve(trade.trade_id, "order_not_found")
+
+    assert await resolve(trade.trade_id, "order_not_found") is TradeStatus.CANCELLED_STALE
+
+
+async def test_cancelled_unsent_trade_fences_off_a_late_place_call(
+    prepare: PrepareTrade, place: PlaceEntry, exchange: FakeExchange, state: MemoryTradingState
+) -> None:
+    trade = await accepted(prepare)
+    await ResolveLostEntry(journal=state, clock=now)(trade.trade_id, "order_not_found")
+
+    with pytest.raises(InvalidTransition):
+        await place(trade.trade_id, trade.plan)  # a zombie activity waking up late
+
+    assert exchange._orders == {}
+
+
+async def test_place_answered_with_a_dead_unfilled_order_marks_failed(
+    prepare: PrepareTrade, place: PlaceEntry, exchange: FakeExchange, state: MemoryTradingState
+) -> None:
+    trade = await accepted(prepare)
+    exchange.answer_next_place_with_status("rejected")
+
+    result = await place(trade.trade_id, trade.plan)
+
+    assert isinstance(result, NotPlaced)
+    assert (result.status, result.reason) == (TradeStatus.FAILED, "order_rejected")
+    assert state.status(trade.trade_id) is TradeStatus.FAILED
+
+
+async def test_record_outcome_retried_after_commit_is_a_no_op(
+    prepare: PrepareTrade, state: MemoryTradingState
+) -> None:
+    trade = await accepted(prepare)
+    record = RecordOutcome(journal=state, clock=now)
+    declined = Outcome(to=TradeStatus.DECLINED, event="approval", detail={})
+    await record(trade.trade_id, declined)
+
+    await record(trade.trade_id, declined)  # the activity retried after its commit
+
+    assert state.event_kinds(trade.trade_id).count("approval") == 1
+
+
+async def test_record_outcome_still_refuses_a_different_move(
+    prepare: PrepareTrade, state: MemoryTradingState
+) -> None:
+    trade = await accepted(prepare)
+    record = RecordOutcome(journal=state, clock=now)
+    await record(trade.trade_id, Outcome(to=TradeStatus.DECLINED, event="approval"))
+
+    with pytest.raises(InvalidTransition):
+        await record(trade.trade_id, Outcome(to=TradeStatus.OPEN, event="stop_loss_verified"))

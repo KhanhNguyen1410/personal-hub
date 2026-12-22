@@ -39,6 +39,10 @@ Ví dụ: `services/trading/tests/workflow/test_trade_workflow.py`, fake ở `se
 - Activity có hậu quả tiền (`place_entry`, `emergency_close`): `retry_policy=NO_RETRY`. Mọi `ActivityError` (lỗi, mất
   kết nối, worker chết, `start_to_close` timeout) đi một đường: activity tra cứu (`reconcile_*`, `HTTP_CALL`,
   `schedule_to_close_timeout` = ngân sách tra) → không thấy thì `unknown` + báo động. Không có nhánh quay lại gửi.
+- Ngân sách tra cứu: policy với `maximum_attempts=0` + `schedule_to_close_timeout` (vd. `RECONCILE` ở trading). `HTTP_CALL`
+  dừng sau 5 lần (~15 s), nên `schedule_to_close` dài hơn không có tác dụng. Fake "chỉ thấy sau N giây" đo bằng
+  `activity.info().current_attempt_scheduled_time` (đồng hồ của server, nhảy cùng time-skipping).
+- Fake activity ghi journal phải áp bảng chuyển trạng thái thật (`can_transition`), nếu không lỗi "đánh dấu sai trạng thái" xanh giả.
 - Chốt thứ hai ở DB: activity chuyển `placing` TRƯỚC khi gửi; lần gọi thứ hai gặp `InvalidTransition` trước khi chạm sàn.
 - Giả timeout thật của Temporal: fake ghi "lệnh đã vào" rồi `await asyncio.sleep(3600)`; time-skipping nhảy tới
   `start_to_close` khi test đang chờ `result()`. Giả "mất câu trả lời": ném lỗi sau khi ghi.

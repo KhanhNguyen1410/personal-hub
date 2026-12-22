@@ -98,6 +98,9 @@ class MemoryTradingState:
     ) -> None:
         self._get(trade_id).events.append((event, dict(detail)))
 
+    async def status_of(self, trade_id: uuid.UUID) -> TradeStatus:
+        return self._get(trade_id).status
+
     async def live_trades(self) -> list[TradeRef]:
         return []
 

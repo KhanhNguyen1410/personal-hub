@@ -17,6 +17,7 @@ from trading.domain.market import (
     ClosedPnl,
     EntryOrder,
     InstrumentRules,
+    OrderStatus,
     PlacedOrder,
     Position,
     Side,
@@ -61,6 +62,7 @@ class FakeExchange:
     _pnl: list[ClosedPnl] = field(default_factory=list)
     _staged: _Staged | None = None
     _drop_stop: bool = False
+    _answer_status: OrderStatus | None = None
     _open_candle: Candle | None = None
 
     # --- knobs for tests -------------------------------------------------------------------
@@ -82,6 +84,10 @@ class FakeExchange:
     ) -> None:
         """Make the next `place_entry`/`close_position` raise; `after_accept` fills it first."""
         self._staged = _Staged(with_, after_accept, code)
+
+    def answer_next_place_with_status(self, status: OrderStatus) -> None:
+        """The next entry is answered with `status`, nothing filled and no position opened."""
+        self._answer_status = status
 
     def drop_stop_loss_on_next_fill(self) -> None:
         self._drop_stop = True
@@ -114,6 +120,17 @@ class FakeExchange:
         staged, self._staged = self._staged, None
         if staged is not None and not staged.after_accept:
             raise _raise(staged)
+        answer, self._answer_status = self._answer_status, None
+        if answer is not None:
+            dead = PlacedOrder(
+                client_order_id=order.client_order_id,
+                exchange_order_id=f"fake-{order.client_order_id}",
+                status=answer,
+                filled_qty=Decimal(0),
+                avg_price=None,
+            )
+            self._orders[order.client_order_id] = dead
+            return dead
         if order.symbol in self._positions:
             msg = f"{order.symbol} already has a position"
             raise ExchangeRejected(msg, code="51000")

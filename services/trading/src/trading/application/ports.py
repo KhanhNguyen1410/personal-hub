@@ -124,6 +124,10 @@ class TradeJournal(Protocol):
         """
         ...
 
+    async def status_of(self, trade_id: uuid.UUID) -> TradeStatus:
+        """The current status (the truth when a step's outcome is unknown); `TradeNotFound`."""
+        ...
+
     async def live_trades(self) -> list[TradeRef]: ...
 
     async def trades_today(self, day: date) -> int:

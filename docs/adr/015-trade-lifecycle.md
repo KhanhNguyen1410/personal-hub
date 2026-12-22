@@ -15,8 +15,10 @@ có thể bật trong lúc chờ duyệt.
   `mark_open` hoặc `emergency_close` + `unknown`. Đóng lệnh do `trading.sync` ghi. Thứ tự là hợp đồng; đổi phải `workflow.patched`.
 - **Journal (Postgres) là sự thật**, workflow là điều phối. Mỗi bước ghi trạng thái/event; `placing` được ghi TRƯỚC khi gửi lệnh,
   cùng `client_order_id`. Bảng chuyển trạng thái (#12) chặn lần gửi thứ hai (`placing → placing` không hợp lệ).
-- **Đặt và đóng: `NO_RETRY`.** Mọi lỗi của hai activity này là "không rõ kết quả" → tra theo `clOrdId` (`HTTP_CALL`, ngân sách
-  2 phút) → thấy thì đi tiếp như đã đặt, không thấy thì `unknown` + báo động `critical`. Không có nhánh gửi lại.
+- **Đặt và đóng: `NO_RETRY`.** Mọi lỗi của hai activity này là "không rõ kết quả" → tra theo `clOrdId` (policy `RECONCILE`,
+  số lần không giới hạn, dừng theo ngân sách 2 phút) → thấy thì đi tiếp như đã đặt; không thấy thì báo động `critical` trước, rồi
+  DB quyết định: chưa commit `placing` → `cancelled_stale` (`order_not_sent`, chắc chắn chưa gửi), đã `placing` → `unknown`.
+  Không có nhánh gửi lại.
 - **`clOrdId` tất định từ `trade_id`** (#14): worker mới tra được lệnh của worker đã chết.
 - **Kill switch:** `transition(→placing)` đọc `halted` dưới khoá `halt_state`; halted → `rejected_by_risk(halted)`, không gửi.
   Risk gate 2 cũng xét `halted` trước mọi điều kiện khác.

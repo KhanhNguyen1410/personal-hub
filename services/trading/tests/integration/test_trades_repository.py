@@ -230,3 +230,15 @@ async def test_record_event_adds_an_event_without_changing_status(
 async def test_record_event_of_unknown_trade_raises(journal: SqlTradeJournal) -> None:
     with pytest.raises(TradeNotFound):
         await journal.record_event(uuid.uuid4(), event="risk", detail={}, now=NOW)
+
+
+async def test_status_of_reads_the_current_status(journal: SqlTradeJournal) -> None:
+    trade_id = await opened(journal)
+    await journal.transition(trade_id, TradeStatus.PLACING, event="order", detail={}, now=NOW)
+
+    assert await journal.status_of(trade_id) is TradeStatus.PLACING
+
+
+async def test_status_of_unknown_trade_raises(journal: SqlTradeJournal) -> None:
+    with pytest.raises(TradeNotFound):
+        await journal.status_of(uuid.uuid4())

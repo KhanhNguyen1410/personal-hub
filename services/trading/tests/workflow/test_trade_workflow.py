@@ -3,6 +3,7 @@
 
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine
+from datetime import timedelta
 from typing import Any, get_args
 
 import pytest
@@ -16,6 +17,7 @@ from trade_fakes import SIGNAL, TRADE_ID, FakeTrading, PlaceMode
 from hub_common.temporal.approval import SIGNAL as APPROVAL_SIGNAL
 from trading.adapters.temporal.activities import Prepared
 from trading.adapters.temporal.workflows import (
+    RECONCILE_BUDGET,
     TradeInput,
     TradeResult,
     TradeWorkflow,
@@ -259,12 +261,51 @@ async def test_order_not_found_after_reconcile_budget_marks_unknown_and_alerts(
 
     result = await (await start()).result()
 
+    assert (result.status, result.reason) == ("unknown", "order_not_found")
+    assert trading.statuses() == ["order_lost"]
+    assert critical_alert(trading).startswith(f"Kiểm tra tay lệnh {CLIENT_ORDER_ID}")
+    # The whole budget is used, not just a fixed number of attempts.
+    assert trading.first_lookup is not None
+    assert trading.last_lookup is not None
+    assert trading.last_lookup - trading.first_lookup >= RECONCILE_BUDGET - timedelta(seconds=15)
+
+
+async def test_order_visible_only_after_100_seconds_still_opens(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.place_mode = "landed"
+    trading.visible_after = timedelta(seconds=100)  # OKX trouble: lookups fail for a while
+
+    result = await (await start()).result()
+
+    assert result.status == "open"
+    assert trading.calls["place_entry"] == 1
+    assert trading.calls["reconcile_entry"] > 5  # more than HTTP_CALL's five attempts
+
+
+async def test_failure_before_placing_closes_the_trade_unsent_and_alerts(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.place_mode = "crashed"  # the journal never reached `placing`: nothing was sent
+
+    result = await (await start()).result()
+
+    assert (result.status, result.reason) == ("cancelled_stale", "order_not_sent")
+    assert trading.status.value == "cancelled_stale"
+    assert critical_alert(trading).startswith(f"Kiểm tra tay lệnh {CLIENT_ORDER_ID}")
+    assert trading.calls["place_entry"] == 1
+
+
+async def test_alert_goes_out_even_when_the_journal_cannot_be_written(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.place_mode = "lost"
+    trading.mark_lost_fails = True
+
+    result = await (await start()).result()
+
     assert result.status == "unknown"
-    assert trading.statuses() == ["unknown"]
-    alert = trading.notifications[-1]
-    assert alert.severity == "critical"
-    assert f"Kiểm tra tay lệnh {CLIENT_ORDER_ID}" in alert.title
-    assert trading.calls["reconcile_entry"] > 1
+    assert critical_alert(trading).startswith(f"Kiểm tra tay lệnh {CLIENT_ORDER_ID}")
 
 
 async def test_exchange_rejection_marks_failed_without_reconcile(
@@ -335,6 +376,11 @@ async def test_worker_restart_between_place_and_verify_does_not_replace(
 
     assert result.status == "open"
     assert trading.calls["place_entry"] == 1
+
+
+def critical_alert(trading: FakeTrading) -> str:
+    """Title of the first critical notification."""
+    return next(n.title for n in trading.notifications if n.severity == "critical")
 
 
 async def test_workflow_id_names_symbol_strategy_and_candle() -> None:

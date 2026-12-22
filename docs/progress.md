@@ -41,6 +41,21 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-22 · P4 / Task 7 (sửa vòng 1): ngân sách tra lệnh đủ 2 phút, lỗi trước `placing` an toàn
+- **Đã làm:** policy `RECONCILE` (1 s ×2, trần 10 s, không giới hạn lần; dừng theo `schedule_to_close` 2 phút) cho `reconcile_entry`/`reconcile_close`; không thấy lệnh → báo động `critical` TRƯỚC, rồi `mark_order_lost` (`ResolveLostEntry`) đọc trạng thái DB (`TradeJournal.status_of`): `awaiting_approval` → `cancelled_stale(order_not_sent)` (chặn luôn `place_entry` zombie), `placing` → `unknown`; ghi lỗi thì báo động thêm và workflow vẫn kết thúc. Minor: `PlaceEntry` nhận lệnh chết không khớp → tự ghi `failed`; `RecordOutcome` retry sau commit là no-op. `FakeTrading` áp bảng chuyển trạng thái thật; chế độ `crashed`; `FakeExchange.answer_next_place_with_status`.
+- **File đã đổi:** `services/trading/src/trading/{application/{trade,ports}.py,adapters/{db/trades.py,temporal/{workflows,activities}.py},bootstrap.py}`, `services/trading/tests/{support/{trade_fakes,memory_trading,fake_exchange}.py,unit/test_trade_use_cases.py,integration/test_trades_repository.py,workflow/{test_trade_workflow,test_trade_end_to_end}.py}`, `.claude/skills/temporal-testing/SKILL.md`, `docs/{adr/015-trade-lifecycle.md,learn/p4.md,notes/p4/task-07-trade-workflow.md}`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/workflow services/trading/tests/unit/test_trade_use_cases.py`; `make check`.
+- **Bằng chứng:**
+  - RED: `FAILED test_trade_workflow.py::test_order_visible_only_after_100_seconds_still_opens`; `FAILED ...::test_order_not_found_after_reconcile_budget_marks_unknown_and_alerts` (dừng sau 5 lần); `FAILED ...::test_failure_before_placing_closes_the_trade_unsent_and_alerts` (`WorkflowFailureError`: `mark_unknown` trên `awaiting_approval` → `InvalidTransition`); `FAILED ...::test_place_timeout_never_sends_a_second_order[crashed]`; `ImportError: cannot import name 'ResolveLostEntry'`.
+  - Đầu-cuối Postgres mới: `after_accept=False` → `unknown` + báo động, sàn 0 lệnh; giữ khoá `halt_state` để `place_entry` kẹt quá timeout → `cancelled_stale(order_not_sent)`, sàn 0 lệnh.
+  - `make check` exit 0: `All checks passed!`, `no issues found in 391 source files`, `Contracts: 11 kept, 0 broken.`, `1230 passed, 34 deselected`, `coverage gate passed`.
+- **Câu hỏi mở:** chờ Khánh: verify không thấy vị thế → có gọi đóng khẩn cấp không (Minor 2); đọc lại SL vài lần trước khi coi là thiếu (Minor 3); `approval_id`.
+- **Bước tiếp theo:** Task 8.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 1 | khác (đọc ngân sách 2 phút theo chữ, fake không áp bảng trạng thái) | skill `temporal-testing`: ngân sách theo thời gian, fake áp `can_transition` | Không |
+
 ### 2026-12-22 · P4 / Task 7: `TradeWorkflow` (duyệt → kiểm lại → đặt một lần → đối soát)
 - **Đã làm:** `TradeWorkflow` (`adapters/temporal/workflows.py`) theo thứ tự hợp đồng; `TradeActivities` + DTO chuỗi (`activities.py`); use case `application/trade.py` (`PrepareTrade`, `RecheckAndSize`, `SetLeverage`, `PlaceEntry`, `ReconcileOrder`, `VerifyStopLoss`, `CloseNow`, `RecordOutcome`); `domain/trade.py` (`clOrdId` #14, tiêu đề duyệt #13, `order_landed`); `TradeJournal.record_event`; port `RiskContextReader`; `bootstrap.trade_activities`; migration `0003_seed_halt_state` (nợ Task 6) + test; fixture `postgres` dùng chung ở `tests/conftest.py`; skill `temporal-testing` thêm mục "activity không retry và đối soát"; ADR-015.
 - **File đã đổi:** `services/trading/{migrations/versions/0003_seed_halt_state.py,src/trading/{domain/{trade,errors}.py,application/{trade,ports}.py,adapters/{db/trades.py,temporal/{workflows,activities}.py},bootstrap.py},tests/{conftest.py,integration/{conftest,test_migrations,test_trades_repository}.py,unit/{test_trade_lifecycle,test_trade_use_cases}.py,workflow/{conftest,test_trade_workflow,test_trade_end_to_end}.py,support/{trade_fakes,memory_trading,trading_db}.py},CLAUDE.md}`, `.claude/skills/temporal-testing/SKILL.md`, `docs/{adr/015-trade-lifecycle.md,learn/p4.md,notes/p4/task-07-trade-workflow.md,plan-p4.md}`
