@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–1 xong (nhánh `p4-trading`).
+- **Phase:** P4 Trading: Task 0–2 xong (nhánh `p4-trading`).
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** Task 2 (domain: nến, chỉ báo, 2 chiến lược). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
+- **Bước tiếp theo:** Task 3 (domain: risk gate, sizing, kiểm lại; Opus). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -40,6 +40,18 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 2: chỉ báo và hai chiến lược
+- **Đã làm:** `domain/market.py` (Side, Candle, Signal, InstrumentRules), `indicators.py` (RSI/EMA/ATR Wilder trên Decimal), `strategies.py` (`RsiTrend`, `BreakoutRetest`, `STRATEGIES`); builders nến; test AST chặn float trong `domain/`.
+- **File đã đổi:** xem commit; `docs/notes/p4/task-02-domain-strategies.md`, `docs/learn/p4.md`.
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/unit`; `make check`.
+- **Bằng chứng:** RED: `ModuleNotFoundError: No module named 'trading.domain.market'`. GREEN: `services/trading` 43 passed (unit 35); coverage domain 97% (indicators 97%, strategies 96%, market 100%); `make check` exit 0. RSI chuỗi 15 giá cổ điển = 70.46 (tay: 100*3.34/4.74), không phải 70.53.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 1: khung service `trading`
 - **Đã làm:** package `trading` (settings `HUB_TRADING_*` Decimal, testnet-only; `create_app`; manifest 2 mục menu; `GET /v1/status` có auth; cây `TradingError`), migration 0001 rỗng, compose `trading-migrate` + `trading` (profile `trading`, 128m), route Traefik `/api/trading/v1` + `strip-trading`, registry `trading` (order 30), import-linter, scope trading cho `seed-dev-user`, `.env.example`, `services/trading/CLAUDE.md`.

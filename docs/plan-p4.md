@@ -167,7 +167,7 @@ docs/runbooks/trading-testnet.md
 - Produces (`indicators.py`): `def rsi(closes: Sequence[Decimal], period: int = 14) -> list[Decimal | None]` (Wilder; khi trung bình lỗ = 0 và lãi = 0 trả `50`, lỗ = 0 trả `100`); `def ema(values, period) -> list[Decimal | None]` (seed = SMA của `period` giá trị đầu); `def atr(candles, period=14) -> list[Decimal | None]` (Wilder). Phần tử chưa đủ dữ liệu là `None`.
 - Produces (`strategies.py`): `class Strategy(Protocol): name: str; required_candles: int; def evaluate(self, candles: Sequence[Candle]) -> Signal | None` (chỉ nhìn nến cuối là nến **đã đóng**); `RsiTrend` (`name="rsi_trend"`, `required_candles=215`) và `BreakoutRetest` (`name="breakout_retest"`, `required_candles=27`); `STRATEGIES: Mapping[str, Strategy]`. Quy tắc chính xác ở quyết định #8, #9; tham số là hằng số có tên ở đầu module.
 
-- [ ] **Bước 1: Test** (dán dòng FAIL vào `progress.md`):
+- [x] **Bước 1: Test** (dán dòng FAIL vào `progress.md`):
 
 ```python
 def test_rsi_matches_wilder_reference_series() -> (
@@ -190,8 +190,8 @@ def test_breakout_retest_puts_stop_below_retest_low() -> None: ...
 def test_strategy_with_too_few_candles_returns_none() -> None: ...
 def test_registry_has_both_strategies_by_name() -> None: ...
 ```
-- [ ] **Bước 2: Code.** Thêm `test_domain_has_no_float` (quét AST `src/trading/domain/`: không có lời gọi `float(` và không có literal số thực) để chặn float lọt vào về sau.
-- [ ] **Bước 3: Commit** `feat(trading): indicators and two strategies on Decimal candles`.
+- [x] **Bước 2: Code.** Thêm `test_domain_has_no_float` (quét AST `src/trading/domain/`: không có lời gọi `float(` và không có literal số thực) để chặn float lọt vào về sau.
+- [x] **Bước 3: Commit** `feat(trading): indicators and two strategies on Decimal candles`.
 
 **Tiêu chí xong:** coverage `domain/` ≥ 95% cho 3 module; mypy strict sạch.
 
