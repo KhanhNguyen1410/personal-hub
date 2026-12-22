@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: lập 22/12/2026. 22/12/2026 (spec v1.8): đổi sàn từ Bybit sang **OKX Demo** — Task 4b sửa phần đã làm, Task 5 trở đi viết theo OKX. Khánh đã chốt 4 câu hỏi chặn (thư viện, exchange client, chiến lược + risk gate, giữ API key) và cách A (Schedule 15 phút, mỗi workflow làm một việc). Các điểm còn lại ở bảng "Quyết định đã chốt" cuối file. Chưa bắt đầu code.
+> Trạng thái: lập 22/12/2026. 22/12/2026: spec v1.8 đổi sang OKX Demo (Task 4b, Task 5 làm theo OKX); spec v1.9 quay lại **Bybit testnet** — Task 8b thay adapter OKX; chỗ nào trong Task 4b–8 nói OKX thì hiểu theo bảng của Task 8b. Khánh đã chốt 4 câu hỏi chặn (thư viện, exchange client, chiến lược + risk gate, giữ API key) và cách A (Schedule 15 phút, mỗi workflow làm một việc). Các điểm còn lại ở bảng "Quyết định đã chốt" cuối file. Chưa bắt đầu code.
 
 **Goal:** Module `trading` chạy thật với OKX Demo Trading (API thật, tiền ảo) theo luồng: nến đóng → chiến lược → risk gate → duyệt (Hub/Telegram) → kiểm lại giá → đặt lệnh có stop-loss trên sàn → đối soát → nhật ký trên Hub. Có kill switch, backtest có golden test, và CI không bao giờ gọi sàn thật.
 
@@ -16,11 +16,11 @@
 
 - Mọi ràng buộc ở "Global Constraints" của `plan-p0.md` … `plan-p3.md` vẫn áp dụng (đặc biệt các quy tắc workflow deterministic và `RetryPolicy` rõ ràng của P3).
 - **Tiền, giá, khối lượng, phí là `Decimal`** ở mọi lớp, kể cả chỉ báo và backtest. Parse từ chuỗi của sàn bằng `Decimal(str)`, không bao giờ qua `float`. JSON ra Hub là chuỗi (`"97450.5"`). Qua data converter của Temporal: chuỗi (như `ApprovalState`), đổi về `Decimal` ở hai đầu.
-- **`trading-worker` là nơi duy nhất cầm API key OKX** (§4.1). Key, secret và passphrase là `SecretStr`, đọc từ file `/run/secrets/okx_api_key`, `/run/secrets/okx_api_secret`, `/run/secrets/okx_api_passphrase` (Docker secret, nguồn `var/secrets/`, gitignored). Key **không bao giờ** là tham số hay kết quả của workflow/activity (Temporal lưu payload vào history), không có trong log, không có trong env của container, không có trong fixture ghi sẵn.
-- **P4 chỉ chạy OKX Demo.** `HUB_TRADING_OKX_ENVIRONMENT` chỉ nhận `demo` (mọi request có header `x-simulated-trading: 1`); giá trị khác bị settings từ chối lúc khởi động (live chỉ mở ở P8 sau cổng chặn off-site backup). Dữ liệu nến **lịch sử** cho backtest lấy từ endpoint public `history-candles` (không cần key). Symbol dùng đúng `instId` của OKX: `BTC-USDT-SWAP`, `ETH-USDT-SWAP`.
-- **CI không gọi sàn thật.** Test adapter OKX dùng `respx` phát lại JSON ghi sẵn; có test chặn mọi request ra `*.okx.com` trong pytest (trừ marker `smoke`).
+- **`trading-worker` là nơi duy nhất cầm API key Bybit** (§4.1). Key là `SecretStr`, đọc từ file `/run/secrets/bybit_api_key` và `/run/secrets/bybit_api_secret` (Docker secret, nguồn `var/secrets/`, gitignored). Key **không bao giờ** là tham số hay kết quả của workflow/activity (Temporal lưu payload vào history), không có trong log, không có trong env của container, không có trong fixture ghi sẵn.
+- **P4 chỉ chạy testnet.** `HUB_TRADING_BYBIT_ENVIRONMENT` chỉ nhận `testnet`; giá trị khác bị settings từ chối lúc khởi động (mainnet chỉ mở ở P8 sau cổng chặn off-site backup). Dữ liệu nến **lịch sử** cho backtest lấy từ endpoint public của mainnet (không cần key).
+- **CI không gọi sàn thật.** Test adapter Bybit dùng `respx` phát lại JSON ghi sẵn; có test chặn mọi request ra `*.bybit.com` trong pytest (trừ marker `smoke`).
 - Activity đặt lệnh và đóng vị thế: `retry_policy=NO_RETRY` (`maximum_attempts=1`). Lỗi hoặc timeout → tra theo `clOrdId`; **không bao giờ gửi lại** (§4.1).
-- Mọi lệnh vào vị thế gửi kèm stop-loss (và take-profit) trong cùng request (OKX `attachAlgoOrds`, `slOrdPx=-1` tức market, `slTriggerPxType=mark`). Không có SL trên sàn sau khi khớp thì đóng ngay vị thế và báo động.
+- Mọi lệnh vào vị thế gửi kèm `stopLoss` (và `takeProfit`) trong cùng request (`tpslMode=Full`, `slTriggerBy=MarkPrice`). Không có SL trên sàn sau khi khớp thì đóng ngay vị thế và báo động.
 - Risk gate chạy **hai lần**: lúc có tín hiệu (để không hỏi duyệt vô ích) và ngay trước khi đặt lệnh với số liệu mới từ sàn (lần này quyết định). Mọi giới hạn là config `HUB_TRADING_*`, không có số trong code ngoài giá trị mặc định ở `TradingSettings`.
 - Ngày nghiệp vụ (giới hạn theo ngày) theo `BUSINESS_TZ` (`Asia/Ho_Chi_Minh`) của `hub_common.temporal.time`; mọi `datetime` lưu và truyền là UTC.
 - Scope mới: `trading:read`, `trading:execute`, `trading:kill`. Dev user có cả ba; client `trading-worker` có `approval:create`, `approval:read`, `notify:send`; client `telegram-bot` thêm `trading:kill`.
@@ -45,7 +45,7 @@ Giống P3, với `docs/learn/p4.md` (viết trong lúc làm) và `docs/notes/p4
 
 - Gọi `verifier` ở cuối Task 3, 5, 7, 8, 10.
 - Task 3, 7 và 8 đánh dấu `# WATCH:` ở mọi chỗ liên quan tiền thật (sizing, làm tròn, retry, đối soát).
-- **Việc của Khánh trước Task 5:** đăng nhập OKX → Trade → Demo Trading → Personal Center → Demo Trading API → tạo key (quyền **Trade**, **không** Withdraw; để trống IP vì IP nhà thay đổi, ghi vào runbook); trong Demo Trading đặt position mode **One-way (net)**; lưu vào `var/secrets/okx_api_key`, `var/secrets/okx_api_secret`, `var/secrets/okx_api_passphrase` (`chmod 600`). Claude không đọc hai file này.
+- **Việc của Khánh trước Task 5:** tạo tài khoản Bybit testnet, xin USDT test, tạo API key (quyền: Contract – Orders & Positions; **không** quyền rút/chuyển; testnet để trống IP vì IP nhà thay đổi, ghi vào runbook), lưu vào `var/secrets/bybit_api_key` và `var/secrets/bybit_api_secret` (`chmod 600`). Claude không đọc hai file này.
 - **Việc của Khánh trước Task 10:** đổi bot token Telegram (còn treo từ P3) và có `HUB_TELEGRAM_*` trong `.env`.
 
 **Nhánh:** `p4-trading` tách từ `main` (`f461f13`). Một PR, merge một lần cuối phase bằng merge commit, **sau khi Khánh đồng ý**.
@@ -65,6 +65,7 @@ Giống P3, với `docs/learn/p4.md` (viết trong lúc làm) và `docs/notes/p4
 | 6 | Nhật ký và trạng thái risk (DB), API trading, kill switch phía API | Sonnet | 3, 5 |
 | 7 | `TradeWorkflow`: duyệt → kiểm lại → đặt lệnh → đối soát | **Opus** | 5, 6 |
 | 8 | Scan, sync, `KillSwitchWorkflow`, worker, CLI | Sonnet (Opus review bước 1) | 7 |
+| 8b | Quay lại Bybit testnet (thay adapter OKX) | Sonnet (Opus review) | 8 · key Bybit testnet |
 | 9 | FE module `trading`; Telegram `/kill` | Sonnet | 6, 8 |
 | 10 | Nghiệm thu OKX Demo: `trading-smoke`, replay, e2e, CI, RAM | Sonnet | 9 |
 | 11 | Review bảo mật và risk (Opus), ADR, `learn/p4.md`, đóng phase | Sonnet viết, **Opus** review | 10 |
@@ -552,6 +553,36 @@ def test_force_signal_builds_two_r_target_from_stop_pct() -> None: ...
 
 ---
 
+### Task 8b: Quay lại Bybit testnet (thay adapter OKX)
+
+**Model:** Sonnet (Opus review). **Cần trước:** Task 8; key testnet trong `var/secrets/bybit_api_key`, `var/secrets/bybit_api_secret` (chỉ kiểm tồn tại). **Mục tiêu:** spec v1.9 — Khánh có key Bybit testnet (22/12/2026). Thay toàn bộ adapter OKX bằng adapter Bybit v5 chạy chung contract test; port, domain, Task 6–8 không đổi.
+
+**Files:**
+- Create: `src/trading/adapters/bybit/{signing,client,exchange,errors,history}.py`, `tests/fixtures/bybit/*.json` (ghi thật), test tương ứng.
+- Delete: `src/trading/adapters/okx/`, `tests/fixtures/okx/`, test OKX.
+- Modify: `settings.py` (`bybit_environment: Literal["testnet"]`, `bybit_base_url="https://api-testnet.bybit.com"`, `history_base_url="https://api.bybit.com"` (public mainnet kline, không key), `recv_window_ms=5000`, `symbols=("BTCUSDT","ETHUSDT")`, `taker_fee=Decimal("0.00055")`), `secrets.py` (`BybitCredentials`: `api_key`, `api_secret` từ `bybit_api_key`, `bybit_api_secret`; giữ `hide_input_in_errors=True`), compose (2 secret), `.env.example`, `cli.py` (`record-fixtures`, `download-candles`), Makefile, fixture nến + golden (tải lại `BTCUSDT`, sinh lại golden), test chặn host (`*.bybit.com`), runbook `docs/runbooks/trading-testnet.md` (thay runbook OKX), ADR-013 (ghi lịch sử Bybit → OKX → Bybit), notes, learn.
+
+**Interfaces** (port giữ nguyên; `close_position(symbol, client_order_id)` đóng **toàn bộ** vị thế của cặp):
+- Produces (lỗi, `domain/errors.py`): `ExchangeUnavailable(TradingError)` (mạng, 5xx, `retCode` 10006 rate limit, 10016 lỗi hệ thống: **thử lại được**); `ExchangeRejected(TradingError)` (`retCode` nghiệp vụ, kèm `code`, `message`: **không** thử lại); `ExchangeAuthFailed(TradingError)` (10003, 10004, 10005: không thử lại, báo động); `OrderOutcomeUnknown(TradingError)` — **chỉ** `place_entry`/`close_position` ném: timeout đọc, đứt kết nối sau khi gửi, 5xx, `ExchangeUnavailable` khi đã gửi request. `# WATCH:` lỗi kết nối **trước** khi gửi (`httpx.ConnectError`) vẫn là `OrderOutcomeUnknown` — không đoán, cứ tra.
+- Produces (`signing.py`): `def sign(*, secret: SecretStr, timestamp_ms: int, api_key: str, recv_window_ms: int, payload: str) -> str` (HMAC-SHA256 hex của `timestamp + api_key + recv_window + payload`; `payload` = query string GET hoặc thân JSON POST **đúng chuỗi được gửi**).
+- Produces (`client.py`): `class BybitClient` (một `httpx.AsyncClient`, `timeout=request_timeout_seconds`): `get(path, params, *, private: bool)`, `post(path, body)`; HTTP 200 với `retCode != 0` được map như trên. Không bao giờ đưa header ký vào exception hay log.
+- Produces (`exchange.py`): `class BybitExchange` hiện thực cả 3 port, endpoint v5: `market/kline`, `market/tickers`, `market/instruments-info`, `position/set-leverage` (110043 = đã đúng → ok), `order/create` (`category=linear`, `orderType=Market`, `positionIdx=0`, `tpslMode=Full`, `slTriggerBy=MarkPrice`, `tpTriggerBy=MarkPrice`), `order/realtime` + `order/history` theo `orderLinkId`, `order/cancel-all` (`settleCoin=USDT`), `position/list` (`settleCoin=USDT`), `account/wallet-balance` (`accountType=UNIFIED`), `position/closed-pnl`.
+- Produces (`secrets.py`): `class BybitCredentials(BaseSettings)` (`secrets_dir="/run/secrets"`, `api_key: SecretStr`, `api_secret: SecretStr`, đọc từ file `bybit_api_key`, `bybit_api_secret`); `repr` không lộ giá trị.
+- `close_position`: `order/create` market, `reduceOnly=true`, side ngược vị thế, `qty` = size vị thế đọc từ `position/list` ngay trước khi gửi (hoặc `qty="0"` + `reduceOnly` nếu tài liệu v5 xác nhận đóng hết cho tài khoản UTA — đối chiếu tài liệu chính thức, ghi Ruling). Cặp không có vị thế → không gửi, trả kết quả "không có gì để đóng" (không bao giờ gửi lệnh có thể mở vị thế).
+- `cancel_all`: `order/cancel-all` (`category=linear`, `settleCoin=USDT`); TP/SL `tpslMode=Full` gắn theo vị thế nên mất khi vị thế đóng. Giữ hợp đồng: huỷ hết hoặc ném lỗi.
+- `orderLinkId` ≤ 36 ký tự, chữ/số/`-`/`_`: dùng nguyên các id ≤ 32 chữ/số đã có (quyết định #14).
+- Đơn vị: Bybit linear tính `qty` bằng coin (`lotSizeFilter.qtyStep`, `minOrderQty`; `priceFilter.tickSize`; `leverageFilter.maxLeverage`) — không đổi contract.
+
+- [ ] **Bước 1: Ghi dữ liệu thật** bằng `record-fixtures` trên testnet (lệnh nhỏ nhất BTCUSDT có SL/TP, tra theo `orderLinkId`, huỷ hết, đóng, closed-pnl, một lỗi `retCode` thật); tự xoá `userId`, header, từ chối ghi nếu có key/secret; `test_fixtures_contain_no_secrets` quét `X-BAPI-`, `apiKey`, chuỗi hex 64 ký tự.
+- [ ] **Bước 2: Test (xem FAIL)**: chữ ký khớp ví dụ tài liệu v5; POST ký đúng byte gửi; map `retCode` (10006 rate limit, 10016 → Unavailable; 10003/10004/10005 → AuthFailed; nghiệp vụ → Rejected); contract test chung `FakeExchange`/`BybitExchange`; `close_position` trên cặp không có vị thế không gửi lệnh; lỗi kết nối khi đặt lệnh → `OrderOutcomeUnknown`.
+- [ ] **Bước 3: Code**, xoá OKX; `grep -ri okx services/trading` rỗng (trừ ADR/notes lịch sử).
+- [ ] **Bước 4: Chạy thật:** `make trading-inspect` trên testnet (số dư, vị thế), rồi Bước 3 của Task 8 (Schedule chạy, một vòng tín hiệu → duyệt → lệnh có SL → kill switch đóng hết).
+- [ ] **Bước 5: Commit** `refactor(trading): back to Bybit testnet adapter (spec v1.9)`. Gọi `verifier`.
+
+**Tiêu chí xong:** `make check` xanh; fixture `bybit/` toàn bộ ghi thật; một vòng thật trên testnet ghi vào `progress.md`.
+
+---
+
 ### Task 9: FE module `trading` và Telegram `/kill`
 
 **Model:** Sonnet (dùng `frontend-design` cho bố cục, theo style shell). **Mục tiêu:** xem nhật ký và tài khoản trên Hub; bật kill switch từ Hub và Telegram.
@@ -659,19 +690,19 @@ Khi làm task cứ theo bảng này, không hỏi lại. Spec giữ nguyên (ghi
 | # | Quyết định | Vì sao |
 |---|---|---|
 | 1 | Chỉ báo và backtest: Python thuần trên `Decimal`, backtest tự viết event-driven chạy chính `Strategy` + `evaluate_risk`. Không pandas/polars/thư viện backtest. ADR-014. | Khánh chốt 22/12/2026. Quy tắc `Decimal`; backtest và chạy thật dùng cùng code; golden test không giòn vì float. |
-| 2 | Sàn: **OKX Demo Trading** (API v5), adapter tự viết trên `httpx`, không SDK. ADR-013. | Khánh chốt 22/12/2026 (spec v1.8): Bybit chặn tài khoản theo khu vực. Lý do không dùng SDK giữ như khi chốt httpx thay pybit (SDK sync, khó test bằng `respx`). |
-| 3 | API key OKX Demo: Docker secret file `var/secrets/okx_api_{key,secret,passphrase}` → `/run/secrets`, chỉ `trading-worker`; `SecretStr`; P6 đổi nguồn sang SOPS. ADR-016. | Khánh chốt. Không hiện ở `docker inspect`/env; đường sang SOPS không đổi code. |
-| 4 | Cặp `BTC-USDT-SWAP`, `ETH-USDT-SWAP` (USDT perpetual swap của OKX, margin `cross`), khung 15 phút, position mode **net** (one-way). Khối lượng trong domain tính bằng coin; adapter đổi sang contract. | Khánh chốt cặp và khung (22/12/2026); tên theo OKX sau spec v1.8. |
+| 2 | Bybit: adapter tự viết trên `httpx` (REST v5), không pybit. ADR-013. | Khánh chốt. pybit sync (`requests`), khó test bằng `respx`, thêm `pycryptodome`. |
+| 3 | API key testnet: Docker secret file `var/secrets/bybit_api_{key,secret}` → `/run/secrets`, chỉ `trading-worker`; `SecretStr`; P6 đổi nguồn sang SOPS. ADR-016. | Khánh chốt. Không hiện ở `docker inspect`/env; đường sang SOPS không đổi code. |
+| 4 | Cặp `BTCUSDT`, `ETHUSDT` (USDT perpetual, `category=linear`), khung 15 phút, one-way mode (`positionIdx=0`). | Khánh chốt. |
 | 5 | Risk: 1% vốn rủi ro mỗi lệnh; lỗ ngày 3% (equity gồm lỗ chưa chốt, so với equity đầu ngày VN) → chặn tới ngày sau; ≤ 5 lệnh/ngày; đòn bẩy ≤ 3x; 1 vị thế mỗi cặp; ký quỹ ≤ 20% vốn mỗi lệnh. | Khánh chốt. |
 | 6 | Duyệt TTL 10 phút; trước khi đặt: lệch giá > 0.3% hoặc đã chạm SL → huỷ. Mọi lệnh đều phải duyệt (§4.1). | Khánh chốt. Giải ghi chú của quyết định #9 P3 ("quyết định quá cũ thì không đặt"). |
-| 7 | Phí taker 0.05% mỗi chiều, trượt giá backtest 0.02%; vốn backtest 10 000 USDT. | Mức phí taker SWAP cấp thường của OKX (Task 4b kiểm lại trên trang phí, lệch thì ghi Ruling); trượt giá bảo thủ cho BTC/ETH khung 15m. |
+| 7 | Phí taker 0.055% mỗi chiều, trượt giá backtest 0.02%; vốn backtest 10 000 USDT. | Mức phí VIP 0 của Bybit linear (spec v1.9; Task 8b đặt lại `taker_fee` = 0.00055); trượt giá bảo thủ cho BTC/ETH khung 15m. |
 | 8 | `rsi_trend`: RSI(14) Wilder **cắt lên** 30 (trước < 30, nay ≥ 30) và close > EMA(200) → long; **cắt xuống** 70 và close < EMA(200) → short. SL = entry ∓ 1.5 × ATR(14); TP = 2R. | Khánh chốt. |
 | 9 | `breakout_retest`: R = max(high) của 20 nến trước nến phá vỡ; phá vỡ = close > R ở một trong 5 nến trước nến hiện tại; nến hiện tại là retest khi low ≤ R × 1.001 và close > R → long; SL = low của nến retest − 1 tick; TP = 2R. Short đối xứng với S = min(low). Một phá vỡ chỉ cho một lệnh (nến retest đầu tiên). | Khánh chốt; cách tính cửa sổ là của Claude để hàm thuần, không giữ trạng thái giữa các nến. |
 | 10 | Backtest: vào ở open nến kế tiếp ± trượt giá; SL/TP xét bằng high/low các nến sau; cùng nến chạm cả hai → tính SL; phí cả hai chiều; giới hạn ngày theo ngày VN; còn vị thế ở cuối dữ liệu → đóng ở close cuối. Không mô phỏng duyệt và kiểm lại giá. | Bảo thủ; đơn giản, tính tay được. |
 | 11 | Vòng đời: Schedule `trading.scan` (15 phút + 10 s) → child `TradeWorkflow` (`ABANDON`) → kết thúc ở `open`; Schedule `trading.sync` (60 s) ghi `closed`. Không có workflow chạy dài theo dõi vị thế. ADR-015. | Khánh chốt cách A. History ngắn, replay dễ; sync bắt cả vị thế đóng bởi SL/TP, kill switch hay tay. |
 | 12 | Chuyển trạng thái hợp lệ: `awaiting_approval → declined | cancelled_stale | rejected_by_risk | placing`; `placing → open | failed | unknown`; `open → closed | unknown`; `unknown → open | closed` (chỉ sync hoặc người). `rejected_by_risk` là dòng mới, không chuyển tiếp. | Một nguồn sự thật cho nhật ký và unique index một phần. |
 | 13 | Tiêu đề duyệt (Telegram chỉ hiện tiêu đề): `"{LONG|SHORT} {symbol} {qty} @ {entry} · SL {sl} · TP {tp} · {strategy} · rủi ro {risk} USDT"`; kiểm độ dài với giới hạn `title` của core ở Task 7. | Core gửi Telegram chỉ `title`; người duyệt cần đủ số để quyết. |
-| 14 | `clOrdId`: lệnh vào = `trade_id.hex` (32 ký tự); đóng khẩn cấp = `x` + 31 ký tự đầu của `trade_id.hex`; kill switch = `k` + 20 hex đầu của `halt_id` + symbol bỏ ký tự không phải chữ/số và bỏ `SWAP` (vd. `BTCUSDT`). | OKX: chữ và số, tối đa 32 ký tự; tất định từ DB nên đối soát được sau khi worker chết. |
+| 14 | `orderLinkId` (Bybit: ≤ 36 ký tự, chữ/số/`-`/`_`): lệnh vào = `trade_id.hex` (32); đóng khẩn = `x` + `trade_id.hex[:31]`; kill switch = `k` + số vòng + hex của `halt_id` + symbol (≤ 32, chốt ở Task 8). | Giữ định dạng ≤ 32 chữ/số đã dùng từ Task 7–8 (vừa cả Bybit lẫn OKX); tất định từ DB nên đối soát được sau khi worker chết. |
 | 15 | Paper trading (mainnet data, lệnh mô phỏng) **không** làm ở P4. | §9: demo/paper dài ngày là tuỳ chọn chạy nền; spec cấm Fake trong code chạy thật nên paper cần adapter riêng — để khi cần. |
 | 16 | Chỉ `trading-worker` có key; API `trading` đọc snapshot từ DB và khởi động workflow; kill switch ghi `halted` trước khi khởi động workflow. | §4.1 "chỉ trading-service đọc được", thu hẹp thêm về worker; kill switch còn tác dụng khi Temporal chết. |
 | 17 | RAM: `trading` 128m, `trading-worker` 160m; profile `trading`. CI chỉ bật API + migrate (không worker, không key). | §8; đo lại ở Task 10. |
