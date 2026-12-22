@@ -87,26 +87,47 @@ def _account_breach(symbol: str, context: RiskContext, limits: RiskLimits) -> Re
     return None
 
 
-def _stop_on_loss_side(signal: Signal) -> bool:
-    if signal.side is Side.BUY:
-        return signal.stop_loss < signal.entry
-    return signal.stop_loss > signal.entry
+def _on_loss_side(price: Decimal, signal: Signal) -> bool:
+    return price < signal.entry if signal.side is Side.BUY else price > signal.entry
+
+
+def _on_profit_side(price: Decimal, signal: Signal) -> bool:
+    return price > signal.entry if signal.side is Side.BUY else price < signal.entry
+
+
+def _invalid_levels(signal: Signal, stop: Decimal, target: Decimal) -> str | None:
+    """Why the levels cannot be sent, or None; `stop`, `target` are already on the tick grid."""
+    if signal.entry <= 0:
+        return f"entry {signal.entry} is not positive"
+    if not _on_loss_side(signal.stop_loss, signal):
+        return f"stop {signal.stop_loss} not on the loss side of {signal.side} entry {signal.entry}"
+    if stop <= 0:
+        return f"stop {signal.stop_loss} rounds to {stop}, not positive"
+    # WATCH: TP làm tròn về phía entry có thể rơi đúng vào entry (TP cách entry < 1 tick).
+    if not _on_profit_side(target, signal):
+        return f"target {target} not on the profit side of {signal.side} entry {signal.entry}"
+    return None
 
 
 def evaluate_risk(
     signal: Signal, context: RiskContext, rules: InstrumentRules, limits: RiskLimits
 ) -> OrderPlan | Rejected:
-    """An order plan for `signal`, or the first limit it breaks (checked in §4.1 order)."""
+    """An order plan for `signal`, or the first limit it breaks (checked in §4.1 order).
+
+    `signal.entry` anchors sizing and the side checks of stop and target.
+    """
+    # WATCH: lần kiểm thứ 2 (ngay trước khi đặt, Task 7) phải truyền giá MỚI làm entry:
+    # `evaluate_risk(replace(signal, entry=last_price), ...)` sau khi recheck qua. Lệnh market
+    # khớp gần last_price, nên size theo entry cũ của tín hiệu sẽ lệch rủi ro thật.
     breach = _account_breach(signal.symbol, context, limits)
     if breach is not None:
         return breach
-    if not _stop_on_loss_side(signal):
-        return Rejected(
-            reason=RejectReason.INVALID_STOP,
-            detail=f"{signal.side} stop {signal.stop_loss} vs entry {signal.entry}",
-        )
-    # WATCH: size tính từ SL ĐÃ làm tròn, không phải SL gốc của chiến lược.
+    # WATCH: SL làm tròn ra xa entry, TP về phía entry; size tính từ SL ĐÃ làm tròn.
     stop = round_stop(signal.stop_loss, signal.side, rules.tick_size)
+    target = round_target(signal.take_profit, signal.side, rules.tick_size)
+    invalid = _invalid_levels(signal, stop, target)
+    if invalid is not None:
+        return Rejected(reason=RejectReason.INVALID_STOP, detail=invalid)
     try:
         qty, leverage = position_size(
             equity=context.equity, entry=signal.entry, stop_loss=stop, rules=rules, limits=limits
@@ -120,7 +141,7 @@ def evaluate_risk(
         leverage=leverage,
         entry_reference=signal.entry,
         stop_loss=stop,
-        take_profit=round_target(signal.take_profit, signal.side, rules.tick_size),
+        take_profit=target,
         risk_amount=qty * abs(signal.entry - stop),
     )
 

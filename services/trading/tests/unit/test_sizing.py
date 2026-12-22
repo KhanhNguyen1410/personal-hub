@@ -6,7 +6,7 @@ import pytest
 from builders import instrument, limits
 
 from trading.domain.errors import SizeBelowMinimum
-from trading.domain.market import Side
+from trading.domain.market import InstrumentRules, Side
 from trading.domain.sizing import position_size, round_stop, round_target
 
 EQUITY = Decimal(10000)
@@ -54,6 +54,21 @@ def test_size_below_min_qty_is_rejected() -> None:
             stop_loss=Decimal(98),
             rules=instrument(qty_step="1", min_qty="51"),
             limits=limits(),
+        )
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [
+        instrument(qty_step="100", min_qty="0"),
+        instrument(max_leverage="0.5", min_qty="0"),
+    ],
+    ids=["step-rounds-to-zero", "leverage-zero"],
+)
+def test_size_of_zero_is_rejected_even_without_min_qty(rules: InstrumentRules) -> None:
+    with pytest.raises(SizeBelowMinimum):
+        position_size(
+            equity=EQUITY, entry=ENTRY, stop_loss=Decimal(98), rules=rules, limits=limits()
         )
 
 

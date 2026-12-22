@@ -50,6 +50,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - GREEN: `risk.py 58 stmt 18 branch 100%`, `sizing.py 23 stmt 2 branch 100%` (coverage nhánh).
   - Property test: `500 passing, 0 failing, and 0 invalid test cases` (`Stopped because settings.max_examples=500`).
   - `make check` exit 0: `All checks passed!`, mypy `no issues found in 318 source files`, `Contracts: 11 kept, 0 broken.`, `873 passed, 34 deselected`, `coverage gate passed`, web `91 passed` + `12 passed`.
+  - Sửa sau review (commit `fix(trading): tighten risk gate input checks`): `INVALID_STOP` thêm entry ≤ 0, SL làm tròn ≤ 0, TP không ở phía lời; qty ≤ 0 → `SIZE_BELOW_MINIMUM`; test thứ tự kiểm dạng bậc thang; drift đúng 0.3% qua. RED: `decimal.DivisionByZero` (entry 0), `OrderPlan(... stop_loss=Decimal('0.0') ...)` (SL làm tròn về 0 vẫn ra lệnh), `Failed: DID NOT RAISE SizeBelowMinimum` (qty 0). GREEN: 49 test của 3 file qua, `risk.py` 70 stmt 24 nhánh 100%, `sizing.py` 100%, property `500 passing`; `make check` exit 0, `889 passed, 34 deselected`. Lần risk gate thứ 2 (Task 7) phải truyền `replace(signal, entry=last_price)`.
 - **Câu hỏi mở:** không có
 - **Bước tiếp theo:** Task 4
 

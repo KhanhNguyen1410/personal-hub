@@ -45,3 +45,9 @@ def test_recheck_cancels_when_stop_already_hit(side: Side, stop: int | str, last
 
     # Checked before drift: with a stop this close both apply, and "stop hit" is the true reason.
     assert _reason(outcome) is RejectReason.STOP_ALREADY_HIT
+
+
+def test_recheck_accepts_drift_exactly_at_limit() -> None:
+    trade = signal(entry=100, stop_loss=98)
+
+    assert recheck_before_order(trade, Decimal("100.3"), MAX_DRIFT) is None

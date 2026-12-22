@@ -45,8 +45,10 @@ def position_size(  # noqa: PLR0913 - signature fixed by plan-p4 Task 3; keyword
 ) -> tuple[Decimal, int]:
     """Quantity and leverage so the loss at `stop_loss` is at most `risk_per_trade` of equity.
 
+    Precondition (checked by the risk gate, not here): `entry > 0` and `entry != stop_loss`.
+
     Raises:
-        SizeBelowMinimum: The rounded quantity is below `rules.min_qty`.
+        SizeBelowMinimum: The rounded quantity is zero or below `rules.min_qty`.
     """
     # WATCH: int() cắt phần lẻ (2.5x → 2x): đòn bẩy chỉ có thể thấp hơn giới hạn của sàn.
     leverage = min(limits.max_leverage, int(rules.max_leverage))
@@ -57,7 +59,8 @@ def position_size(  # noqa: PLR0913 - signature fixed by plan-p4 Task 3; keyword
         qty_risk = equity * limits.risk_per_trade / abs(entry - stop_loss)
         qty_margin = equity * limits.max_margin_fraction * leverage / entry
         qty = _to_grid(min(qty_risk, qty_margin), rules.qty_step, ROUND_FLOOR)
-    if qty < rules.min_qty:
+    # WATCH: min_qty = 0 hoặc đòn bẩy 0 vẫn cho qty 0; lệnh 0 không bao giờ được coi là hợp lệ.
+    if qty <= 0 or qty < rules.min_qty:
         msg = f"size {qty} below minimum {rules.min_qty}"
         raise SizeBelowMinimum(msg)
     return qty, leverage

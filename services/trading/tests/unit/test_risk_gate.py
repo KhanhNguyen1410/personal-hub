@@ -8,7 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from trading.domain.market import Side
-from trading.domain.risk import OrderPlan, Rejected, RejectReason, evaluate_risk
+from trading.domain.risk import OrderPlan, Rejected, RejectReason, RiskContext, evaluate_risk
 
 PROPERTY_EXAMPLES = 500
 
@@ -63,9 +63,10 @@ def test_position_on_another_symbol_does_not_block() -> None:
     ("side", "stop"), [(Side.BUY, 100), (Side.BUY, 101), (Side.SELL, 100), (Side.SELL, 99)]
 )
 def test_order_rejected_when_stop_on_wrong_side(side: Side, stop: int) -> None:
-    outcome = evaluate_risk(
-        signal(side=side, entry=100, stop_loss=stop), risk_context(), instrument(), limits()
-    )
+    target = 104 if side is Side.BUY else 96
+    trade = signal(side=side, entry=100, stop_loss=stop, take_profit=target)
+
+    outcome = evaluate_risk(trade, risk_context(), instrument(), limits())
 
     assert _reason(outcome) is RejectReason.INVALID_STOP
 
@@ -78,12 +79,58 @@ def test_order_rejected_when_size_below_min_qty() -> None:
     assert _reason(outcome) is RejectReason.SIZE_BELOW_MINIMUM
 
 
-def test_first_failing_check_wins() -> None:
-    context = risk_context(halted=True, equity=1, trades_today=9, open_symbols={"BTCUSDT"})
+CASCADE = [
+    (
+        risk_context(halted=True, equity=9000, trades_today=5, open_symbols={"BTCUSDT"}),
+        RejectReason.HALTED,
+    ),
+    (
+        risk_context(equity=9000, trades_today=5, open_symbols={"BTCUSDT"}),
+        RejectReason.DAILY_LOSS_LIMIT,
+    ),
+    (risk_context(trades_today=5, open_symbols={"BTCUSDT"}), RejectReason.DAILY_TRADE_LIMIT),
+    (risk_context(open_symbols={"BTCUSDT"}), RejectReason.POSITION_OPEN),
+    (risk_context(), RejectReason.INVALID_STOP),
+]
 
-    outcome = evaluate_risk(signal(), context, instrument(), limits())
 
-    assert _reason(outcome) is RejectReason.HALTED
+@pytest.mark.parametrize(("context", "expected"), CASCADE)
+def test_checks_run_in_order_and_first_failure_wins(
+    context: RiskContext, expected: RejectReason
+) -> None:
+    # Every row drops the first failing condition of the row above; the stop is always wrong.
+    wrong_stop = signal(entry=100, stop_loss=101)
+
+    outcome = evaluate_risk(wrong_stop, context, instrument(), limits())
+
+    assert _reason(outcome) is expected
+
+
+@pytest.mark.parametrize(
+    ("side", "entry", "stop", "target", "what"),
+    [
+        (Side.BUY, 0, -2, 4, "entry"),
+        (Side.SELL, 0, 2, -4, "entry"),
+        (Side.BUY, "0.04", "0.03", "0.1", "stop"),
+        (Side.BUY, 100, 98, 100, "target"),
+        (Side.BUY, 100, 98, "100.05", "target"),
+        (Side.BUY, 100, 98, 99, "target"),
+        (Side.SELL, 100, 102, 100, "target"),
+        (Side.SELL, 100, 102, "99.95", "target"),
+        (Side.SELL, 100, 102, 101, "target"),
+    ],
+)
+def test_order_rejected_when_levels_are_not_sendable(  # noqa: PLR0913, PLR0917 - one table row
+    side: Side, entry: int | str, stop: int | str, target: int | str, what: str
+) -> None:
+    # Tick 0.1: a long stop of 0.03 rounds away to 0; a target within one tick rounds onto entry.
+    trade = signal(side=side, entry=entry, stop_loss=stop, take_profit=target)
+
+    outcome = evaluate_risk(trade, risk_context(), instrument(), limits())
+
+    assert isinstance(outcome, Rejected)
+    assert outcome.reason is RejectReason.INVALID_STOP
+    assert outcome.detail.startswith(what)
 
 
 def test_accepted_order_carries_rounded_levels_and_size() -> None:
@@ -124,7 +171,8 @@ def test_loss_at_stop_never_exceeds_risk_per_trade(  # noqa: PLR0913, PLR0917 - 
     stop = entry - distance if side is Side.BUY else entry + distance
     rules = instrument(tick_size=tick, qty_step=step, min_qty=step)
     risk_limits = limits()
-    trade = signal(side=side, entry=entry, stop_loss=stop, take_profit=entry)
+    target = entry + 2 * distance if side is Side.BUY else entry - 2 * distance
+    trade = signal(side=side, entry=entry, stop_loss=stop, take_profit=target)
 
     outcome = evaluate_risk(
         trade, risk_context(equity=equity, day_start_equity=equity), rules, risk_limits
