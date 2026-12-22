@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P3 Engine + Telegram đã xong và merge (PR #12, merge commit `ed3e55e`). P4 chưa có plan.
+- **Phase:** P4 Trading: đã có plan (`docs/plan-p4.md`), nhánh `p4-trading`, chờ Khánh duyệt. Chưa code.
 - **Đang làm dở:** không có
-- **Bước tiếp theo:** lập plan P4 Trading (Opus). Khánh: đổi bot token (`/revoke` ở BotFather) rồi sửa `HUB_TELEGRAM_BOT_TOKEN` trong `.env`.
+- **Bước tiếp theo:** Task 0 (harness P4, rút phần DB chung). Khánh: tạo API key Bybit testnet vào `var/secrets/` trước Task 5; đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -16,7 +16,8 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4–P8 | ⚪ Chưa bắt đầu | – |
+| P4 Trading | 🟡 Có plan, chưa code (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -39,6 +40,16 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Lập plan
+- **Đã làm:** `docs/plan-p4.md` (12 task, Review Focus, Nghiệm thu, 19 quyết định). Khánh chốt theo đề xuất: chỉ báo và backtest bằng Python thuần `Decimal` (không pandas/polars, backtest tự viết); adapter Bybit tự viết trên `httpx` (không pybit); BTCUSDT + ETHUSDT 15m, `rsi_trend` + `breakout_retest`, risk 1%/lệnh, 3%/ngày, 5 lệnh/ngày, ≤ 3x, ký quỹ ≤ 20%, duyệt 10 phút, lệch giá 0.3%; API key là Docker secret file chỉ cho `trading-worker`. Cách A: Schedule scan 15 phút → `TradeWorkflow` → Schedule sync 60 s.
+- **Kiểm version (22/12):** `pybit` 5.18.0 (sync, `requests` + `pycryptodome`), `pandas` 3.1.2 (có cp315), `polars` 2.2.0 (abi3). Không thêm dependency nào.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Khánh duyệt plan, rồi Task 0
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P3 / đóng phase: merge
 - **CI / merge:** Khánh đồng ý. CI chạy lại trên `f52778a`: `check pass 8m12s`; `gh pr ready 12`, `gh pr merge 12 --merge` → `ed3e55e`. Xoá nhánh `p3-engine` (local và remote).
