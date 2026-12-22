@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: lập 22/12/2026. Khánh đã chốt 4 câu hỏi chặn (thư viện, Bybit client, chiến lược + risk gate, giữ API key) và cách A (Schedule 15 phút, mỗi workflow làm một việc). Các điểm còn lại ở bảng "Quyết định đã chốt" cuối file. Chưa bắt đầu code.
+> Trạng thái: lập 22/12/2026. 22/12/2026 (spec v1.8): đổi sàn từ Bybit sang **OKX Demo** — Task 4b sửa phần đã làm, Task 5 trở đi viết theo OKX. Khánh đã chốt 4 câu hỏi chặn (thư viện, exchange client, chiến lược + risk gate, giữ API key) và cách A (Schedule 15 phút, mỗi workflow làm một việc). Các điểm còn lại ở bảng "Quyết định đã chốt" cuối file. Chưa bắt đầu code.
 
-**Goal:** Module `trading` chạy thật với Bybit testnet theo luồng: nến đóng → chiến lược → risk gate → duyệt (Hub/Telegram) → kiểm lại giá → đặt lệnh có stop-loss trên sàn → đối soát → nhật ký trên Hub. Có kill switch, backtest có golden test, và CI không bao giờ gọi sàn thật.
+**Goal:** Module `trading` chạy thật với OKX Demo Trading (API thật, tiền ảo) theo luồng: nến đóng → chiến lược → risk gate → duyệt (Hub/Telegram) → kiểm lại giá → đặt lệnh có stop-loss trên sàn → đối soát → nhật ký trên Hub. Có kill switch, backtest có golden test, và CI không bao giờ gọi sàn thật.
 
-**Architecture:** Service `trading` theo hexagonal như `learning`: API (đọc nhật ký và tài khoản, bật/tắt kill switch) và `trading-worker` (giữ API key, chạy workflow). Ba Schedule/luồng Temporal: `trading.scan` (mỗi nến 15m đóng) chạy chiến lược và khởi động `TradeWorkflow` cho từng tín hiệu; `TradeWorkflow` chạy risk gate → `request_approval` của P3 → kiểm lại giá → đặt lệnh không retry, timeout thì tra theo `orderLinkId`; `trading.sync` (mỗi phút) đối chiếu vị thế trên sàn với nhật ký. `KillSwitchWorkflow` huỷ lệnh, đóng vị thế, chặn lệnh mới. Chiến lược, risk gate và backtest là code thuần `Decimal` trong `domain/`, dùng chung cho backtest và chạy thật.
+**Architecture:** Service `trading` theo hexagonal như `learning`: API (đọc nhật ký và tài khoản, bật/tắt kill switch) và `trading-worker` (giữ API key, chạy workflow). Ba Schedule/luồng Temporal: `trading.scan` (mỗi nến 15m đóng) chạy chiến lược và khởi động `TradeWorkflow` cho từng tín hiệu; `TradeWorkflow` chạy risk gate → `request_approval` của P3 → kiểm lại giá → đặt lệnh không retry, timeout thì tra theo `clOrdId`; `trading.sync` (mỗi phút) đối chiếu vị thế trên sàn với nhật ký. `KillSwitchWorkflow` huỷ lệnh, đóng vị thế, chặn lệnh mới. Chiến lược, risk gate và backtest là code thuần `Decimal` trong `domain/`, dùng chung cho backtest và chạy thật.
 
-**Tech Stack:** như P3. **Không thêm dependency Python nào**: Bybit v5 REST bằng `httpx` (đã có), chữ ký HMAC bằng `hmac`/`hashlib`, chỉ báo và backtest bằng `decimal`. Không dùng `pybit` 5.18 (sync, `requests`), `pandas` 3.1, `polars` 2.2 (float) — ADR-013, ADR-014. Kiểm trên PyPI ngày 22/12/2026.
+**Tech Stack:** như P3. **Không thêm dependency Python nào**: OKX API v5 REST bằng `httpx` (đã có), chữ ký HMAC-SHA256 + Base64 bằng `hmac`/`hashlib`/`base64`, chỉ báo và backtest bằng `decimal`. Không dùng `pybit` 5.18 (sync, `requests`), `pandas` 3.1, `polars` 2.2 (float) — ADR-013, ADR-014. Kiểm trên PyPI ngày 22/12/2026.
 
 **Spec:** `docs/spec.md` v1.7: §2, §3.4 (scope), §4 (trading), §4.1, §4.4, §5.1, §8, §9 (P4), §10 (golden test), §10.5, §10.6 (bảng SOLID: `Strategy`, `RiskGate`, `OrderExecutor`, `TradeJournal`, contract test chung), §11.6–11.7, §12.1–12.3.
 
@@ -16,11 +16,11 @@
 
 - Mọi ràng buộc ở "Global Constraints" của `plan-p0.md` … `plan-p3.md` vẫn áp dụng (đặc biệt các quy tắc workflow deterministic và `RetryPolicy` rõ ràng của P3).
 - **Tiền, giá, khối lượng, phí là `Decimal`** ở mọi lớp, kể cả chỉ báo và backtest. Parse từ chuỗi của sàn bằng `Decimal(str)`, không bao giờ qua `float`. JSON ra Hub là chuỗi (`"97450.5"`). Qua data converter của Temporal: chuỗi (như `ApprovalState`), đổi về `Decimal` ở hai đầu.
-- **`trading-worker` là nơi duy nhất cầm API key Bybit** (§4.1). Key là `SecretStr`, đọc từ file `/run/secrets/bybit_api_key` và `/run/secrets/bybit_api_secret` (Docker secret, nguồn `var/secrets/`, gitignored). Key **không bao giờ** là tham số hay kết quả của workflow/activity (Temporal lưu payload vào history), không có trong log, không có trong env của container, không có trong fixture ghi sẵn.
-- **P4 chỉ chạy testnet.** `HUB_TRADING_BYBIT_ENVIRONMENT` chỉ nhận `testnet`; giá trị khác bị settings từ chối lúc khởi động (mainnet chỉ mở ở P8 sau cổng chặn off-site backup). Dữ liệu nến **lịch sử** cho backtest lấy từ endpoint public của mainnet (không cần key).
-- **CI không gọi sàn thật.** Test adapter Bybit dùng `respx` phát lại JSON ghi sẵn; có test chặn mọi request ra `*.bybit.com` trong pytest (trừ marker `smoke`).
-- Activity đặt lệnh và đóng vị thế: `retry_policy=NO_RETRY` (`maximum_attempts=1`). Lỗi hoặc timeout → tra theo `orderLinkId`; **không bao giờ gửi lại** (§4.1).
-- Mọi lệnh vào vị thế gửi kèm `stopLoss` (và `takeProfit`) trong cùng request (`tpslMode=Full`, `slTriggerBy=MarkPrice`). Không có SL trên sàn sau khi khớp thì đóng ngay vị thế và báo động.
+- **`trading-worker` là nơi duy nhất cầm API key OKX** (§4.1). Key, secret và passphrase là `SecretStr`, đọc từ file `/run/secrets/okx_api_key`, `/run/secrets/okx_api_secret`, `/run/secrets/okx_api_passphrase` (Docker secret, nguồn `var/secrets/`, gitignored). Key **không bao giờ** là tham số hay kết quả của workflow/activity (Temporal lưu payload vào history), không có trong log, không có trong env của container, không có trong fixture ghi sẵn.
+- **P4 chỉ chạy OKX Demo.** `HUB_TRADING_OKX_ENVIRONMENT` chỉ nhận `demo` (mọi request có header `x-simulated-trading: 1`); giá trị khác bị settings từ chối lúc khởi động (live chỉ mở ở P8 sau cổng chặn off-site backup). Dữ liệu nến **lịch sử** cho backtest lấy từ endpoint public `history-candles` (không cần key). Symbol dùng đúng `instId` của OKX: `BTC-USDT-SWAP`, `ETH-USDT-SWAP`.
+- **CI không gọi sàn thật.** Test adapter OKX dùng `respx` phát lại JSON ghi sẵn; có test chặn mọi request ra `*.okx.com` trong pytest (trừ marker `smoke`).
+- Activity đặt lệnh và đóng vị thế: `retry_policy=NO_RETRY` (`maximum_attempts=1`). Lỗi hoặc timeout → tra theo `clOrdId`; **không bao giờ gửi lại** (§4.1).
+- Mọi lệnh vào vị thế gửi kèm stop-loss (và take-profit) trong cùng request (OKX `attachAlgoOrds`, `slOrdPx=-1` tức market, `slTriggerPxType=mark`). Không có SL trên sàn sau khi khớp thì đóng ngay vị thế và báo động.
 - Risk gate chạy **hai lần**: lúc có tín hiệu (để không hỏi duyệt vô ích) và ngay trước khi đặt lệnh với số liệu mới từ sàn (lần này quyết định). Mọi giới hạn là config `HUB_TRADING_*`, không có số trong code ngoài giá trị mặc định ở `TradingSettings`.
 - Ngày nghiệp vụ (giới hạn theo ngày) theo `BUSINESS_TZ` (`Asia/Ho_Chi_Minh`) của `hub_common.temporal.time`; mọi `datetime` lưu và truyền là UTC.
 - Scope mới: `trading:read`, `trading:execute`, `trading:kill`. Dev user có cả ba; client `trading-worker` có `approval:create`, `approval:read`, `notify:send`; client `telegram-bot` thêm `trading:kill`.
@@ -33,7 +33,7 @@
 
 Năm tình huống spec ngầm đòi hỏi mà dễ hỏng nhất. Mỗi dòng có test ở task sở hữu nó.
 
-1. **Đặt lệnh không rõ kết quả** (httpx timeout, 5xx, worker chết giữa activity, Temporal timeout `start_to_close`): workflow tra `orderLinkId`, thấy lệnh thì đi tiếp như đã đặt; không thấy sau đủ số lần tra thì đánh dấu `unknown` và báo động; **không có nhánh nào gửi lại lệnh**. Task 5 (adapter phân loại lỗi), Task 7 (workflow).
+1. **Đặt lệnh không rõ kết quả** (httpx timeout, 5xx, worker chết giữa activity, Temporal timeout `start_to_close`): workflow tra `clOrdId`, thấy lệnh thì đi tiếp như đã đặt; không thấy sau đủ số lần tra thì đánh dấu `unknown` và báo động; **không có nhánh nào gửi lại lệnh**. Task 5 (adapter phân loại lỗi), Task 7 (workflow).
 2. **Duyệt muộn, giá đã đi**: duyệt ở phút thứ 9 của TTL 10 phút khi giá đã lệch > 0.3% hoặc đã vượt SL → huỷ `cancelled_stale`, không đặt; giới hạn ngày đã chạm trong lúc chờ duyệt → huỷ ở risk gate lần 2. Task 3 (domain), Task 7 (workflow).
 3. **Hai tín hiệu cùng cặp cùng lúc** (RSI và price action cùng nến, hoặc nến sau khi lệnh trước chưa đóng): chỉ một lệnh sống mỗi cặp nhờ unique index một phần trên `trades(symbol)`; bên thua là `rejected_by_risk` với lý do `position_open`. Task 6 (integration Postgres, chạy đồng thời).
 4. **Kill switch khi một phần hệ thống chết**: Temporal chết → API vẫn ghi `halted` (mọi lệnh mới bị chặn) và trả 503 kèm hướng dẫn gọi lại; gọi lại không tạo hai workflow; worker chết giữa kill switch → chạy tiếp; một `TradeWorkflow` đang chờ duyệt khi kill switch bật → không đặt lệnh dù được duyệt. Task 6, Task 8.
@@ -45,7 +45,7 @@ Giống P3, với `docs/learn/p4.md` (viết trong lúc làm) và `docs/notes/p4
 
 - Gọi `verifier` ở cuối Task 3, 5, 7, 8, 10.
 - Task 3, 7 và 8 đánh dấu `# WATCH:` ở mọi chỗ liên quan tiền thật (sizing, làm tròn, retry, đối soát).
-- **Việc của Khánh trước Task 5:** tạo tài khoản Bybit testnet, xin USDT test, tạo API key (quyền: Contract – Orders & Positions; **không** quyền rút/chuyển; testnet để trống IP vì IP nhà thay đổi, ghi vào runbook), lưu vào `var/secrets/bybit_api_key` và `var/secrets/bybit_api_secret` (`chmod 600`). Claude không đọc hai file này.
+- **Việc của Khánh trước Task 5:** đăng nhập OKX → Trade → Demo Trading → Personal Center → Demo Trading API → tạo key (quyền **Trade**, **không** Withdraw; để trống IP vì IP nhà thay đổi, ghi vào runbook); trong Demo Trading đặt position mode **One-way (net)**; lưu vào `var/secrets/okx_api_key`, `var/secrets/okx_api_secret`, `var/secrets/okx_api_passphrase` (`chmod 600`). Claude không đọc hai file này.
 - **Việc của Khánh trước Task 10:** đổi bot token Telegram (còn treo từ P3) và có `HUB_TELEGRAM_*` trong `.env`.
 
 **Nhánh:** `p4-trading` tách từ `main` (`f461f13`). Một PR, merge một lần cuối phase bằng merge commit, **sau khi Khánh đồng ý**.
@@ -59,12 +59,13 @@ Giống P3, với `docs/learn/p4.md` (viết trong lúc làm) và `docs/notes/p4
 | 2 | Domain: nến, chỉ báo, 2 chiến lược | Sonnet | 1 |
 | 3 | Domain: risk gate, sizing, kiểm lại trước khi đặt | **Opus** | 2 |
 | 4 | Backtest, dữ liệu lịch sử, golden test | Sonnet | 3 |
-| 5 | Port `Exchange`, `FakeExchange`, contract test, adapter Bybit, bí mật | Sonnet (Opus nếu fail 2 lần) | 1 · key testnet |
+| 4b | Chuyển code Task 1 và 4 sang OKX (settings, tải nến, golden) | Sonnet | 4 |
+| 5 | Port `Exchange`, `FakeExchange`, contract test, adapter OKX, bí mật | Sonnet (Opus nếu fail 2 lần) | 4b · key OKX Demo |
 | 6 | Nhật ký và trạng thái risk (DB), API trading, kill switch phía API | Sonnet | 3, 5 |
 | 7 | `TradeWorkflow`: duyệt → kiểm lại → đặt lệnh → đối soát | **Opus** | 5, 6 |
 | 8 | Scan, sync, `KillSwitchWorkflow`, worker, CLI | Sonnet (Opus review bước 1) | 7 |
 | 9 | FE module `trading`; Telegram `/kill` | Sonnet | 6, 8 |
-| 10 | Nghiệm thu testnet: `trading-smoke`, replay, e2e, CI, RAM | Sonnet | 9 |
+| 10 | Nghiệm thu OKX Demo: `trading-smoke`, replay, e2e, CI, RAM | Sonnet | 9 |
 | 11 | Review bảo mật và risk (Opus), ADR, `learn/p4.md`, đóng phase | Sonnet viết, **Opus** review | 10 |
 
 ## Cấu trúc file sau P4 (phần mới)
@@ -77,18 +78,18 @@ services/trading/                 # package `trading`, dist `hub-trading`
   src/trading/
     domain/market.py indicators.py strategies.py risk.py sizing.py backtest.py journal.py errors.py
     application/ports.py scan.py trade.py sync.py kill_switch.py queries.py
-    adapters/bybit/{client.py,signing.py,exchange.py,errors.py}
+    adapters/okx/{client.py,signing.py,exchange.py,errors.py,history.py}
     adapters/db/{tables.py,trades.py,risk_state.py,snapshots.py}
     adapters/http/{trades.py,account.py,kill_switch.py,manifest.py,problems.py}
     adapters/temporal/{workflows.py,activities.py,schedules.py,cli.py}
     settings.py secrets.py bootstrap.py worker.py
   tests/unit/ integration/ workflow/{histories/} contract/ smoke/
   tests/support/{fake_exchange.py,trading_api.py,builders.py}
-  tests/fixtures/{bybit/*.json, candles/*.csv, golden/*.json}
+  tests/fixtures/{okx/*.json, candles/*.csv, golden/*.json}
 web/src/modules/trading/{index.ts,api.ts,JournalPage.tsx,AccountPage.tsx,KillSwitchPanel.tsx}
 services/telegram_bot/src/telegram_bot/{domain/kill.py,application/kill.py,adapters/trading_api.py}
-docs/adr/{013-bybit-client,014-backtest-decimal,015-trade-lifecycle,016-exchange-secrets}.md
-docs/runbooks/trading-testnet.md
+docs/adr/{013-exchange-client,014-backtest-decimal,015-trade-lifecycle,016-exchange-secrets}.md
+docs/runbooks/trading-okx-demo.md
 ```
 
 ## Hợp đồng API mới
@@ -103,10 +104,10 @@ docs/runbooks/trading-testnet.md
 | `POST /kill-switch` | `trading:kill` | 202 `{halted: true, halt_id, workflow_id}` | 503 `kill-switch-not-started` (đã `halted`, workflow chưa chạy; gọi lại an toàn) |
 | `POST /kill-switch/release` | `trading:execute` | 200 `{halted: false}` | 409 `positions-still-open` (sync còn thấy vị thế), 409 `not-halted` |
 
-- `Trade`: `{id, symbol, side: "buy"|"sell", strategy, status, candle_open_at, entry_price, stop_loss, take_profit, qty, leverage, order_link_id, exchange_order_id, approval_id, reject_reason, realized_pnl, fees, opened_at, closed_at, created_at}`. Số là chuỗi `Decimal`; trường chưa có là `null`.
+- `Trade`: `{id, symbol, side: "buy"|"sell", strategy, status, candle_open_at, entry_price, stop_loss, take_profit, qty, leverage, client_order_id, exchange_order_id, approval_id, reject_reason, realized_pnl, fees, opened_at, closed_at, created_at}`. Số là chuỗi `Decimal`; trường chưa có là `null`.
 - `status`: `rejected_by_risk` · `awaiting_approval` · `declined` (từ chối/hết hạn duyệt) · `cancelled_stale` · `placing` · `open` · `closed` · `failed` (sàn từ chối, chưa có vị thế) · `unknown` (không đối soát được, cần người xem).
 - `events`: `[{at, kind, detail: object}]` — nhật ký từng bước (signal, risk, approval, recheck, order, stop_loss_verified, closed, alert).
-- `Account`: `{environment: "testnet", snapshot_at, equity, available, positions: [{symbol, side, size, entry_price, mark_price, stop_loss, take_profit, unrealized_pnl}], risk: {halted, halted_at, day, day_start_equity, day_loss_pct, trades_today, limits: {...}}}`. Chưa có snapshot thì `snapshot_at: null`, `positions: []`.
+- `Account`: `{environment: "demo", snapshot_at, equity, available, positions: [{symbol, side, size, entry_price, mark_price, stop_loss, take_profit, unrealized_pnl}], risk: {halted, halted_at, day, day_start_equity, day_loss_pct, trades_today, limits: {...}}}`. Chưa có snapshot thì `snapshot_at: null`, `positions: []`.
 
 `telegram-bot`: lệnh `/kill` (chỉ `chat_id` chủ) → tin nhắn có nút "Xác nhận kill switch" (`callback_data = "kill:<nonce>"`, nonce sống 60 s) → bot gọi `POST /v1/kill-switch` của `trading` bằng service token scope `trading:kill`.
 
@@ -133,7 +134,7 @@ docs/runbooks/trading-testnet.md
 
 ---
 
-### Task 1: Khung service `trading`
+### Task 1: Khung service `trading` (phần Bybit đổi ở Task 4b)
 
 **Model:** Sonnet. **Mục tiêu:** service rỗng chạy được qua gateway, có schema và menu, theo đúng khuôn `learning`.
 
@@ -250,7 +251,7 @@ def test_recheck_cancels_when_stop_already_hit() -> None: ...
 
 ---
 
-### Task 4: Backtest, dữ liệu lịch sử, golden test
+### Task 4: Backtest, dữ liệu lịch sử, golden test (dữ liệu Bybit đổi sang OKX ở Task 4b)
 
 **Model:** Sonnet. **Mục tiêu:** chạy **cùng** `Strategy` và `evaluate_risk` trên dữ liệu lịch sử, có phí và trượt giá; kết quả cố định được khoá bằng golden file.
 
@@ -287,32 +288,53 @@ def test_csv_round_trip_keeps_decimal_strings() -> None: ...
 
 ---
 
-### Task 5: Port `Exchange`, `FakeExchange`, contract test, adapter Bybit, bí mật
+### Task 4b: Chuyển code Task 1 và 4 sang OKX
 
-**Model:** Sonnet (Opus nếu fail 2 lần). **Cần trước:** key testnet của Khánh trong `var/secrets/`. **Mục tiêu:** hai adapter thay nhau được (LSP), phân loại lỗi đúng để Task 7 quyết định đối soát; key không lọt đâu cả.
+**Model:** Sonnet. **Mục tiêu:** spec v1.8 đổi sàn sang OKX Demo; phần đã làm ở Task 1 và 4 còn mang tên và endpoint Bybit. Sửa cho khớp trước khi viết adapter (Task 5). Domain (Task 2, 3) không đổi.
 
 **Files:**
-- Create: `src/trading/application/ports.py`, `src/trading/adapters/bybit/{signing,client,exchange,errors}.py`, `src/trading/secrets.py`, `tests/support/fake_exchange.py`, `tests/contract/{conftest.py,test_exchange_contract.py}`, `tests/unit/{test_signing,test_bybit_errors,test_secrets_never_leak}.py`, `tests/fixtures/bybit/*.json`, `tests/conftest.py` (chặn mạng ra `*.bybit.com`)
-- Modify: `deploy/compose/compose.yaml` (khối `secrets:` từ `../../var/secrets/bybit_api_{key,secret}`; service `trading-worker` cùng image, profile `trading`, chỉ nó gắn hai secret; chưa có `command` worker — Task 8 thêm), `hub_common.log` (processor che khoá tên `*secret*`, `*api_key*`, `*sign*`, `authorization`) + test, `.env.example`
+- Modify: `src/trading/settings.py` (+ test), `.env.example`, `src/trading/adapters/bybit/history.py` → `src/trading/adapters/okx/history.py` (+ test), `src/trading/adapters/temporal/cli.py`, `Makefile` (`trading-candles`, `backtest-golden`), `tests/fixtures/candles/` và `tests/fixtures/golden/` (tải lại, sinh lại), `services/trading/CLAUDE.md`, `docs/learn/p4.md`, `docs/notes/p4/task-04b-okx.md`
+
+**Interfaces:**
+- `TradingSettings`: bỏ `bybit_environment`, `bybit_base_url`, `history_base_url`, `recv_window_ms`; thêm `okx_environment: Literal["demo"] = "demo"`, `okx_base_url: str = "https://openapi.okx.com"` (REST demo theo tài liệu OKX), `history_base_url: str = "https://www.okx.com"` (dữ liệu public, không header demo); `symbols: tuple[str, ...] = ("BTC-USDT-SWAP", "ETH-USDT-SWAP")`; `taker_fee` theo quyết định #7. Test `test_settings_refuse_live` thay `test_settings_refuse_mainnet`.
+- `async def download_candles(http, *, symbol, start, end) -> AsyncIterator[Candle]`: `GET /api/v5/market/history-candles` (`instId`, `bar=15m`, `limit=300`, phân trang lùi bằng `after=<ts nhỏ nhất trang trước>`), chỉ lấy `confirm == "1"`, lọc `start ≤ open_at < end`, tăng dần, không trùng. Lỗi `code != "0"` → exception có kiểu của trading.
+- File `<csv>.instrument.json` lấy từ `GET /api/v5/public/instruments?instType=SWAP&instId=...`, ghi `InstrumentRules` **đơn vị coin**: `qty_step = lotSz × ctVal`, `min_qty = minSz × ctVal`, `tick_size = tickSz`, `max_leverage = lever`.
+
+- [ ] **Bước 1: Test** (sửa test cũ trước, xem FAIL): downloader đọc dòng OKX `[ts,o,h,l,c,vol,volCcy,volCcyQuote,confirm]`, bỏ nến `confirm == "0"`, phân trang không hở không trùng; instrument đổi contract → coin (`ctVal 0.01`, `lotSz 0.01`, `minSz 0.01` → `qty_step 0.0001`); settings từ chối `HUB_TRADING_OKX_ENVIRONMENT=live`.
+- [ ] **Bước 2: Code** và đổi tên; không còn chữ `bybit` trong `services/trading/` (test `test_no_bybit_left` quét `src/`).
+- [ ] **Bước 3: Dữ liệu thật:** `make trading-candles symbol=BTC-USDT-SWAP start=2026-11-01 end=2026-12-01 out=services/trading/tests/fixtures/candles/BTC-USDT-SWAP_15m_2026-11.csv`; xoá fixture Bybit cũ; `make backtest-golden` sinh lại hai golden; chạy golden 2 lần. Dán số liệu mới vào `progress.md` (chỉ ghi nhận).
+- [ ] **Bước 4: Commit** `refactor(trading): switch settings and history data to OKX`.
+
+**Tiêu chí xong:** `make check` xanh; golden mới tái lập; `grep -ri bybit services/trading/src` rỗng.
+
+---
+
+### Task 5: Port `Exchange`, `FakeExchange`, contract test, adapter OKX, bí mật
+
+**Model:** Sonnet (Opus nếu fail 2 lần). **Cần trước:** Task 4b; key OKX Demo của Khánh trong `var/secrets/` (3 file). **Mục tiêu:** hai adapter thay nhau được (LSP), phân loại lỗi đúng để Task 7 quyết định đối soát; key không lọt đâu cả.
+
+**Files:**
+- Create: `src/trading/application/ports.py`, `src/trading/adapters/okx/{signing,client,exchange,errors}.py`, `src/trading/secrets.py`, `tests/support/fake_exchange.py`, `tests/contract/{conftest.py,test_exchange_contract.py}`, `tests/unit/{test_signing,test_okx_errors,test_secrets_never_leak}.py`, `tests/fixtures/bybit/*.json`, `tests/conftest.py` (chặn mạng ra `*.bybit.com`)
+- Modify: `deploy/compose/compose.yaml` (khối `secrets:` từ `../../var/secrets/okx_api_{key,secret,passphrase}`; service `trading-worker` cùng image, profile `trading`, chỉ nó gắn ba secret; chưa có `command` worker — Task 8 thêm), `hub_common.log` (processor che khoá tên `*secret*`, `*api_key*`, `*passphrase*`, `*sign*`, `authorization`) + test, `.env.example`
 
 **Interfaces:**
 - Produces (port, `application/ports.py`; ISP §10.6):
   - `class MarketDataReader(Protocol)`: `async def closed_candles(self, symbol: str, *, limit: int) -> list[Candle]`; `async def last_price(self, symbol: str) -> Decimal`; `async def instrument(self, symbol: str) -> InstrumentRules`.
-  - `class OrderPlacer(Protocol)`: `async def set_leverage(self, symbol: str, leverage: int) -> None` (đã đúng mức thì không lỗi); `async def place_entry(self, order: EntryOrder) -> PlacedOrder`; `async def close_position(self, symbol: str, side: Side, qty: Decimal, order_link_id: str) -> PlacedOrder` (market `reduceOnly`); `async def find_order(self, symbol: str, order_link_id: str) -> PlacedOrder | None` (tìm cả lệnh mở và lịch sử); `async def cancel_all(self) -> int`.
+  - `class OrderPlacer(Protocol)`: `async def set_leverage(self, symbol: str, leverage: int) -> None` (đã đúng mức thì không lỗi); `async def place_entry(self, order: EntryOrder) -> PlacedOrder`; `async def close_position(self, symbol: str, client_order_id: str) -> PlacedOrder` (đóng **toàn bộ** vị thế của cặp bằng market, huỷ luôn TP/SL gắn kèm; OKX `close-position` không trả trạng thái khớp nên adapter tra lại theo `client_order_id`); `async def find_order(self, symbol: str, client_order_id: str) -> PlacedOrder | None` (tìm cả lệnh mở và lịch sử); `async def cancel_all(self) -> int`.
   - `class PositionReader(Protocol)`: `async def positions(self) -> list[Position]`; `async def equity(self) -> AccountBalance`; `async def closed_pnl(self, symbol: str, *, since: datetime) -> list[ClosedPnl]`.
-  - Dataclass (domain `market.py`): `EntryOrder{symbol, side, qty, stop_loss, take_profit, order_link_id}`, `PlacedOrder{order_link_id, exchange_order_id, status: Literal["new","filled","partially_filled","cancelled","rejected"], filled_qty, avg_price: Decimal | None}`, `Position{symbol, side, size, entry_price, mark_price, stop_loss: Decimal | None, take_profit: Decimal | None, unrealized_pnl}`, `AccountBalance{equity, available}`, `ClosedPnl{symbol, order_id, closed_at, qty, entry_price, exit_price, pnl}`.
-- Produces (lỗi, `domain/errors.py`): `ExchangeUnavailable(TradingError)` (mạng, 5xx, `retCode` 10006 rate limit, 10016 lỗi hệ thống: **thử lại được**); `ExchangeRejected(TradingError)` (`retCode` nghiệp vụ, kèm `code`, `message`: **không** thử lại); `ExchangeAuthFailed(TradingError)` (10003, 10004, 10005: không thử lại, báo động); `OrderOutcomeUnknown(TradingError)` — **chỉ** `place_entry`/`close_position` ném: timeout đọc, đứt kết nối sau khi gửi, 5xx, `ExchangeUnavailable` khi đã gửi request. `# WATCH:` lỗi kết nối **trước** khi gửi (`httpx.ConnectError`) vẫn là `OrderOutcomeUnknown` — không đoán, cứ tra.
-- Produces (`signing.py`): `def sign(*, secret: SecretStr, timestamp_ms: int, api_key: str, recv_window_ms: int, payload: str) -> str` (HMAC-SHA256 hex của `timestamp + api_key + recv_window + payload`; `payload` = query string GET hoặc thân JSON POST **đúng chuỗi được gửi**).
-- Produces (`client.py`): `class BybitClient` (một `httpx.AsyncClient`, `timeout=request_timeout_seconds`): `get(path, params, *, private: bool)`, `post(path, body)`; HTTP 200 với `retCode != 0` được map như trên. Không bao giờ đưa header ký vào exception hay log.
-- Produces (`exchange.py`): `class BybitExchange` hiện thực cả 3 port, endpoint v5: `market/kline`, `market/tickers`, `market/instruments-info`, `position/set-leverage` (110043 = đã đúng → ok), `order/create` (`category=linear`, `orderType=Market`, `positionIdx=0`, `tpslMode=Full`, `slTriggerBy=MarkPrice`, `tpTriggerBy=MarkPrice`), `order/realtime` + `order/history` theo `orderLinkId`, `order/cancel-all` (`settleCoin=USDT`), `position/list` (`settleCoin=USDT`), `account/wallet-balance` (`accountType=UNIFIED`), `position/closed-pnl`.
-- Produces (`secrets.py`): `class BybitCredentials(BaseSettings)` (`secrets_dir="/run/secrets"`, `api_key: SecretStr`, `api_secret: SecretStr`, đọc từ file `bybit_api_key`, `bybit_api_secret`); `repr` không lộ giá trị.
+  - Dataclass (domain `market.py`): `EntryOrder{symbol, side, qty, stop_loss, take_profit, client_order_id}`, `PlacedOrder{client_order_id, exchange_order_id, status: Literal["new","filled","partially_filled","cancelled","rejected"], filled_qty, avg_price: Decimal | None}`, `Position{symbol, side, size, entry_price, mark_price, stop_loss: Decimal | None, take_profit: Decimal | None, unrealized_pnl}`, `AccountBalance{equity, available}`, `ClosedPnl{symbol, order_id, closed_at, qty, entry_price, exit_price, pnl}`.
+- Produces (lỗi, `domain/errors.py`): `ExchangeUnavailable(TradingError)` (mạng, HTTP 5xx, `code` 50011 rate limit, 50001/50004/50013 hệ thống bận hoặc timeout phía sàn: **thử lại được**); `ExchangeRejected(TradingError)` (`code`/`sCode` nghiệp vụ, ví dụ 51008 thiếu margin, kèm `code`, `message`: **không** thử lại); `ExchangeAuthFailed(TradingError)` (50102 lệch giờ, 50103–50105 thiếu header, 50111–50114 key/chữ ký/passphrase sai: không thử lại, báo động); `OrderOutcomeUnknown(TradingError)` — **chỉ** `place_entry`/`close_position` ném: timeout đọc, đứt kết nối sau khi gửi, 5xx, `ExchangeUnavailable` khi đã gửi request. `# WATCH:` lỗi kết nối **trước** khi gửi (`httpx.ConnectError`) vẫn là `OrderOutcomeUnknown` — không đoán, cứ tra. Mã lỗi cụ thể đối chiếu lại bằng fixture ghi thật ở Bước 1.
+- Produces (`signing.py`): `def sign(*, secret: SecretStr, timestamp: str, method: str, request_path: str, body: str) -> str` — Base64 của HMAC-SHA256 trên `timestamp + method + request_path + body` (`timestamp` ISO 8601 UTC có mili giây, ví dụ `2020-12-08T09:08:57.715Z`; `method` viết hoa; `request_path` gồm cả query string với GET; `body` là chuỗi JSON **đúng như được gửi**, rỗng với GET). `def okx_timestamp(now: datetime) -> str`.
+- Produces (`client.py`): `class OkxClient` (một `httpx.AsyncClient`, `base_url = settings.okx_base_url` = `https://openapi.okx.com`, `timeout=request_timeout_seconds`, **luôn** gửi header `x-simulated-trading: 1` khi `okx_environment == "demo"`): `get(path, params, *, private: bool)`, `post(path, body)`; header `OK-ACCESS-KEY`, `OK-ACCESS-SIGN`, `OK-ACCESS-TIMESTAMP`, `OK-ACCESS-PASSPHRASE`. HTTP 200 với `code != "0"` (hoặc `sCode != "0"` ở từng phần tử `data` khi đặt/huỷ lệnh) được map như trên. Không bao giờ đưa header ký vào exception hay log.
+- Produces (`exchange.py`): `class OkxExchange` hiện thực cả 3 port, API v5 (đã đối chiếu tài liệu OKX ngày 22/12/2026): `GET /api/v5/market/candles` (`bar=15m`, `limit` ≤ 300, dòng `[ts,o,h,l,c,vol,volCcy,volCcyQuote,confirm]`, mới nhất trước; chỉ lấy `confirm == "1"`), `GET /api/v5/market/ticker` (`last`), `GET /api/v5/public/instruments` (`instType=SWAP`; `InstrumentRules` đổi sang **đơn vị coin**: `qty_step = lotSz × ctVal`, `min_qty = minSz × ctVal`, `tick_size = tickSz`, `max_leverage = lever`), `GET /api/v5/account/config` (lúc khởi động: `posMode` phải là `net_mode`, khác thì lỗi rõ ràng, không tự đổi), `POST /api/v5/account/set-leverage` (`instId`, `lever`, `mgnMode=cross`), `POST /api/v5/trade/order` (`tdMode=cross`, `side`, `ordType=market`, `sz` = **số contract** = `qty / ctVal`, `clOrdId`, `attachAlgoOrds=[{slTriggerPx, slOrdPx: "-1", slTriggerPxType: "mark", tpTriggerPx, tpOrdPx: "-1", tpTriggerPxType: "mark"}]`), `GET /api/v5/trade/order` (`instId`, `clOrdId`; không thấy thì `GET /api/v5/trade/orders-history` lọc theo `clOrdId`), `POST /api/v5/trade/close-position` (`instId`, `mgnMode=cross`, `autoCxl=true`, `clOrdId`), huỷ hết: `GET /api/v5/trade/orders-pending` + `POST /api/v5/trade/cancel-batch-orders` (theo lô) và `GET /api/v5/trade/orders-algo-pending` + `POST /api/v5/trade/cancel-algos` (OKX không có cancel-all cho SWAP; `mass-cancel` chỉ cho OPTION), `GET /api/v5/account/positions` (`pos` là contract, net mode: dương = long, âm = short), SL của vị thế đọc từ `orders-algo-pending` (`ordType=oco,conditional`) vì `closeOrderAlgo` có thể rỗng với TP/SL gắn kèm, `GET /api/v5/account/balance` (`details[ccy=USDT]`: `eq` → equity, `availBal` → available; **không** dùng `totalEq` vì tính bằng USD), `GET /api/v5/account/positions-history` (`realizedPnl`, `fee`, `closeAvgPx`, `uTime`; giữ 3 tháng). `# WATCH:` mọi chỗ đổi contract ↔ coin nằm trong adapter, domain chỉ biết coin.
+- Produces (`secrets.py`): `class OkxCredentials(BaseSettings)` (`secrets_dir="/run/secrets"`, `api_key`, `api_secret`, `passphrase`: `SecretStr`, đọc từ file `okx_api_key`, `okx_api_secret`, `okx_api_passphrase`); `repr` không lộ giá trị.
 - Produces (`tests/support/fake_exchange.py`): `FakeExchange` hiện thực 3 port trong bộ nhớ; khớp market tức thì tại `last_price`; có núm điều khiển cho test: `fail_next_place(with_=OrderOutcomeUnknown, after_accept: bool)`, `set_price(symbol, price)`, `hit_stop(symbol)`, `drop_stop_loss_on_next_fill()`.
 
-- [ ] **Bước 1: Ghi dữ liệu:** `docker compose run --rm trading-worker python -m trading.adapters.temporal.cli record-fixtures --out /fixtures` (bind mount tạm `tests/fixtures/bybit`; key chỉ ở container đó) với một lệnh nhỏ nhất trên testnet: tickers, instruments, kline, set-leverage, order/create (BTCUSDT min qty, có SL/TP), order/realtime, position/list, wallet-balance, cancel-all, close, closed-pnl, và một lỗi `retCode` thật (qty dưới min). Lệnh tự xoá `userId`, `accountId`, mọi header, và **từ chối ghi** nếu chuỗi key hoặc secret xuất hiện trong output. Test `test_fixtures_contain_no_secrets` quét thư mục tìm `X-BAPI-`, `apiKey`, `sign` và chuỗi hex 64 ký tự (dạng chữ ký).
+- [ ] **Bước 1: Ghi dữ liệu:** `docker compose run --rm trading-worker python -m trading.adapters.temporal.cli record-fixtures --out /fixtures` (bind mount tạm `tests/fixtures/okx`; key chỉ ở container đó) với một lệnh nhỏ nhất trên **OKX Demo**: ticker, instruments, candles, account/config, set-leverage, trade/order (BTC-USDT-SWAP `minSz`, có SL/TP gắn kèm), tra theo `clOrdId`, orders-algo-pending, positions, balance, huỷ hết, close-position, positions-history, và một lỗi `sCode` thật (sz dưới min). Lệnh tự xoá `uid`, `acctId`, mọi header, và **từ chối ghi** nếu chuỗi key, secret hoặc passphrase xuất hiện trong output. Test `test_fixtures_contain_no_secrets` quét thư mục tìm `OK-ACCESS-`, `apiKey`, `passphrase` và chuỗi Base64 44 ký tự kết thúc bằng `=` (dạng chữ ký).
 - [ ] **Bước 2: Test**:
 
 ```python
-# tests/contract/test_exchange_contract.py — tham số hoá: FakeExchange và BybitExchange(respx phát lại fixture)
+# tests/contract/test_exchange_contract.py — tham số hoá: FakeExchange và OkxExchange(respx phát lại fixture)
 async def test_closed_candles_are_ascending_and_exclude_the_open_candle(exchange) -> None: ...
 async def test_place_entry_returns_filled_order_with_link_id(exchange) -> None: ...
 async def test_position_after_entry_carries_stop_loss(exchange) -> None: ...
@@ -321,23 +343,25 @@ async def test_set_leverage_twice_is_not_an_error(exchange) -> None: ...
 async def test_cancel_all_then_close_leaves_no_position(exchange) -> None: ...
 async def test_rejected_order_raises_exchange_rejected_with_code(exchange) -> None: ...
 # unit
-def test_signature_matches_bybit_documented_example() -> None: ...  # ví dụ trong tài liệu Bybit v5
+def test_signature_matches_okx_documented_example() -> (
+    None
+): ...  # prehash timestamp+method+path+body, Base64
 def test_post_signature_covers_exact_body_bytes() -> None: ...
 async def test_read_timeout_on_place_entry_is_outcome_unknown() -> None: ...
 async def test_connect_error_on_place_entry_is_outcome_unknown() -> None: ...
 async def test_read_timeout_on_last_price_is_exchange_unavailable() -> None: ...
-async def test_rate_limit_retcode_is_exchange_unavailable() -> None: ...
-async def test_invalid_key_retcode_is_auth_failed() -> None: ...
+async def test_rate_limit_code_is_exchange_unavailable() -> None: ...
+async def test_invalid_key_code_is_auth_failed() -> None: ...
 def test_credentials_repr_hides_values() -> None: ...
 async def test_logged_errors_contain_no_key_secret_or_signature(
     caplog,
 ) -> None: ...  # Review Focus 5
-def test_pytest_blocks_real_bybit_hosts() -> None: ...
+def test_pytest_blocks_real_okx_hosts() -> None: ...
 ```
 - [ ] **Bước 3: Code** port → lỗi → signing → client → exchange → Fake → contract.
 - [ ] **Bước 4: Chạy thật:** `docker compose run --rm trading-worker python -m trading.adapters.temporal.cli inspect` (in số dư và vị thế dạng JSON, không có key). `docker inspect` container không có biến chứa key (dán lệnh kiểm vào `progress.md`).
-- [ ] **Bước 5:** ADR-013 (httpx tự viết thay pybit), ADR-016 (Docker secret, đường sang SOPS ở P6). `docs/runbooks/trading-testnet.md`: tạo key, quyền, xoay key, xoá key khi lộ.
-- [ ] **Bước 6: Commit** `feat(trading): exchange ports, fake and Bybit v5 adapters with shared contract tests`. Gọi `verifier`.
+- [ ] **Bước 5:** ADR-013 (adapter OKX tự viết trên httpx; vì sao đổi từ Bybit: tài khoản bị chặn theo khu vực, spec v1.8), ADR-016 (Docker secret, đường sang SOPS ở P6). `docs/runbooks/trading-okx-demo.md`: tạo key demo, position mode net, quyền, xoay key, xoá key khi lộ.
+- [ ] **Bước 6: Commit** `feat(trading): exchange ports, fake and OKX v5 adapters with shared contract tests`. Gọi `verifier`.
 
 **Tiêu chí xong:** contract test xanh cho cả hai adapter; CI không có request thật; test lộ bí mật xanh.
 
@@ -353,7 +377,7 @@ def test_pytest_blocks_real_bybit_hosts() -> None: ...
 
 **Interfaces:**
 - Produces (bảng, schema `trading`):
-  - `trades` (các cột của `Trade` ở "Hợp đồng API", `version int`); **unique index một phần** `uq_trades_live_symbol ON trades(symbol) WHERE status IN ('awaiting_approval','placing','open','unknown')`; unique `(symbol, strategy, candle_open_at)`; unique `order_link_id`.
+  - `trades` (các cột của `Trade` ở "Hợp đồng API", `version int`); **unique index một phần** `uq_trades_live_symbol ON trades(symbol) WHERE status IN ('awaiting_approval','placing','open','unknown')`; unique `(symbol, strategy, candle_open_at)`; unique `client_order_id`.
   - `trade_events(id, trade_id FK, at, kind, detail jsonb)`.
   - `risk_days(day date PK, start_equity numeric)`; `halt_state(id smallint PK = 1, halted bool, halt_id uuid, halted_at, halted_by, released_at)`; `account_snapshot(id smallint PK = 1, taken_at, equity, available, positions jsonb)`.
   - Mọi cột tiền là `numeric` (không `float8`).
@@ -361,7 +385,7 @@ def test_pytest_blocks_real_bybit_hosts() -> None: ...
 - Produces (port `TradeJournal(Protocol)`, `application/ports.py`):
   - `async def open_signal(self, signal: Signal, *, now: datetime) -> uuid.UUID | Rejected` — insert `awaiting_approval`; vi phạm `uq_trades_live_symbol` → ghi dòng `rejected_by_risk` (`POSITION_OPEN`) và trả `Rejected`; trùng `(symbol, strategy, candle)` → trả id cũ (idempotent cho retry activity).
   - `async def record_rejection(self, signal, rejected: Rejected, *, now) -> uuid.UUID`.
-  - `async def transition(self, trade_id, to: TradeStatus, *, event: str, detail: Mapping[str, str], now, fields: TradeFields | None = None) -> None` — kiểm `can_transition`, ghi event cùng transaction; `TradeFields{qty, leverage, order_link_id, exchange_order_id, approval_id, entry_price, reject_reason, realized_pnl, fees, opened_at, closed_at}` (tất cả optional).
+  - `async def transition(self, trade_id, to: TradeStatus, *, event: str, detail: Mapping[str, str], now, fields: TradeFields | None = None) -> None` — kiểm `can_transition`, ghi event cùng transaction; `TradeFields{qty, leverage, client_order_id, exchange_order_id, approval_id, entry_price, reject_reason, realized_pnl, fees, opened_at, closed_at}` (tất cả optional).
   - `async def live_trades(self) -> list[TradeRef]`; `async def trades_today(self, day: date) -> int` (đếm `placing/open/closed/unknown`).
 - Produces (port `RiskStateStore`): `async def context(self, *, equity: Decimal, day: date, open_symbols: frozenset[str]) -> RiskContext` (lần đầu trong ngày ghi `risk_days.start_equity = equity`, `ON CONFLICT DO NOTHING`); `async def halt(self, *, by: str, now) -> HaltState` (đã halted thì trả `halt_id` cũ); `async def release(self, *, now) -> None`; `async def is_halted(self) -> bool`.
 - Produces (port `SnapshotStore`): `async def save(self, snapshot: AccountSnapshot) -> None`; `async def latest(self) -> AccountSnapshot | None`.
@@ -416,10 +440,10 @@ async def test_release_clears_halt(api) -> None: ...
 | `prepare_trade(signal) -> Prepared` | `HTTP_CALL` | 30 s | đọc equity, vị thế, instrument; `RiskStateStore.context`; `evaluate_risk`; ghi `open_signal` hoặc `record_rejection`. Trả `{trade_id, plan | rejected}` |
 | `recheck_and_size(trade_id) -> Prepared` | `HTTP_CALL` | 30 s | `is_halted`, giá mới, `recheck_before_order`, `evaluate_risk` lần 2 với số mới; lỗi → `cancelled_stale`/`rejected_by_risk` |
 | `set_leverage(symbol, leverage)` | `HTTP_CALL` | 15 s | idempotent |
-| `place_entry(trade_id) -> PlaceResult` | **`NO_RETRY`** | 15 s | chuyển `placing` **trước** khi gửi; `order_link_id = "t" + trade_id.hex` (33 ký tự); `ExchangeRejected` → `failed`, trả `rejected` (không ném); `OrderOutcomeUnknown` → **ném** |
-| `reconcile_entry(trade_id) -> PlaceResult` | `HTTP_CALL` | 15 s | `find_order(order_link_id)`; `None` → ném `OrderNotFoundYet` (retryable) |
+| `place_entry(trade_id) -> PlaceResult` | **`NO_RETRY`** | 15 s | chuyển `placing` **trước** khi gửi; `client_order_id = trade_id.hex` (32 ký tự); `ExchangeRejected` → `failed`, trả `rejected` (không ném); `OrderOutcomeUnknown` → **ném** |
+| `reconcile_entry(trade_id) -> PlaceResult` | `HTTP_CALL` | 15 s | `find_order(client_order_id)`; `None` → ném `OrderNotFoundYet` (retryable) |
 | `verify_stop_loss(trade_id) -> bool` | `HTTP_CALL` | 15 s | vị thế có `stop_loss` khớp kế hoạch |
-| `emergency_close(trade_id)` | **`NO_RETRY`** + đối soát như `place_entry` | 15 s | đóng market `reduceOnly`, `order_link_id = "x" + hex` |
+| `emergency_close(trade_id)` | **`NO_RETRY`** + đối soát như `place_entry` | 15 s | đóng bằng `close-position` (`autoCxl=true`), `client_order_id = "x" + hex[:31]` |
 | `mark_open / mark_unknown / mark_declined(trade_id, ...)` | `DB_WRITE` | 30 s | `transition` |
 | `send_notification` | P3 | P3 | báo kết quả, báo động |
 
@@ -428,7 +452,7 @@ async def test_release_clears_halt(api) -> None: ...
   2. `request_approval(ApprovalSpec(kind="trading.entry", title=<quyết định #13>, details={trade_id, symbol, side, strategy, entry, stop_loss, take_profit, qty, risk}, ttl=approval_ttl))`. Không `APPROVED` → `mark_declined`, trả `declined`.
   3. `recheck_and_size` → bị chặn → trả `cancelled_stale` hoặc `rejected_by_risk`.
   4. `set_leverage` → `place_entry`.
-  5. `place_entry` ném (bất kỳ `ActivityError`, kể cả timeout của Temporal) → `reconcile_entry` với `schedule_to_close_timeout=2 phút` → tìm thấy: đi tiếp như đã đặt; hết thời gian vẫn không thấy → `mark_unknown` + notify `severity=critical` "Kiểm tra tay lệnh <order_link_id>", trả `unknown`. **Không có đường quay lại bước 4.**
+  5. `place_entry` ném (bất kỳ `ActivityError`, kể cả timeout của Temporal) → `reconcile_entry` với `schedule_to_close_timeout=2 phút` → tìm thấy: đi tiếp như đã đặt; hết thời gian vẫn không thấy → `mark_unknown` + notify `severity=critical` "Kiểm tra tay lệnh <client_order_id>", trả `unknown`. **Không có đường quay lại bước 4.**
   6. `rejected` từ sàn → trả `failed` (+ notify).
   7. `verify_stop_loss` false → `emergency_close` + notify `critical`, trả `unknown` (để người xem); true → `mark_open`, notify "Đã vào lệnh", trả `open`. Đóng lệnh do `SyncWorkflow` (Task 8) ghi.
 
@@ -469,12 +493,12 @@ async def test_worker_restart_between_place_and_verify_does_not_replace(
 
 **Files:**
 - Create: `src/trading/application/{scan,sync,kill_switch}.py` (phần worker), `src/trading/adapters/temporal/{schedules.py,starter.py}`, `src/trading/worker.py`, `tests/workflow/{test_scan,test_sync,test_kill_switch,test_schedules}.py`, `tests/unit/test_trading_cli.py`
-- Modify: `adapters/temporal/{workflows,activities,cli}.py`, `bootstrap.py` (`build_worker_dependencies(settings, database, service_client, credentials)`, `TemporalKillSwitchStarter` cho API), compose (`trading-worker`: cùng image, `command: ["python", "-m", "trading.worker"]`, profile `trading`, `mem_limit: 160m`, `secrets: [bybit_api_key, bybit_api_secret]`, `HUB_SERVICE_CLIENT_*` với id `trading-worker`; API `trading` có `HUB_TEMPORAL_*`), `Makefile` (`seed-service-clients` thêm `trading-worker`, `trading-signal`, `trading-inspect`, `trading-scan`), `.env.example`, `services/trading/CLAUDE.md`
+- Modify: `adapters/temporal/{workflows,activities,cli}.py`, `bootstrap.py` (`build_worker_dependencies(settings, database, service_client, credentials)`, `TemporalKillSwitchStarter` cho API), compose (`trading-worker`: cùng image, `command: ["python", "-m", "trading.worker"]`, profile `trading`, `mem_limit: 160m`, `secrets: [okx_api_key, okx_api_secret, okx_api_passphrase]`, `HUB_SERVICE_CLIENT_*` với id `trading-worker`; API `trading` có `HUB_TEMPORAL_*`), `Makefile` (`seed-service-clients` thêm `trading-worker`, `trading-signal`, `trading-inspect`, `trading-scan`), `.env.example`, `services/trading/CLAUDE.md`
 
 **Interfaces:**
 - Produces: `ScanWorkflow.run(self) -> ScanResult{signals: int, started: list[str]}`: activity `scan_market()` (`HTTP_CALL`, 60 s) chạy mọi `symbol × STRATEGIES` trên `closed_candles(limit=max(required_candles))`, trả `list[SignalDTO]`; với mỗi tín hiệu `workflow.start_child_workflow(TradeWorkflow.run, ..., id="trading.trade.<SYMBOL>.<strategy>.<epoch>", parent_close_policy=ParentClosePolicy.ABANDON)`; `WorkflowAlreadyStartedError` → bỏ qua (chạy bù).
 - Produces: `SyncWorkflow.run(self) -> SyncResult{closed: int}`: activity `sync_account()` (`HTTP_CALL`, 60 s): lưu snapshot (equity, vị thế); với mỗi trade `open` mà sàn không còn vị thế → `closed_pnl(since=opened_at)` khớp theo `exchange_order_id`, `transition(closed, realized_pnl, fees, closed_at)` + notify "Đã đóng lệnh … PnL …"; trade `unknown` chỉ được báo lại, không tự sửa.
-- Produces: `KillSwitchWorkflow.run(self, halt_id: str) -> KillSwitchResult{cancelled: int, closed: list[str], clean: bool}`: `cancel_all` (`HTTP_CALL`) → `positions` → mỗi vị thế `close_position` (`NO_RETRY`, `order_link_id = "k" + halt_id.hex[:16] + symbol`, lỗi → đối soát như Task 7) → lặp kiểm tra tối đa 3 lần cách 5 s → `clean`; notify kết quả (`critical` nếu chưa sạch). Risk gate tự chặn vì `halted`.
+- Produces: `KillSwitchWorkflow.run(self, halt_id: str) -> KillSwitchResult{cancelled: int, closed: list[str], clean: bool}`: `cancel_all` (`HTTP_CALL`) → `positions` → mỗi vị thế `close_position` (`NO_RETRY`, `client_order_id = "k" + halt_id.hex[:16] + symbol`, lỗi → đối soát như Task 7) → lặp kiểm tra tối đa 3 lần cách 5 s → `clean`; notify kết quả (`critical` nếu chưa sạch). Risk gate tự chặn vì `halted`.
 - Produces (`schedules.py`): `ensure_trading_schedules(client, settings)`: `trading.scan` = `ScheduleIntervalSpec(every=15 phút, offset=10 s)`, `overlap=SKIP`, `catchup_window=5 phút` (tín hiệu cũ hơn vô nghĩa); `trading.sync` = mỗi 60 s, `overlap=SKIP`, `catchup_window=1 phút`. Worker gọi lúc khởi động.
 - Produces (CLI `python -m trading.adapters.temporal.cli`): `force-signal --symbol --side [--stop-pct 0.01]` (tín hiệu `strategy="manual"` từ giá hiện tại, SL `stop-pct`, TP 2R; **vẫn qua risk gate và duyệt**; in workflow ID); `scan-now`; `inspect` (JSON số dư, vị thế, lệnh mở; không key); `record-fixtures` (Task 5); `download-candles`, `backtest` (Task 4).
 
@@ -497,7 +521,7 @@ async def test_schedules_are_15m_offset_10s_and_60s_skip_overlap(
 def test_force_signal_builds_two_r_target_from_stop_pct() -> None: ...
 ```
 - [ ] **Bước 2: Code**, compose, Makefile. `make seed-service-clients` tạo `trading-worker` (`HUB_SERVICE_SECRET_TRADING_WORKER` sinh bởi `make setup`) và thêm `trading:kill` cho `telegram-bot`.
-- [ ] **Bước 3: Chạy thật (testnet):** `make up profile="web learning engine trading"`; Temporal UI có 2 Schedule; `make trading-signal symbol=BTCUSDT side=buy` → approval hiện ở Hub → duyệt → lệnh có SL trên testnet (`make trading-inspect`) → `POST /api/trading/v1/kill-switch` → vị thế đóng → sync ghi `closed`. Dán workflow ID và trích nhật ký vào `progress.md`.
+- [ ] **Bước 3: Chạy thật (OKX Demo):** `make up profile="web learning engine trading"`; Temporal UI có 2 Schedule; `make trading-signal symbol=BTC-USDT-SWAP side=buy` → approval hiện ở Hub → duyệt → lệnh có SL trên OKX Demo (`make trading-inspect`) → `POST /api/trading/v1/kill-switch` → vị thế đóng → sync ghi `closed`. Dán workflow ID và trích nhật ký vào `progress.md`.
 - [ ] **Bước 4: Commit** `feat(trading): scan and sync schedules, kill switch workflow and worker`. Gọi `verifier`.
 
 **Tiêu chí xong:** vòng thật ở bước 3 chạy được; scan chạy ≥ 4 nến liên tiếp không lỗi (log worker).
@@ -536,42 +560,42 @@ async def test_expired_kill_nonce_does_not_call_trading() -> None: ...
 async def test_kill_from_foreign_chat_is_ignored() -> None: ...
 ```
 - [ ] **Bước 2: Code.**
-- [ ] **Bước 3: Chạy thật:** `make web-check`; Hub hiện nhật ký của Task 8; `/kill` từ Telegram thật bật kill switch (testnet), Hub hiện halted; bật lại từ Hub.
+- [ ] **Bước 3: Chạy thật:** `make web-check`; Hub hiện nhật ký của Task 8; `/kill` từ Telegram thật bật kill switch (OKX Demo), Hub hiện halted; bật lại từ Hub.
 - [ ] **Bước 4: Commit** `feat: trading journal and account in the Hub, kill switch from Telegram`.
 
 **Tiêu chí xong:** test FE và bot xanh; hai đường kill switch chạy thật.
 
 ---
 
-### Task 10: Nghiệm thu testnet: `trading-smoke`, replay, e2e, CI, RAM
+### Task 10: Nghiệm thu OKX Demo: `trading-smoke`, replay, e2e, CI, RAM
 
 **Model:** Sonnet. **Mục tiêu:** tiêu chí §9 P4 được chứng minh bằng lệnh chạy lại được.
 
 **Files:**
-- Create: `services/trading/tests/smoke/test_testnet_round_trip.py`, `services/trading/tests/workflow/{test_replay.py,histories/*.json}`, `web/e2e/trading.spec.ts`
+- Create: `services/trading/tests/smoke/test_demo_round_trip.py`, `services/trading/tests/workflow/{test_replay.py,histories/*.json}`, `web/e2e/trading.spec.ts`
 - Modify: `Makefile` (`trading-smoke via=hub|telegram`), `.github/workflows/ci.yml` (profile `trading` **chỉ** API + migrate, không worker; e2e trading dùng dữ liệu seed), `tools/hub_tools/tests/unit/test_ci_workflow.py`, `docs/learn/harness.md`, ADR-004 (pool `trading`)
 
-**Interfaces:** `make trading-smoke [via=telegram]` = `uv run pytest services/trading/tests/smoke/test_testnet_round_trip.py -m smoke` trên stack `web learning engine trading [telegram]` đang chạy. `via=telegram` chờ tối đa 5 phút để Khánh bấm nút trên Telegram; mặc định duyệt qua Hub API bằng token dev user.
+**Interfaces:** `make trading-smoke [via=telegram]` = `uv run pytest services/trading/tests/smoke/test_demo_round_trip.py -m smoke` trên stack `web learning engine trading [telegram]` đang chạy. `via=telegram` chờ tối đa 5 phút để Khánh bấm nút trên Telegram; mặc định duyệt qua Hub API bằng token dev user.
 
-- [ ] **Bước 1: Smoke** (testnet thật, không chạy trong CI):
+- [ ] **Bước 1: Smoke** (OKX Demo thật, không chạy trong CI):
 
 ```python
-async def test_signal_to_journal_round_trip_on_testnet(gateway, compose, via) -> None:
-    # make trading-signal BTCUSDT buy → approval pending → duyệt (hub|telegram)
+async def test_signal_to_journal_round_trip_on_okx_demo(gateway, compose, via) -> None:
+    # make trading-signal BTC-USDT-SWAP buy → approval pending → duyệt (hub|telegram)
     # → trade open, `trading-inspect` thấy vị thế có stop_loss
     # → kill switch qua gateway → vị thế đóng, lệnh chờ huỷ → sync: trade closed, có realized_pnl
     # → GET /api/trading/v1/trades/{id} có đủ events
 async def test_new_signal_is_blocked_while_halted(gateway) -> None: ...  # rejected_by_risk HALTED; rồi release
 async def test_trading_api_keeps_serving_when_worker_and_temporal_are_down(gateway, compose) -> None: ...  # G2
 ```
-- [ ] **Bước 2: Replay:** thu bằng `make temporal-history` các history thật: `trade_v1_{open,declined,stale}.json`, `kill_switch_v1.json`, `scan_v1.json`, `sync_v1_closed.json`; `test_replay.py` → `replay_directory(...) == 6`. **Quét** mọi history: không chứa key, secret, `X-BAPI-SIGN` (Review Focus 5). Sửa thử thứ tự activity → replay FAIL (dán dòng lỗi), rồi hoàn lại.
+- [ ] **Bước 2: Replay:** thu bằng `make temporal-history` các history thật: `trade_v1_{open,declined,stale}.json`, `kill_switch_v1.json`, `scan_v1.json`, `sync_v1_closed.json`; `test_replay.py` → `replay_directory(...) == 6`. **Quét** mọi history: không chứa key, secret, passphrase, `OK-ACCESS-SIGN` (Review Focus 5). Sửa thử thứ tự activity → replay FAIL (dán dòng lỗi), rồi hoàn lại.
 - [ ] **Bước 3: E2E:** `trading.spec.ts`: `make e2e-seed-trading` chạy `web/e2e/fixtures/trading.sql` bằng `psql` trong container `postgres` (role `trading_svc`, không cần sàn) → Hub nhật ký hiện → chi tiết → kill switch xác nhận → hiện 503 hoặc halted (CI không có worker: kỳ vọng thông báo 503 đúng chữ).
 - [ ] **Bước 4: Chạy thật:** `make trading-smoke` 3 lần liên tiếp xanh; `make trading-smoke via=telegram` 1 lần (bằng chứng: ảnh hoặc mô tả tin nhắn); `make smoke`, `make engine-smoke` vẫn xanh.
 - [ ] **Bước 5: Đo:** `docker stats --no-stream` toàn stack có `trading` và `trading-worker`, `pg_stat_activity`; cập nhật ADR-004, `harness.md`, đầu vào cho đề xuất VPS (§8).
 - [ ] **Bước 6: CI:** đẩy nhánh, mở PR nháp **sau khi Khánh đồng ý push**; job ≤ 25 phút.
-- [ ] **Bước 7: Commit** `test: prove P4 acceptance on Bybit testnet`.
+- [ ] **Bước 7: Commit** `test: prove P4 acceptance on OKX demo trading`.
 
-**Tiêu chí xong:** smoke testnet xanh 3/3 và 1 lần qua Telegram; replay 6 history xanh trên CI.
+**Tiêu chí xong:** smoke OKX Demo xanh 3/3 và 1 lần qua Telegram; replay 6 history xanh trên CI.
 
 ---
 
@@ -579,7 +603,7 @@ async def test_trading_api_keeps_serving_when_worker_and_temporal_are_down(gatew
 
 **Model:** Sonnet viết tài liệu; **Opus** qua `reviewer` (điểm dừng §11.7a "cuối P4").
 
-- [ ] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; đường đi của key (secret file → `BybitCredentials` → header) và mọi chỗ có thể in nó; mọi `execute_activity` gọi sàn và `RetryPolicy` của nó; làm tròn qty/SL/TP; bảng chuyển trạng thái; scope của 3 client và dev user; float lọt vào domain.
+- [ ] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; đường đi của key (secret file → `OkxCredentials` → header) và mọi chỗ có thể in nó; mọi `execute_activity` gọi sàn và `RetryPolicy` của nó; làm tròn qty/SL/TP; bảng chuyển trạng thái; scope của 3 client và dev user; float lọt vào domain.
 - [ ] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do. Chạy `/code-review high`.
 - [ ] **Bước 3:** `/phase-close`: `docs/learn/p4.md` (sơ đồ luồng tín hiệu → lệnh → đóng; kill switch; 5–10 đoạn `file:dòng`; khái niệm mới: `Decimal` context và làm tròn, HMAC, `NO_RETRY` + đối soát, child workflow `ABANDON`, unique index một phần; lỗi thường gặp; thứ tự đọc), `docs/notes/p4/rulings.md`, ADR 013–016 "chấp nhận", spec §6 ghi chú phiên bản đã chốt (hỏi Khánh trước khi sửa spec), `learn/harness.md` mục P4.
 - [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
@@ -594,10 +618,10 @@ async def test_trading_api_keeps_serving_when_worker_and_temporal_are_down(gatew
 - [ ] Golden test backtest (Task 4).
 - [ ] Vượt giới hạn bị chặn, mỗi giới hạn một test (Task 3; workflow Task 7).
 - [ ] Timeout đặt lệnh thì đối soát, không gửi lại (Task 5 phân loại lỗi, Task 7, Task 8 kill switch).
-- [ ] Kill switch đóng hết vị thế, chặn lệnh mới tới khi bật lại tay; từ Hub và Telegram (Task 6, 8, 9; thật trên testnet ở Task 10).
-- [ ] Bybit adapter test bằng dữ liệu ghi sẵn; CI không gọi sàn thật (Task 5).
-- [ ] `FakeExchange` và `BybitExchange` chạy chung contract test (Task 5).
-- [ ] Chạy thật trên testnet: dữ liệu realtime → tín hiệu → duyệt qua Telegram → lệnh có SL → đóng → nhật ký trên Hub; `make trading-smoke` chạy lại được (Task 10).
+- [ ] Kill switch đóng hết vị thế, chặn lệnh mới tới khi bật lại tay; từ Hub và Telegram (Task 6, 8, 9; thật trên OKX Demo ở Task 10).
+- [ ] OKX adapter test bằng dữ liệu ghi sẵn; CI không gọi sàn thật (Task 5).
+- [ ] `FakeExchange` và `OkxExchange` chạy chung contract test (Task 5).
+- [ ] Chạy thật trên OKX Demo: dữ liệu realtime → tín hiệu → duyệt qua Telegram → lệnh có SL → đóng → nhật ký trên Hub; `make trading-smoke` chạy lại được (Task 10).
 - [ ] Mỗi lệnh có SL trên sàn; thiếu thì đóng ngay (Task 7).
 - [ ] Key chỉ ở `trading-worker`; không có trong git, log, env, history, fixture (Task 0, 5, 10).
 - [ ] Replay history thật trong CI (Task 10).
@@ -611,20 +635,20 @@ Khi làm task cứ theo bảng này, không hỏi lại. Spec giữ nguyên (ghi
 | # | Quyết định | Vì sao |
 |---|---|---|
 | 1 | Chỉ báo và backtest: Python thuần trên `Decimal`, backtest tự viết event-driven chạy chính `Strategy` + `evaluate_risk`. Không pandas/polars/thư viện backtest. ADR-014. | Khánh chốt 22/12/2026. Quy tắc `Decimal`; backtest và chạy thật dùng cùng code; golden test không giòn vì float. |
-| 2 | Bybit: adapter tự viết trên `httpx` (REST v5), không pybit. ADR-013. | Khánh chốt. pybit sync (`requests`), khó test bằng `respx`, thêm `pycryptodome`. |
-| 3 | API key testnet: Docker secret file `var/secrets/bybit_api_{key,secret}` → `/run/secrets`, chỉ `trading-worker`; `SecretStr`; P6 đổi nguồn sang SOPS. ADR-016. | Khánh chốt. Không hiện ở `docker inspect`/env; đường sang SOPS không đổi code. |
-| 4 | Cặp `BTCUSDT`, `ETHUSDT` (USDT perpetual, `category=linear`), khung 15 phút, one-way mode (`positionIdx=0`). | Khánh chốt. |
+| 2 | Sàn: **OKX Demo Trading** (API v5), adapter tự viết trên `httpx`, không SDK. ADR-013. | Khánh chốt 22/12/2026 (spec v1.8): Bybit chặn tài khoản theo khu vực. Lý do không dùng SDK giữ như khi chốt httpx thay pybit (SDK sync, khó test bằng `respx`). |
+| 3 | API key OKX Demo: Docker secret file `var/secrets/okx_api_{key,secret,passphrase}` → `/run/secrets`, chỉ `trading-worker`; `SecretStr`; P6 đổi nguồn sang SOPS. ADR-016. | Khánh chốt. Không hiện ở `docker inspect`/env; đường sang SOPS không đổi code. |
+| 4 | Cặp `BTC-USDT-SWAP`, `ETH-USDT-SWAP` (USDT perpetual swap của OKX, margin `cross`), khung 15 phút, position mode **net** (one-way). Khối lượng trong domain tính bằng coin; adapter đổi sang contract. | Khánh chốt cặp và khung (22/12/2026); tên theo OKX sau spec v1.8. |
 | 5 | Risk: 1% vốn rủi ro mỗi lệnh; lỗ ngày 3% (equity gồm lỗ chưa chốt, so với equity đầu ngày VN) → chặn tới ngày sau; ≤ 5 lệnh/ngày; đòn bẩy ≤ 3x; 1 vị thế mỗi cặp; ký quỹ ≤ 20% vốn mỗi lệnh. | Khánh chốt. |
 | 6 | Duyệt TTL 10 phút; trước khi đặt: lệch giá > 0.3% hoặc đã chạm SL → huỷ. Mọi lệnh đều phải duyệt (§4.1). | Khánh chốt. Giải ghi chú của quyết định #9 P3 ("quyết định quá cũ thì không đặt"). |
-| 7 | Phí taker 0.055% mỗi chiều, trượt giá backtest 0.02%; vốn backtest 10 000 USDT. | Mức phí VIP 0 của Bybit linear; trượt giá bảo thủ cho BTC/ETH khung 15m. |
+| 7 | Phí taker 0.05% mỗi chiều, trượt giá backtest 0.02%; vốn backtest 10 000 USDT. | Mức phí taker SWAP cấp thường của OKX (Task 4b kiểm lại trên trang phí, lệch thì ghi Ruling); trượt giá bảo thủ cho BTC/ETH khung 15m. |
 | 8 | `rsi_trend`: RSI(14) Wilder **cắt lên** 30 (trước < 30, nay ≥ 30) và close > EMA(200) → long; **cắt xuống** 70 và close < EMA(200) → short. SL = entry ∓ 1.5 × ATR(14); TP = 2R. | Khánh chốt. |
 | 9 | `breakout_retest`: R = max(high) của 20 nến trước nến phá vỡ; phá vỡ = close > R ở một trong 5 nến trước nến hiện tại; nến hiện tại là retest khi low ≤ R × 1.001 và close > R → long; SL = low của nến retest − 1 tick; TP = 2R. Short đối xứng với S = min(low). Một phá vỡ chỉ cho một lệnh (nến retest đầu tiên). | Khánh chốt; cách tính cửa sổ là của Claude để hàm thuần, không giữ trạng thái giữa các nến. |
 | 10 | Backtest: vào ở open nến kế tiếp ± trượt giá; SL/TP xét bằng high/low các nến sau; cùng nến chạm cả hai → tính SL; phí cả hai chiều; giới hạn ngày theo ngày VN; còn vị thế ở cuối dữ liệu → đóng ở close cuối. Không mô phỏng duyệt và kiểm lại giá. | Bảo thủ; đơn giản, tính tay được. |
 | 11 | Vòng đời: Schedule `trading.scan` (15 phút + 10 s) → child `TradeWorkflow` (`ABANDON`) → kết thúc ở `open`; Schedule `trading.sync` (60 s) ghi `closed`. Không có workflow chạy dài theo dõi vị thế. ADR-015. | Khánh chốt cách A. History ngắn, replay dễ; sync bắt cả vị thế đóng bởi SL/TP, kill switch hay tay. |
 | 12 | Chuyển trạng thái hợp lệ: `awaiting_approval → declined | cancelled_stale | rejected_by_risk | placing`; `placing → open | failed | unknown`; `open → closed | unknown`; `unknown → open | closed` (chỉ sync hoặc người). `rejected_by_risk` là dòng mới, không chuyển tiếp. | Một nguồn sự thật cho nhật ký và unique index một phần. |
 | 13 | Tiêu đề duyệt (Telegram chỉ hiện tiêu đề): `"{LONG|SHORT} {symbol} {qty} @ {entry} · SL {sl} · TP {tp} · {strategy} · rủi ro {risk} USDT"`; kiểm độ dài với giới hạn `title` của core ở Task 7. | Core gửi Telegram chỉ `title`; người duyệt cần đủ số để quyết. |
-| 14 | `orderLinkId`: `t`/`x` + `trade_id.hex` (33 ký tự); kill switch `k` + 16 hex của `halt_id` + symbol. | Bybit giới hạn 36 ký tự; tất định từ DB nên đối soát được sau khi worker chết. |
-| 15 | Paper trading (mainnet data, lệnh mô phỏng) **không** làm ở P4. | §9: testnet/paper dài ngày là tuỳ chọn chạy nền; spec cấm Fake trong code chạy thật nên paper cần adapter riêng — để khi cần. |
+| 14 | `clOrdId`: lệnh vào = `trade_id.hex` (32 ký tự); đóng khẩn cấp = `x` + 31 ký tự đầu của `trade_id.hex`; kill switch = `k` + 20 hex đầu của `halt_id` + symbol bỏ ký tự không phải chữ/số và bỏ `SWAP` (vd. `BTCUSDT`). | OKX: chữ và số, tối đa 32 ký tự; tất định từ DB nên đối soát được sau khi worker chết. |
+| 15 | Paper trading (mainnet data, lệnh mô phỏng) **không** làm ở P4. | §9: demo/paper dài ngày là tuỳ chọn chạy nền; spec cấm Fake trong code chạy thật nên paper cần adapter riêng — để khi cần. |
 | 16 | Chỉ `trading-worker` có key; API `trading` đọc snapshot từ DB và khởi động workflow; kill switch ghi `halted` trước khi khởi động workflow. | §4.1 "chỉ trading-service đọc được", thu hẹp thêm về worker; kill switch còn tác dụng khi Temporal chết. |
 | 17 | RAM: `trading` 128m, `trading-worker` 160m; profile `trading`. CI chỉ bật API + migrate (không worker, không key). | §8; đo lại ở Task 10. |
 | 18 | Rule of three DB: rút `env.py` và fixture DB đã migrate ở Task 0. | Quyết định #15 P3. |
