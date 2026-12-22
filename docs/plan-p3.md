@@ -385,7 +385,7 @@ async def test_scopes_are_enforced(api) -> None: ...  # thiếu approval:decide 
 - Produces: process duy nhất: FastAPI (`/health/live`, `/health/ready`, `POST /v1/messages`) và `Dispatcher.start_polling` chạy trong cùng lifespan bằng `asyncio.TaskGroup`; polling chết thì `/health/ready` trả 503.
 - `HUB_TELEGRAM_*`: `bot_token: SecretStr`, `chat_id: int`, `core_url`, `polling_timeout_seconds: PositiveInt = 30`; `HUB_SERVICE_CLIENT_*` cho client `telegram-bot`.
 
-- [ ] **Bước 1: Test:**
+- [x] **Bước 1: Test:**
 
 ```python
 def test_callback_round_trips_and_fits_64_bytes() -> None: ...  # hypothesis trên uuid
@@ -402,9 +402,9 @@ async def test_ready_is_503_when_polling_stopped(api) -> None: ...
 ```
 
   `fake_bot_api`: server `aiohttp.test_utils` giả Bot API, bot tạo với `TelegramAPIServer.from_base(<url fake>)`; ghi lại request để assert `reply_markup`.
-- [ ] **Bước 2: Code** theo `/new-service`; ghi vào `notes/p3/task-06-*.md` chỗ `/new-service` không khớp với service không có DB, và sửa skill.
+- [x] **Bước 2: Code** theo `/new-service`; ghi vào `notes/p3/task-06-*.md` chỗ `/new-service` không khớp với service không có DB, và sửa skill.
 - [ ] **Bước 3: Chạy thật (smoke thủ công):** `make up profile="web learning engine telegram"`; `make telegram-smoke` tạo một approval TTL 120 s → tin nhắn có nút tới Telegram của Khánh → Khánh bấm Duyệt → tin nhắn đổi thành "Đã duyệt"; bấm lại nút còn sót ở tin nhắn cũ (gửi lần 2) → "Đã xử lý trước đó". Ghi kết quả vào `progress.md`.
-- [ ] **Bước 4: Docs:** ADR-011 (aiogram vs python-telegram-bot: PTB 22.8 đòi `httpx<0.29`, repo đang 0.29; long polling vì local không có URL public, webhook xét lại ở P6; chỉ bot giữ token). `# WATCH:` aiogram chặn `pydantic<2.15`. Commit `feat(telegram-bot): send approval requests and relay decisions to core`.
+- [x] **Bước 4: Docs:** ADR-011 (aiogram vs python-telegram-bot: PTB 22.8 đòi `httpx<0.29`, repo đang 0.29; long polling vì local không có URL public, webhook xét lại ở P6; chỉ bot giữ token). `# WATCH:` aiogram chặn `pydantic<2.15`. Commit `feat(telegram-bot): send approval requests and relay decisions to core`.
 
 **Tiêu chí xong:** test xanh; smoke thật với Telegram đã chạy và có bằng chứng (hoặc ghi rõ đang chờ token của Khánh).
 

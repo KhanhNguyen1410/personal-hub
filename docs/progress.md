@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 5 xong (commit trên `p3-engine`, chưa push)
-- **Bước tiếp theo:** P3 Task 6. Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 6 xong phần code (commit trên `p3-engine`, chưa push); smoke Telegram thật chờ token
+- **Bước tiếp theo:** P3 Task 7. Khánh: ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` để chạy `make telegram-smoke` (Task 6 bước 3) Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0–5 xong | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–6 xong (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,26 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 6: service `telegram-bot` (code xong, smoke thật chờ token)
+- **Đã làm:** service `services/telegram_bot` (package `telegram_bot`, dist `hub-telegram-bot`, aiogram 3.34.0): domain `callbacks` (`ap:<32 hex>:<a|r>`), `HandleDecisionCallback` (chat lạ → bỏ qua, không gọi core; nút hỏng → "Nút không hợp lệ"; core bận → "Hệ thống bận, thử lại"), `CoreApprovalApi` (service token `telegram-bot`, map 200/409/404), `AiogramMessenger` (hai nút Duyệt/Từ chối), router aiogram (bấm → answer + sửa tin bỏ nút), `POST /v1/messages` (`telegram:send`, 502 `telegram-unavailable`), `Polling` trong lifespan (task kết thúc → ready 503). Compose `telegram-bot` (profile `telegram`, 128m, không publish cổng); `make up` đặt `HUB_CORE_TELEGRAM_URL` khi profile có `telegram`; `make telegram-smoke` (lệnh CLI mới `core ... request-approval`). `.importlinter` 9 contract. ADR-011; sửa skill `/new-service` (mục C2 service không DB).
+- **File đã đổi:** `services/telegram_bot/**`, `services/core/src/core/adapters/cli.py` (+test), `pyproject.toml`, `uv.lock`, `.importlinter`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `.claude/skills/new-service/SKILL.md`, `docs/{adr/011-telegram.md,learn/p3.md,notes/p3/task-06-telegram-bot.md}`
+- **Lệnh để chạy / kiểm tra:** `make test s=telegram_bot`, `make check`, `make build`; smoke thật: `make up profile="web learning engine telegram"`, `make telegram-smoke`
+- **Bằng chứng:**
+  - Đỏ trước: unit/integration `ModuleNotFoundError` (chưa có `telegram_bot.*`). `test_core_api.py` viết cùng bước với adapter (không thấy đỏ riêng).
+  - Lần chạy đầu với Bot API giả: `getMe` thiếu 12 cờ của `BotFullInfo` → polling dừng, `telegram_polling_stopped` được log, ready 503 (đúng thiết kế); sửa fake. Tin giả `date: 0` bị parse thành `InaccessibleMessage`; sửa fake.
+  - `uv run pytest services/telegram_bot`: `35 passed` (+2 test settings).
+  - `make check`: `All checks passed!`, `Success: no issues found in 255 source files`, `Contracts: 9 kept, 0 broken.`, `710 passed`, `coverage gate passed`, web `78 passed`, landing `12 passed`.
+  - `make build` exit 0; image `personal-hub-telegram-bot:dev` dựng được `create_app()` (`app ok hub telegram-bot`).
+  - DNS tên không tồn tại trong container `core`: `gaierror ... 8.026s` → lý do không đặt `HUB_CORE_TELEGRAM_URL` cố định.
+  - `make up profile="web learning engine telegram"`: bot thoát với `ValidationError: 2 validation errors for TelegramSettings` (`bot_token`, `chat_id`): `.env` chưa có token. **Smoke thật chưa chạy.**
+- **Lệch so với plan:** `Polling` là task thường (không `TaskGroup`); `bot_token` bắt buộc khác rỗng; `telegram-smoke` qua CLI `request-approval` của core; `HUB_CORE_TELEGRAM_URL` theo profile.
+- **Câu hỏi mở:** cần Khánh ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` rồi chạy (hoặc nhờ Claude chạy) `make telegram-smoke`.
+- **Bước tiếp theo:** Task 7
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–5) | 0 | – | sửa skill `/new-service` | Không |
 
 ### 2026-12-22 · P3 / Task 5: `ApprovalRequest`, API duyệt, signal (xong, chưa push)
 - **Đã làm:** bảng `core.approvals` (migration 0006); domain `Approval`, `ApprovalStatus`, `DecisionChannel`, `channel_for` (kênh từ `sub`); `CreateApproval` (idempotent theo key, thông báo `approval_requested` sau commit), `DecideApproval` (một câu `UPDATE ... WHERE pending AND expires_at > now` + audit cùng transaction → commit → signal), `ExpireApproval`; `TemporalApprovalSignaler` (kết nối lười, 3 lần 0,2/0,4 s, timeout 3 s mỗi lần, `NOT_FOUND` không thử lại, không ném); API `/v1/approvals` theo hợp đồng; compose `core` có `HUB_TEMPORAL_*` (không `depends_on`); dev user thêm `approval:read approval:decide`. ADR-012.

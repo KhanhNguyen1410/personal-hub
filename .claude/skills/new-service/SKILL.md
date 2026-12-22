@@ -33,6 +33,12 @@ Nếu người dùng chỉ yêu cầu "liệt kê", chỉ in danh sách file t�
 - `docs/adr/003-own-auth.md`: quyết định đã ghi, chỉ thêm khi service mới có quyết định mới.
 - `ping.py`: phần dựng tạm của Task 2, đã xoá; đừng chép.
 
+## C2. Service không có DB (vd `telegram_bot`, P3 Task 6)
+Bỏ: `alembic.ini`, `migrations/`, `<svc>-migrate`, role và `HUB_DB_*`, `manifest.py`, menu, route Traefik, registry,
+smoke qua gateway. Health check là thứ service thật sự cần (vd `polling`), test của nó có thể cần server giả nên đặt ở
+`integration`. Vẫn giữ: `pythonpath`/`mypy_path`, `.importlinter` (layers, domain thuần, independence, no-test-helpers),
+`CLAUDE.md`, compose có `healthcheck`, ADR. Chi tiết: `docs/notes/p3/task-06-telegram-bot.md`.
+
 ## D. Kiểm tra
 `make check`, `make up profile="web <svc>"`, `make smoke`, `make down`.
 Token thật của `core` phải được `<svc>` chấp nhận qua gateway; import-linter 0 broken.

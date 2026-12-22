@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients e2e-up e2e engine-ui
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke e2e-up e2e engine-ui
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -25,7 +25,7 @@ help:
 	@echo "test       run tests (s=<package> for one package)"
 	@echo "test-unit  run tests that need no Docker"
 	@echo "build      build the service images"
-	@echo "up         start the Compose stack (profile=\"web learning engine\" for more services)"
+	@echo "up         start the Compose stack (profile=\"web learning engine telegram\" for more services)"
 	@echo "           profiles: web (SPA, landing), learning, engine (Temporal + UI), e2e (demo)"
 	@echo "down       stop the stack, keeping data"
 	@echo "db-provision  create missing roles and schemas, update passwords"
@@ -37,6 +37,7 @@ help:
 	@echo "e2e        run Playwright against the running stack (after e2e-up and seed-dev-user)"
 	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
 	@echo "seed-service-clients  register learning-worker and telegram-bot with their .env secrets"
+	@echo "telegram-smoke  send a real approval to Telegram (id=<uuid> sends it again)"
 	@echo "engine-ui  where the Temporal UI is (local port, or the SSH tunnel in production)"
 
 setup:
@@ -73,6 +74,8 @@ test-unit:
 build:
 	$(COMPOSE) --profile "*" build
 
+# core sends alerts to telegram-bot only when that profile runs (see compose: DNS cost).
+up: export HUB_CORE_TELEGRAM_URL := $(if $(filter telegram,$(profile)),http://telegram-bot:8000,)
 up:
 	uv run python -m hub_tools.certs
 	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
@@ -108,6 +111,11 @@ seed-dev-user:
 seed-service-clients:
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id learning-worker --secret-env HUB_SERVICE_SECRET_LEARNING_WORKER --scope approval:create --scope approval:read --scope notify:send
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id telegram-bot --secret-env HUB_SERVICE_SECRET_TELEGRAM_BOT --scope approval:read --scope approval:decide
+
+# Real Telegram round trip (after `make up profile="... telegram"`): an approval with a 120 s TTL;
+# `make telegram-smoke id=<uuid>` sends its message again, to press a stale button.
+telegram-smoke:
+	$(COMPOSE) exec -T core python -m core.adapters.cli request-approval --title "Thử Telegram (P3)" --ttl-seconds 120 $(if $(id),--resend $(id),)
 
 # Target-specific variable: only this recipe (and `docker compose` it starts) sees it.
 e2e-up: export HUB_REGISTRY_FILE := registry.e2e.yaml

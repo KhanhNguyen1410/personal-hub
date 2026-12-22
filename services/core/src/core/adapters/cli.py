@@ -9,19 +9,37 @@ import getpass
 import os
 import re
 import sys
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.adapters.db.approvals import SqlApprovalRepository
+from core.adapters.db.notifications import SqlNotificationRepository
 from core.adapters.db.service_clients import SqlServiceClientRepository
 from core.adapters.db.users import SqlUserRepository
-from core.adapters.keys.keyring import rotate
+from core.adapters.keys.issuer import RsaAccessTokenIssuer
+from core.adapters.keys.keyring import load_keyring, rotate
+from core.adapters.notify.db import DbNotifier
+from core.adapters.notify.fanout import FanoutNotifier
+from core.adapters.notify.telegram import TelegramNotifier
 from core.adapters.passwords import Argon2Passwords
-from core.application.ports import PasswordVerifier
+from core.application.approvals import CreateApproval
+from core.application.ports import Notifier, PasswordVerifier
+from core.domain.approvals import NewApproval
 from core.domain.errors import CoreError
+from core.settings import CoreSettings
 from hub_common.db import DatabaseSettings, create_database_engine
+
+SMOKE_TTL_SECONDS = 120
+# What `request-approval` asks Telegram to show; the workflow id does not exist, so the wake-up
+# signal after a decision is logged as not found (expected).
+SMOKE_WORKFLOW_ID = "manual.cli"
+CORE_SCOPES = frozenset({"telegram:send"})
 
 # A generated secret is `secrets.token_urlsafe(32)` (43 characters); refuse anything weak.
 MIN_CLIENT_SECRET_LENGTH = 32
@@ -92,6 +110,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     client.add_argument("--scope", action="append", required=True, dest="scopes")
 
+    approval = commands.add_parser(
+        "request-approval", help="create a test approval and send it to Telegram"
+    )
+    approval.add_argument("--title", required=True)
+    approval.add_argument("--ttl-seconds", type=int, default=SMOKE_TTL_SECONDS)
+    approval.add_argument("--resend", type=uuid.UUID, metavar="ID", help="send this one again")
+
     for name, help_text in (
         ("rotate-keys", "add a signing key and drop the oldest"),
         ("ensure-keys", "create the first signing key if there is none"),
@@ -151,6 +176,65 @@ async def _run_create_client(args: argparse.Namespace, environ: Mapping[str, str
     print(f"client {new_client.client_id} is ready")  # noqa: T201 - this is a CLI
 
 
+def telegram_url(settings: CoreSettings) -> str:
+    if not settings.telegram_url:
+        message = "HUB_CORE_TELEGRAM_URL is empty: run `make up` with the telegram profile"
+        raise CliError(message)
+    return settings.telegram_url
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _alerts(settings: CoreSettings, engine: AsyncEngine, http: httpx.AsyncClient) -> Notifier:
+    """The Hub copy and the Telegram copy, as `core` sends them."""
+    issuer = RsaAccessTokenIssuer(
+        load_keyring(settings.keys_dir), issuer=settings.issuer, clock=_utc_now
+    )
+    telegram = TelegramNotifier(
+        http,
+        telegram_url(settings),
+        lambda: issuer.issue_service("core", CORE_SCOPES).token,
+        timeout_seconds=settings.notify_timeout_seconds,
+    )
+    return FanoutNotifier([DbNotifier(SqlNotificationRepository(engine), _utc_now), telegram])
+
+
+async def _run_request_approval(args: argparse.Namespace) -> None:
+    settings = CoreSettings()
+    engine = create_database_engine(DatabaseSettings())
+    try:
+        async with httpx.AsyncClient() as http:
+            alerts = _alerts(settings, engine, http)
+            approvals = SqlApprovalRepository(engine)
+            if args.resend:
+                found = await approvals.get(args.resend)
+                if found is None:
+                    message = f"approval {args.resend} not found"
+                    raise CliError(message)
+                details = {"approval_id": str(found.id), "title": found.title}
+                await alerts.notify("approval_requested", severity="info", details=details)
+                approval = found
+            else:
+                create = CreateApproval(repository=approvals, clock=_utc_now, notifier=alerts)
+                approval, _ = await create(_smoke_approval(args))
+    finally:
+        await engine.dispose()
+    print(f"approval {approval.id} expires at {approval.expires_at.isoformat()}")  # noqa: T201
+
+
+def _smoke_approval(args: argparse.Namespace) -> NewApproval:
+    return NewApproval(
+        kind="smoke",
+        title=args.title,
+        details={},
+        workflow_id=SMOKE_WORKFLOW_ID,
+        idempotency_key=f"cli:{uuid.uuid4()}",
+        ttl=timedelta(seconds=args.ttl_seconds),
+    )
+
+
 async def _run_create_user(args: argparse.Namespace, environ: Mapping[str, str]) -> None:
     username, password = read_credentials(args, environ)
     engine = create_database_engine(DatabaseSettings())
@@ -170,6 +254,8 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
             asyncio.run(_run_create_user(args, environ))
         elif args.command == "create-client":
             asyncio.run(_run_create_client(args, environ))
+        elif args.command == "request-approval":
+            asyncio.run(_run_request_approval(args))
         elif args.command == "rotate-keys":
             print(f"new signing key {rotate(args.dir)}")  # noqa: T201
         else:

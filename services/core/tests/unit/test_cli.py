@@ -6,8 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from core.adapters.cli import CliError, build_parser, main, read_credentials, read_new_client
+from core.adapters.cli import (
+    CliError,
+    build_parser,
+    main,
+    read_credentials,
+    read_new_client,
+    telegram_url,
+)
 from core.adapters.keys.keyring import rotate
+from core.settings import CoreSettings
 
 
 def test_ensure_keys_creates_the_first_key_only_once(tmp_path: Path) -> None:
@@ -105,3 +113,14 @@ def test_odd_client_id_is_rejected(client_id: str) -> None:
 def test_create_client_needs_a_scope() -> None:
     with pytest.raises(SystemExit):
         client_args("--client-id", "bot", "--secret-env", "S")
+
+
+def test_request_approval_defaults_to_two_minutes() -> None:
+    args = build_parser().parse_args(["request-approval", "--title", "Thử"])
+
+    assert (args.title, args.ttl_seconds, args.resend) == ("Thử", 120, None)
+
+
+def test_request_approval_needs_telegram() -> None:
+    with pytest.raises(CliError, match="HUB_CORE_TELEGRAM_URL"):
+        telegram_url(CoreSettings(public_origin="https://h", issuer="https://h/api/core"))
