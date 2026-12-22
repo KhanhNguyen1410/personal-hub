@@ -90,3 +90,27 @@ class ReservedEvent(CoreError):  # noqa: N818
 
 class InvalidCursor(CoreError):  # noqa: N818
     """A `cursor` query parameter this service did not make."""
+
+
+class ApprovalNotFound(CoreError):  # noqa: N818
+    def __init__(self) -> None:
+        super().__init__("Approval not found")
+
+
+class ApprovalAlreadyDecided(CoreError):  # noqa: N818
+    """Someone (Hub or Telegram) decided first; the loser of a race gets this."""
+
+    def __init__(self) -> None:
+        super().__init__("Approval was already decided")
+
+
+class ApprovalExpired(CoreError):  # noqa: N818
+    def __init__(self) -> None:
+        super().__init__("Approval has expired")
+
+
+class DecisionNotAllowed(CoreError):  # noqa: N818
+    """Only a person (Hub) or `telegram-bot` may decide; other services may not."""
+
+    def __init__(self) -> None:
+        super().__init__("This client may not decide approvals")

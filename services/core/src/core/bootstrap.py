@@ -10,12 +10,14 @@ import httpx
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from core.adapters.db.approvals import SqlApprovalRepository
 from core.adapters.db.audit import SqlAuditLog
 from core.adapters.db.login_attempts import SqlLoginAttempts
 from core.adapters.db.notifications import SqlNotificationRepository
 from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
 from core.adapters.db.service_clients import SqlServiceClientRepository
 from core.adapters.db.users import SqlUserRepository
+from core.adapters.http.approvals import ApprovalsDeps, build_approvals_router
 from core.adapters.http.auth import CookiePolicy, build_auth_router, install_auth_problems
 from core.adapters.http.me import build_me_router
 from core.adapters.http.notifications import NotificationsDeps, build_notifications_router
@@ -31,17 +33,28 @@ from core.adapters.notify.telegram import TelegramNotifier
 from core.adapters.passwords import Argon2Passwords
 from core.adapters.registry.file import load_registry
 from core.adapters.registry.manifests import HttpManifestFetcher
+from core.adapters.temporal.signals import TemporalApprovalSignaler
+from core.application.approvals import CreateApproval, DecideApproval, ExpireApproval
 from core.application.client_credentials import IssueServiceToken
 from core.application.login import Login, LoginPolicy
 from core.application.notifications import MarkNotificationRead, PostNotification
-from core.application.ports import ManifestFetcher, Notifier
+from core.application.ports import ApprovalSignaler, ManifestFetcher, Notifier
 from core.application.refresh import Logout, LogoutAll, RefreshSession
 from core.application.registry import GetRegistry
-from core.domain.errors import InvalidCursor, NotificationNotFound, ReservedEvent
+from core.domain.errors import (
+    ApprovalAlreadyDecided,
+    ApprovalExpired,
+    ApprovalNotFound,
+    DecisionNotAllowed,
+    InvalidCursor,
+    NotificationNotFound,
+    ReservedEvent,
+)
 from core.settings import CoreSettings
 from hub_common.auth import StaticKeySource, install_auth
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
+from hub_common.temporal import TemporalSettings
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
 
@@ -54,6 +67,16 @@ PROBLEMS: dict[type[Exception], ProblemSpec] = {
     ),
     ReservedEvent: ProblemSpec(status=422, slug="reserved-event", title="Reserved event"),
     InvalidCursor: ProblemSpec(status=400, slug="invalid-cursor", title="Invalid cursor"),
+    ApprovalNotFound: ProblemSpec(
+        status=404, slug="approval-not-found", title="Approval not found"
+    ),
+    ApprovalAlreadyDecided: ProblemSpec(
+        status=409, slug="approval-already-decided", title="Approval already decided"
+    ),
+    ApprovalExpired: ProblemSpec(status=409, slug="approval-expired", title="Approval expired"),
+    DecisionNotAllowed: ProblemSpec(
+        status=403, slug="decision-not-allowed", title="Decision not allowed"
+    ),
 }
 # What core may ask telegram-bot to do with the token it signs for itself (decision #6).
 CORE_CLIENT_ID = "core"
@@ -71,11 +94,13 @@ class _Shared:
     notifier: Notifier
 
 
-def create_app(
+def create_app(  # noqa: PLR0913 - test seams, all optional; production passes none
     settings: CoreSettings | None = None,
     database: DatabaseSettings | None = None,
     notifier: Notifier | None = None,
     manifest_fetcher: ManifestFetcher | None = None,
+    *,
+    signaler: ApprovalSignaler | None = None,
 ) -> FastAPI:
     """Build the FastAPI app; uvicorn calls this with `--factory`.
 
@@ -85,6 +110,8 @@ def create_app(
         notifier: An extra channel for alerts (tests spy with it). Alerts always go to the
             database and the log, and to Telegram when `settings.telegram_url` is set.
         manifest_fetcher: Reads service manifests; HTTP with a 2 s timeout when omitted.
+        signaler: Wakes workflows after a decision; Temporal from `HUB_TEMPORAL_*` when omitted.
+            It connects on first use, so core starts while Temporal is down.
 
     Returns:
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
@@ -132,6 +159,7 @@ def create_app(
         notifier=FanoutNotifier([DbNotifier(notifications, _utc_now), relay]),
     )
     _wire_auth(app, shared)
+    _wire_approvals(app, shared, signaler or TemporalApprovalSignaler(TemporalSettings()))
     app.include_router(
         build_notifications_router(
             NotificationsDeps(
@@ -172,6 +200,22 @@ def _relay(
     if extra is not None:
         channels.append(extra)
     return FanoutNotifier(channels)
+
+
+def _wire_approvals(app: FastAPI, shared: _Shared, signaler: ApprovalSignaler) -> None:
+    approvals = SqlApprovalRepository(shared.engine)
+    app.include_router(
+        build_approvals_router(
+            ApprovalsDeps(
+                approvals=approvals,
+                create=CreateApproval(
+                    repository=approvals, clock=_utc_now, notifier=shared.notifier
+                ),
+                decide=DecideApproval(repository=approvals, clock=_utc_now, signaler=signaler),
+                expire=ExpireApproval(repository=approvals, clock=_utc_now),
+            )
+        )
+    )
 
 
 def _wire_auth(app: FastAPI, shared: _Shared) -> None:

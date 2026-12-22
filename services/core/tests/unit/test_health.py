@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import pytest
+from core_fakes import RecordingSignaler
 from httpx import ASGITransport, AsyncClient
 
 from core.adapters.keys.keyring import rotate
@@ -29,7 +30,7 @@ async def client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
             "password": "irrelevant",
         }
     )
-    app = create_app(settings, database)
+    app = create_app(settings, database, signaler=RecordingSignaler())
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as http:
         yield http

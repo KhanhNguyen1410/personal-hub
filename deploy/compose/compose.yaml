@@ -74,6 +74,11 @@ services:
       HUB_CORE_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
       HUB_CORE_KEYS_DIR: /keys
       HUB_CORE_REGISTRY_FILE: /deploy/${HUB_REGISTRY_FILE:-registry.yaml}
+      # core only sends `approval_decided` signals. No depends_on: it connects on first use, so it
+      # starts and serves logins while Temporal (profile `engine`) is down (G2).
+      HUB_TEMPORAL_ADDRESS: temporal:7233
+      HUB_TEMPORAL_NAMESPACE: hub
+      HUB_TEMPORAL_CONNECT_TIMEOUT_SECONDS: 2
       # Dev only (removed in P6): `make seed-dev-user` reads these inside the container. The
       # defaults match .env.example, so an older .env without them still works.
       HUB_DEV_USERNAME: ${HUB_DEV_USERNAME:-khanh}

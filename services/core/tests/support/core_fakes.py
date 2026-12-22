@@ -180,3 +180,13 @@ class FakeNotifier:
         details: Mapping[str, object],  # noqa: ARG002
     ) -> None:
         self.events.append((event, severity))  # `details` is ignored on purpose
+
+
+class RecordingSignaler:
+    """Records wake-ups instead of signalling Temporal."""
+
+    def __init__(self) -> None:
+        self.woken: list[tuple[str, uuid.UUID]] = []
+
+    async def wake(self, workflow_id: str, approval_id: uuid.UUID) -> None:
+        self.woken.append((workflow_id, approval_id))

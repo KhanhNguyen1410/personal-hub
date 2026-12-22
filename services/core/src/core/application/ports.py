@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
+from core.domain.approvals import Approval, ApprovalStatus, DecisionRecord, NewApproval
 from core.domain.clients import ServiceClient
 from core.domain.notifications import Notification
 from core.domain.users import RefreshRecord, User
@@ -127,4 +128,45 @@ class NotificationRepository(Protocol):
 
     async def mark_read(self, notification_id: uuid.UUID, *, now: datetime) -> bool:
         """Set `read_at` if unset; False only when no notification has this id."""
+        ...
+
+
+class ApprovalRepository(Protocol):
+    async def add(self, item: NewApproval, *, now: datetime) -> tuple[Approval, bool]:
+        """Store a new approval; True if created, False with the old row on a repeated key."""
+        ...
+
+    async def get(self, approval_id: uuid.UUID) -> Approval | None: ...
+
+    async def list_recent(
+        self,
+        *,
+        status: ApprovalStatus | None,
+        limit: int,
+        after: tuple[datetime, uuid.UUID] | None,
+    ) -> list[Approval]: ...
+
+    async def decide(
+        self,
+        approval_id: uuid.UUID,
+        record: DecisionRecord,
+        *,
+        now: datetime,
+    ) -> Approval | None:
+        """Decide a pending, unexpired approval and audit it, in ONE transaction.
+
+        WATCH: phải là một câu UPDATE ... WHERE status='pending' AND expires_at > now: hai người
+        quyết định cùng lúc thì đúng một bên thắng. None = không có dòng nào đổi.
+        """
+        ...
+
+    async def expire(self, approval_id: uuid.UUID, *, now: datetime) -> Approval | None:
+        """Expire if pending; else the row as it is (a decision may have won). None if unknown."""
+        ...
+
+
+class ApprovalSignaler(Protocol):
+    async def wake(self, workflow_id: str, approval_id: uuid.UUID) -> None:
+        """Tell the workflow to read its approval again. Never raises: a lost wake-up is fine,
+        the workflow reads the database at its deadline anyway (ADR-012)."""
         ...

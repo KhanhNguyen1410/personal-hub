@@ -329,7 +329,7 @@ async def test_reused_refresh_token_creates_critical_notification(api) -> None: 
 - Produces (use case): `DecideApproval.__call__(*, approval_id, decision, subject) -> Approval`: `decide()` trong transaction cùng dòng audit (`approval_decided`: ai, kênh, lúc nào) → commit → `wake()`. 0 dòng → đọc lại: `EXPIRED` hoặc `expires_at <= now` → `ApprovalExpired`; còn lại → `ApprovalAlreadyDecided`. `CreateApproval` sau khi commit gọi Notifier (event `approval_requested`, `details.approval_id`).
 - `# LEARN:` signal chỉ đánh thức; workflow đọc kết quả từ DB (quyết định #9, ADR-012).
 
-- [ ] **Bước 1: Test:**
+- [x] **Bước 1: Test:**
 
 ```python
 # unit
@@ -357,9 +357,9 @@ async def test_signal_failure_still_returns_200(api, failing_signaler) -> None: 
 async def test_core_starts_and_logs_in_when_temporal_is_down(api_without_temporal) -> None: ...
 async def test_scopes_are_enforced(api) -> None: ...  # thiếu approval:decide → 403
 ```
-- [ ] **Bước 2: Code** theo thứ tự `/new-endpoint`: domain → port → adapter → router → problem → migration.
-- [ ] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, tạo approval bằng token `learning-worker`, duyệt bằng token dev user qua gateway, gọi lại → 409. Dừng `temporal` rồi duyệt một approval khác: 200, log có `approval_signal_failed`.
-- [ ] **Bước 4: Docs:** ADR-012 (DB là sự thật, signal là đánh thức; vì sao commit rồi mới signal; phương án đã loại: signal trong transaction, outbox). `learn/p3.md` sơ đồ §4.4 thật. Commit `feat(core): add approval requests with atomic decisions`.
+- [x] **Bước 2: Code** theo thứ tự `/new-endpoint`: domain → port → adapter → router → problem → migration.
+- [x] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, tạo approval bằng token `learning-worker`, duyệt bằng token dev user qua gateway, gọi lại → 409. Dừng `temporal` rồi duyệt một approval khác: 200, log có `approval_signal_failed`.
+- [x] **Bước 4: Docs:** ADR-012 (DB là sự thật, signal là đánh thức; vì sao commit rồi mới signal; phương án đã loại: signal trong transaction, outbox). `learn/p3.md` sơ đồ §4.4 thật. Commit `feat(core): add approval requests with atomic decisions`.
 
 **Lệnh kiểm tra:** `make test s=core`, `make smoke`. Gọi `verifier`.
 **Tiêu chí xong:** test đồng thời xanh 20/20 vòng, chạy 3 lần liên tiếp; Temporal chết không làm `core` chết.

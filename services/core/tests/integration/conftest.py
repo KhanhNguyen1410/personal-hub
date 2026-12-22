@@ -67,7 +67,7 @@ async def engine(migrated_database: DatabaseSettings) -> AsyncIterator[AsyncEngi
         await conn.execute(
             text(
                 "TRUNCATE core.audit_log, core.refresh_tokens, core.login_attempts, core.users, "
-                "core.service_clients, core.notifications RESTART IDENTITY CASCADE"
+                "core.service_clients, core.notifications, core.approvals RESTART IDENTITY CASCADE"
             )
         )
     yield engine

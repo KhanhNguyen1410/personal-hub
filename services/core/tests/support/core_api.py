@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
-from core_fakes import FakeNotifier
+from core_fakes import FakeNotifier, RecordingSignaler
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -39,3 +39,4 @@ class Api:
     add_user: Callable[..., Awaitable[None]]
     add_client: Callable[..., Awaitable[None]]
     notifier: FakeNotifier
+    signaler: RecordingSignaler | None = None

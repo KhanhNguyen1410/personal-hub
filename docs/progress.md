@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 4 xong (commit trên `p3-engine`, chưa push)
-- **Bước tiếp theo:** P3 Task 5. Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 5 xong (commit trên `p3-engine`, chưa push)
+- **Bước tiếp theo:** P3 Task 6. Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0–4 xong | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–5 xong | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 5: `ApprovalRequest`, API duyệt, signal (xong, chưa push)
+- **Đã làm:** bảng `core.approvals` (migration 0006); domain `Approval`, `ApprovalStatus`, `DecisionChannel`, `channel_for` (kênh từ `sub`); `CreateApproval` (idempotent theo key, thông báo `approval_requested` sau commit), `DecideApproval` (một câu `UPDATE ... WHERE pending AND expires_at > now` + audit cùng transaction → commit → signal), `ExpireApproval`; `TemporalApprovalSignaler` (kết nối lười, 3 lần 0,2/0,4 s, timeout 3 s mỗi lần, `NOT_FOUND` không thử lại, không ném); API `/v1/approvals` theo hợp đồng; compose `core` có `HUB_TEMPORAL_*` (không `depends_on`); dev user thêm `approval:read approval:decide`. ADR-012.
+- **File đã đổi:** `services/core/src/core/{domain/{approvals,errors}.py,application/{approvals,ports}.py,adapters/{db/{approvals,tables}.py,http/approvals.py,temporal/{__init__,signals}.py},bootstrap.py}`, `services/core/migrations/versions/0006_approvals.py`, `services/core/tests/{unit/{test_approvals,test_signaler,test_health}.py,integration/{test_approvals_api,test_migrations,conftest}.py,support/{core_api,core_app,core_fakes}.py}`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `services/core/CLAUDE.md`, `docs/{adr/012-approval-truth.md,learn/p3.md,notes/p3/task-05-approvals.md}`
+- **Lệnh để chạy / kiểm tra:** `make test s=core`, `make check`, `make smoke` (verifier)
+- **Bằng chứng:**
+  - Đỏ trước: unit `ImportError` (chưa có `core.application.approvals`, `core.adapters.temporal.signals`); `test_unknown_workflow_is_not_retried` đỏ `assert 3 == 1` trước khi thêm `FINAL_STATUSES`.
+  - Test đồng thời (20 vòng Hub vs Telegram, 20 vòng decide vs expire) chạy 3 lần liên tiếp: `2 passed` ×3.
+  - Verifier: `make check` exit 0 (`All checks passed!`, `Success: no issues found in 229 source files`, `Contracts: 7 kept, 0 broken.`, `670 passed`, `coverage gate passed`, web `78 passed`, landing `12 passed`); `make smoke` `27 passed`.
+  - Chạy thật (`make up profile="web learning engine"`): token `learning-worker` tạo approval `201`; dev user qua gateway duyệt `200 approved hub 0.63s`, gọi lại `409 urn:hub:problem:approval-already-decided`. `docker compose stop temporal` rồi duyệt approval khác: `200 approved hub 6.62s`, log `core`: `approval_signal_retry` ×6, `approval_signal_failed` ×2 (một lần do workflow `smoke.task5` không tồn tại lúc Temporal còn chạy; sau đó sửa để `NOT_FOUND` không thử lại). `start temporal` lại.
+- **Lệch so với plan:** port `decide(id, DecisionRecord, *, now)`; `NOT_FOUND`/`INVALID_ARGUMENT` không thử lại; test hết hạn dùng SQL thay `frozen_clock`; problem ở `PROBLEMS` của `bootstrap.py`.
+- **Câu hỏi mở:** khi Temporal chết, request duyệt chờ ~6–10 s (đúng plan: 3 lần × 3 s). Nếu muốn nhanh hơn thì gửi signal nền sau khi trả response.
+- **Bước tiếp theo:** Task 6
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–4) | 0 | – | – | Không |
 
 ### 2026-12-22 · P3 / Task 4: notifications ở `core` và `FanoutNotifier` (xong, chưa push)
 - **Đã làm:** bảng `core.notifications` (migration 0005, index `(read_at, created_at desc)`); `DbNotifier`, `TelegramNotifier` (POST `/v1/messages` của bot bằng token `client:core` tự ký, timeout 3 s), `FanoutNotifier` (chỉ bắt `NotifyFailed`, log `notify_failed`, đếm theo kênh); tiêu đề tiếng Việt từ bảng `TEMPLATES`; `POST/GET /v1/notifications` (cursor, `X-Unread-Count`), `POST /v1/notifications/{id}/read`. Cảnh báo của P1 (IP lạ, refresh dùng lại) nay vào DB, log và Telegram (khi có `HUB_CORE_TELEGRAM_URL`).
