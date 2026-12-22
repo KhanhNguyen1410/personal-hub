@@ -3,13 +3,14 @@
 ## Việc của service
 Giao dịch (P4): chiến lược, risk gate, đặt lệnh có stop-loss trên OKX **Demo Trading**, nhật ký và kill switch.
 Tự verify JWT của `core` bằng `JWKSClient`; schema và role Postgres riêng (`trading`, `trading_svc`).
-Task 1 mới có khung: `/manifest`, `/v1/status`, health, migration baseline. Phần còn lại theo `docs/plan-p4.md`.
+Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), `/v1/trades`, `/v1/account`, `/v1/kill-switch`. Workflow và worker theo `docs/plan-p4.md` (Task 7, 8).
 
 ## Bản đồ file
 - `domain/`: `market.py`, `indicators.py`, `strategies.py`, `risk.py` (risk gate, kiểm lại), `sizing.py` (size, làm tròn), `errors.py` (cây `TradingError`).
 - `application/ports.py`: `MarketDataReader`, `OrderPlacer`, `PositionReader`, `Exchange`. `adapters/okx/`: `client.py` (ký, gửi), `exchange.py` (3 port, đổi contract↔coin), `errors.py`, `parsing.py`, `signing.py`, `history.py`, `recorder.py`. `secrets.py`: `OkxCredentials` (file secret).
 - `settings.py`: `HUB_TRADING_*`, mọi mức % là `Decimal` phân số.
-- `adapters/http/`: `manifest.py` (menu Hub), `status.py` (route có auth, đích smoke tới Task 6), `problems.py`.
+- `domain/journal.py`: `TradeStatus` + `can_transition` (quyết định #12), record đọc ra, `plain()` (Decimal → chuỗi phẳng). `application/`: `kill_switch.py`, `queries.py`, `paging.py`.
+- `adapters/db/`: `tables.py`, `trades.py`, `risk_state.py`, `snapshots.py` (SQLAlchemy Core). `adapters/http/`: `manifest.py`, `status.py`, `trades.py`, `account.py`, `kill_switch.py`, `problems.py`.
 - `bootstrap.py`: `create_app(settings, database, auth, keys)`.
 - Test: `tests/contract` (Fake và OKX chung một hợp đồng), `tests/unit`, `tests/integration` (Postgres thật), `tests/smoke` (qua gateway); helper `tests/support/trading_api.py`.
 
@@ -18,6 +19,9 @@ Task 1 mới có khung: `/manifest`, `/v1/status`, health, migration baseline. P
 - Sau khi sửa `deploy/registry.yaml`, restart `core` (registry chỉ đọc lúc khởi động).
 
 ## Bất biến không được phá
+- Một lệnh sống mỗi cặp do unique index một phần `uq_trades_live_symbol` bảo đảm; đổi tập trạng thái sống phải đổi cả index (migration) lẫn `LIVE_STATUSES`.
+- Kill switch ghi `halted` TRƯỚC rồi mới khởi động workflow; khởi động lỗi là 503, `halted` vẫn giữ.
+- Tiền ra JSON là chuỗi qua `plain()` (asyncpg trả `Decimal('1E+4')`).
 - `okx_environment` chỉ nhận `demo` (live ở P8).
 - Tiền, giá, khối lượng là `Decimal`; không `float`.
 - Làm tròn theo hướng ít rủi ro: qty xuống, SL ra xa entry, TP về phía entry; size tính từ SL đã làm tròn.

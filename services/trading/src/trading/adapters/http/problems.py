@@ -1,5 +1,23 @@
 """How each exception of `trading` looks to a client (RFC 9457). Each task adds its own rows."""
 
 from hub_common.web import ProblemSpec
+from trading.domain.errors import (
+    InvalidCursor,
+    KillSwitchNotStarted,
+    NotHalted,
+    PositionsStillOpen,
+    TradeNotFound,
+)
 
-PROBLEMS: dict[type[Exception], ProblemSpec] = {}
+PROBLEMS: dict[type[Exception], ProblemSpec] = {
+    InvalidCursor: ProblemSpec(status=400, slug="invalid-cursor", title="Invalid cursor"),
+    TradeNotFound: ProblemSpec(status=404, slug="trade-not-found", title="Trade not found"),
+    # WATCH: 503 nghĩa là ĐÃ halted nhưng workflow chưa chạy; gọi lại an toàn (cùng halt_id).
+    KillSwitchNotStarted: ProblemSpec(
+        status=503, slug="kill-switch-not-started", title="Kill switch workflow not started"
+    ),
+    PositionsStillOpen: ProblemSpec(
+        status=409, slug="positions-still-open", title="Positions still open"
+    ),
+    NotHalted: ProblemSpec(status=409, slug="not-halted", title="Kill switch is not on"),
+}

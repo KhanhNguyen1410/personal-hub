@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import httpx
 from fastapi import FastAPI
@@ -11,17 +12,47 @@ from hub_common.db import DatabaseSettings, create_database_engine, database_che
 from hub_common.log import configure_logging
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
+from trading.adapters.db.risk_state import SqlRiskStateStore
+from trading.adapters.db.snapshots import SqlSnapshotStore
+from trading.adapters.db.trades import SqlTradeJournal, SqlTradeReader
+from trading.adapters.http.account import build_account_router
+from trading.adapters.http.kill_switch import build_kill_switch_router
 from trading.adapters.http.manifest import build_manifest_router
 from trading.adapters.http.problems import PROBLEMS
 from trading.adapters.http.status import build_status_router
+from trading.adapters.http.trades import build_trades_router
+from trading.adapters.temporal.starter import UnavailableKillSwitchStarter
+from trading.application.kill_switch import ActivateKillSwitch, ReleaseKillSwitch
+from trading.application.ports import KillSwitchStarter
+from trading.application.queries import GetAccount
+from trading.domain.risk import RiskLimits
 from trading.settings import TradingSettings
 
 
-def create_app(
+def risk_limits(settings: TradingSettings) -> RiskLimits:
+    """The §4.1 limits and the cost rates, as the domain wants them."""
+    return RiskLimits(
+        risk_per_trade=settings.risk_per_trade,
+        max_daily_loss=settings.max_daily_loss,
+        max_margin_fraction=settings.max_margin_fraction,
+        max_trades_per_day=settings.max_trades_per_day,
+        max_leverage=settings.max_leverage,
+        taker_fee=settings.taker_fee,
+        slippage=settings.backtest_slippage,
+    )
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `learning`
     settings: TradingSettings | None = None,
     database: DatabaseSettings | None = None,
     auth: AuthSettings | None = None,
     keys: KeySource | None = None,
+    *,
+    kill_switch_starter: KillSwitchStarter | None = None,
 ) -> FastAPI:
     """Build the FastAPI app; uvicorn calls this with `--factory`.
 
@@ -30,6 +61,8 @@ def create_app(
         database: Database settings; read from `HUB_DB_*` when omitted.
         auth: Where to find the token issuer and its JWKS; read from `HUB_AUTH_*` when omitted.
         keys: Signing-key source; a `JWKSClient` on `auth.jwks_url` when omitted.
+        kill_switch_starter: Starts the kill-switch workflow; one that always reports "not
+            started" until Task 8 when omitted (the halt is still written).
 
     Returns:
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
@@ -63,4 +96,27 @@ def create_app(
     )
     app.include_router(build_manifest_router())
     app.include_router(build_status_router(settings.okx_environment))
+    journal = SqlTradeJournal(engine)
+    risk_state = SqlRiskStateStore(engine)
+    snapshots = SqlSnapshotStore(engine)
+    starter = kill_switch_starter or UnavailableKillSwitchStarter()
+    app.include_router(build_trades_router(SqlTradeReader(engine)))
+    app.include_router(
+        build_account_router(
+            GetAccount(
+                snapshots=snapshots,
+                risk_state=risk_state,
+                journal=journal,
+                limits=risk_limits(settings),
+                clock=_now,
+            ),
+            settings.okx_environment,
+        )
+    )
+    app.include_router(
+        build_kill_switch_router(
+            ActivateKillSwitch(risk_state=risk_state, starter=starter, clock=_now),
+            ReleaseKillSwitch(risk_state=risk_state, snapshots=snapshots, clock=_now),
+        )
+    )
     return app

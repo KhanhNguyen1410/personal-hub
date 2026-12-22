@@ -46,16 +46,22 @@ async def bearer(gateway: httpx.AsyncClient) -> dict[str, str]:
 
 
 async def test_trading_requires_token(gateway: httpx.AsyncClient) -> None:
-    response = await gateway.get("/api/trading/v1/status")
+    response = await gateway.get("/api/trading/v1/account")
 
     assert response.status_code == 401
 
 
 async def test_trading_health_through_gateway(gateway: httpx.AsyncClient) -> None:
-    response = await gateway.get("/api/trading/v1/status", headers=await bearer(gateway))
+    headers = await bearer(gateway)
 
-    assert response.status_code == 200
-    assert response.json() == {"service": "trading", "environment": "demo"}
+    account = await gateway.get("/api/trading/v1/account", headers=headers)
+    trades = await gateway.get("/api/trading/v1/trades", headers=headers)
+
+    assert account.status_code == 200
+    assert account.json()["environment"] == "demo"
+    assert account.json()["risk"]["halted"] is False
+    assert trades.status_code == 200
+    assert trades.json()["items"] is not None
 
 
 async def test_registry_lists_trading_as_available(gateway: httpx.AsyncClient) -> None:

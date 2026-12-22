@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4c xong; Task 5 xong phần không cần key (nhánh `p4-trading`).
+- **Phase:** P4 Trading: Task 0–4c, 6 xong; Task 5 xong phần không cần key (nhánh `p4-trading`).
 - **Đang làm dở:** Task 5 Bước 1 (phần private) và Bước 4 chờ key OKX của Khánh.
-- **Bước tiếp theo:** Task 6 (nhật ký DB, API trading). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`, `chmod 600`) theo `docs/runbooks/trading-okx-demo.md` rồi chạy `record-fixtures` (Task 5 Bước 1 private, Bước 4); đổi bot token Telegram trước Task 10.
+- **Bước tiếp theo:** Task 7 (`TradeWorkflow`, Opus). Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`, `chmod 600`) theo `docs/runbooks/trading-okx-demo.md` rồi chạy `record-fixtures` (Task 5 Bước 1 private, Bước 4); đổi bot token Telegram trước Task 10.
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -16,7 +16,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–4c xong, Task 5 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–4c, 6 xong, Task 5 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -40,6 +40,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 6: nhật ký, trạng thái risk, API trading, kill switch phía API
+- **Đã làm:** migration `0002_journal` (`trades` + unique index một phần `uq_trades_live_symbol`, `trade_events`, `risk_days`, `halt_state`, `account_snapshot`; mọi cột tiền `numeric`); `domain/journal.py` (`TradeStatus`, `can_transition` theo #12, record đọc ra, `plain`); 5 port mới; `SqlTradeJournal/Reader`, `SqlRiskStateStore`, `SqlSnapshotStore`; use case `ActivateKillSwitch` (ghi halt trước, rồi khởi động workflow; lỗi → `KillSwitchNotStarted` → 503), `ReleaseKillSwitch`, `GetAccount`; router `/v1/trades`, `/v1/account`, `/v1/kill-switch[/release]`; `UnavailableKillSwitchStarter` (Task 8 thay); `risk_limits(settings)` ở bootstrap (có `taker_fee`, `slippage`); smoke chuyển sang `/v1/account` và `/v1/trades`.
+- **File đã đổi:** `services/trading/{migrations/versions/0002_journal.py,src/trading/{domain/{journal,errors}.py,application/{ports,paging,queries,kill_switch}.py,adapters/db/*,adapters/http/{trades,account,kill_switch,paging,problems,status}.py,adapters/temporal/starter.py,bootstrap.py},tests/{unit/test_journal.py,integration/{conftest,test_migrations,test_trades_repository,test_one_live_trade_per_symbol,test_risk_state,test_trades_api,test_account_api,test_kill_switch_api}.py,support/{fake_starter,trading_api,builders}.py,smoke/test_trading_through_gateway.py},CLAUDE.md}`, `docs/{learn/p4.md,notes/p4/task-06-journal-api.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `make test s=trading`; `make check`; `make up profile="web trading"` + `make smoke`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'trading.domain.journal'` (unit); `ModuleNotFoundError: No module named 'trading.adapters.db'` (integration conftest).
+  - RED thứ hai (xanh sau sửa): `assert '1E+4' == '10000'` ở `test_account_api_shows_snapshot_and_day_loss`: asyncpg trả `Decimal('1E+4')`; thêm `plain()`.
+  - `make test s=trading`: `344 passed, 3 deselected`. Đồng thời 20 vòng `gather(open_signal×2)`: luôn đúng 1 `awaiting_approval` + 1 `rejected_by_risk(position_open)`.
+  - `make check` exit 0: `All checks passed!`, `no issues found in 377 source files`, `Contracts: 11 kept, 0 broken.`, `1124 passed, 34 deselected`, `coverage gate passed`.
+  - Chạy thật (`make build`-ed image, `make up profile="web trading"`): `make smoke` → `30 passed`; qua gateway: `POST /kill-switch 503 kill-switch-not-started` → `GET /account` có `halted=true` → `release 200 {halted:false}` → `release 409 not-halted`.
+- **Câu hỏi mở:** (1) `release` dựa vào snapshot cuối của sync: chưa có snapshot hoặc snapshot cũ thì có thể release khi còn vị thế; Task 8 phải ghi snapshot mỗi phút. (2) Task 8 phải thay `UnavailableKillSwitchStarter`.
+- **Bước tiếp theo:** Task 7.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 5: port Exchange, FakeExchange, contract test, adapter OKX, bí mật (chưa có key OKX)
 - **Đã làm:** ba port + `Exchange` (`application/ports.py`); `EntryOrder`, `PlacedOrder`, `Position`, `AccountBalance`, `ClosedPnl`, `ensure_client_order_id`; cây lỗi `ExchangeUnavailable/Rejected/AuthFailed`, `OrderOutcomeUnknown`, `PositionModeUnsupported`; `okx/{signing,client,errors,parsing,exchange,recorder}.py`; `OkxCredentials` (chỉ đọc file secret); `FakeExchange`; replay `respx` có trạng thái; contract test chạy cho Fake và OKX; CLI `record-fixtures`, `inspect`; compose `secrets:` + service `trading-worker` (profile riêng); `redact_secrets` cho log; chặn DNS tới `*.okx.com` trong pytest. Sửa nợ Task 4b: `download_candles(http, CandleQuery)` (hết noqa 5 tham số), `_data` bọc lỗi httpx thành `HistoryError from err`, đổi tên test `..._reports_demo` và comment Makefile, thêm test `after` đầu tiên và ETH `ctVal=0.1`. ADR-013, ADR-016, runbook.

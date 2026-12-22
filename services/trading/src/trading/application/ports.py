@@ -4,10 +4,22 @@ JAVA≈: ba interface nhỏ thay vì một `ExchangeService` to; `typing.Protoco
 adapter không cần `implements`.
 """
 
-from datetime import datetime
+import uuid
+from collections.abc import Mapping
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 
+from trading.application.paging import Keyset, Page
+from trading.domain.journal import (
+    AccountSnapshot,
+    HaltState,
+    Trade,
+    TradeDetail,
+    TradeFields,
+    TradeRef,
+    TradeStatus,
+)
 from trading.domain.market import (
     AccountBalance,
     Candle,
@@ -16,7 +28,9 @@ from trading.domain.market import (
     InstrumentRules,
     PlacedOrder,
     Position,
+    Signal,
 )
+from trading.domain.risk import Rejected, RiskContext
 
 
 class MarketDataReader(Protocol):
@@ -63,3 +77,93 @@ class PositionReader(Protocol):
 
 class Exchange(MarketDataReader, OrderPlacer, PositionReader, Protocol):
     """All three; the adapters implement this, use cases ask only for the part they use."""
+
+
+class TradeJournal(Protocol):
+    """Write side of the journal: the database is the truth of every trade's life."""
+
+    async def open_signal(self, signal: Signal, *, now: datetime) -> uuid.UUID | Rejected:
+        """Insert `awaiting_approval`.
+
+        A pair that already has a live trade gets a `rejected_by_risk` row (`position_open`) and
+        `Rejected`; the same (symbol, strategy, candle) twice returns the first id.
+        """
+        ...
+
+    async def record_rejection(
+        self, signal: Signal, rejected: Rejected, *, now: datetime
+    ) -> uuid.UUID: ...
+
+    async def transition(  # noqa: PLR0913 - the journal's one write; the event rides along
+        self,
+        trade_id: uuid.UUID,
+        to: TradeStatus,
+        *,
+        event: str,
+        detail: Mapping[str, str],
+        now: datetime,
+        fields: TradeFields | None = None,
+    ) -> None:
+        """Change status and write the event in one transaction.
+
+        Raises:
+            TradeNotFound: no such trade.
+            InvalidTransition: the lifecycle table refuses the move.
+        """
+        ...
+
+    async def live_trades(self) -> list[TradeRef]: ...
+
+    async def trades_today(self, day: date) -> int:
+        """Trades placed on business day `day` (`placing`, `open`, `closed`, `unknown`)."""
+        ...
+
+
+class TradeReader(Protocol):
+    """Read side, for the API."""
+
+    async def list_recent(
+        self, *, limit: int, status: TradeStatus | None, symbol: str | None, after: Keyset | None
+    ) -> Page[Trade]: ...
+
+    async def get(self, trade_id: uuid.UUID) -> TradeDetail:
+        """Raises `TradeNotFound`."""
+        ...
+
+
+class RiskStateStore(Protocol):
+    async def context(
+        self, *, equity: Decimal, day: date, open_symbols: frozenset[str]
+    ) -> RiskContext:
+        """The risk gate's input; the first call of a day fixes that day's start equity."""
+        ...
+
+    async def day_start_equity(self, day: date) -> Decimal | None: ...
+
+    async def halt(self, *, by: str, now: datetime) -> HaltState:
+        """Turn the kill switch on; already halted returns the existing state (same `halt_id`)."""
+        ...
+
+    async def release(self, *, now: datetime) -> None:
+        """Raises `NotHalted` when the switch is off."""
+        ...
+
+    async def is_halted(self) -> bool: ...
+
+    async def halt_state(self) -> HaltState: ...
+
+
+class SnapshotStore(Protocol):
+    async def save(self, snapshot: AccountSnapshot) -> None: ...
+
+    async def latest(self) -> AccountSnapshot | None: ...
+
+
+class KillSwitchStarter(Protocol):
+    async def start(self, halt_id: uuid.UUID) -> str:
+        """Start `trading.kill-switch.<halt_id>` and return its workflow id.
+
+        An id that is already running counts as started. Any failure to reach the workflow engine
+        may be raised; the use case turns it into `KillSwitchNotStarted`.
+        """
+        ...

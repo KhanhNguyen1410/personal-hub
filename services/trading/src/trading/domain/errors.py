@@ -36,3 +36,27 @@ class OrderOutcomeUnknown(ExchangeError):  # noqa: N818 - names the situation, n
 
 class PositionModeUnsupported(TradingError):  # noqa: N818 - names the situation, not a fault class
     """The account is not in one-way (net) position mode; we never switch it ourselves."""
+
+
+class InvalidTransition(TradingError):  # noqa: N818 - names the refused move, not a fault class
+    """A trade status change the lifecycle table does not allow (plan decision #12)."""
+
+
+class TradeNotFound(TradingError):  # noqa: N818 - reads like the 404 it maps to
+    """No trade with that id."""
+
+
+class InvalidCursor(TradingError):  # noqa: N818 - reads like the 400 it maps to
+    """A paging cursor this service did not make."""
+
+
+class KillSwitchNotStarted(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """Trading is halted but the workflow that closes positions did not start; call again."""
+
+
+class NotHalted(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """Release was asked while the kill switch is off."""
+
+
+class PositionsStillOpen(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """Release was asked while the last account snapshot still shows a position."""

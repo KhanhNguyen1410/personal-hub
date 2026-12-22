@@ -60,7 +60,7 @@ async def current_version(database: DatabaseSettings) -> str | None:
 def test_upgrade_is_committed(trading_database: DatabaseSettings) -> None:
     command.upgrade(alembic_config(trading_database), "head")
 
-    assert asyncio.run(current_version(trading_database)) == "0001"
+    assert asyncio.run(current_version(trading_database)) == "0002"
 
 
 def test_upgrade_head_twice_is_a_no_op(trading_database: DatabaseSettings) -> None:

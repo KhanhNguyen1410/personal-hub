@@ -1,6 +1,6 @@
 """`GET /v1/status`: proves the gateway, the token and the scope reach this service.
 
-The journal and account routes replace it as the smoke target in Task 6.
+The smoke test reads `/v1/account` and `/v1/trades` since Task 6; this route stays as a cheap probe.
 """
 
 from fastapi import APIRouter, Depends

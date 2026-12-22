@@ -124,3 +124,12 @@ def risk_context(  # noqa: PLR0913 - test builder, every argument keyword-only a
         open_symbols=frozenset(open_symbols),
         halted=halted,
     )
+
+
+def stored_signal(
+    *, symbol: str = SYMBOL, strategy: str = "rsi_trend", candle_index: int = 0
+) -> Signal:
+    """A signal for the journal tests: long, with a distinct key per (symbol, strategy, candle)."""
+    return replace(
+        signal(symbol=symbol), strategy=strategy, candle_open_at=START + STEP * candle_index
+    )

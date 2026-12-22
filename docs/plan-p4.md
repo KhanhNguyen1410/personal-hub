@@ -416,7 +416,7 @@ def test_pytest_blocks_real_okx_hosts() -> None: ...
 - Produces (`application/kill_switch.py`): `class ActivateKillSwitch` (`risk_state`, `starter: KillSwitchStarter`): ghi halt **rồi** khởi động workflow `trading.kill-switch.<halt_id>`; starter lỗi → raise `KillSwitchNotStarted` (đã halted). `class KillSwitchStarter(Protocol): async def start(self, halt_id: uuid.UUID) -> str` (hiện thực Temporal ở Task 8; workflow ID trùng → coi như đã chạy, trả ID). `class ReleaseKillSwitch`: snapshot mới nhất còn vị thế → `PositionsStillOpen`.
 - Produces: router theo "Hợp đồng API"; `channel` của kill switch lấy từ `sub` của token (`user:*` → `hub`, `client:telegram-bot` → `telegram`), như quyết định #10 của P3.
 
-- [ ] **Bước 1: Test:**
+- [x] **Bước 1: Test:**
 
 ```python
 def test_transition_table_rejects_closed_to_open() -> None: ...
@@ -439,8 +439,8 @@ async def test_kill_switch_requires_trading_kill(api) -> None: ...
 async def test_release_refused_while_positions_open(api) -> None: ...
 async def test_release_clears_halt(api) -> None: ...
 ```
-- [ ] **Bước 2: Code.** Migration lên/xuống chạy được (`test_migrations_up_and_down` mở rộng).
-- [ ] **Bước 3: Commit** `feat(trading): trade journal, risk state and kill switch API`.
+- [x] **Bước 2: Code.** Migration lên/xuống chạy được (`test_migrations_up_and_down` mở rộng).
+- [x] **Bước 3: Commit** `feat(trading): trade journal, risk state and kill switch API`.
 
 **Tiêu chí xong:** integration xanh trên Postgres thật; `make test s=trading` coverage ≥ 70% gói, ≥ 85% `domain/`.
 
