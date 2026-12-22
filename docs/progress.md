@@ -6,7 +6,7 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 0 xong (chưa push)
+- **Đang làm dở:** không có. Plan + Task 0 đã merge (PR #11, `30d8a77`)
 - **Bước tiếp theo:** P3 Task 1 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
@@ -40,7 +40,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
-### 2026-12-21 · P3 / Task 0: hook nhắc `progress.md`, sửa smoke chập chờn (xong, chưa push)
+### 2026-12-21 · P3 / Task 0: hook nhắc `progress.md`, sửa smoke chập chờn (xong, đã merge)
 - **Đã làm:** hook `Stop` `hub_tools.hooks.progress_reminder` (chỉ nhắc, không chặn); `dialTimeout: 2s` cho gateway để upstream chết trả 504 sau 2 s thay vì chờ 4–8 s.
 - **File đã đổi:** `tools/hub_tools/src/hub_tools/hooks/progress_reminder.py`, `tools/hub_tools/tests/unit/{test_progress_reminder,test_harness}.py`, `.claude/settings.json`, `deploy/traefik/traefik.yaml`, `docs/{notes/p3/task-00-harness.md,learn/p3.md,learn/harness.md,plan-p3.md}`
 - **Lệnh để chạy / kiểm tra:** `make check`, `make smoke` (×5)
@@ -51,6 +51,8 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - `make smoke` 5 lần liên tiếp: `25 passed` cả 5.
   - Hook trên repo thật: `{"systemMessage": "Chưa cập nhật docs/progress.md cho thay đổi này (spec §11.5)."}`.
 - **Lệch so với plan:** hook xét thêm `tools/` (code harness cũng cần ghi nhật ký). `make format` sửa lại khối code trong `plan-p3.md` (ruff format cả markdown). Nguyên nhân resolver Go chậm chưa rõ hết; timeout chặn trần.
+- **Kiểm thêm (22/12):** FE chỉ xử lý riêng 401 và 429, nên 502 → 504 không đổi gì ở FE; `make e2e-up && make seed-dev-user && make e2e`: `12 passed`.
+- **CI / merge:** Khánh cho merge giữa phase. `gh pr checks 11`: `check pass 6m19s`; `gh pr merge 11 --merge` → `30d8a77`. Các task sau tiếp tục trên `p3-engine`.
 - **Sự cố môi trường:** đổi nhánh khi stack chạy làm hỏng bind mount `registry.yaml` của `core`; `up --force-recreate core` (ghi ở notes).
 - **Câu hỏi mở:** không có
 - **Bước tiếp theo:** Task 1
