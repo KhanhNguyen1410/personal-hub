@@ -76,3 +76,33 @@ function compose(...args: string[]): void {
 
 export const stopDemo = () => compose("stop", "demo");
 export const startDemo = () => compose("start", "demo");
+
+const APPROVAL_TTL_SECONDS = 300;
+
+/**
+ * A pending approval made the way a workflow would, through core's CLI in its container (the e2e
+ * stack has no worker). Its wake-up signal finds no workflow; core logs that and carries on.
+ */
+export function requestApproval(title: string): string {
+  const out = execFileSync(
+    "docker",
+    [
+      ...COMPOSE,
+      "exec",
+      "-T",
+      "core",
+      "python",
+      "-m",
+      "core.adapters.cli",
+      "request-approval",
+      "--title",
+      title,
+      "--ttl-seconds",
+      String(APPROVAL_TTL_SECONDS),
+    ],
+    { cwd: "..", encoding: "utf-8" },
+  );
+  const id = /approval ([0-9a-f-]{36})/.exec(out)?.[1];
+  if (!id) throw new Error(`no approval id in: ${out}`);
+  return id;
+}

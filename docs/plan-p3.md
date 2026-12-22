@@ -505,7 +505,7 @@ it("bell shows unread count and marks a notification read on click")
 
 **Interfaces:** `make engine-smoke` = `uv run pytest services/learning/tests/smoke/test_engine.py -m smoke` với stack đang chạy (cần profile `engine`).
 
-- [ ] **Bước 1: Test smoke** (chạy trên stack thật):
+- [x] **Bước 1: Test smoke** (chạy trên stack thật):
 
 ```python
 async def test_workflow_resumes_after_worker_is_killed(gateway, compose) -> None:
@@ -521,11 +521,11 @@ async def test_unanswered_approval_is_rejected_when_it_expires(gateway) -> None:
     # → approval status expired, workflow result approval == EXPIRED, rescheduled == 0
 async def test_core_keeps_serving_logins_when_temporal_is_down(gateway, compose) -> None: ...
 ```
-- [ ] **Bước 2: E2E:** `approvals.spec.ts`: tạo approval bằng API → Hub hiện thẻ → bấm Duyệt → thẻ biến khỏi "đang chờ"; mở hai tab, cùng bấm → một tab hiện "đã xử lý".
-- [ ] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, `make smoke`, `make engine-smoke` 3 lần liên tiếp, `make e2e-up && make seed-dev-user && make e2e`.
-- [ ] **Bước 4: Đo:** `docker stats --no-stream` toàn stack (kể cả `telegram-bot` chạy tay) so với bảng §8; `pg_stat_activity` sau `engine-smoke`. Ghi vào `learn/harness.md` và ADR-004. Đây là đầu vào cho đề xuất VPS trước P6 (§8).
+- [x] **Bước 2: E2E:** `approvals.spec.ts`: tạo approval bằng API → Hub hiện thẻ → bấm Duyệt → thẻ biến khỏi "đang chờ"; mở hai tab, cùng bấm → một tab hiện "đã xử lý".
+- [x] **Bước 3: Chạy thật:** `make up profile="web learning engine"`, `make smoke`, `make engine-smoke` 3 lần liên tiếp, `make e2e-up && make seed-dev-user && make e2e`.
+- [x] **Bước 4: Đo:** `docker stats --no-stream` toàn stack (kể cả `telegram-bot` chạy tay) so với bảng §8; `pg_stat_activity` sau `engine-smoke`. Ghi vào `learn/harness.md` và ADR-004. Đây là đầu vào cho đề xuất VPS trước P6 (§8).
 - [ ] **Bước 5: CI:** đẩy lên nhánh và mở PR nháp **sau khi Khánh đồng ý push**; job ≤ 25 phút.
-- [ ] **Bước 6: Commit** `test: prove P3 acceptance with engine smoke and e2e`.
+- [x] **Bước 6: Commit** `test: prove P3 acceptance with engine smoke and e2e`.
 
 **Tiêu chí xong:** ba smoke nghiệm thu xanh 3/3 lần ở máy và xanh trên CI.
 

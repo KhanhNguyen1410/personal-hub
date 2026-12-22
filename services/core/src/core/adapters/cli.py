@@ -176,29 +176,28 @@ async def _run_create_client(args: argparse.Namespace, environ: Mapping[str, str
     print(f"client {new_client.client_id} is ready")  # noqa: T201 - this is a CLI
 
 
-def telegram_url(settings: CoreSettings) -> str:
-    if not settings.telegram_url:
-        message = "HUB_CORE_TELEGRAM_URL is empty: run `make up` with the telegram profile"
-        raise CliError(message)
-    return settings.telegram_url
-
-
 def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _alerts(settings: CoreSettings, engine: AsyncEngine, http: httpx.AsyncClient) -> Notifier:
-    """The Hub copy and the Telegram copy, as `core` sends them."""
-    issuer = RsaAccessTokenIssuer(
-        load_keyring(settings.keys_dir), issuer=settings.issuer, clock=_utc_now
-    )
-    telegram = TelegramNotifier(
-        http,
-        telegram_url(settings),
-        lambda: issuer.issue_service("core", CORE_SCOPES).token,
-        timeout_seconds=settings.notify_timeout_seconds,
-    )
-    return FanoutNotifier([DbNotifier(SqlNotificationRepository(engine), _utc_now), telegram])
+def alert_channels(
+    settings: CoreSettings, engine: AsyncEngine, http: httpx.AsyncClient
+) -> list[Notifier]:
+    """The Hub copy always; the Telegram copy when the bot runs (HUB_CORE_TELEGRAM_URL set)."""
+    channels: list[Notifier] = [DbNotifier(SqlNotificationRepository(engine), _utc_now)]
+    if settings.telegram_url:
+        issuer = RsaAccessTokenIssuer(
+            load_keyring(settings.keys_dir), issuer=settings.issuer, clock=_utc_now
+        )
+        channels.append(
+            TelegramNotifier(
+                http,
+                settings.telegram_url,
+                lambda: issuer.issue_service("core", CORE_SCOPES).token,
+                timeout_seconds=settings.notify_timeout_seconds,
+            )
+        )
+    return channels
 
 
 async def _run_request_approval(args: argparse.Namespace) -> None:
@@ -206,7 +205,10 @@ async def _run_request_approval(args: argparse.Namespace) -> None:
     engine = create_database_engine(DatabaseSettings())
     try:
         async with httpx.AsyncClient() as http:
-            alerts = _alerts(settings, engine, http)
+            channels = alert_channels(settings, engine, http)
+            if len(channels) == 1:
+                print("telegram: off (HUB_CORE_TELEGRAM_URL empty), Hub only")  # noqa: T201
+            alerts = FanoutNotifier(channels)
             approvals = SqlApprovalRepository(engine)
             if args.resend:
                 found = await approvals.get(args.resend)

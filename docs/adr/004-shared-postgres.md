@@ -55,6 +55,20 @@ Temporal giữ 29 connection khi rảnh, dưới ngưỡng 30 nên giữ pool nh
 thuyết là 4 × (10 + 5) = 60, không phải 40 như dự trù. Ngân sách sửa lại: app 56 + Temporal 60 = 116, còn 34 cho admin
 và giám sát, vẫn dưới 150. Nếu thêm service có DB (P4, P5) làm tổng vượt, hạ `SQL_MAX_CONNS` xuống 5 trước.
 
+### Số đo P3 sau nghiệm thu (2026-12-22, Task 9, sau `make engine-smoke`)
+
+| Role / database | Connection |
+|---|---|
+| `temporal` / `temporal` | 24 |
+| `temporal` / `temporal_visibility` | 4 |
+| `core_svc` / `hub` | 3 |
+| `learning_svc` / `hub` (API + worker) | 3 |
+| `postgres` | 2 |
+| Tiến trình nền của Postgres | 6 |
+| Tổng | 36 / `max_connections` 150 |
+
+Worker `learning` thêm một process có pool (trần 7) nhưng chỉ dùng khi workflow chạy. Ngân sách 116 vẫn đúng.
+
 ## Hệ quả
 
 - Thêm service: thêm tên vào `HUB_DB_SERVICES` và biến `HUB_DB_PASSWORD_<SVC>` (trong `.env` và

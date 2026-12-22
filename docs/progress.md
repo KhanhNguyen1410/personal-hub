@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 8 xong (commit trên `p3-engine`, chưa push); smoke Telegram thật (Task 6) chờ token
-- **Bước tiếp theo:** P3 Task 9. Khánh tự làm: tạo bot Telegram, ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` để chạy `make telegram-smoke` (Task 6 bước 3); xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 9 xong trừ bước 5 (push/CI chờ Khánh đồng ý); smoke Telegram thật (Task 6) chờ token
+- **Bước tiếp theo:** P3 Task 10. Cần Khánh: đồng ý push `p3-engine` + mở PR nháp để CI chạy (Task 9 bước 5). Khánh tự làm: tạo bot Telegram, ghi `HUB_TELEGRAM_BOT_TOKEN`, `HUB_TELEGRAM_CHAT_ID` vào `.env` để chạy `make telegram-smoke` (Task 6 bước 3); xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0–8 xong (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–9 xong (CI trên PR chờ push) (smoke Telegram chờ token) | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 9: nghiệm thu `engine-smoke`, e2e, CI, đo RAM
+- **Đã làm:** `services/learning/tests/smoke/test_engine.py` (4 test: kill worker giữa workflow, 10 vòng đua Hub ↔ token `telegram-bot`, hết hạn TTL 30 s, core phục vụ login khi Temporal chết), `make engine-smoke` (`make smoke` bỏ file này), `web/e2e/approvals.spec.ts` (duyệt từ Hub; hai tab cùng bấm), `requestApproval` trong `e2e/support.ts`; CLI `request-approval` chạy được không cần Telegram; CI: `make up profile="web learning engine"`, `make seed-service-clients`, `make engine-smoke` (không bật `telegram`); `test_ci_workflow.py`; số đo RAM/connection vào `learn/harness.md`, ADR-004; `mem_limit` worker/bot 128m → 160m.
+- **Lệnh để chạy / kiểm tra:** `make engine-smoke` (stack có profile `engine`), `make smoke`, `make e2e-up && make seed-dev-user && make e2e`, `make check`
+- **Bằng chứng:**
+  - Đỏ trước: `test_ci_workflow.py` 2 failed (CI chưa có profile `engine`, chưa có `engine-smoke`); `test_request_approval_without_telegram_stores_in_the_hub_only`: `ImportError: cannot import name 'alert_channels'`. `test_engine.py` viết trên stack đã có tính năng (smoke nghiệm thu, không có bản đỏ).
+  - `make engine-smoke` 3 lần liên tiếp: `4 passed in 85.48s`, `4 passed in 84.02s`, `4 passed in 85.43s`.
+  - `make smoke`: `27 passed`. `make e2e`: `14 passed (44.1s)`; `approvals.spec.ts` chạy thêm 2 lần: `2 passed (6.7s)`, `2 passed (6.4s)`.
+  - `docker stats` (sau engine-smoke + e2e): core 120.5/256, learning 106.9/160, learning-worker 109.8/128, telegram-bot (chạy tay, token giả) 118.1/128, temporal 113.3/384, postgres 135.4/512 MiB → nâng worker/bot lên 160m; sau `make up`: `learning-worker 110.4MiB / 160MiB`. `pg_stat_activity`: 36 / 150.
+  - `verifier`: `make check` exit 0 (`761 passed`, `Contracts: 9 kept`, `coverage gate passed`, web 91, landing 12); `make smoke` `27 passed`.
+- **Lệch so với plan:** xem `docs/notes/p3/task-09-acceptance.md` (TTL qua `exec -e`, token bot gửi qua gateway, cả hai bên đua đều từ chối, mem_limit 160m). **Bước 5 (push, PR nháp, CI) chưa làm: cần Khánh đồng ý push.**
+- **Câu hỏi mở:** Khánh đồng ý push `p3-engine` và mở PR nháp?
+- **Bước tiếp theo:** Task 10
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3–9) | 0 | – | – | Không |
 
 ### 2026-12-22 · P3 / Task 8: FE trang Duyệt và chuông thông báo
 - **Đã làm:** `web/src/hub/approvals/{api.ts,ApprovalCard.tsx,ApprovalsPage.tsx}` (`useApprovals`, `useDecide`, `useNotifications`, `useMarkRead`; poll 30 s, dừng khi tab ẩn), `web/src/hub/shell/NotificationBell.tsx`, route `/hub/approvals`, menu "Duyệt" kèm số chờ, CSS. Test ở `web/tests/approvals/`, `web/tests/NotificationBell.test.tsx`.

@@ -234,3 +234,18 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
   binary là cách lấy tên biến chắc chắn nhất; tài liệu trên web thường còn tả bản cũ.
 - **Harness:** auto mode chặn một lệnh `python - <<EOF` có `$$(...)` trong heredoc (không phân tích được) dù lệnh không
   xoá gì; ghi script ra scratchpad rồi chạy thì qua.
+
+## P3: nghiệm thu (2026-12-22, Task 9)
+
+- **Số đo RAM** (`docker stats --no-stream` sau `engine-smoke` + `e2e`, MiB, trần trong ngoặc): `core` 120.5 (256),
+  `learning` 106.9 (160), `learning-worker` 109.8 (128 → nâng 160), `telegram-bot` 118.1 (128 → nâng 160; chạy tay
+  với token giả, polling đã dừng), `temporal` 113.3 (384), `temporal-ui` 16.9 (128), `postgres` 135.4 (512),
+  `gateway` 62.5 (96), `demo` 19.6, `web` 19.9, `landing` 21.4.
+- **So với §8:** process Python ≈ 107–121 MiB, khớp "~120 MB" mỗi API/worker; telegram-bot 118 MiB (§8 gộp bot với
+  static ~150 MB: thực tế bot một mình đã gần 120). Temporal + UI ≈ 130 / 512. Tổng stack P3 ≈ 845 MiB. Ước P4
+  (trading API + worker ≈ +240) và P5 (quan sát ~1–1.2 GB) vẫn quanh 2.2–2.4 GB, dưới mốc 3.5 GB của §8.
+- **Bài học:** `mem_limit` đặt theo ước lượng (128m) để lại < 15% headroom cho process Python có SDK Rust (temporalio)
+  hay aiohttp; quy tắc mới: trần ≥ 1.3 × số đo sau tải.
+- **Connection** sau `engine-smoke`: `temporal`/`temporal` 24, `temporal`/`temporal_visibility` 4, `core_svc` 3,
+  `learning_svc` 3 (API + worker), `postgres` 2, nền 6 → 36 / 150 (ADR-004).
+- **Thời gian:** `make engine-smoke` 84–85 s (3/3 xanh); e2e 14 test 44 s.

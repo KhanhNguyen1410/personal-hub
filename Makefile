@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history e2e-up e2e engine-ui
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -38,6 +38,7 @@ help:
 	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
 	@echo "seed-service-clients  register learning-worker and telegram-bot with their .env secrets"
 	@echo "telegram-smoke  send a real approval to Telegram (id=<uuid> sends it again)"
+	@echo "engine-smoke    P3 acceptance on a stack with profile engine (stops containers)"
 	@echo "morning-plan    start the morning-plan workflow now (ttl=<seconds> for its approval)"
 	@echo "temporal-history  save a finished workflow's history (wf=<id> out=<file.json>)"
 	@echo "engine-ui  where the Temporal UI is (local port, or the SSH tunnel in production)"
@@ -96,7 +97,11 @@ db-reset:
 	$(COMPOSE) --profile "*" down --volumes
 
 smoke:
-	uv run pytest -m smoke
+	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py
+
+# P3 acceptance (needs profile engine): kills the worker, stops Temporal, races decisions.
+engine-smoke:
+	uv run pytest services/learning/tests/smoke/test_engine.py -m smoke
 
 dev-keys:
 	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core

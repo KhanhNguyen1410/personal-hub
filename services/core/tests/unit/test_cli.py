@@ -4,15 +4,17 @@ import argparse
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
 import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from core.adapters.cli import (
     CliError,
+    alert_channels,
     build_parser,
     main,
     read_credentials,
     read_new_client,
-    telegram_url,
 )
 from core.adapters.keys.keyring import rotate
 from core.settings import CoreSettings
@@ -121,6 +123,11 @@ def test_request_approval_defaults_to_two_minutes() -> None:
     assert (args.title, args.ttl_seconds, args.resend) == ("Thử", 120, None)
 
 
-def test_request_approval_needs_telegram() -> None:
-    with pytest.raises(CliError, match="HUB_CORE_TELEGRAM_URL"):
-        telegram_url(CoreSettings(public_origin="https://h", issuer="https://h/api/core"))
+async def test_request_approval_without_telegram_stores_in_the_hub_only() -> None:
+    # The e2e stack runs no telegram-bot: the approval must still reach the Hub.
+    settings = CoreSettings(public_origin="https://h", issuer="https://h/api/core")
+    engine = create_async_engine("postgresql+asyncpg://u:p@localhost/db")
+    async with httpx.AsyncClient() as http:
+        channels = alert_channels(settings, engine, http)
+
+    assert [type(channel).__name__ for channel in channels] == ["DbNotifier"]

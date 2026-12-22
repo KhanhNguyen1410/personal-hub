@@ -19,7 +19,7 @@ URL public. Repo dùng `httpx` 0.29 và pydantic 2.14.
 - **Chỉ chat của chủ** (`HUB_TELEGRAM_CHAT_ID`): update từ chat khác bị log rồi bỏ qua, không gọi `core`.
 - `callback_data` = `ap:<uuid 32 hex>:<a|r>` (38 byte < 64). Dữ liệu khác dạng → "Nút không hợp lệ".
 - Bấm xong (kể cả "đã xử lý", "hết hạn") thì sửa tin gốc: bỏ nút, thêm dòng kết quả. `core` bận thì giữ nút để bấm lại.
-- Profile Compose `telegram`, `mem_limit: 128m`, không publish cổng. CI không bật profile này.
+- Profile Compose `telegram`, `mem_limit: 160m` (đo 118 MiB khi rảnh, P3 Task 9), không publish cổng. CI không bật profile này.
 
 ## Hệ quả
 

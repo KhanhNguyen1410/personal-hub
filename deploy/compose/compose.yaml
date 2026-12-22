@@ -171,7 +171,8 @@ services:
     image: personal-hub-learning:dev
     command: ["python", "-m", "learning.worker"]
     profiles: ["engine"]
-    mem_limit: 128m
+    # Measured 110 MiB after engine-smoke (P3 Task 9): 128m left no headroom.
+    mem_limit: 160m
     # Exits when Temporal or core cannot be reached at start; Compose starts it again.
     restart: on-failure
     environment:
@@ -203,7 +204,8 @@ services:
     image: personal-hub-telegram-bot:dev
     command: ["python", "-m", "telegram_bot"]
     profiles: ["telegram"]
-    mem_limit: 128m
+    # Measured 118 MiB idle (aiogram + aiohttp + FastAPI, P3 Task 9): 128m left no headroom.
+    mem_limit: 160m
     environment:
       # WATCH: không dùng `:?` ở đây: compose kiểm biến của mọi service kể cả profile đang tắt, CI
       # không có token. Thiếu token thì settings báo lỗi lúc bot khởi động.
