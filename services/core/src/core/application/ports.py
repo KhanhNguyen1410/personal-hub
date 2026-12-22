@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Literal, Protocol
 
 from core.domain.clients import ServiceClient
+from core.domain.notifications import Notification
 from core.domain.users import RefreshRecord, User
 from hub_common.manifest import ServiceManifest
 
@@ -110,4 +111,20 @@ class ServiceClientRepository(Protocol):
 class ManifestFetcher(Protocol):
     async def fetch(self, url: str) -> ServiceManifest | None:
         """The service's manifest, or None for any failure (timeout, bad status, bad body)."""
+        ...
+
+
+class NotificationRepository(Protocol):
+    async def add(self, notification: Notification) -> None: ...
+
+    async def list_recent(
+        self, *, unread_only: bool, limit: int, after: tuple[datetime, uuid.UUID] | None
+    ) -> list[Notification]:
+        """Newest first; `after` is the (created_at, id) of the last row of the previous page."""
+        ...
+
+    async def unread_count(self) -> int: ...
+
+    async def mark_read(self, notification_id: uuid.UUID, *, now: datetime) -> bool:
+        """Set `read_at` if unset; False only when no notification has this id."""
         ...

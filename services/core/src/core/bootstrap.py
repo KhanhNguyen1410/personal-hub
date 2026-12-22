@@ -3,6 +3,7 @@
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import httpx
@@ -11,25 +12,32 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from core.adapters.db.audit import SqlAuditLog
 from core.adapters.db.login_attempts import SqlLoginAttempts
+from core.adapters.db.notifications import SqlNotificationRepository
 from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
 from core.adapters.db.service_clients import SqlServiceClientRepository
 from core.adapters.db.users import SqlUserRepository
 from core.adapters.http.auth import CookiePolicy, build_auth_router, install_auth_problems
 from core.adapters.http.me import build_me_router
+from core.adapters.http.notifications import NotificationsDeps, build_notifications_router
 from core.adapters.http.registry import build_registry_router
 from core.adapters.http.token import build_token_router, install_token_problems
 from core.adapters.http.wellknown import build_wellknown_router
 from core.adapters.keys.issuer import RsaAccessTokenIssuer
-from core.adapters.keys.keyring import load_keyring, static_key_source_keys
+from core.adapters.keys.keyring import Keyring, load_keyring, static_key_source_keys
+from core.adapters.notify.db import DbNotifier
+from core.adapters.notify.fanout import FanoutNotifier
 from core.adapters.notify.log import LogNotifier
+from core.adapters.notify.telegram import TelegramNotifier
 from core.adapters.passwords import Argon2Passwords
 from core.adapters.registry.file import load_registry
 from core.adapters.registry.manifests import HttpManifestFetcher
 from core.application.client_credentials import IssueServiceToken
 from core.application.login import Login, LoginPolicy
+from core.application.notifications import MarkNotificationRead, PostNotification
 from core.application.ports import ManifestFetcher, Notifier
 from core.application.refresh import Logout, LogoutAll, RefreshSession
 from core.application.registry import GetRegistry
+from core.domain.errors import InvalidCursor, NotificationNotFound, ReservedEvent
 from core.settings import CoreSettings
 from hub_common.auth import StaticKeySource, install_auth
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
@@ -40,7 +48,27 @@ from hub_common.web.health import health_router
 DUMMY_PASSWORD_BYTES = 16
 
 # LEARN: `not-ready` của /health/ready nay do hub_common.web.health trả trực tiếp (P3 Task 1).
-PROBLEMS: dict[type[Exception], ProblemSpec] = {}
+PROBLEMS: dict[type[Exception], ProblemSpec] = {
+    NotificationNotFound: ProblemSpec(
+        status=404, slug="notification-not-found", title="Notification not found"
+    ),
+    ReservedEvent: ProblemSpec(status=422, slug="reserved-event", title="Reserved event"),
+    InvalidCursor: ProblemSpec(status=400, slug="invalid-cursor", title="Invalid cursor"),
+}
+# What core may ask telegram-bot to do with the token it signs for itself (decision #6).
+CORE_CLIENT_ID = "core"
+CORE_SCOPES = frozenset({"telegram:send"})
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Shared:
+    """What several routers need; built once in `create_app`."""
+
+    settings: CoreSettings
+    engine: AsyncEngine
+    keyring: Keyring
+    issuer: RsaAccessTokenIssuer
+    notifier: Notifier
 
 
 def create_app(
@@ -54,7 +82,8 @@ def create_app(
     Args:
         settings: Service settings; read from `HUB_CORE_*` when omitted.
         database: Database settings; read from `HUB_DB_*` when omitted.
-        notifier: Where security alerts go; logs them when omitted (Telegram arrives in P3).
+        notifier: An extra channel for alerts (tests spy with it). Alerts always go to the
+            database and the log, and to Telegram when `settings.telegram_url` is set.
         manifest_fetcher: Reads service manifests; HTTP with a 2 s timeout when omitted.
 
     Returns:
@@ -89,7 +118,29 @@ def create_app(
             timeout_seconds=settings.readiness_timeout_seconds,
         )
     )
-    _wire_auth(app, settings, engine, notifier or LogNotifier())
+    # WATCH: thư mục khoá rỗng thì load_keyring ném lỗi ngay ở đây: dừng khi khởi động còn hơn
+    # chạy được nhưng không ký được token.
+    keyring = load_keyring(settings.keys_dir)
+    issuer = RsaAccessTokenIssuer(keyring, issuer=settings.issuer, clock=_utc_now)
+    notifications = SqlNotificationRepository(engine)
+    relay = _relay(settings, http_client, issuer, notifier)
+    shared = _Shared(
+        settings=settings,
+        engine=engine,
+        keyring=keyring,
+        issuer=issuer,
+        notifier=FanoutNotifier([DbNotifier(notifications, _utc_now), relay]),
+    )
+    _wire_auth(app, shared)
+    app.include_router(
+        build_notifications_router(
+            NotificationsDeps(
+                notifications=notifications,
+                post=PostNotification(repository=notifications, clock=_utc_now, relay=relay),
+                mark_read=MarkNotificationRead(repository=notifications, clock=_utc_now),
+            )
+        )
+    )
     entries = load_registry(settings.registry_file) if settings.registry_file else ()
     fetcher = manifest_fetcher or HttpManifestFetcher(http_client)
     registry = GetRegistry(entries=entries, fetcher=fetcher)
@@ -101,12 +152,31 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _wire_auth(
-    app: FastAPI, settings: CoreSettings, engine: AsyncEngine, notifier: Notifier
-) -> None:
-    # WATCH: thư mục khoá rỗng thì load_keyring ném lỗi ngay ở đây: dừng khi khởi động còn hơn
-    # chạy được nhưng không ký được token.
-    keyring = load_keyring(settings.keys_dir)
+def _relay(
+    settings: CoreSettings,
+    http: httpx.AsyncClient,
+    issuer: RsaAccessTokenIssuer,
+    extra: Notifier | None,
+) -> FanoutNotifier:
+    """Channels besides the database: the log, Telegram if configured, and `extra`."""
+    channels: list[Notifier] = [LogNotifier()]
+    if settings.telegram_url:
+        channels.append(
+            TelegramNotifier(
+                http,
+                settings.telegram_url,
+                lambda: issuer.issue_service(CORE_CLIENT_ID, CORE_SCOPES).token,
+                timeout_seconds=settings.notify_timeout_seconds,
+            )
+        )
+    if extra is not None:
+        channels.append(extra)
+    return FanoutNotifier(channels)
+
+
+def _wire_auth(app: FastAPI, shared: _Shared) -> None:
+    settings, engine, keyring = shared.settings, shared.engine, shared.keyring
+    notifier, issuer = shared.notifier, shared.issuer
     passwords = Argon2Passwords()
     users = SqlUserRepository(engine)
     login = Login(
@@ -114,7 +184,7 @@ def _wire_auth(
         refresh_tokens=SqlRefreshTokenRepository(engine),
         audit=SqlAuditLog(engine, _utc_now),
         passwords=passwords,
-        issuer=RsaAccessTokenIssuer(keyring, issuer=settings.issuer, clock=_utc_now),
+        issuer=issuer,
         clock=_utc_now,
         attempts=SqlLoginAttempts(engine),
         notifier=notifier,
@@ -126,7 +196,6 @@ def _wire_auth(
     )
     refresh_tokens = SqlRefreshTokenRepository(engine)
     audit = SqlAuditLog(engine, _utc_now)
-    issuer = RsaAccessTokenIssuer(keyring, issuer=settings.issuer, clock=_utc_now)
     refresh = RefreshSession(
         users=users,
         refresh_tokens=refresh_tokens,

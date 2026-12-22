@@ -71,3 +71,22 @@ class UnsupportedGrantType(CoreError):  # noqa: N818 - the OAuth error `unsuppor
 
 class InvalidTokenRequest(CoreError):  # noqa: N818 - the OAuth error `invalid_request`
     """The token request is not a well-formed form (missing or repeated parameter, too big)."""
+
+
+class NotifyFailed(CoreError):  # noqa: N818 - a delivery state, not a bug
+    """One channel could not deliver a notification. `FanoutNotifier` logs it and moves on."""
+
+
+class NotificationNotFound(CoreError):  # noqa: N818
+    """No notification has this id."""
+
+    def __init__(self) -> None:
+        super().__init__("Notification not found")
+
+
+class ReservedEvent(CoreError):  # noqa: N818
+    """A service tried to post an event name `core` uses for its own security alerts."""
+
+
+class InvalidCursor(CoreError):  # noqa: N818
+    """A `cursor` query parameter this service did not make."""

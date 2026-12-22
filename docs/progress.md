@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P3 Engine + Telegram, nhánh `p3-engine` (tách từ `main` `cbdc610`; cả phase một nhánh, mỗi task một commit)
-- **Đang làm dở:** không có. Task 3 xong (commit trên `p3-engine`, chưa push)
-- **Bước tiếp theo:** P3 Task 4 (phiên mới, `/clear`). Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
+- **Đang làm dở:** không có. Task 4 xong (commit trên `p3-engine`, chưa push)
+- **Bước tiếp theo:** P3 Task 5. Khánh tự làm: tạo bot Telegram (trước Task 6), xem cảnh 3D landing
 - **Đang bị chặn bởi:** không có
 
 | Phase | Trạng thái | Plan |
@@ -15,7 +15,7 @@
 | P0 Nền móng | ✅ Xong, PR #1 đã merge (`3bc1738`) | [plan-p0.md](plan-p0.md) |
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
-| P3 Engine + Telegram | 🟡 Đang làm: Task 0–3 xong | [plan-p3.md](plan-p3.md) |
+| P3 Engine + Telegram | 🟡 Đang làm: Task 0–4 xong | [plan-p3.md](plan-p3.md) |
 | P4–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -39,6 +39,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P3 / Task 4: notifications ở `core` và `FanoutNotifier` (xong, chưa push)
+- **Đã làm:** bảng `core.notifications` (migration 0005, index `(read_at, created_at desc)`); `DbNotifier`, `TelegramNotifier` (POST `/v1/messages` của bot bằng token `client:core` tự ký, timeout 3 s), `FanoutNotifier` (chỉ bắt `NotifyFailed`, log `notify_failed`, đếm theo kênh); tiêu đề tiếng Việt từ bảng `TEMPLATES`; `POST/GET /v1/notifications` (cursor, `X-Unread-Count`), `POST /v1/notifications/{id}/read`. Cảnh báo của P1 (IP lạ, refresh dùng lại) nay vào DB, log và Telegram (khi có `HUB_CORE_TELEGRAM_URL`).
+- **File đã đổi:** `services/core/src/core/{domain/{notifications,errors}.py,application/{notifications,ports}.py,adapters/{db/{notifications,tables}.py,http/{notifications,paging}.py,notify/{db,telegram,fanout}.py},bootstrap.py,settings.py}`, `services/core/migrations/versions/0005_notifications.py`, `services/core/tests/{unit/test_notifiers.py,integration/{test_notifications_api.py,conftest.py,test_migrations.py},support/core_app.py}`, `.env.example`, `docs/{learn/p3.md,notes/p3/task-04-notifications.md}`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/core`, `make up profile="web learning engine"`, `make smoke`
+- **Bằng chứng:**
+  - Đỏ trước: unit `ImportError` (chưa có `core.adapters.notify.fanout`), integration `relation "core.notifications" does not exist`.
+  - `uv run pytest services/core`: `180 passed`; `test_login_succeeds_when_telegram_is_down` (bot ở cổng chết) xanh, login < 3 s và DB có `login_from_new_ip`.
+  - Chạy thật: token `learning-worker` từ container `learning` → `POST /v1/notifications` `202`; qua gateway bằng dev user: `list 200 unread 1`, `morning_plan info Kế hoạch buổi sáng | Thử từ Task 4`, đánh dấu đọc `204`.
+  - `make smoke`: `27 passed, 635 deselected`.
+- **Lệch so với plan:** POST ghi DB chặt chẽ (lỗi DB → 500) rồi mới relay best-effort; thêm 422 `reserved-event`, 400 `invalid-cursor`; `TelegramNotifier` nhận `timeout_seconds`; `create_app(notifier=)` thành kênh thêm.
+- **Câu hỏi mở:** không có.
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 (chung Task 3) | 0 | – | – | Không |
 
 ### 2026-12-22 · P3 / Task 3: client credentials và `ServiceTokenProvider` (xong, chưa push)
 - **Đã làm:** `POST /v1/auth/token` của `core` (client credentials, `client_secret_post`, form đọc bằng `urllib.parse`, lỗi problem+json kèm `error` OAuth); bảng `core.service_clients` (migration 0004, secret hash argon2); `IssueServiceToken` (client lạ/tắt/sai secret cùng 401, hash giả, audit `service_token_denied` + Notifier `warning`); `issue_service` (`sub=client:<id>`); CLI `create-client`, `make seed-service-clients`; `make setup` sinh `HUB_SERVICE_SECRET_*`; gateway loại `/api/core/v1/auth/token` khỏi hai router core. `hub_common.auth.{ServiceClientSettings,ServiceTokenProvider,ServiceTokenAuth}`. ADR-010.

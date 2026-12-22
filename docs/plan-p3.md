@@ -293,7 +293,7 @@ async def test_token_endpoint_is_not_routed_by_gateway(gateway) -> None: ...  # 
 - Produces: `Notifier.notify` có thể nhận `details["approval_id"]`; `TelegramNotifier` chuyển nó thành trường `approval_id` của bot. Tiêu đề và nội dung tiếng Việt do `application/notifications.py` dựng theo `event` (bảng một chỗ, hằng số).
 - Produces: endpoint `POST/GET /v1/notifications`, `POST /v1/notifications/{id}/read` theo bảng hợp đồng.
 
-- [ ] **Bước 1: Test:**
+- [x] **Bước 1: Test:**
 
 ```python
 async def test_fanout_keeps_going_when_telegram_fails() -> None: ...  # DB vẫn có bản ghi, không ném
@@ -306,9 +306,9 @@ async def test_mark_read_twice_is_still_204(api) -> None: ...
 async def test_user_token_cannot_post_notifications(api) -> None: ...  # 403
 async def test_reused_refresh_token_creates_critical_notification(api) -> None: ...
 ```
-- [ ] **Bước 2: Code**, migration lên/xuống có trong `test_migrations.py`.
-- [ ] **Bước 3: Chạy thật:** `make up`, đăng nhập Hub, gọi `GET /api/core/v1/notifications` thấy thông báo đăng nhập (nếu IP lạ) hoặc tạo bằng token worker.
-- [ ] **Bước 4: Commit** `feat(core): store notifications and fan them out to Telegram`.
+- [x] **Bước 2: Code**, migration lên/xuống có trong `test_migrations.py`.
+- [x] **Bước 3: Chạy thật:** `make up`, đăng nhập Hub, gọi `GET /api/core/v1/notifications` thấy thông báo đăng nhập (nếu IP lạ) hoặc tạo bằng token worker.
+- [x] **Bước 4: Commit** `feat(core): store notifications and fan them out to Telegram`.
 
 **Tiêu chí xong:** login không chậm thêm quá `notify_timeout_seconds` khi bot chết; test xanh.
 
