@@ -52,6 +52,15 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P4b / Task 5: trang biểu đồ
+- **Đã làm:** trang "Biểu đồ" (nến công khai, giá vào/SL/TP của vị thế giả, điểm mở và đóng), nhãn "Giả lập" trên cả ba trang, long/short có chữ và màu; menu "Biểu đồ" đứng đầu.
+- **File đã đổi:** `web/src/modules/trading`, `web/src/styles.css`, `web/tests/trading`, `web/package.json` + lockfile (chỉ thêm `lightweight-charts@5.4.0` và `fancy-canvas@2.1.0`), `manifest.py`.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make test s=trading`.
+- **Bằng chứng:** FE `120 passed` + landing `12 passed`; `make test s=trading`: `803 passed, 7 deselected in 256.84s`. Mở trang bằng Chromium với API trading thật và giá Bybit thật (core giả): chụp sáng, tối, khổ 390 px, không tràn ngang, không lỗi console.
+- **Ảnh chụp lộ ra hai lỗi, đã sửa:** nhãn "Mở long" bị cắt ở mép phải; "Khả dụng" in 24 chữ số lẻ.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 6.
+
 ### 2026-12-23 · P4b / Task 4: worker chạy tài khoản giả, bỏ key, API nến
 - **Đã làm:** worker và CLI dùng `PaperExchange`; xoá code ký/đặt lệnh, `BybitCredentials`, hai Docker secret, `bybit_environment`, `bybit_base_url`, `recv_window_ms`, `trading-record-fixtures`, `trading-smoke`; `environment` = `"paper"`; `GET /v1/candles`; máy giả có `POST /__price`; `obs-smoke` đổi kịch bản; runbook `trading-paper.md`.
 - **File đã đổi:** `services/trading`, `deploy/compose`, `tools/hub_tools`, `Makefile`, `.env.example`, `ci.yml` (chỉ comment), docs. Test đã xoá: liệt kê ở `docs/notes/p4b/task-04-worker-and-candles.md`.

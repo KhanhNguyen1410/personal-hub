@@ -76,6 +76,26 @@ export interface Account {
   };
 }
 
+/** Minutes, as the exchange names them. */
+export const CANDLE_INTERVALS = ["1", "5", "15", "60", "240"] as const;
+export type CandleInterval = (typeof CANDLE_INTERVALS)[number];
+
+export interface Candle {
+  open_at: string;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  volume: string;
+}
+
+export interface Candles {
+  symbol: string;
+  interval: CandleInterval;
+  /** Oldest first; the last one may still be forming. */
+  candles: Candle[];
+}
+
 export interface TradePage {
   items: Trade[];
   next_cursor: string | null;
@@ -88,6 +108,7 @@ export interface KillSwitchStarted {
 }
 
 export const POLL_MS = 30_000;
+const CANDLES_POLL_MS = 5_000;
 const BASE = "/api/trading/v1";
 const KEY = ["trading"];
 
@@ -121,11 +142,21 @@ export function useTrade(id: string) {
   });
 }
 
-export function useAccount() {
+export function useAccount(pollMs: number = POLL_MS) {
   return useQuery({
     queryKey: [...KEY, "account"],
     queryFn: () => json<Account>("/account"),
     ...POLLING,
+    refetchInterval: pollMs,
+  });
+}
+
+export function useCandles(symbol: string, interval: CandleInterval) {
+  return useQuery({
+    queryKey: [...KEY, "candles", symbol, interval],
+    queryFn: () => json<Candles>(`/candles?${new URLSearchParams({ symbol, interval })}`),
+    ...POLLING,
+    refetchInterval: CANDLES_POLL_MS,
   });
 }
 

@@ -34,3 +34,11 @@
 - Cache theo khoá do client chọn (`limit`) phải có chỗ xoá, nếu không là rò RAM.
 - **Port trả công:** đổi cả "sàn" mà không sửa workflow, use case; 6/6 history cũ vẫn replay được.
 - Test canh kiểu "source không chứa chuỗi X" thô nhưng rẻ, giữ cho code gửi lệnh không quay lại mà không ai để ý.
+
+## Task 5: thư viện ngoài React
+- Biểu đồ là object có vòng đời riêng: tạo trong `useEffect(..., [])`, dọn bằng hàm trả về. Dữ liệu mới đi qua effect khác. JAVA≈:
+  `@PostConstruct` / `@PreDestroy`.
+- `useRef` giữ giá trị qua các lần render mà không gây render lại; `useState` thì gây.
+- `memo` + `useMemo`: trang render lại mỗi lần poll, nhưng biểu đồ chỉ cập nhật khi props thật sự đổi.
+- `lazy import` theo route: trình duyệt chỉ tải thư viện khi mở trang. JAVA≈: `@Lazy`, nhưng cho cả file JS.
+- `refetchInterval` của TanStack Query tự dừng khi tab ẩn, không cần tự viết `setInterval`.

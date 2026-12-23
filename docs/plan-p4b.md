@@ -167,11 +167,11 @@ class PublicMarketData:  # implements MarketDataReader and CandleReader
 
 **Files:** Create `web/src/modules/trading/{ChartPage.tsx,CandleChart.tsx,chartData.ts}` và test; Modify `index.ts`, `api.ts`, `AccountPage.tsx`, `JournalPage.tsx`, `web/package.json`, `adapters/http/manifest.py`.
 
-- [ ] **Bước 1:** đọc skill `frontend-design` và tài liệu `lightweight-charts` v5 (`addSeries(CandlestickSeries)`, `createPriceLine`, `createSeriesMarkers`) trước khi viết, vì API v5 khác v4.
-- [ ] **Bước 2: Test đỏ** cho `chartData.ts` (thuần): chuỗi → điểm nến; giờ hiện theo giờ VN; đường giá vào, SL, TP của vị thế đang mở; điểm mở và đóng từ nhật ký; bỏ trade không có giá vào. `ChartPage`: đang tải, lỗi 503, chưa có vị thế.
-- [ ] **Bước 3: Code.** `CandleChart.tsx` là nơi **duy nhất** import thư viện (jsdom không có canvas nên test giả đúng file này); `chart.remove()` khi unmount; không tạo lại biểu đồ mỗi lần có dữ liệu mới. Chọn cặp BTC/ETH và khung 1m, 5m, 15m, 1h, 4h. Tải lại nến mỗi 5 giây, tài khoản mỗi 15 giây, dừng khi tab ẩn. Route tải lười để không làm nặng gói chính.
-- [ ] **Bước 4: Nhãn.** "Giả lập" trên cả ba trang; long xanh, short đỏ và có chữ, không chỉ dựa vào màu. Lãi lỗ tạm tính lấy từ `/v1/account`, kèm giờ chụp. Bỏ chữ "Bybit testnet". Giữ logo ghi nguồn của TradingView theo yêu cầu của thư viện. Menu "Biểu đồ" đứng đầu.
-- [ ] **Bước 5:** `make web-check`, `make test s=trading`; mở trang thật với dữ liệu thật, chụp sáng, tối và khổ điện thoại. **Commit** `feat(web): show live candles with the paper positions`.
+- [x] **Bước 1:** đọc skill `frontend-design` và tài liệu `lightweight-charts` v5 (`addSeries(CandlestickSeries)`, `createPriceLine`, `createSeriesMarkers`) trước khi viết, vì API v5 khác v4.
+- [x] **Bước 2: Test đỏ** cho `chartData.ts` (thuần): chuỗi → điểm nến; giờ hiện theo giờ VN; đường giá vào, SL, TP của vị thế đang mở; điểm mở và đóng từ nhật ký; bỏ trade không có giá vào. `ChartPage`: đang tải, lỗi 503, chưa có vị thế.
+- [x] **Bước 3: Code.** `CandleChart.tsx` là nơi **duy nhất** import thư viện (jsdom không có canvas nên test giả đúng file này); `chart.remove()` khi unmount; không tạo lại biểu đồ mỗi lần có dữ liệu mới. Chọn cặp BTC/ETH và khung 1m, 5m, 15m, 1h, 4h. Tải lại nến mỗi 5 giây, tài khoản mỗi 15 giây, dừng khi tab ẩn. Route tải lười để không làm nặng gói chính.
+- [x] **Bước 4: Nhãn.** "Giả lập" trên cả ba trang; long xanh, short đỏ và có chữ, không chỉ dựa vào màu. Lãi lỗ tạm tính lấy từ `/v1/account`, kèm giờ chụp. Bỏ chữ "Bybit testnet". Giữ logo ghi nguồn của TradingView theo yêu cầu của thư viện. Menu "Biểu đồ" đứng đầu.
+- [x] **Bước 5:** `make web-check`, `make test s=trading`; mở trang thật với dữ liệu thật, chụp sáng, tối và khổ điện thoại. **Commit** `feat(web): show live candles with the paper positions`.
 
 ### Task 6: Chạy thật và đóng phase
 

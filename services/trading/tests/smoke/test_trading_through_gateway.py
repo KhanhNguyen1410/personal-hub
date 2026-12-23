@@ -79,6 +79,7 @@ async def test_registry_lists_trading_as_available(gateway: httpx.AsyncClient) -
 
     assert trading["status"] == "available"
     assert [m["path"] for m in trading["menu"]] == [  # type: ignore[attr-defined]
+        "/hub/trading/chart",
         "/hub/trading/journal",
         "/hub/trading/account",
     ]
