@@ -15,3 +15,7 @@ class CoreUnavailable(TelegramBotError):  # noqa: N818 - a state of core
 
 class TelegramUnavailable(TelegramBotError):  # noqa: N818 - a state of the Bot API
     """The Telegram Bot API refused or did not answer a send."""
+
+
+class TradingUnavailable(TelegramBotError):  # noqa: N818 - a state of trading
+    """`trading` did not confirm the kill switch (network, timeout, unexpected answer, no token)."""

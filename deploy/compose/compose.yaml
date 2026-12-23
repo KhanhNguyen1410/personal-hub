@@ -297,6 +297,8 @@ services:
       HUB_TELEGRAM_BOT_TOKEN: ${HUB_TELEGRAM_BOT_TOKEN:-}
       HUB_TELEGRAM_CHAT_ID: ${HUB_TELEGRAM_CHAT_ID:-}
       HUB_TELEGRAM_CORE_URL: http://core:8000
+      # `/kill`. No depends_on: without trading the bot says it could not reach it.
+      HUB_TELEGRAM_TRADING_URL: http://trading:8000
       HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
       HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
       HUB_SERVICE_CLIENT_TOKEN_URL: http://core:8000/v1/auth/token

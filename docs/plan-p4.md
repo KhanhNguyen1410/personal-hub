@@ -602,7 +602,7 @@ def test_force_signal_builds_two_r_target_from_stop_pct() -> None: ...
 - `AccountPage`: equity, vị thế (có cột SL; vị thế thiếu SL hiện cảnh báo), thẻ risk (đã lỗ hôm nay / giới hạn, lệnh hôm nay / 5, halted). `KillSwitchPanel`: nút đỏ → hộp xác nhận → gọi API; 503 → hiện "Đã chặn lệnh mới, đóng vị thế chưa bắt đầu — bấm lại"; khi halted: nút "Bật lại giao dịch" (409 `positions-still-open` hiện lý do).
 - Produces (bot): `/kill` từ chủ → tin nhắn nút xác nhận; nonce 60 s trong bộ nhớ; bấm → `TradingApi.activate_kill_switch()`; `chat_id` lạ → im lặng (như P3); nonce cũ hoặc lạ → "Hết hạn, gõ /kill lại".
 
-- [ ] **Bước 1: Test** (dán dòng FAIL trước khi code):
+- [x] **Bước 1: Test** (dán dòng FAIL trước khi code):
 
 ```ts
 it("shows unknown trades in red at the top of the journal")
@@ -618,9 +618,10 @@ async def test_kill_confirmation_calls_trading_with_service_token() -> None: ...
 async def test_expired_kill_nonce_does_not_call_trading() -> None: ...
 async def test_kill_from_foreign_chat_is_ignored() -> None: ...
 ```
-- [ ] **Bước 2: Code.**
+- [x] **Bước 2: Code.**
 - [ ] **Bước 3: Chạy thật:** `make web-check`; Hub hiện nhật ký của Task 8; `/kill` từ Telegram thật bật kill switch (OKX Demo), Hub hiện halted; bật lại từ Hub.
-- [ ] **Bước 4: Commit** `feat: trading journal and account in the Hub, kill switch from Telegram`.
+  - Đã làm (23/12): `make web-check`; Hub hiện trang nhật ký (rỗng) và tài khoản; bật kill switch từ Hub → halted; bật lại → 409 đúng lý do. **Chờ key Bybit testnet hợp lệ / bot token mới của Khánh:** `/kill` Telegram thật; bật lại từ Hub sau khi đóng hết.
+- [x] **Bước 4: Commit** `feat: trading journal and account in the Hub, kill switch from Telegram`.
 
 **Tiêu chí xong:** test FE và bot xanh; hai đường kill switch chạy thật.
 

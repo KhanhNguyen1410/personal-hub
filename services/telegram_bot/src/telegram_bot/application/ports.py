@@ -1,4 +1,4 @@
-"""What the bot's use cases need from the outside: core's approval API and a way to send."""
+"""What the use cases need from outside: core's approvals, trading's kill switch, sending."""
 
 import uuid
 from enum import StrEnum
@@ -12,6 +12,21 @@ class DecisionResult(StrEnum):
     ALREADY_DECIDED = "already_decided"
     EXPIRED = "expired"
     NOT_FOUND = "not_found"
+
+
+class KillResult(StrEnum):
+    STARTED = "started"
+    NOT_STARTED = "not_started"  # trading is halted, its close-out workflow is not running
+
+
+class TradingApi(Protocol):
+    async def activate_kill_switch(self) -> KillResult:
+        """Stop all trading; safe to call again.
+
+        Raises:
+            TradingUnavailable: nothing confirms that trading is halted.
+        """
+        ...
 
 
 class ApprovalApi(Protocol):

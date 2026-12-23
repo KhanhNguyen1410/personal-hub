@@ -5,10 +5,11 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4c, 6, 7 xong; Task 8 và 8b xong phần code, chưa chạy thật (nhánh `p4-trading`).
-- **Đang làm dở:** Task 8b Bước 1 (phần private) và Bước 4 (chạy thật): testnet từ chối key (`10003 API key is invalid`).
-- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com (không phải Demo Trading) theo `docs/runbooks/trading-testnet.md`; rồi `make trading-record-fixtures` và vòng thật. Đổi bot token Telegram trước Task 10.
-- **Đang bị chặn bởi:** key Bybit testnet hợp lệ.
+- **Phase:** P4 Trading: Task 0–4c, 6, 7 xong; Task 8, 8b, 9 xong phần code, chưa chạy thật với sàn (nhánh `p4-trading`).
+- **Đang làm dở:** các bước chạy thật của Task 8b và 9: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi.
+- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com (không phải Demo Trading) theo `docs/runbooks/trading-testnet.md` và đổi bot token; rồi vòng thật, sau đó Task 10.
+- **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới.
+- **Lưu ý hạ tầng dev:** kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` chờ worker. Khi worker chạy được, nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -16,7 +17,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–4c, 6, 7 xong, Task 5 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–4c, 6, 7 xong; 5, 8b, 9 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -40,6 +41,26 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P4 / Task 9: trang Giao dịch trên Hub và `/kill` trên Telegram
+- **Đã làm:** module FE `trading` (nhật ký, tài khoản, kill switch); bot `/kill` (nút xác nhận, nonce 60 s một lần) gọi `POST /v1/kill-switch`. **Chưa làm:** `/kill` từ Telegram thật; đóng vị thế rồi bật lại từ Hub.
+- **File đã đổi:** `web/src/modules/trading/**`, `web/tests/trading/**`, `web/src/styles.css`, `services/telegram_bot/**`, `deploy/compose/compose.yaml`, `.env.example`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make up profile="web learning engine trading trading-worker"`, `make seed-dev-user seed-service-clients`.
+- **Bằng chứng:**
+  - RED FE: `FAIL tests/trading/KillSwitchPanel.test.tsx > asks for confirmation before activating the kill switch` (10/10 fail).
+  - RED bot: `ImportError: cannot import name 'KillResult' from 'telegram_bot.application.ports'`; `No module named 'telegram_bot.adapters.trading_api'`.
+  - Hub thật: `GET /trades` 200 `items: []` (Task 8 chưa đặt lệnh nào); `GET /account` 200 `environment: testnet`, `snapshot_at: null`.
+  - Hub thật: `POST /kill-switch` 202 `halted: true, halt_id 93ce333e-…`; Hub hiện "Đang dừng giao dịch".
+  - Hub thật: `POST /kill-switch/release` 409 `no_snapshot_after_halt`; Hub hiện lý do.
+  - `trading-worker` thoát lúc khởi động: `ExchangeAuthFailed: bybit 10003: API key is invalid.`
+  - `make check`: `no issues found in 422 source files`, `11 kept, 0 broken`, `1408 passed, 34 deselected`, `coverage gate passed`, FE `101 passed` + `12 passed`.
+  - Plan Task 9 Bước 3 chưa tick: chờ key Bybit testnet hợp lệ / bot token mới của Khánh.
+- **Câu hỏi mở:** `.env` máy này thiếu `HUB_SERVICE_SECRET_TRADING_WORKER` (đã sinh bằng `python -m hub_tools.env_file`); ai clone cũ phải chạy lại `make setup`.
+- **Bước tiếp theo:** key + token → `/kill` thật, đóng và bật lại → Task 10.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet 5.6 (subagent) | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 8b: quay lại Bybit testnet (thay adapter OKX)
 - **Đã làm:** `adapters/bybit/` (client, signing, errors, parsing, exchange, history, recorder), xoá `adapters/okx/`; `BybitCredentials`, settings `bybit_*`, compose/Makefile/`.env.example`; `NO_POSITION_CODE` chuyển vào `domain/errors.py`; nến BTCUSDT + golden tải lại; ADR-013/016, runbook `trading-testnet.md`. **Chưa làm:** fixture private, `trading-inspect`, vòng thật.

@@ -13,6 +13,7 @@ class TelegramSettings(BaseSettings):
         bot_token: From BotFather. Only this service holds it (decision #2).
         chat_id: The owner's chat; every other chat is ignored.
         core_url: `core` inside the Compose network.
+        trading_url: `trading` inside the Compose network (`/kill`).
         polling_timeout_seconds: Long-polling wait of one `getUpdates`.
         request_timeout_seconds: Timeout of one call to the Bot API or to core.
         api_base: Another Bot API server (tests use a fake); None is Telegram's.
@@ -26,6 +27,7 @@ class TelegramSettings(BaseSettings):
     bot_token: Annotated[SecretStr, Field(min_length=1)]
     chat_id: int
     core_url: str = "http://core:8000"
+    trading_url: str = "http://trading:8000"
     polling_timeout_seconds: PositiveInt = 30
     request_timeout_seconds: PositiveFloat = 10
     api_base: str | None = None

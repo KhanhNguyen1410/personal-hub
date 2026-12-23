@@ -37,6 +37,8 @@ class FakeBotApi:
     fail: set[str] = field(default_factory=set)  # methods that answer 500
     unauthorized: bool = False  # getMe answers 401: a revoked token
     base_url: str = ""
+    message_sent: asyncio.Event = field(default_factory=asyncio.Event)
+    updates: list[dict[str, Any]] = field(default_factory=list)  # handed out by getUpdates once
 
     def sent(self, method: str) -> list[dict[str, Any]]:
         return [params for name, params in self.calls if name == method]
@@ -45,13 +47,16 @@ class FakeBotApi:
         method = request.match_info["method"]
         params = dict(await request.post())
         self.calls.append((method, params))
+        if method == "sendMessage":
+            self.message_sent.set()
         if method == "getMe" and self.unauthorized:
             return _error(401, "Unauthorized")
         if method in self.fail:
             return _error(500, "Internal Server Error")
         if method == "getUpdates":
             await asyncio.sleep(POLL_PAUSE_SECONDS)
-            return web.json_response({"ok": True, "result": []})
+            queued, self.updates = self.updates, []
+            return web.json_response({"ok": True, "result": queued})
         return web.json_response({"ok": True, "result": _result(method, params)})
 
 
