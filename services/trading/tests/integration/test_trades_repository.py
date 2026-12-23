@@ -156,6 +156,7 @@ async def test_live_trades_carry_when_the_trade_was_placed_for_the_orphan_sweep(
     assert refs[placing].opened_at == NOW  # stamped at `placing`, the sweep's clock
     assert refs[placing].client_order_id == placing.hex
     assert refs[waiting].opened_at is None
+    assert refs[waiting].created_at == NOW  # the stale-approval sweep's clock
 
 
 async def test_trades_today_counts_placed_trades_of_the_business_day(

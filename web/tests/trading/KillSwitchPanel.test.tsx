@@ -61,6 +61,28 @@ it("explains a 503 from the kill switch and keeps the button enabled", async () 
   expect(screen.getByRole("button", KILL)).toBeEnabled();
 });
 
+it("unlocks the kill button after a 503 even while the account refetch is still pending", async () => {
+  const state = serveAccount();
+  let loads = 0;
+  server.use(
+    http.get(ACCOUNT_URL, () => {
+      loads += 1;
+      // The refetch after the click never answers: the button must not wait for it.
+      return loads === 1 ? HttpResponse.json(state.account) : new Promise<never>(() => {});
+    }),
+    http.post(KILL_URL, () => problem("kill-switch-not-started", 503)),
+  );
+  renderAt(PATH);
+
+  await userEvent.click(await screen.findByRole("button", KILL));
+  await userEvent.click(screen.getByRole("button", CONFIRM));
+
+  expect(
+    await screen.findByText("Đã chặn lệnh mới, đóng vị thế chưa bắt đầu — bấm lại"),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", KILL)).toBeEnabled();
+});
+
 it("shows release only when halted and explains 409", async () => {
   const state = serveAccount();
   const reasons: [string, RegExp][] = [

@@ -130,11 +130,15 @@ export function useAccount() {
 }
 
 // WATCH: cả khi lỗi cũng hỏi lại: 503 nghĩa là ĐÃ halted, Hub phải hiện đúng trạng thái đó.
+// WATCH: `void`, không `return`: trả promise thì mutation còn "pending" tới khi mọi query trading
+// tải lại xong (kèm retry), nút kill bị khoá đúng lúc 503 bảo "bấm lại an toàn".
 export function useKillSwitch() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => json<KillSwitchStarted>("/kill-switch", { method: "POST" }),
-    onSettled: () => client.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: KEY });
+    },
   });
 }
 
@@ -142,6 +146,8 @@ export function useReleaseKillSwitch() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => json<{ halted: boolean }>("/kill-switch/release", { method: "POST" }),
-    onSettled: () => client.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: KEY });
+    },
   });
 }

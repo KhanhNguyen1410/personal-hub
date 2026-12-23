@@ -34,7 +34,6 @@ from trading.adapters.temporal.workflows import (
 from trading.application.ports import PositionReader
 from trading.domain.backtest import BacktestConfig, BacktestReport, report_to_json, run_backtest
 from trading.domain.market import Side, Signal
-from trading.domain.sizing import RiskLimits
 from trading.domain.strategies import STRATEGIES, manual_signal
 from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
@@ -175,17 +174,8 @@ async def scan_now(settings: TradingSettings) -> str:
 
 
 def backtest_config(settings: TradingSettings, csv_path: Path) -> BacktestConfig:
-    limits = RiskLimits(
-        risk_per_trade=settings.risk_per_trade,
-        max_daily_loss=settings.max_daily_loss,
-        max_margin_fraction=settings.max_margin_fraction,
-        max_trades_per_day=settings.max_trades_per_day,
-        max_leverage=settings.max_leverage,
-        taker_fee=settings.taker_fee,
-        slippage=settings.backtest_slippage,
-    )
     return BacktestConfig(
-        limits=limits,
+        limits=settings.risk_limits(),
         rules=read_instrument_json(instrument_path(csv_path)),
         starting_equity=settings.starting_equity,
         taker_fee=settings.taker_fee,

@@ -25,6 +25,7 @@ from testnet_stack import (
     TRADING,
     Compose,
     Hub,
+    require_not_halted,
     until,
 )
 
@@ -72,11 +73,10 @@ async def gateway() -> AsyncIterator[httpx.AsyncClient]:
 
 @pytest.fixture
 async def hub(gateway: httpx.AsyncClient, compose: Compose) -> Hub:
-    """A logged-in user on a stack whose worker works and whose kill switch is off."""
+    """A logged-in user on a working stack whose kill switch is off (never forced off)."""
     await asyncio.to_thread(compose.require_worker)
     hub = await Hub.login(gateway)
-    if await hub.halted():
-        await hub.release()
+    await require_not_halted(hub)
     return hub
 
 

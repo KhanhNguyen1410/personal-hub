@@ -9,7 +9,7 @@ import structlog
 from structlog.typing import EventDict, Processor, WrappedLogger
 
 REDACTED: Final = "***"
-# WATCH: `sign` chỉ khớp khi là cả từ (`OK-ACCESS-SIGN`, `sign`, `signature`); khớp chuỗi con sẽ che
+# WATCH: `sign` chỉ khớp khi là cả từ (`X-BAPI-SIGN`, `sign`, `signature`); khớp chuỗi con sẽ che
 # nhầm `design`, `assignee`.
 SECRET_KEY_PATTERN: Final = re.compile(
     r"secret|api[_-]?key|passphrase|authorization|(?:^|[_-])sign(?:ature)?(?:$|[_-])",

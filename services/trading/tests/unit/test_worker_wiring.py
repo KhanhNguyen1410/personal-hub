@@ -4,6 +4,7 @@ A workflow that names an activity the worker does not know fails at run time, at
 one watching: this is the check that catches it at `make test`.
 """
 
+import logging
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
@@ -17,6 +18,7 @@ from hub_common.db import DatabaseSettings
 from trading.bootstrap import build_worker_dependencies, risk_limits
 from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
+from trading.worker import quiet_http_logs
 
 REQUIRED: Final = {
     "is_halted",
@@ -97,3 +99,13 @@ def test_worker_builds_risk_limits_from_settings_including_fee_and_slippage() ->
 
     assert (limits.taker_fee, limits.slippage) == (Decimal("0.0007"), Decimal("0.0003"))
     assert (limits.risk_per_trade, limits.max_leverage) == (Decimal("0.02"), 2)
+
+
+def test_worker_keeps_httpx_request_lines_out_of_the_info_log() -> None:
+    # One INFO line per exchange request (URL with the query) floods the worker log.
+    httpx_logger = logging.getLogger("httpx")
+    httpx_logger.setLevel(logging.NOTSET)
+
+    quiet_http_logs()
+
+    assert httpx_logger.getEffectiveLevel() == logging.WARNING

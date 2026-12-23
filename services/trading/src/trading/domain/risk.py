@@ -77,6 +77,9 @@ def _account_breach(symbol: str, context: RiskContext, limits: RiskLimits) -> Re
         return Rejected(
             reason=RejectReason.DAILY_LOSS_LIMIT, detail=f"daily loss {loss} >= {allowed}"
         )
+    # WATCH: trades_today đọc KHÔNG dưới khoá: hai lệnh khác cặp duyệt cùng lúc có thể cùng thấy
+    # 4/5 và cùng qua, thành 6 lệnh/ngày. Chấp nhận: mỗi lệnh vẫn ≤ 1% rủi ro và lỗ ngày vẫn chặn;
+    # muốn chặt thì đếm lại trong transition `placing` dưới khoá halt_state.
     if context.trades_today >= limits.max_trades_per_day:
         return Rejected(
             reason=RejectReason.DAILY_TRADE_LIMIT,

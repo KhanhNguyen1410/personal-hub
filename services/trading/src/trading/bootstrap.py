@@ -3,9 +3,9 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
-from typing import Any
+from typing import Any, Final
 
 import httpx
 from fastapi import FastAPI
@@ -26,6 +26,7 @@ from hub_common.db import DatabaseSettings, create_database_engine, database_che
 from hub_common.log import configure_logging
 from hub_common.temporal import TemporalSettings, TemporalUnavailable, connect
 from hub_common.temporal.approval import ApprovalActivities
+from hub_common.temporal.retry import OUTAGE_BUDGET
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
 from trading.adapters.bybit.client import BybitClient
@@ -88,15 +89,12 @@ from trading.settings import TradingSettings
 
 def risk_limits(settings: TradingSettings) -> RiskLimits:
     """The §4.1 limits and the cost rates, as the domain wants them."""
-    return RiskLimits(
-        risk_per_trade=settings.risk_per_trade,
-        max_daily_loss=settings.max_daily_loss,
-        max_margin_fraction=settings.max_margin_fraction,
-        max_trades_per_day=settings.max_trades_per_day,
-        max_leverage=settings.max_leverage,
-        taker_fee=settings.taker_fee,
-        slippage=settings.backtest_slippage,
-    )
+    return settings.risk_limits()
+
+
+# request_approval's calls to core (create, read, expire), each allowed OUTAGE_BUDGET.
+APPROVAL_STEPS: Final = 3
+APPROVAL_SWEEP_MARGIN: Final = timedelta(minutes=15)
 
 
 def _now() -> datetime:
@@ -153,8 +151,22 @@ def scan_activities(*, exchange: Exchange, settings: TradingSettings) -> ScanAct
     return ScanActivities(scan)
 
 
-def sync_activities(
-    *, exchange: Exchange, engine: AsyncEngine, starter: KillSwitchStarter, clock: Clock = _now
+def approval_orphan_after(settings: TradingSettings) -> timedelta:
+    """How long `awaiting_approval` may last while its TradeWorkflow could still be alive."""
+    # WATCH: request_approval có 3 bước tới core (tạo, đọc, hết hạn), mỗi bước chịu outage tới
+    # OUTAGE_BUDGET; cộng TTL duyệt và một khoảng cho kiểm lại. Ngắn hơn thì sync có thể huỷ lệnh
+    # của workflow đang sống (vẫn không gửi gì, nhưng mất lệnh người đã duyệt).
+    ttl = timedelta(seconds=settings.approval_ttl_seconds)
+    return ttl + APPROVAL_STEPS * OUTAGE_BUDGET + APPROVAL_SWEEP_MARGIN
+
+
+def sync_activities(  # noqa: PLR0913 - keyword-only wiring of one use case
+    *,
+    exchange: Exchange,
+    engine: AsyncEngine,
+    starter: KillSwitchStarter,
+    settings: TradingSettings,
+    clock: Clock = _now,
 ) -> SyncActivities:
     return SyncActivities(
         SyncAccount(
@@ -164,6 +176,7 @@ def sync_activities(
             risk_state=SqlRiskStateStore(engine),
             starter=starter,
             clock=clock,
+            approval_orphan_after=approval_orphan_after(settings),
         )
     )
 
@@ -220,7 +233,9 @@ async def build_worker_dependencies(
             activities=[
                 *trade_activities(exchange=exchange, engine=engine, settings=settings).all(),
                 *scan_activities(exchange=exchange, settings=settings).all(),
-                *sync_activities(exchange=exchange, engine=engine, starter=starter).all(),
+                *sync_activities(
+                    exchange=exchange, engine=engine, starter=starter, settings=settings
+                ).all(),
                 *build_kill_switch_activities(exchange=exchange, journal=journal).all(),
                 approvals.create_approval,
                 approvals.read_approval,

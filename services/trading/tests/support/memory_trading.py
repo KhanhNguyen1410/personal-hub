@@ -31,6 +31,7 @@ class MemoryTrade:
     reject_reason: str | None = None
     fields: dict[str, object] = field(default_factory=dict)
     events: list[tuple[str, dict[str, str]]] = field(default_factory=list)
+    created_at: datetime | None = None
 
 
 @dataclass
@@ -53,7 +54,7 @@ class MemoryTradingState:
                 await self.record_rejection(signal, rejected, now=now)
                 return rejected
         trade_id = uuid.uuid4()
-        self.trades[trade_id] = MemoryTrade(signal, TradeStatus.AWAITING_APPROVAL)
+        self.trades[trade_id] = MemoryTrade(signal, TradeStatus.AWAITING_APPROVAL, created_at=now)
         self.trades[trade_id].events.append(("signal", {}))
         return trade_id
 
@@ -119,6 +120,7 @@ class MemoryTradingState:
                 exchange_order_id=_text(trade.fields.get("exchange_order_id")),
                 opened_at=_when(trade.fields.get("opened_at")),
                 stop_loss=_decimal(trade.fields.get("stop_loss")),
+                created_at=trade.created_at,
             )
             for trade_id, trade in self.trades.items()
             if trade.status in LIVE_STATUSES
@@ -133,10 +135,11 @@ class MemoryTradingState:
         exchange_order_id: str | None = None,
         opened_at: datetime | None = None,
         stop_loss: Decimal | None = None,
+        created_at: datetime | None = None,
     ) -> uuid.UUID:
         """Put a trade straight into `status` (what the workflow would have left behind)."""
         trade_id = uuid.uuid4()
-        trade = MemoryTrade(signal, status)
+        trade = MemoryTrade(signal, status, created_at=created_at)
         trade.fields.update(
             {
                 k: v

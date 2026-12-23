@@ -28,6 +28,8 @@ it("shows unknown trades in red at the top of the journal", async () => {
   renderAt(PATH);
 
   await screen.findByText("BTCUSDT");
+  // The unknown list is a second query: wait for its row, or the check races it.
+  await screen.findByText("ETHUSDT");
   const first = (await screen.findAllByRole("row"))[1] as HTMLElement;
   expect(first).toHaveTextContent("ETHUSDT");
   expect(first).toHaveTextContent("Không rõ, cần kiểm tra");

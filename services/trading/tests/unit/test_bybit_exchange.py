@@ -11,7 +11,7 @@ import pytest
 import respx
 from bybit_stub import BASE, answer, listing, order_row, position_row
 
-from trading.adapters.bybit.exchange import BybitExchange
+from trading.adapters.bybit.exchange import CLOSE_READ_ATTEMPTS, BybitExchange
 from trading.domain.errors import (
     NO_POSITION_CODE,
     ExchangeRejected,
@@ -119,6 +119,36 @@ async def test_close_without_a_position_sends_nothing(exchange: BybitExchange) -
 
     assert caught.value.code == NO_POSITION_CODE
     assert create.call_count == 0
+
+
+@respx.mock
+async def test_close_retries_a_failed_position_read_before_sending(
+    exchange: BybitExchange,
+) -> None:
+    # Nothing was sent yet: one blip on the read must not turn into a 2-minute reconcile of an
+    # order that never existed (final review S2).
+    respx.get(POSITIONS).mock(
+        side_effect=[httpx.ReadTimeout("slow"), listing(position_row(side="Buy"))]
+    )
+    create = respx.post(CREATE).mock(return_value=answer({"orderId": "o2"}))
+    respx.get(REALTIME).mock(return_value=listing(order_row("hubclose0004")))
+
+    await exchange.close_position(SYMBOL, "hubclose0004")
+
+    assert create.call_count == 1
+
+
+@respx.mock
+async def test_close_gives_up_after_bounded_read_failures_without_sending(
+    exchange: BybitExchange,
+) -> None:
+    reads = respx.get(POSITIONS).mock(side_effect=httpx.ReadTimeout("slow"))
+    create = respx.post(CREATE).mock(return_value=answer())
+
+    with pytest.raises(ExchangeUnavailable):
+        await exchange.close_position(SYMBOL, "hubclose0005")
+
+    assert (reads.call_count, create.call_count) == (CLOSE_READ_ATTEMPTS, 0)
 
 
 @respx.mock
@@ -407,3 +437,16 @@ async def test_quantity_is_sent_without_exponent_notation(exchange: BybitExchang
     await exchange.place_entry(replace(ENTRY, qty=Decimal("1E+1")))
 
     assert sent(create)["qty"] == "10"
+
+
+@respx.mock
+async def test_a_number_sent_as_json_float_is_read_as_its_exact_decimal(
+    exchange: BybitExchange,
+) -> None:
+    respx.get(f"{BASE}/v5/market/tickers").mock(
+        return_value=httpx.Response(
+            200, content=b'{"retCode":0,"retMsg":"OK","result":{"list":[{"lastPrice":0.1}]}}'
+        )
+    )
+
+    assert await exchange.last_price(SYMBOL) == Decimal("0.1")

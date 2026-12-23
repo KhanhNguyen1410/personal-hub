@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Final
 
 import httpx
@@ -39,7 +40,7 @@ async def _rows(http: httpx.AsyncClient, path: str, params: dict[str, str | int]
     try:
         response = await http.get(path, params={"category": CATEGORY, **params})
         response.raise_for_status()
-        body = response.json()
+        body = response.json(parse_float=Decimal)
     except (httpx.HTTPError, ValueError) as err:
         msg = f"GET {path} failed: {type(err).__name__}"
         raise HistoryError(msg) from err

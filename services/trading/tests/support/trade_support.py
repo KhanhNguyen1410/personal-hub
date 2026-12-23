@@ -24,7 +24,11 @@ from trade_fakes import SIGNAL
 from trading.adapters.temporal.ops_workflows import KillSwitchResult, KillSwitchWorkflow
 from trading.adapters.temporal.workflows import TradeInput, TradeWorkflow
 from trading.application.sync import SyncAccount
-from trading.bootstrap import build_kill_switch_activities, build_trade_activities
+from trading.bootstrap import (
+    approval_orphan_after,
+    build_kill_switch_activities,
+    build_trade_activities,
+)
 from trading.domain.errors import OrderOutcomeUnknown
 from trading.domain.journal import TradeStatus
 from trading.settings import TradingSettings
@@ -96,6 +100,7 @@ async def run_trade_during_kill(env: WorkflowEnvironment) -> Outcome:
         risk_state=journal,
         starter=FakeKillSwitchStarter(),
         clock=lambda: NOW,
+        approval_orphan_after=approval_orphan_after(TradingSettings()),
     )
     await sync()
     (trade_id,) = journal.trades

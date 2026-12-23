@@ -38,12 +38,15 @@ from trading.domain.risk import (
     evaluate_risk,
     recheck_before_order,
 )
+from trading.domain.sizing import per_unit_risk
 from trading.domain.trade import close_client_order_id, entry_client_order_id, order_landed
 
 Clock = Callable[[], datetime]
 
 # Reasons that mean "the market moved", not "a limit was hit": the trade ends `cancelled_stale`.
 STALE_REASONS = frozenset({RejectReason.STALE_PRICE, RejectReason.STOP_ALREADY_HIT})
+# Where a refused recheck leaves the trade.
+STALE_OR_REJECTED = frozenset({TradeStatus.CANCELLED_STALE, TradeStatus.REJECTED_BY_RISK})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -146,11 +149,16 @@ class RecheckAndSize:
     max_drift: Decimal
     clock: Clock
 
-    async def __call__(self, trade_id: uuid.UUID, signal: Signal) -> Accepted | Refused:
+    async def __call__(
+        self, trade_id: uuid.UUID, signal: Signal, approved_qty: Decimal | None = None
+    ) -> Accepted | Refused:
+        """`approved_qty` is the qty the human saw; the order never exceeds it (§4.1)."""
         now = self.clock()
         last_price = await self.sources.market.last_price(signal.symbol)
         context, rules = await self.sources.read(signal.symbol, now)
         result = self._decide(signal, last_price, context, rules)
+        if isinstance(result, OrderPlan) and approved_qty is not None:
+            result = _capped(result, approved_qty, self.limits)
         await self.journal.record_event(
             trade_id, event="approval", detail={"outcome": "approved"}, now=now
         )
@@ -162,9 +170,16 @@ class RecheckAndSize:
             )
             detail = {**_rejected_detail(result), "last_price": str(last_price)}
             fields = TradeFields(reject_reason=result.reason.value)
-            await self.journal.transition(
-                trade_id, status, event="recheck", detail=detail, now=now, fields=fields
-            )
+            try:
+                await self.journal.transition(
+                    trade_id, status, event="recheck", detail=detail, now=now, fields=fields
+                )
+            except InvalidTransition:
+                # A retry after the first attempt committed its refusal: the journal is the answer.
+                ended = await self.journal.status_of(trade_id)
+                if ended not in STALE_OR_REJECTED:
+                    raise
+                status = ended
             return Refused(trade_id=trade_id, status=status, rejected=result)
         detail = {**_plan_detail(result), "last_price": str(last_price)}
         await self.journal.record_event(trade_id, event="recheck", detail=detail, now=now)
@@ -179,9 +194,21 @@ class RecheckAndSize:
         stale = recheck_before_order(signal, last_price, self.max_drift)
         if stale is not None:
             return stale
+        # WATCH: giới hạn số lệnh/ngày ở đây đọc không khoá (xem domain/risk.py).
         # WATCH: size lại theo GIÁ MỚI (lệnh market khớp gần last_price), không theo entry của
         # tín hiệu; giới hạn ngày và vị thế mở cũng đọc mới, nên chạm giới hạn lúc chờ là bị chặn.
         return evaluate_risk(replace(signal, entry=last_price), context, rules, self.limits)
+
+
+def _capped(plan: OrderPlan, approved_qty: Decimal, limits: RiskLimits) -> OrderPlan:
+    """The plan with at most the approved qty (controller ruling, final review S1)."""
+    # WATCH: giá trôi về phía SL làm size lần 2 LỚN hơn lúc duyệt (rủi ro tiền vẫn ≤ 1%, nhưng
+    # lệnh gửi đi không phải lệnh người đã duyệt). Lấy min: chỉ có thể nhỏ hơn, không bao giờ lớn
+    # hơn. qty đã duyệt đã nằm trên lưới qty_step và ≥ min_qty từ lần 1.
+    if plan.qty <= approved_qty:
+        return plan
+    risk = approved_qty * per_unit_risk(plan.entry_reference, plan.stop_loss, limits)
+    return replace(plan, qty=approved_qty, risk_amount=risk)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

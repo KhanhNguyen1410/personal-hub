@@ -37,7 +37,11 @@ from trading.adapters.temporal.ops_workflows import KillSwitchWorkflow, ScanWork
 from trading.adapters.temporal.workflows import TradeInput, TradeWorkflow, trade_workflow_id
 from trading.application.scan import ScanMarket
 from trading.application.sync import SyncAccount
-from trading.bootstrap import build_kill_switch_activities, build_trade_activities
+from trading.bootstrap import (
+    approval_orphan_after,
+    build_kill_switch_activities,
+    build_trade_activities,
+)
 from trading.domain.journal import TradeStatus
 from trading.domain.market import Candle, EntryOrder, Side, Signal
 from trading.settings import TradingSettings
@@ -187,6 +191,7 @@ async def sync_closed(world: World) -> WorkflowHandle[Any, Any]:
             risk_state=world.journal,
             starter=FakeKillSwitchStarter(),
             clock=lambda: NOW,
+            approval_orphan_after=approval_orphan_after(TradingSettings()),
         )
     )
     start = world.env.client.start_workflow(

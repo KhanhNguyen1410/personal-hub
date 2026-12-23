@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, Final
 from urllib.parse import urlencode
 
@@ -16,6 +17,7 @@ from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
 
 SERVER_ERROR_FLOOR: Final = 500
+CLIENT_ERROR_FLOOR: Final = 400
 # 403 is Bybit's IP rate limit (and CloudFront's block page); 429 is the generic form.
 BUSY_STATUSES: Final = frozenset({403, 429})
 UNAUTHORIZED: Final = 401
@@ -133,10 +135,16 @@ class BybitClient:
             msg = f"{method} {path}: HTTP {status}"
             raise ExchangeAuthFailed(msg, code=str(status))
         try:
-            body = response.json()
+            # WATCH: số JSON có phần thập phân thành Decimal, không bao giờ qua float.
+            body = response.json(parse_float=Decimal)
         except ValueError as err:
             msg = f"{method} {path}: answer is not JSON (HTTP {status})"
             raise ExchangeUnavailable(msg, code=str(status)) from err
         if not isinstance(body, dict) or "retCode" not in body:
-            raise error_for(status, f"{method} {path}: unexpected answer")
+            msg = f"{method} {path}: unexpected answer (HTTP {status})"
+            # WATCH: 2xx mà không phải phong bì Bybit (proxy, câu trả lời cụt): request ĐÃ tới nơi,
+            # nên là "không rõ" (lệnh thành OrderOutcomeUnknown), không phải "chắc chắn bị từ chối".
+            if status < CLIENT_ERROR_FLOOR:
+                raise ExchangeUnavailable(msg, code=str(status))
+            raise error_for(status, msg)
         return body

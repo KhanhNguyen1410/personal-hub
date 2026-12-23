@@ -62,6 +62,12 @@ ACCEPTED: Final = Prepared(trade_id=TRADE_ID, plan=PLAN, rejected=None)
 PlaceMode = Literal["placed", "rejected", "halted", "lost", "landed", "timeout_landed", "crashed"]
 # How `verify_stop_loss` behaves: True, False, or "invisible" (raises every time).
 VerifyMode = bool | Literal["invisible"]
+# What `emergency_close` answers in each non-raising mode.
+CLOSE_ANSWERS: Final = {
+    "closed": PlaceResult(status="placed", exchange_order_id="close-1", reason=None),
+    "dead": PlaceResult(status="rejected", exchange_order_id="close-1", reason="cancelled"),
+    "flat": PlaceResult(status="rejected", exchange_order_id=None, reason="no_position"),
+}
 HANG: Final = 3600.0  # seconds; far past every activity timeout
 
 
@@ -78,7 +84,9 @@ class FakeTrading:
     recheck_fails: bool = False
     place_mode: PlaceMode = "placed"
     verify: VerifyMode = True
-    close_mode: Literal["closed", "lost"] = "closed"
+    # closed: the close filled · lost: raises · dead: cancelled with nothing filled (position still
+    # there) · flat: the exchange had no position to close
+    close_mode: Literal["closed", "lost", "dead", "flat"] = "closed"
     verify_blocks: bool = False
     # The order shows in lookups only this long after the first lookup (None: as soon as it exists).
     visible_after: timedelta | None = None
@@ -92,6 +100,7 @@ class FakeTrading:
     reconcile_error: type[ExchangeError] | None = None
     reconcile_error_calls: int | None = None
     calls: Counter[str] = field(default_factory=Counter)
+    rechecks: list[RecheckRequest] = field(default_factory=list)
     on_exchange: set[str] = field(default_factory=set)
     marks: list[tuple[str, Any]] = field(default_factory=list)
     notifications: list[NotificationRequest] = field(default_factory=list)
@@ -119,6 +128,7 @@ class FakeTrading:
         @activity.defn(name="recheck_and_size")
         async def recheck_and_size(request: RecheckRequest) -> Prepared:
             self.calls["recheck_and_size"] += 1
+            self.rechecks.append(request)
             if self.recheck_fails:
                 raise FakeOutageError
             if self.halted:
@@ -181,7 +191,7 @@ class FakeTrading:
             self.calls["emergency_close"] += 1
             if self.close_mode == "lost":
                 raise FakeOutageError
-            return PlaceResult(status="placed", exchange_order_id="close-1", reason=None)
+            return CLOSE_ANSWERS[self.close_mode]
 
         @activity.defn(name="reconcile_close")
         async def reconcile_close(_: PlaceRequest) -> PlaceResult:

@@ -76,10 +76,6 @@ def render_fixture(body: Body, *, secrets: Iterable[str]) -> str:
     return text
 
 
-def write_fixture(directory: Path, name: str, body: Body, *, secrets: Iterable[str]) -> None:
-    (directory / f"{name}.json").write_text(render_fixture(body, secrets=secrets), encoding="utf-8")
-
-
 def write_all(directory: Path, bodies: dict[str, Body], *, secrets: Iterable[str]) -> list[str]:
     """Write every fixture or none: all are rendered (and checked) before the first file."""
     kept = tuple(secrets)

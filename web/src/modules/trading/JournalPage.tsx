@@ -12,7 +12,8 @@ const COLUMNS = [
   "Entry",
   "SL",
   "TP",
-  "PnL",
+  // Bybit trả closed PnL đã trừ phí và không tách phí riêng (fees luôn null).
+  "PnL ròng (đã trừ phí)",
 ];
 
 function detailText(detail: Record<string, unknown>): string {
@@ -29,8 +30,8 @@ function TradeEvents({ id }: { id: string }) {
   return (
     <>
       <p>
-        Khối lượng {amount(qty)}, đòn bẩy {leverage ?? "—"}, phí {amount(fees)}, mã lệnh{" "}
-        {client_order_id ?? "—"}
+        Khối lượng {amount(qty)}, đòn bẩy {leverage ?? "—"}, phí{" "}
+        {fees === null ? "đã trừ trong PnL" : amount(fees)}, mã lệnh {client_order_id ?? "—"}
       </p>
       {reject_reason && <p>Lý do: {reject_reason}</p>}
       <ol className="trade-events" aria-label="Các bước của lệnh">

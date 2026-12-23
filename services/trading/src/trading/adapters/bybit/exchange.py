@@ -4,6 +4,7 @@ Linear contracts are sized in coin, so no unit conversion happens here. The acco
 one-way position mode (`positionIdx=0`).
 """
 
+import asyncio
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -54,6 +55,9 @@ PNL_PAGE: Final = "100"
 # closed-pnl accepts at most a seven-day window per query.
 PNL_WINDOW: Final = timedelta(days=7)
 MAX_CANCEL_PASSES: Final = 5
+# Reads of the position before a close is sent (final review S2); pause between them, seconds.
+CLOSE_READ_ATTEMPTS: Final = 3
+CLOSE_READ_PAUSE_SECONDS: Final = 0.5
 # By default the order history leaves these out; a dead order has to be asked for.
 DEAD_STATUSES: Final = "Cancelled,Rejected,Deactivated"
 STATUS: Final[dict[str, OrderStatus]] = {
@@ -87,10 +91,15 @@ def _price_or_none(text: str) -> Decimal | None:
 
 class BybitExchange:
     def __init__(
-        self, client: BybitClient, *, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+        self,
+        client: BybitClient,
+        *,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        read_pause_seconds: float = CLOSE_READ_PAUSE_SECONDS,
     ) -> None:
         self._client = client
         self._now = now
+        self._read_pause = read_pause_seconds
         self._instruments: dict[str, InstrumentRules] = {}
 
     async def _rows(self, path: str, params: dict[str, str], *, private: bool = False) -> list[Any]:
@@ -162,13 +171,15 @@ class BybitExchange:
     async def close_position(self, symbol: str, client_order_id: str) -> PlacedOrder:
         ensure_client_order_id(client_order_id)
         # Nothing sent yet: a failure reading the position is a plain error, not "unknown".
-        held = next((p for p in await self.positions() if p.symbol == symbol), None)
+        held = next((p for p in await self._positions_before_close() if p.symbol == symbol), None)
         if held is None:
             msg = f"no position on {symbol}"
             raise ExchangeRejected(msg, code=NO_POSITION_CODE)
         # WATCH: `reduceOnly` + `closeOnTrigger` + qty "0" = đóng HẾT vị thế đang có (tài liệu v5,
         # create-order, `qty`). reduceOnly bảo đảm lệnh này không bao giờ mở hay đảo vị thế, kể cả
         # khi vị thế vừa đổi sau lúc đọc.
+        # WATCH: qty "0" chỉ đóng tối đa `maxMktOrderQty` của cặp trong một lệnh; vị thế lớn hơn
+        # mức đó còn sót phần dư. Size của P4 nhỏ hơn rất xa; P8 (mainnet) phải kiểm lại.
         body = {
             **_market_order(symbol, _OPPOSITE[held.side], client_order_id),
             "qty": "0",
@@ -182,6 +193,18 @@ class BybitExchange:
                 raise
             raise ExchangeRejected(err.message, code=NO_POSITION_CODE) from err
         return await self._after_accept(symbol, client_order_id, order_id)
+
+    async def _positions_before_close(self) -> list[Position]:
+        """The positions, read up to `CLOSE_READ_ATTEMPTS` times; nothing has been sent yet."""
+        # WATCH: close chạy dưới NO_RETRY; một lần đọc lỗi (chưa gửi gì) mà ném ra thì workflow
+        # đi tra clOrdId của một lệnh KHÔNG tồn tại suốt 2 phút, vị thế thiếu SL bị bỏ cho người.
+        # Chỉ thử lại ExchangeUnavailable (mạng, 5xx, bận); sai khoá thì ném ngay.
+        for _ in range(CLOSE_READ_ATTEMPTS - 1):
+            try:
+                return await self.positions()
+            except ExchangeUnavailable:
+                await asyncio.sleep(self._read_pause)
+        return await self.positions()
 
     async def _send_order(self, body: dict[str, Any]) -> str | None:
         try:

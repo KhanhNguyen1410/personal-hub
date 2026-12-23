@@ -10,13 +10,11 @@ from typing import Any
 
 from temporalio import activity
 
-from trading.adapters.temporal.activities import PlaceResult, SignalDTO
+from trading.adapters.temporal.activities import NO_POSITION_REASON, PlaceResult, SignalDTO
 from trading.application.kill_switch import KillSwitchUseCases
 from trading.application.scan import ScanMarket
 from trading.application.sync import SyncAccount, SyncReport
 from trading.domain.trade import kill_close_client_order_id
-
-NO_POSITION = "no_position"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -98,7 +96,7 @@ class KillSwitchActivities:
             uuid.UUID(request.halt_id), request.symbol, request.run, request.attempt
         )
         if closed is None:
-            return PlaceResult(status="rejected", exchange_order_id=None, reason=NO_POSITION)
+            return PlaceResult(status="rejected", exchange_order_id=None, reason=NO_POSITION_REASON)
         return PlaceResult.from_order(closed)
 
     @activity.defn(name="kill_reconcile_close")

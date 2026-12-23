@@ -163,6 +163,14 @@ async def test_approved_signal_places_one_entry_with_stop_loss(
     assert trading.notifications[-1].title.startswith("Đã vào lệnh")
 
 
+async def test_recheck_carries_the_approved_qty_so_the_order_never_exceeds_it(
+    start: Start, trading: FakeTrading
+) -> None:
+    await (await start()).result()
+
+    assert [r.approved_qty for r in trading.rechecks] == [trading.prepared.plan.qty]  # type: ignore[union-attr]
+
+
 async def test_stale_price_after_approval_cancels_without_order(
     start: Start, trading: FakeTrading
 ) -> None:
@@ -403,6 +411,58 @@ async def test_stopless_position_during_a_halt_alerts_when_nobody_knows_if_the_c
 
     assert (result.status, trading.calls["emergency_close"]) == ("open", 1)
     assert critical_alert(trading).startswith("Lệnh")
+
+
+async def test_dead_unfilled_close_is_not_reported_as_no_position(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = False
+    trading.close_mode = "dead"  # cancelled, filled 0: the stopless position is still there
+
+    result = await (await start()).result()
+
+    assert (result.status, result.reason) == ("unknown", "stop_loss_missing")
+    alert = critical_alert(trading)
+    assert "không còn vị thế" not in alert
+    assert "vị thế còn" in alert
+
+
+async def test_stopless_close_with_nothing_to_close_says_so(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = False
+    trading.close_mode = "flat"
+
+    await (await start()).result()
+
+    assert "không còn vị thế" in critical_alert(trading)
+
+
+async def test_dead_unfilled_close_during_a_halt_alerts_that_the_position_remains(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = False
+    trading.kill_switch_on = True
+    trading.close_mode = "dead"
+
+    result = await (await start()).result()
+
+    assert (result.status, trading.calls["emergency_close"]) == ("open", 1)
+    assert "vị thế còn" in critical_alert(trading)
+
+
+async def test_own_emergency_close_during_a_halt_is_not_credited_to_the_kill_switch(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = False
+    trading.kill_switch_on = True  # close_mode "closed": our own close filled
+
+    await (await start()).result()
+
+    last = trading.notifications[-1]
+    assert last.severity == "info"
+    assert "bị kill switch đóng" not in last.title
+    assert "đóng khẩn cấp" in last.title
 
 
 async def test_position_never_visible_with_the_kill_switch_off_still_alerts(

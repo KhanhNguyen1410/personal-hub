@@ -17,16 +17,26 @@ from fake_exchange import FakeExchange
 from fake_starter import FakeKillSwitchStarter
 from memory_trading import MemorySnapshots, MemoryTradingState
 
-from trading.adapters.temporal.workflows import DB_TIMEOUT, ORDER_TIMEOUT, RECONCILE_BUDGET
+from hub_common.temporal.retry import OUTAGE_BUDGET
+from trading.adapters.temporal.workflows import (
+    DB_TIMEOUT,
+    ORDER_TIMEOUT,
+    RECONCILE_BUDGET,
+    RISK_TIMEOUT,
+    SEND_TIMEOUT,
+)
 from trading.application.sync import PLACING_ORPHAN_AFTER, SyncAccount, SyncReport
+from trading.bootstrap import approval_orphan_after
 from trading.domain.errors import OrderOutcomeUnknown
 from trading.domain.journal import TradeStatus
 from trading.domain.market import EntryOrder, PlacedOrder, Side, Signal
 from trading.domain.trade import close_client_order_id, entry_client_order_id
+from trading.settings import MAX_APPROVAL_TTL_SECONDS, TradingSettings
 
 SYMBOL = "BTCUSDT"
 NOW = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)  # minute 0: the hourly reminder minute
 PRICE = Decimal(100000)
+APPROVAL_ORPHAN_AFTER = timedelta(hours=3)
 STOP = Decimal(99000)
 QTY = Decimal("0.05")
 S = TradeStatus
@@ -67,6 +77,7 @@ class World:
             risk_state=self.journal,
             starter=self.starter,
             clock=lambda: self.now,
+            approval_orphan_after=APPROVAL_ORPHAN_AFTER,
         )
 
     async def run(self) -> SyncReport:
@@ -114,6 +125,7 @@ async def test_sync_stamps_the_snapshot_with_the_time_before_the_exchange_was_re
         risk_state=world.journal,
         starter=world.starter,
         clock=lambda: next(ticks),
+        approval_orphan_after=APPROVAL_ORPHAN_AFTER,
     )
 
     await sync()
@@ -196,6 +208,36 @@ async def test_sync_reminds_about_unknown_trades_only_once_an_hour(world: World)
     assert report.notes == ()
 
 
+# --- stuck `awaiting_approval` (final review S5) ----------------------------------------------
+def waiting_since(world: World, created_at: datetime) -> uuid.UUID:
+    return world.journal.seed(S.AWAITING_APPROVAL, signal=signal(), created_at=created_at)
+
+
+async def test_awaiting_approval_past_every_workflow_budget_is_cancelled_and_reported(
+    world: World,
+) -> None:
+    # Its workflow died (approval or a mark ran out of retries): the row would block the pair
+    # forever through uq_trades_live_symbol.
+    trade_id = waiting_since(world, NOW - APPROVAL_ORPHAN_AFTER - timedelta(seconds=1))
+
+    report = await world.run()
+
+    assert world.status(trade_id) is S.CANCELLED_STALE
+    assert world.journal.trades[trade_id].reject_reason == "approval_abandoned"
+    (note,) = report.notes
+    assert note.severity == "warning"
+    assert SYMBOL in note.title
+
+
+async def test_awaiting_approval_within_the_budget_is_left_to_its_workflow(world: World) -> None:
+    trade_id = waiting_since(world, NOW - APPROVAL_ORPHAN_AFTER + timedelta(seconds=1))
+
+    report = await world.run()
+
+    assert world.status(trade_id) is S.AWAITING_APPROVAL
+    assert report.notes == ()
+
+
 # --- orphaned `placing` (carried item b) ------------------------------------------------------
 def old_placing(world: World) -> uuid.UUID:
     placed_at = NOW - PLACING_ORPHAN_AFTER - timedelta(seconds=1)
@@ -258,6 +300,26 @@ async def test_orphaned_placing_whose_position_has_no_stop_is_closed_and_flagged
     assert any(n.severity == "critical" for n in report.notes)
 
 
+async def test_orphan_close_that_died_unfilled_is_not_reported_as_closed(world: World) -> None:
+    trade_id = old_placing(world)
+    world.exchange.drop_stop_loss_on_next_fill()
+    await land(world, trade_id)
+    world.probe.close_answer = PlacedOrder(
+        client_order_id=close_client_order_id(trade_id),
+        exchange_order_id="x-dead",
+        status="cancelled",
+        filled_qty=Decimal(0),
+        avg_price=None,
+    )
+
+    report = await world.run()
+
+    (note,) = [n for n in report.notes if n.severity == "critical"]
+    assert "đã đóng khẩn cấp" not in note.title
+    assert "vị thế còn" in note.title
+    assert world.status(trade_id) is S.UNKNOWN
+
+
 async def test_orphaned_placing_whose_order_died_unfilled_becomes_failed(world: World) -> None:
     trade_id = old_placing(world)
     world.exchange.answer_next_place_with_status("rejected")
@@ -307,12 +369,13 @@ async def test_orphan_sweep_keeps_placing_when_the_exchange_cannot_answer(world:
 
 
 def test_orphan_threshold_outlasts_the_whole_placing_phase_of_the_trade_workflow() -> None:
-    # `placing` lasts: place_entry + reconcile + verify (HTTP_CALL: 5 tries) + emergency close +
+    # `placing` lasts: place_entry (SEND_TIMEOUT) + reconcile + verify (HTTP_CALL: 5 tries) +
+    # emergency close +
     # reconcile of the close + the final mark. Sync must not touch a trade its workflow still runs.
     # HTTP_CALL: 5 attempts of ORDER_TIMEOUT each, backing off up to 30 s twice.
     verify = ORDER_TIMEOUT * 5 + timedelta(seconds=30) * 2
-    place_and_reconcile = ORDER_TIMEOUT + RECONCILE_BUDGET
-    phase = place_and_reconcile + verify + place_and_reconcile + DB_TIMEOUT
+    send_and_reconcile = SEND_TIMEOUT + RECONCILE_BUDGET
+    phase = send_and_reconcile + verify + send_and_reconcile + DB_TIMEOUT
 
     # A worker restart pauses the workflow, not the clock: keep a margin.
     assert phase * 1.5 < PLACING_ORPHAN_AFTER
@@ -469,3 +532,11 @@ async def test_sync_never_sends_an_order(world: World, *, sweep: bool) -> None:
     await world.run()
 
     assert world.probe.calls["place_entry"] == 0
+
+
+def test_stale_approval_threshold_outlasts_every_wait_of_a_live_trade_workflow() -> None:
+    # create + read + expire approval may each ride out a core outage, on top of the TTL itself.
+    settings = TradingSettings(approval_ttl_seconds=MAX_APPROVAL_TTL_SECONDS)
+    longest_wait = timedelta(seconds=MAX_APPROVAL_TTL_SECONDS) + 3 * OUTAGE_BUDGET
+
+    assert approval_orphan_after(settings) > longest_wait + RISK_TIMEOUT

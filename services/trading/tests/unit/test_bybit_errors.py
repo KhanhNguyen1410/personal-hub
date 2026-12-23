@@ -39,8 +39,23 @@ FAILURES = [
     answer(code=10006),
     answer(code=10016),
     answer(code=10000),
+    # 2xx JSON that is not a Bybit envelope (a proxy page, a truncated answer): after the request
+    # left, an odd reply is "unknown", never "certainly refused" (final review S4).
+    httpx.Response(200, json={"unexpected": True}),
+    httpx.Response(200, json=["not", "an", "object"]),
 ]
-IDS = ["read-timeout", "connect", "cut", "http-502", "http-403", "10006", "10016", "10000"]
+IDS = [
+    "read-timeout",
+    "connect",
+    "cut",
+    "http-502",
+    "http-403",
+    "10006",
+    "10016",
+    "10000",
+    "2xx-no-retcode",
+    "2xx-not-object",
+]
 
 
 def mock(route: respx.Route, failure: Exception | httpx.Response) -> None:

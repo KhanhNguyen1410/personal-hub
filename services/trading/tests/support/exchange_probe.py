@@ -40,6 +40,9 @@ class ExchangeProbe:
     clock_at_positions: list[datetime] = field(default_factory=list)
     now: Callable[[], datetime] | None = None
     after_cancel_all: Callable[[], Awaitable[None]] | None = None
+    # When set, `close_position` answers this order and leaves the position alone (a close the
+    # exchange cancelled with nothing filled).
+    close_answer: PlacedOrder | None = None
 
     async def positions(self) -> list[Position]:
         self.log.append("positions")
@@ -67,6 +70,8 @@ class ExchangeProbe:
     async def close_position(self, symbol: str, client_order_id: str) -> PlacedOrder:
         self.calls["close_position"] += 1
         self.closes.append((symbol, client_order_id))
+        if self.close_answer is not None:
+            return self.close_answer
         return await self.inner.close_position(symbol, client_order_id)
 
     async def place_entry(self, order: EntryOrder) -> PlacedOrder:

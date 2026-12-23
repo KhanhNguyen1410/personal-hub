@@ -35,6 +35,7 @@ from trading.domain.errors import (
 from trading.domain.journal import TradeStatus
 from trading.domain.market import EntryOrder, PlacedOrder, Side, Signal
 from trading.domain.risk import OrderPlan, RejectReason, RiskContext, evaluate_risk
+from trading.domain.sizing import per_unit_risk
 from trading.domain.trade import close_client_order_id, entry_client_order_id
 
 SYMBOL = "BTCUSDT"
@@ -182,6 +183,45 @@ async def test_recheck_sizes_again_at_the_new_price(
 
     assert isinstance(result, Accepted)
     assert result.plan == expected_plan(Decimal(100200))
+
+
+async def test_recheck_never_sends_more_than_the_approved_qty(
+    prepare: PrepareTrade, recheck: RecheckAndSize
+) -> None:
+    trade = await accepted(prepare)
+    approved = Decimal("0.03")  # below what the new price would size to
+    fresh = expected_plan()
+    assert fresh.qty > approved
+
+    result = await recheck(trade.trade_id, SIGNAL, approved_qty=approved)
+
+    assert isinstance(result, Accepted)
+    assert result.plan.qty == approved
+    assert result.plan.risk_amount == approved * per_unit_risk(ENTRY, fresh.stop_loss, LIMITS)
+
+
+async def test_recheck_keeps_a_smaller_fresh_qty_than_the_approved_one(
+    prepare: PrepareTrade, recheck: RecheckAndSize
+) -> None:
+    trade = await accepted(prepare)
+
+    result = await recheck(trade.trade_id, SIGNAL, approved_qty=Decimal(1))
+
+    assert isinstance(result, Accepted)
+    assert result.plan == expected_plan()
+
+
+async def test_recheck_retried_after_its_rejection_committed_returns_the_same_end(
+    prepare: PrepareTrade, recheck: RecheckAndSize, exchange: FakeExchange
+) -> None:
+    trade = await accepted(prepare)
+    exchange.set_price(SYMBOL, Decimal(100400))  # stale
+    await recheck(trade.trade_id, SIGNAL)  # committed, then the answer was lost
+
+    retried = await recheck(trade.trade_id, SIGNAL)
+
+    assert isinstance(retried, Refused)
+    assert retried.status is TradeStatus.CANCELLED_STALE
 
 
 async def test_recheck_writes_approval_and_recheck_events(

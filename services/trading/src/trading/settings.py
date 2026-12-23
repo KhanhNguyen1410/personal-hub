@@ -6,6 +6,8 @@ from typing import Annotated, Final, Literal
 from pydantic import Field, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from trading.domain.sizing import RiskLimits
+
 # WATCH: phần trăm là phân số trong (0, 1]. Không chặn thì `HUB_TRADING_MAX_DAILY_LOSS=3` (ý là 3 %)
 # bị đọc thành 300 % và risk gate không bao giờ khoá.
 Fraction = Annotated[Decimal, Field(gt=0, le=1)]
@@ -71,3 +73,15 @@ class TradingSettings(BaseSettings):
     taker_fee: Decimal = Decimal("0.00055")
     backtest_slippage: Decimal = Decimal("0.0002")
     starting_equity: Decimal = Decimal(10000)
+
+    def risk_limits(self) -> RiskLimits:
+        """The §4.1 limits and the cost rates, as the domain wants them (worker and backtest)."""
+        return RiskLimits(
+            risk_per_trade=self.risk_per_trade,
+            max_daily_loss=self.max_daily_loss,
+            max_margin_fraction=self.max_margin_fraction,
+            max_trades_per_day=self.max_trades_per_day,
+            max_leverage=self.max_leverage,
+            taker_fee=self.taker_fee,
+            slippage=self.backtest_slippage,
+        )

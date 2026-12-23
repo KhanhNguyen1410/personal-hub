@@ -10,7 +10,7 @@ from typing import Final
 
 from temporalio import workflow
 from temporalio.common import WorkflowIDReusePolicy
-from temporalio.exceptions import ActivityError, WorkflowAlreadyStartedError
+from temporalio.exceptions import ActivityError, ApplicationError, WorkflowAlreadyStartedError
 
 with workflow.unsafe.imports_passed_through():
     from hub_common.temporal.approval import ApprovalActivities, NotificationRequest
@@ -28,10 +28,12 @@ with workflow.unsafe.imports_passed_through():
         ORDER_TIMEOUT,
         RECONCILE,
         RECONCILE_BUDGET,
+        SEND_TIMEOUT,
         TradeInput,
         TradeWorkflow,
         trade_workflow_id,
     )
+    from trading.domain.errors import ExchangeAuthFailed, ExchangeRejected, ExchangeUnavailable
 
 SCAN_TIMEOUT: Final = timedelta(seconds=60)
 SYNC_TIMEOUT: Final = timedelta(seconds=60)
@@ -41,6 +43,14 @@ KILL_CHECK_INTERVAL: Final = timedelta(seconds=5)
 SYNC_EVENT: Final = "trading.sync"
 KILL_EVENT: Final = "trading.kill-switch"
 RUN_ID_CHARS: Final = 8
+# `workflow.patched` id (final review S3): runs started before it reconcile every close failure.
+SKIP_RECONCILE_WHEN_NOT_SENT: Final = "kill-close-skip-reconcile-when-not-sent"
+
+
+# Temporal reports an activity's exception by its class NAME.
+NOT_SENT_ERRORS: Final = frozenset(
+    {ExchangeRejected.__name__, ExchangeAuthFailed.__name__, ExchangeUnavailable.__name__}
+)
 
 
 def kill_switch_workflow_id(halt_id: str) -> str:
@@ -192,16 +202,29 @@ async def _close(request: KillCloseRequest) -> bool:
     """Whether a close of the position was accepted or found. Never an entry."""
     try:
         # WATCH: NO_RETRY. Lỗi hay timeout thì chỉ TRA theo clOrdId; không thấy thì vòng sau gửi
-        # lệnh đóng mới với id mới (an toàn: chỉ đóng vị thế hiện có, hết vị thế sàn trả 51023).
+        # lệnh đóng mới với id mới (an toàn: reduce-only chỉ đóng vị thế hiện có; hết vị thế thì
+        # adapter trả `no_position`).
         placed: PlaceResult | None = await workflow.execute_activity_method(
             KillSwitchActivities.close,
             request,
-            start_to_close_timeout=ORDER_TIMEOUT,
+            start_to_close_timeout=SEND_TIMEOUT,
             retry_policy=NO_RETRY,
         )
-    except ActivityError:
+    except ActivityError as err:
+        # Older runs looked up every failure; keep that path for their replay.
+        if _sent_nothing(err) and workflow.patched(SKIP_RECONCILE_WHEN_NOT_SENT):
+            return False  # the next round sends a new close under a new id
         placed = await _reconcile_close(request)
     return placed is not None and placed.status == "placed"
+
+
+def _sent_nothing(err: ActivityError) -> bool:
+    """Whether the close's failure proves no order reached the exchange."""
+    # WATCH: chỉ những lỗi chắc chắn CHƯA có lệnh: sàn từ chối, sai khoá, hoặc đọc vị thế lỗi
+    # trước khi gửi (adapter đổi mọi lỗi SAU khi gửi thành OrderOutcomeUnknown). Timeout, worker
+    # chết, lỗi lạ: vẫn tra theo clOrdId. Nhầm ở đây cũng vô hại: vòng sau chỉ gửi reduce-only.
+    cause = err.cause
+    return isinstance(cause, ApplicationError) and cause.type in NOT_SENT_ERRORS
 
 
 async def _reconcile_close(request: KillCloseRequest) -> PlaceResult | None:

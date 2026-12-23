@@ -20,6 +20,7 @@ from trading.adapters.temporal.ops_activities import (
     NoteDTO,
     SyncReportDTO,
 )
+from trading.domain.errors import ExchangeRejected, ExchangeUnavailable
 
 HANG: Final = 3600.0
 
@@ -83,7 +84,11 @@ class FakeSync:
 #   timeout_landed  closes it, then hangs past start-to-close
 #   unseen          raises and nothing happened (reconcile finds nothing)
 #   stuck           answers "placed" but the position stays (the exchange did not really close it)
-CloseMode = Literal["ok", "landed_lost", "timeout_landed", "unseen", "stuck"]
+#   refused         the exchange refused the close (ExchangeRejected): provably nothing sent
+#   read_failed     the position read before the send failed (ExchangeUnavailable): nothing sent
+CloseMode = Literal[
+    "ok", "landed_lost", "timeout_landed", "unseen", "stuck", "refused", "read_failed"
+]
 
 
 @dataclass
@@ -170,6 +175,12 @@ class FakeKill:
         mode = self.modes.get(attempt, self.default_mode)
         if mode == "unseen":
             raise OpsOutageError
+        if mode == "refused":
+            message = "bybit 110007: not enough margin"
+            raise ExchangeRejected(message, code="110007")
+        if mode == "read_failed":
+            message = "GET /v5/position/list: ReadTimeout"
+            raise ExchangeUnavailable(message)
         if symbol not in self.positions and mode != "stuck":
             return PlaceResult(status="rejected", exchange_order_id=None, reason="no_position")
         if mode != "stuck":

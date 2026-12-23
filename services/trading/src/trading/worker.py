@@ -5,6 +5,7 @@ purpose, like a `__main__`: it starts the process and asks `bootstrap` for the a
 """
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 
 import structlog
@@ -25,6 +26,13 @@ from trading.settings import TradingSettings
 log = structlog.get_logger()
 
 WORKFLOWS = [TradeWorkflow, ScanWorkflow, SyncWorkflow, KillSwitchWorkflow]
+# httpx logs every request at INFO (method, URL with its query); the worker calls Bybit and core
+# several times a minute. Failures still reach the log through our own exceptions.
+HTTP_LOG_LEVEL = logging.WARNING
+
+
+def quiet_http_logs() -> None:
+    logging.getLogger("httpx").setLevel(HTTP_LOG_LEVEL)
 
 
 async def prepare_worker(
@@ -42,6 +50,7 @@ async def prepare_worker(
 async def main() -> None:
     settings = TradingSettings()
     configure_logging(level=settings.log_level)
+    quiet_http_logs()
     client = await connect(TemporalSettings())
     async with build_worker_dependencies(
         settings, DatabaseSettings(), ServiceClientSettings(), BybitCredentials()

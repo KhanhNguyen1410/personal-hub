@@ -16,7 +16,7 @@ from trading.adapters.bybit.recorder import (
     record_private,
     record_public,
     sanitize,
-    write_fixture,
+    write_all,
 )
 from trading.settings import TradingSettings
 
@@ -62,8 +62,8 @@ def test_sanitize_removes_account_identifiers_at_any_depth() -> None:
     assert sanitize(body) == {"result": {"list": [{"keep": {"x": "y"}}]}}
 
 
-def test_write_fixture_marks_the_source(tmp_path: Path) -> None:
-    write_fixture(tmp_path, "ticker", {"retCode": 0}, secrets=())
+def test_recording_marks_the_source(tmp_path: Path) -> None:
+    write_all(tmp_path, {"ticker": {"retCode": 0}}, secrets=())
 
     saved = json.loads((tmp_path / "ticker.json").read_text(encoding="utf-8"))
     assert saved == {SOURCE_KEY: "recorded", "retCode": 0}
@@ -73,20 +73,20 @@ SECRETS = ("my-key-value", "my-secret-value")
 
 
 @pytest.mark.parametrize("secret", SECRETS)
-def test_write_fixture_refuses_a_body_containing_a_secret(tmp_path: Path, secret: str) -> None:
+def test_recording_refuses_a_body_containing_a_secret(tmp_path: Path, secret: str) -> None:
     # "note" is a key `sanitize` drops: the check must look at the raw body, before that.
     body: dict[str, Any] = {"retCode": 0, "result": {"note": f"echo {secret} here"}}
 
     with pytest.raises(FixtureLeak):
-        write_fixture(tmp_path, "x", body, secrets=SECRETS)
+        write_all(tmp_path, {"x": body}, secrets=SECRETS)
 
     assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize("value", ["a1" * 32, "X-BAPI-SIGN", "apiKey"])
-def test_write_fixture_refuses_signature_shaped_or_header_text(tmp_path: Path, value: str) -> None:
+def test_recording_refuses_signature_shaped_or_header_text(tmp_path: Path, value: str) -> None:
     with pytest.raises(FixtureLeak):
-        write_fixture(tmp_path, "x", {"retCode": 0, "result": {"v": value}}, secrets=())
+        write_all(tmp_path, {"x": {"retCode": 0, "result": {"v": value}}}, secrets=())
 
 
 @respx.mock

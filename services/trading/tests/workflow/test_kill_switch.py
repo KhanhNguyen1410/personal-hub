@@ -160,6 +160,20 @@ async def test_kill_switch_close_nobody_can_find_is_tried_again_under_a_new_id(
     assert kill.closes == [(BTC, 1), (BTC, 2)]  # attempt 2 has its own clOrdId
 
 
+@pytest.mark.parametrize("mode", ["refused", "read_failed"])
+async def test_kill_close_that_provably_sent_nothing_is_not_reconciled(
+    run: Run, kill: FakeKill, mode: CloseMode
+) -> None:
+    # Final review S3: a 2-minute lookup of an order that never existed delays every next symbol.
+    kill.modes = {1: mode}
+
+    result = await run()
+
+    assert result.clean is True
+    assert kill.calls["kill_reconcile_close"] == 0
+    assert kill.closes == [(BTC, 1), (ETH, 1), (BTC, 2), (ETH, 2)]
+
+
 async def test_kill_switch_reports_not_clean_after_three_checks(
     run: Run, kill: FakeKill, notifier: Notifier
 ) -> None:

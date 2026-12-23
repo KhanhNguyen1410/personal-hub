@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, Literal, Self
+from typing import Any, Final, Literal, Self
 
 from temporalio import activity
 
@@ -18,6 +18,9 @@ from trading.domain.journal import TradeFields, TradeStatus
 from trading.domain.market import PlacedOrder, Side, Signal
 from trading.domain.risk import OrderPlan
 from trading.domain.trade import close_client_order_id, entry_client_order_id, order_landed
+
+# `PlaceResult.reason` of a close that found no position: the only "flat" answer.
+NO_POSITION_REASON: Final = "no_position"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -119,6 +122,9 @@ class Prepared:
 class RecheckRequest:
     trade_id: str
     signal: SignalDTO
+    # The qty in the approval the human saw; pass 2 never sends more. None only in histories
+    # recorded before final-review S1 (the field is new; Temporal fills the default).
+    approved_qty: str | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -205,7 +211,10 @@ class TradeActivities:
 
     @activity.defn(name="recheck_and_size")
     async def recheck_and_size(self, request: RecheckRequest) -> Prepared:
-        result = await self._uc.recheck(uuid.UUID(request.trade_id), request.signal.to_domain())
+        approved = None if request.approved_qty is None else Decimal(request.approved_qty)
+        result = await self._uc.recheck(
+            uuid.UUID(request.trade_id), request.signal.to_domain(), approved
+        )
         return Prepared.from_result(result)
 
     @activity.defn(name="set_leverage")
@@ -242,7 +251,7 @@ class TradeActivities:
     async def emergency_close(self, request: PlaceRequest) -> PlaceResult:
         closed = await self._uc.close(uuid.UUID(request.trade_id), request.plan.symbol)
         if closed is None:
-            return PlaceResult(status="rejected", exchange_order_id=None, reason="no_position")
+            return PlaceResult(status="rejected", exchange_order_id=None, reason=NO_POSITION_REASON)
         return PlaceResult.from_order(closed)
 
     @activity.defn(name="reconcile_close")

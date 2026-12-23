@@ -92,6 +92,8 @@ class TradeRef:
     # `since` of the exchange's close history. `stop_loss` is the planned (rounded) one.
     opened_at: datetime | None = None
     stop_loss: Decimal | None = None
+    # When the signal row was written: the clock of the stale-approval sweep.
+    created_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

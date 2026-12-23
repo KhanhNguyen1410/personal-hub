@@ -19,7 +19,13 @@ from trading.application.ports import (
     SnapshotStore,
     TradeJournal,
 )
-from trading.domain.errors import ExchangeError, InvalidTransition, KillSwitchNotStarted
+from trading.domain.errors import (
+    NO_POSITION_CODE,
+    ExchangeError,
+    ExchangeRejected,
+    InvalidTransition,
+    KillSwitchNotStarted,
+)
 from trading.domain.journal import AccountSnapshot, HaltState, TradeFields, TradeRef, TradeStatus
 from trading.domain.market import PlacedOrder, Position
 from trading.domain.trade import close_client_order_id, order_landed
@@ -29,8 +35,8 @@ log = structlog.get_logger()
 Severity = Literal["info", "warning", "critical"]
 
 # WATCH: một lệnh `placing` có TradeWorkflow đang chạy là việc của workflow đó (người ghi duy nhất).
-# `placing` kéo dài: place (15 s) + tra cứu (2 phút) + verify SL (HTTP_CALL 5 lần) + đóng khẩn cấp
-# (15 s) + tra cứu lệnh đóng (2 phút) + ghi nhật ký ≈ 7 phút (theo hằng số). Ngưỡng 15 phút
+# `placing` kéo dài: place (60 s) + tra cứu (2 phút) + verify SL (HTTP_CALL 5 lần) + đóng khẩn cấp
+# (60 s) + tra cứu lệnh đóng (2 phút) + ghi nhật ký ≈ 9 phút (theo hằng số). Ngưỡng 15 phút
 # (≥ 1,5 lần); sync chỉ động vào lệnh cũ hơn
 # ngưỡng này; test `test_orphan_threshold_outlasts_the_whole_placing_phase...` giữ nó đủ lớn.
 # Giới hạn: tính theo đồng hồ treo tường; worker chết > 15 phút rồi dậy thì workflow và sync cùng
@@ -39,6 +45,7 @@ PLACING_ORPHAN_AFTER: Final = timedelta(minutes=15)
 # `unknown` được nhắc lại mỗi giờ (phút 0 của đồng hồ sync), không phải mỗi phút.
 UNKNOWN_REMINDER_MINUTE: Final = 0
 STOP_MISSING: Final = "stop_loss_missing"
+APPROVAL_ABANDONED: Final = "approval_abandoned"
 ORDER_NOT_FOUND: Final = "order_not_found"
 
 
@@ -66,6 +73,11 @@ class SyncAccount:
     risk_state: HaltReader
     starter: KillSwitchStarter
     clock: Callable[[], datetime]
+    # WATCH: lâu hơn MỌI thời gian một TradeWorkflow còn sống có thể giữ `awaiting_approval`
+    # (bootstrap tính từ TTL duyệt + ngân sách outage của core). Chỉ dòng mà không workflow nào còn
+    # ghi mới bị dọn; dọn nhầm cũng an toàn: `placing` từ `cancelled_stale` bị từ chối, không gửi
+    # gì.
+    approval_orphan_after: timedelta
 
     async def __call__(self) -> SyncReport:
         # WATCH: đóng dấu giờ TRƯỚC khi đọc sàn. Release tin `taken_at > halted_at` nghĩa là "sàn
@@ -100,7 +112,27 @@ class SyncAccount:
             return _remind(trade, now), False
         if trade.status is TradeStatus.PLACING and _orphaned(trade, now):
             return await self._sweep(trade, positions, now), False
+        if trade.status is TradeStatus.AWAITING_APPROVAL and self._abandoned(trade, now):
+            return await self._cancel_abandoned(trade, now), False
         return None, False
+
+    def _abandoned(self, trade: TradeRef, now: datetime) -> bool:
+        return trade.created_at is not None and now - trade.created_at > self.approval_orphan_after
+
+    async def _cancel_abandoned(self, trade: TradeRef, now: datetime) -> SyncNote | None:
+        """Free a pair whose trade waits for an approval no workflow will ever act on."""
+        moved = await self._move(
+            trade,
+            TradeStatus.CANCELLED_STALE,
+            event="recheck",
+            detail={"reason": APPROVAL_ABANDONED},
+            now=now,
+            fields=TradeFields(reject_reason=APPROVAL_ABANDONED),
+        )
+        if not moved:
+            return None
+        title = f"Huỷ lệnh {trade.symbol} kẹt ở chờ duyệt (workflow đã dừng); cặp tiền được mở lại"
+        return SyncNote(title=title, severity="warning")
 
     async def _book_close(
         self, trade: TradeRef, positions: list[Position], now: datetime
@@ -210,13 +242,19 @@ class SyncAccount:
 
     async def _send_close_once(self, symbol: str, client_order_id: str) -> str:
         try:
-            if await self.exchange.find_order(symbol, client_order_id) is not None:
-                return "đã có lệnh đóng"
-            await self.exchange.close_position(symbol, client_order_id)
+            earlier = await self.exchange.find_order(symbol, client_order_id)
+            if earlier is not None:
+                return _close_words(earlier, sent_now=False)
+            placed = await self.exchange.close_position(symbol, client_order_id)
+        except ExchangeRejected as err:
+            if err.code == NO_POSITION_CODE:
+                return "không còn vị thế"
+            log.warning("sync_close_rejected", symbol=symbol, code=err.code)
+            return "sàn từ chối lệnh đóng, vị thế còn"
         except ExchangeError as err:
             log.warning("sync_close_unconfirmed", symbol=symbol, error=type(err).__name__)
             return "lệnh đóng không rõ kết quả"
-        return "đã đóng khẩn cấp"
+        return _close_words(placed, sent_now=True)
 
     async def _move(  # noqa: PLR0913 - the journal's own shape
         self,
@@ -263,6 +301,13 @@ class SyncAccount:
             log.warning("sync_kill_not_started", halt_id=str(halt_id))
             return "KHÔNG khởi động được vòng kill mới, gọi lại kill switch"
         return "đã khởi động vòng kill mới"
+
+
+def _close_words(order: PlacedOrder, *, sent_now: bool) -> str:
+    # WATCH: lệnh đóng bị huỷ mà không khớp gì thì vị thế KHÔNG SL vẫn còn: không báo "đã đóng".
+    if not order_landed(order):
+        return "lệnh đóng bị huỷ, vị thế còn"
+    return "đã đóng khẩn cấp" if sent_now else "đã có lệnh đóng"
 
 
 def _orphaned(trade: TradeRef, now: datetime) -> bool:

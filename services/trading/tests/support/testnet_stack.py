@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Protocol
 
 import httpx
 import pytest
@@ -34,6 +34,21 @@ RELEASE_WAIT_SECONDS: Final = 180  # the sync takes a snapshot every minute
 APPROVALS: Final = "/api/core/v1/approvals"
 TRADING: Final = "/api/trading/v1"
 WORKER_CLI: Final = ("python", "-m", "trading.adapters.temporal.cli")
+
+
+class HaltProbe(Protocol):
+    async def halted(self) -> bool: ...
+
+
+async def require_not_halted(hub: HaltProbe) -> None:
+    """Stop the smoke when trading is already halted: someone halted it for a reason."""
+    # WATCH: smoke tự release một halt nó không bật là gỡ chốt an toàn của người khác (final
+    # review S7). Dừng lại và để người xem sàn rồi release tay.
+    if await hub.halted():
+        pytest.fail(
+            "trading is halted before the smoke started; check the exchange and release it by hand"
+            " (Hub → Tài khoản → Bật lại giao dịch), then run again"
+        )
 
 
 class Compose:

@@ -33,6 +33,7 @@ with workflow.unsafe.imports_passed_through():
         OUTAGE_TOLERANT,
     )
     from trading.adapters.temporal.activities import (
+        NO_POSITION_REASON,
         LeverageRequest,
         OpenRequest,
         OrderPlanDTO,
@@ -55,6 +56,11 @@ NOTIFY_EVENT: Final = "trading.trade"
 DEFAULT_APPROVAL_TTL_SECONDS: Final = 600
 RISK_TIMEOUT: Final = timedelta(seconds=30)
 ORDER_TIMEOUT: Final = timedelta(seconds=15)
+# place_entry / emergency_close make up to ~5 exchange calls of `request_timeout_seconds` (10 s)
+# each (read, send, three lookups). WATCH: quá ngắn thì Temporal bỏ activity giữa chừng và đi tra
+# cứu 2 phút dù lệnh vẫn đang được gửi (vô hại nhưng chậm, và báo `unknown` oan nếu lệnh đi sau).
+# Đổi timeout không đổi chuỗi command: history cũ vẫn replay được.
+SEND_TIMEOUT: Final = timedelta(seconds=60)
 DB_TIMEOUT: Final = timedelta(seconds=30)
 NOTIFY_TIMEOUT: Final = timedelta(seconds=15)
 # How long we keep looking for an order by its clOrdId before handing it to a human.
@@ -74,6 +80,12 @@ RECONCILE: Final = RetryPolicy(
 APPROVAL_FAILED: Final = "approval_failed"
 ORDER_NOT_FOUND: Final = "order_not_found"
 UNKNOWN_CLOSE: Final = "không rõ"
+CLOSED: Final = "đã đóng"
+NOTHING_TO_CLOSE: Final = "không còn vị thế"
+# WATCH: lệnh đóng bị huỷ/từ chối mà không khớp gì: vị thế KHÔNG SL vẫn còn trên sàn.
+CLOSE_DEAD: Final = "lệnh đóng bị huỷ, vị thế còn"
+# Close outcomes that leave a human with a possibly stopless position.
+CLOSE_NEEDS_HUMAN: Final = frozenset({UNKNOWN_CLOSE, CLOSE_DEAD})
 S = TradeStatus
 
 
@@ -113,15 +125,19 @@ class TradeWorkflow:
         if outcome != ApprovalOutcome.APPROVED:
             await _mark(TradeActivities.mark_declined, trade_id, outcome)
             return _ended(trade_id, S.DECLINED, outcome)
-        rechecked = await self._recheck(trade_id, signal)
+        rechecked = await self._recheck(
+            RecheckRequest(trade_id=trade_id, signal=signal, approved_qty=prepared.plan.qty)
+        )
         if rechecked.plan is None:
             await _notify(f"Huỷ lệnh {signal.symbol}: {rechecked.rejected}", "info")
             return _ended(trade_id, S(rechecked.status or S.REJECTED_BY_RISK), rechecked.rejected)
         return await self._enter(PlaceRequest(trade_id=trade_id, plan=rechecked.plan))
 
-    async def _recheck(self, trade_id: str, signal: SignalDTO) -> Prepared:
+    async def _recheck(self, request: RecheckRequest) -> Prepared:
         """Risk gate pass 2; an exchange we cannot read now means: do not trade."""
-        request = RecheckRequest(trade_id=trade_id, signal=signal)
+        trade_id, signal = request.trade_id, request.signal
+        # LEARN: thêm trường có mặc định vào payload không đổi chuỗi command, nên không cần
+        # `workflow.patched`; history cũ (không có approved_qty) vẫn replay được.
         try:
             prepared = await _call(
                 TradeActivities.recheck_and_size, request, HTTP_CALL, RISK_TIMEOUT
@@ -169,7 +185,7 @@ class TradeWorkflow:
         """The entry's result, or None when nobody can tell whether it exists."""
         try:
             # WATCH: NO_RETRY: một lần gửi duy nhất. Activity ghi `placing` trước khi gửi.
-            return await _call(TradeActivities.place_entry, request, NO_RETRY, ORDER_TIMEOUT)
+            return await _call(TradeActivities.place_entry, request, NO_RETRY, SEND_TIMEOUT)
         except ActivityError:
             # WATCH: mọi lỗi ở đây (lỗi sàn, mất kết nối, worker chết, Temporal timeout) đều là
             # "không rõ". Chỉ TRA theo clOrdId; không có đường quay lại gửi lệnh.
@@ -226,22 +242,30 @@ class TradeWorkflow:
             avg_price=placed.avg_price,
         )
         await _call(TradeActivities.mark_open, opened, DB_WRITE, DB_TIMEOUT)
-        if close_outcome == UNKNOWN_CLOSE:
-            await _alert(f"Lệnh {_client_order_id(request.trade_id)} thiếu SL, lệnh đóng không rõ")
+        symbol = request.plan.symbol
+        if close_outcome in CLOSE_NEEDS_HUMAN:
+            client_order_id = _client_order_id(request.trade_id)
+            await _alert(f"Lệnh {client_order_id} thiếu SL khi kill switch bật: {close_outcome}")
+        elif close_outcome == CLOSED:
+            await _notify(f"Lệnh {symbol} thiếu SL khi kill switch bật, đã đóng khẩn cấp", "info")
         else:
-            await _notify(f"Lệnh {request.plan.symbol} đã vào rồi bị kill switch đóng", "info")
+            await _notify(f"Lệnh {symbol} đã vào rồi bị kill switch đóng", "info")
         return _ended(request.trade_id, S.OPEN, None)
 
     async def _close_now(self, request: PlaceRequest) -> str:
         try:
             closed: PlaceResult | None = await _call(
-                TradeActivities.emergency_close, request, NO_RETRY, ORDER_TIMEOUT
+                TradeActivities.emergency_close, request, NO_RETRY, SEND_TIMEOUT
             )
         except ActivityError:
             closed = await _reconcile(TradeActivities.reconcile_close, request)
         if closed is None:
             return UNKNOWN_CLOSE
-        return "đã đóng" if closed.status == "placed" else "không còn vị thế"
+        if closed.status == "placed":
+            return CLOSED
+        # WATCH: chỉ `no_position` mới là "hết vị thế"; lệnh đóng chết không khớp (cancelled,
+        # rejected, filled 0) nghĩa là vị thế vẫn còn và không có SL.
+        return NOTHING_TO_CLOSE if closed.reason == NO_POSITION_REASON else CLOSE_DEAD
 
 
 async def _kill_switch_is_on() -> bool:

@@ -14,5 +14,5 @@ from trading.settings import TradingSettings
 @pytest.fixture
 async def exchange(tmp_path: Path) -> AsyncIterator[BybitExchange]:
     client = BybitClient(TradingSettings(), write_credentials(tmp_path))
-    yield BybitExchange(client)
+    yield BybitExchange(client, read_pause_seconds=0)
     await client.aclose()

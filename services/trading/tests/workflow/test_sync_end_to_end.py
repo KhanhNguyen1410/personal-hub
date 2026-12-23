@@ -26,6 +26,7 @@ from trading.adapters.temporal.ops_workflows import SyncResult, SyncWorkflow
 from trading.bootstrap import sync_activities
 from trading.domain.journal import TradeFields, TradeStatus
 from trading.domain.market import EntryOrder, Side
+from trading.settings import TradingSettings
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="session")]
 
@@ -62,7 +63,11 @@ async def notifier(
 ) -> AsyncIterator[Notifier]:
     notifier = Notifier()
     activities = sync_activities(
-        exchange=exchange, engine=engine, starter=FakeKillSwitchStarter(), clock=lambda: NOW
+        exchange=exchange,
+        engine=engine,
+        starter=FakeKillSwitchStarter(),
+        settings=TradingSettings(),
+        clock=lambda: NOW,
     )
     async with Worker(
         time_skipping_env.client,

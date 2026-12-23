@@ -270,6 +270,7 @@ class SqlTradeJournal:
                 exchange_order_id=row["exchange_order_id"],
                 opened_at=row["opened_at"],
                 stop_loss=row["stop_loss"],
+                created_at=row["created_at"],
             )
             for row in rows
         ]
