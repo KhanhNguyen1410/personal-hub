@@ -16,3 +16,6 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**. Quyết định
 - Ruling (T2): log của `opentelemetry.*` tối đa là `warning` — export là best-effort, Collector chết đã có `ObservabilityDown` — giá nếu sai: lỗi cấu hình OTel chỉ hiện ở mức warning.
 - Ruling (T2): nâng `mem_limit` 5 process Python từ 160m lên 192m — số đo 125–131 MiB, quy tắc ≥ 1,3 lần — giá nếu sai: trần rộng hơn cần thiết khoảng 30 MiB mỗi container.
 - Ruling (T2): RAM `trading-worker` và `telegram-bot` chỉ đo RSS lúc import — không được dùng key Bybit thật, và không muốn bot nhận tin bằng token sắp đổi — giá nếu sai: số thật chỉ có ở Task 7.
+- Ruling (T3): method HTTP lạ gom vào `other` (plan chỉ nói `route`) — client gửi được method bất kỳ, tức là tạo chuỗi tuỳ ý — giá nếu sai: không phân biệt được các method lạ.
+- Ruling (T3): đếm sự kiện auth trước khi ghi audit log — DB lỗi thì vẫn thấy các lần đăng nhập — giá nếu sai: số đếm lớn hơn audit log vài dòng khi DB chết.
+- Ruling (T3): gauge sync để 0 khi process mới khởi động, đúng chữ "chỉ khi thành công" — giá nếu sai: rule `SyncStale` ở Task 5 phải loại giá trị 0 hoặc xét thời điểm khởi động.

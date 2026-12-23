@@ -23,8 +23,8 @@ from learning.settings import LearningSettings
 log = structlog.get_logger()
 
 
-async def serve(settings: LearningSettings) -> None:
-    client = await connect(TemporalSettings())
+async def serve(settings: LearningSettings, observability: ObservabilitySettings) -> None:
+    client = await connect(TemporalSettings(), metrics_port=observability.temporal_metrics_port)
     await ensure_morning_schedule(client)
     async with build_worker_dependencies(
         settings, DatabaseSettings(), ServiceClientSettings()
@@ -39,9 +39,10 @@ async def serve(settings: LearningSettings) -> None:
 async def main() -> None:
     configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = LearningSettings()
-    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
+    observability = ObservabilitySettings()
+    stop_observing = observe_process(observability, log_level=settings.log_level)
     try:
-        await serve(settings)
+        await serve(settings, observability)
     finally:
         stop_observing()
 

@@ -9,6 +9,7 @@ import structlog
 from temporalio.client import Client
 from temporalio.service import RPCError, RPCStatusCode
 
+from core.adapters.metrics import APPROVAL_SIGNAL_FAILURES
 from hub_common.temporal import TemporalSettings, TemporalUnavailable, connect
 
 log = structlog.get_logger()
@@ -40,8 +41,6 @@ class TemporalApprovalSignaler:
         self._timeout = timeout_seconds
         self._client: Client | None = None
         self._lock = asyncio.Lock()
-        # Wake-ups given up on since start; no metrics endpoint yet (P5), the log has each one.
-        self.failures = 0
 
     async def wake(self, workflow_id: str, approval_id: uuid.UUID) -> None:
         last_error = ""
@@ -61,14 +60,13 @@ class TemporalApprovalSignaler:
                     await asyncio.sleep(delay)
                 continue
             return
-        self.failures += 1
+        APPROVAL_SIGNAL_FAILURES.inc()
         # LEARN: không ném: quyết định đã commit; workflow sẽ đọc DB khi tới hạn (ADR-012).
         log.error(
             "approval_signal_failed",
             workflow_id=workflow_id,
             approval_id=str(approval_id),
             error=last_error,
-            failures=self.failures,
         )
 
     async def _client_or_connect(self) -> Client:

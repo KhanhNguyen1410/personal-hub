@@ -4,6 +4,7 @@ import asyncio
 import uuid
 from typing import cast
 
+from prometheus_client import REGISTRY
 from temporalio.client import Client
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -51,6 +52,10 @@ def signaler(client: FakeClient, connects: list[int] | None = None) -> TemporalA
     return TemporalApprovalSignaler(SETTINGS, connect=connect, delays=(0, 0), timeout_seconds=0.05)
 
 
+def failures() -> float:
+    return REGISTRY.get_sample_value("hub_approval_signal_failures_total") or 0
+
+
 async def test_wake_sends_the_approval_id_as_signal() -> None:
     client = FakeClient()
 
@@ -79,24 +84,28 @@ async def test_failure_is_retried_up_to_three_attempts() -> None:
 
 
 async def test_gives_up_after_three_attempts_without_raising() -> None:
+    before = failures()
     client = FakeClient(fail_first=5)
     wake = signaler(client)
 
     await wake.wake("wf", APPROVAL)
 
     assert client.calls == 3
-    assert wake.failures == 1
+    assert failures() == before + 1
 
 
 async def test_hanging_signal_times_out_and_counts_as_failure() -> None:
+    before = failures()
     wake = signaler(FakeClient(hang=True))
 
     await wake.wake("wf", APPROVAL)
 
-    assert wake.failures == 1
+    assert failures() == before + 1
 
 
 async def test_temporal_down_does_not_raise() -> None:
+    before = failures()
+
     async def refuse(_: TemporalSettings) -> Client:
         raise TemporalUnavailable("down")
 
@@ -104,14 +113,15 @@ async def test_temporal_down_does_not_raise() -> None:
 
     await wake.wake("wf", APPROVAL)
 
-    assert wake.failures == 1
+    assert failures() == before + 1
 
 
 async def test_unknown_workflow_is_not_retried() -> None:
+    before = failures()
     client = FakeClient(error=RPCError("workflow not found", RPCStatusCode.NOT_FOUND, b""))
     wake = signaler(client)
 
     await wake.wake("gone", APPROVAL)
 
     assert client.calls == 1
-    assert wake.failures == 1
+    assert failures() == before + 1

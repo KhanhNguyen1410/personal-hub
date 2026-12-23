@@ -54,8 +54,8 @@ async def prepare_worker(
     await ensure_trading_schedules(client, settings)
 
 
-async def serve(settings: TradingSettings) -> None:
-    client = await connect(TemporalSettings())
+async def serve(settings: TradingSettings, observability: ObservabilitySettings) -> None:
+    client = await connect(TemporalSettings(), metrics_port=observability.temporal_metrics_port)
     async with build_worker_dependencies(
         settings, DatabaseSettings(), ServiceClientSettings(), BybitCredentials()
     ) as deps:
@@ -70,10 +70,11 @@ async def serve(settings: TradingSettings) -> None:
 async def main() -> None:
     configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = TradingSettings()
-    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
+    observability = ObservabilitySettings()
+    stop_observing = observe_process(observability, log_level=settings.log_level)
     quiet_http_logs()
     try:
-        await serve(settings)
+        await serve(settings, observability)
     finally:
         stop_observing()
 

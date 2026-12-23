@@ -7,6 +7,7 @@ from collections.abc import Mapping
 import httpx
 import pytest
 from core_fakes import FakeNotifier
+from prometheus_client import REGISTRY
 
 from core.adapters.notify.fanout import FanoutNotifier
 from core.adapters.notify.telegram import TelegramNotifier
@@ -26,15 +27,20 @@ class BrokenNotifier:
         raise NotifyFailed(message)
 
 
+def failures() -> float:
+    labels = {"channel": "BrokenNotifier"}
+    return REGISTRY.get_sample_value("hub_notify_failures_total", labels) or 0
+
+
 async def test_fanout_keeps_going_when_telegram_fails() -> None:
-    broken, recorder = BrokenNotifier(), FakeNotifier()
+    broken, recorder, before = BrokenNotifier(), FakeNotifier(), failures()
     fanout = FanoutNotifier([broken, recorder])
 
     await fanout.notify("login_from_new_ip", severity="warning", details={})
 
     assert broken.calls == 1
     assert recorder.events == [("login_from_new_ip", "warning")]
-    assert fanout.failures == {"BrokenNotifier": 1}
+    assert failures() == before + 1
 
 
 def test_known_event_gets_vietnamese_title_from_the_table() -> None:

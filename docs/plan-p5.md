@@ -280,7 +280,7 @@ async def connect(settings: TemporalSettings, *, metrics_port: int | None = None
 
 Cổng: `9464` cho `metrics_port`, `9465` cho `temporal_metrics_port`; không route qua gateway, không publish.
 
-- [ ] **Bước 1: Test đỏ:**
+- [x] **Bước 1: Test đỏ:**
 ```python
 async def test_route_label_is_the_template_not_the_path() -> None: ...
 async def test_unknown_paths_share_one_label() -> None: ...  # 50 path lạ → đúng 1 chuỗi `unmatched`
@@ -289,9 +289,9 @@ async def test_login_outcomes_and_refresh_reuse_are_counted() -> None: ...
 async def test_last_sync_gauge_does_not_move_when_sync_fails() -> None: ...
 async def test_no_metrics_port_opens_no_socket() -> None: ...
 ```
-- [ ] **Bước 2:** code tới khi xanh. Hai thuộc tính `failures` cũ bị thay, sửa test đang đọc chúng.
-- [ ] **Bước 3: Chạy thật:** `HUB_OBS_METRICS_PORT=9464` cho `core`; `docker compose exec core python -c "…urlopen('http://127.0.0.1:9464/metrics')"` có `hub_auth_events_total` sau một lần đăng nhập sai. `curl https://localhost:8443/api/core/metrics` không trả metric.
-- [ ] **Bước 4: Commit** `feat(common): expose internal metrics for HTTP, auth and workers`.
+- [x] **Bước 2:** code tới khi xanh. Hai thuộc tính `failures` cũ bị thay, sửa test đang đọc chúng.
+- [x] **Bước 3: Chạy thật:** `HUB_OBS_METRICS_PORT=9464` cho `core`; `docker compose exec core python -c "…urlopen('http://127.0.0.1:9464/metrics')"` có `hub_auth_events_total` sau một lần đăng nhập sai. `curl https://localhost:8443/api/core/metrics` không trả metric.
+- [x] **Bước 4: Commit** `feat(common): expose internal metrics for HTTP, auth and workers`.
 
 ---
 

@@ -45,6 +45,17 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P5 / Task 3: metric nội bộ
+- **Đã làm:** `hub_common.metrics` (cổng riêng, histogram HTTP theo route template, đếm 401/403), `MeteredAuditLog`, đếm thông báo và signal lỗi (thay hai thuộc tính `failures`), gauge lần sync cuối, metric của SDK Temporal qua `connect(metrics_port=)`.
+- **File đã đổi:** `libs/hub_common/src/hub_common/{metrics,observe}.py`, `auth/dependencies.py`, `temporal/client.py`, `core/adapters/{metrics.py,notify/fanout.py,temporal/signals.py}`, `core/bootstrap.py`, hai `worker.py`, `trading/adapters/temporal/ops_activities.py`, test kèm theo.
+- **Lệnh để chạy / kiểm tra:** các phần của `make check` chạy song song; `core` với `HUB_OBS_METRICS_PORT=9464`.
+- **Bằng chứng:**
+  - RED: `No module named 'hub_common.metrics'`; `connect() got an unexpected keyword argument 'metrics_port'`; `assert 0 == (0 + 1)`; `assert 0 > 0` (gauge).
+  - Chạy thật: đăng nhập sai (401) → `hub_auth_events_total{event="login_failed"} 1.0`, route `/v1/auth/login`; `GET https://localhost:8443/api/core/metrics` → 404.
+  - Đủ bộ: `1606 passed`, `coverage gate passed`, types 454 file, `12 kept, 0 broken`; FE `102` + `12`.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 4.
+
 ### 2026-12-23 · P5 / Task 2: trace
 - **Đã làm:** `hub_common.otel` (settings, provider, instrument từng app/engine/client), `hub_common.observe` gom phần khởi động; log có `trace_id`, `span_id`; span `hub.request_id`; span tay cho Bybit; nâng `mem_limit` 5 process Python 160m → 192m.
 - **File đã đổi:** `libs/hub_common/src/hub_common/{otel/,observe,log}.py`, `web/{request_id,http_client}.py`, `temporal/interceptors.py`, `services/*/bootstrap.py`, hai `worker.py`, `trading/adapters/bybit/client.py`, `compose.yaml`, `.env.example`, test kèm theo.

@@ -26,6 +26,7 @@ from core.adapters.http.token import build_token_router, install_token_problems
 from core.adapters.http.wellknown import build_wellknown_router
 from core.adapters.keys.issuer import RsaAccessTokenIssuer
 from core.adapters.keys.keyring import Keyring, load_keyring, static_key_source_keys
+from core.adapters.metrics import MeteredAuditLog
 from core.adapters.notify.db import DbNotifier
 from core.adapters.notify.fanout import FanoutNotifier
 from core.adapters.notify.log import LogNotifier
@@ -232,10 +233,11 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
     notifier, issuer = shared.notifier, shared.issuer
     passwords = Argon2Passwords()
     users = SqlUserRepository(engine)
+    audit = MeteredAuditLog(SqlAuditLog(engine, _utc_now))
     login = Login(
         users=users,
         refresh_tokens=SqlRefreshTokenRepository(engine),
-        audit=SqlAuditLog(engine, _utc_now),
+        audit=audit,
         passwords=passwords,
         issuer=issuer,
         clock=_utc_now,
@@ -248,7 +250,6 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
         ),
     )
     refresh_tokens = SqlRefreshTokenRepository(engine)
-    audit = SqlAuditLog(engine, _utc_now)
     refresh = RefreshSession(
         users=users,
         refresh_tokens=refresh_tokens,
