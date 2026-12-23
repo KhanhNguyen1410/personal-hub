@@ -27,12 +27,13 @@ ComposeLoader.add_multi_constructor(
 
 def resolved(root: Path) -> dict[str, Any]:
     """What `docker compose config --format json` answers for a safe smoke stack."""
-    url = {"HUB_TRADING_BYBIT_BASE_URL": "http://bybit-fake:8080"}
-    names = ("bybit_api_key", "bybit_api_secret", *alert_secrets.FILES)
+    url = {"HUB_TRADING_MARKET_BASE_URL": "http://bybit-fake:8080"}
     return {
         "name": "personal-hub-obs",
         "services": {"trading": {"environment": url}, "trading-worker": {"environment": url}},
-        "secrets": {name: {"file": str(root / "var" / "obs-smoke" / name)} for name in names},
+        "secrets": {
+            name: {"file": str(root / "var" / "obs-smoke" / name)} for name in alert_secrets.FILES
+        },
     }
 
 
@@ -47,7 +48,7 @@ def test_a_stack_of_fakes_passes_the_check(tmp_path: Path) -> None:
 @pytest.mark.parametrize("service", ["trading", "trading-worker"])
 def test_any_other_exchange_host_is_refused(tmp_path: Path, service: str, host: str) -> None:
     config = copy.deepcopy(resolved(tmp_path))
-    config["services"][service]["environment"] = {"HUB_TRADING_BYBIT_BASE_URL": host}
+    config["services"][service]["environment"] = {"HUB_TRADING_MARKET_BASE_URL": host}
 
     assert obs_stack.unsafe_settings(config, via="hub", root=tmp_path)
 
@@ -57,13 +58,6 @@ def test_a_missing_exchange_host_is_refused(tmp_path: Path) -> None:
     config["services"]["trading-worker"]["environment"] = {}
 
     assert obs_stack.unsafe_settings(config, via="hub", root=tmp_path)
-
-
-def test_real_exchange_key_files_are_refused(tmp_path: Path) -> None:
-    config = resolved(tmp_path)
-    config["secrets"]["bybit_api_key"]["file"] = str(tmp_path / "var/secrets/bybit_api_key")
-
-    assert obs_stack.unsafe_settings(config, via="telegram", root=tmp_path)
 
 
 def test_real_alert_bot_files_are_only_allowed_via_telegram(tmp_path: Path) -> None:
@@ -107,8 +101,7 @@ def test_secret_readers_run_as_the_owner_of_the_files() -> None:
     # CI runners are not uid 1000, and the fake files are 0600.
     env = obs_stack.environment("hub")
 
-    assert env["HUB_TRADING_WORKER_UID"] == env["HUB_ALERTMANAGER_UID"] == str(os.getuid())
-    assert env["HUB_TRADING_WORKER_GID"] == str(os.getgid())
+    assert env["HUB_ALERTMANAGER_UID"] == str(os.getuid())
 
 
 def test_fake_secret_files_are_private_and_can_be_written_twice(tmp_path: Path) -> None:
@@ -149,8 +142,8 @@ def test_smoke_overlay_keeps_the_exchange_inside_the_stack() -> None:
     services = yaml.load(text, Loader=ComposeLoader)["services"]
 
     for name in ("trading", "trading-worker"):
-        url = services[name]["environment"]["HUB_TRADING_BYBIT_BASE_URL"]
+        url = services[name]["environment"]["HUB_TRADING_MARKET_BASE_URL"]
         assert url == "http://bybit-fake:8080"
+        blocked = services[name]["extra_hosts"]
+        assert {"api.bybit.com=127.0.0.1", "api-testnet.bybit.com=127.0.0.1"} <= set(blocked)
     assert services["bybit-fake"]["ports"] == ["127.0.0.1:18099:8080"]
-    blocked = services["trading-worker"]["extra_hosts"]
-    assert {"api.bybit.com=127.0.0.1", "api-testnet.bybit.com=127.0.0.1"} <= set(blocked)

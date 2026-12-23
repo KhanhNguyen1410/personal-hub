@@ -11,7 +11,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final
 
-from trading.application.ports import MarketFeed, PaperStore
+from trading.application.ports import MarketDataReader, MarketFeed, PaperStore
 from trading.domain.errors import (
     NO_POSITION_CODE,
     ExchangeError,
@@ -188,6 +188,16 @@ class PaperExchange:
 
     async def _prices(self, symbols: Iterable[str]) -> dict[str, Decimal]:
         return {symbol: await self.market.last_price(symbol) for symbol in symbols}
+
+
+async def check_prices(market: MarketDataReader, symbols: Iterable[str]) -> None:
+    """Read one price per pair, so that a worker without a price source does not start.
+
+    Raises:
+        ExchangeUnavailable: a pair has no price.
+    """
+    for symbol in symbols:
+        await market.last_price(symbol)
 
 
 def _no_position(symbol: str) -> ExchangeRejected:

@@ -26,3 +26,11 @@
 - Con trỏ `checked_until` là một offset (≈ consumer offset của Kafka): chỉ tăng sau khi xử lý xong, xử lý lại vô hại.
 - **Property test** (hypothesis): phát biểu "quét từng đoạn = quét một lần" rồi để máy tìm phản ví dụ. JAVA≈: jqwik.
 - Nến chỉ có open/high/low/close: chạm cả SL lẫn TP thì không biết cái nào trước, nên chọn kết quả xấu.
+
+## Task 4: cache, dùng chung một lần gọi, bỏ code
+- **Single flight:** nhiều request giống nhau cùng lúc chỉ gọi ra ngoài một lần. JAVA≈: `LoadingCache` của Caffeine, hoặc
+  `ConcurrentHashMap<K, CompletableFuture<V>>`.
+- **`asyncio.shield`:** request bị huỷ khi client đóng tab. Không che thì việc huỷ lan vào task chung và mọi người chờ cùng lỗi.
+- Cache theo khoá do client chọn (`limit`) phải có chỗ xoá, nếu không là rò RAM.
+- **Port trả công:** đổi cả "sàn" mà không sửa workflow, use case; 6/6 history cũ vẫn replay được.
+- Test canh kiểu "source không chứa chuỗi X" thô nhưng rẻ, giữ cho code gửi lệnh không quay lại mà không ai để ý.

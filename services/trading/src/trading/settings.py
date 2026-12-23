@@ -1,7 +1,7 @@
 """Configuration of the `trading` service, read from `HUB_TRADING_*` variables."""
 
 from decimal import Decimal
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final
 
 from pydantic import Field, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,9 +31,6 @@ class TradingSettings(BaseSettings):
         readiness_timeout_seconds: How long `/health/ready` waits for the database.
         core_url: `core` inside the Compose network (worker: approvals, notifications).
         request_timeout_seconds: Timeout of one HTTP call to core or to the exchange.
-        bybit_environment: Only `testnet` in P4; `mainnet` is refused at startup.
-        bybit_base_url: Bybit REST host used for trading.
-        recv_window_ms: How long after its timestamp Bybit still accepts a signed request.
         market_base_url: Public Bybit host for prices and candles (`GET /v5/market/*`, no key).
         symbols: Pairs the scan watches.
         interval_minutes: Candle interval.
@@ -46,7 +43,7 @@ class TradingSettings(BaseSettings):
         max_price_drift: Largest move from the signal price before an approved trade is cancelled.
         taker_fee: Taker fee rate (backtest and sizing).
         backtest_slippage: Slippage rate assumed by the backtest.
-        starting_equity: Starting capital of a backtest only.
+        starting_equity: Capital of a backtest, and of the paper account when it is created.
     """
 
     # JAVA≈: @ConfigurationProperties("hub.trading"); đọc từ biến môi trường tiền tố HUB_TRADING_.
@@ -56,11 +53,7 @@ class TradingSettings(BaseSettings):
     readiness_timeout_seconds: PositiveInt = 2
     core_url: str = "http://core:8000"
     request_timeout_seconds: PositiveFloat = 10
-    # WATCH: P4 chỉ testnet (mainnet ở P8); Literal từ chối giá trị khác lúc khởi động.
-    bybit_environment: Literal["testnet"] = "testnet"
-    bybit_base_url: str = "https://api-testnet.bybit.com"
     market_base_url: str = "https://api.bybit.com"
-    recv_window_ms: PositiveInt = 5000
     symbols: tuple[str, ...] = ("BTCUSDT", "ETHUSDT")
     # Only 15 works; bounds instead of `Literal[15]`, which refuses the env string "15".
     interval_minutes: Annotated[int, Field(ge=15, le=15)] = 15
@@ -75,7 +68,7 @@ class TradingSettings(BaseSettings):
     max_price_drift: Fraction = Decimal("0.003")
     taker_fee: CostRate = Decimal("0.00055")
     backtest_slippage: CostRate = Decimal("0.0002")
-    starting_equity: Decimal = Decimal(10000)
+    starting_equity: Annotated[Decimal, Field(gt=0)] = Decimal(10000)
 
     def risk_limits(self) -> RiskLimits:
         """The §4.1 limits and the cost rates, as the domain wants them (worker and backtest)."""

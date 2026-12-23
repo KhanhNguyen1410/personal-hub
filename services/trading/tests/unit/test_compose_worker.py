@@ -27,7 +27,7 @@ def test_trading_worker_runs_the_worker_module(services: dict[str, Any]) -> None
     worker = services["trading-worker"]
 
     assert worker["command"] == ["python", "-m", "trading.worker"]
-    assert worker["profiles"] == ["trading-worker"]  # Task 5 ruling: needs the secret files
+    assert worker["profiles"] == ["trading-worker"]  # CI must not start it with `trading`
     assert worker["mem_limit"] == "192m"
     assert worker["restart"] == "on-failure"
 
@@ -44,7 +44,6 @@ def test_trading_worker_knows_temporal_core_and_its_own_client_identity(
     assert env["HUB_SERVICE_CLIENT_CLIENT_ID"] == "trading-worker"
     assert "HUB_SERVICE_SECRET_TRADING_WORKER" in env["HUB_SERVICE_CLIENT_CLIENT_SECRET"]
     assert env["HUB_DB_USER"] == "trading_svc"
-    assert env["HUB_TRADING_BYBIT_ENVIRONMENT"] == "testnet"
 
 
 def test_trading_worker_waits_for_temporal_and_its_migrations(services: dict[str, Any]) -> None:
@@ -98,7 +97,6 @@ def test_seed_service_clients_lets_telegram_bot_kill() -> None:
         "trading-signal",
         "trading-inspect",
         "trading-scan",
-        "trading-record-fixtures",
         "trading-resolve",
     ],
 )
@@ -109,23 +107,9 @@ def test_makefile_has_the_trading_operator_targets(target: str) -> None:
     assert target in text.split(".PHONY:")[1].splitlines()[0]
 
 
-def test_only_trading_worker_holds_the_bybit_secrets_and_none_reach_the_others(
-    services: dict[str, Any],
-) -> None:
-    assert services["trading-worker"]["secrets"] == [
-        "bybit_api_key",
-        "bybit_api_secret",
-    ]
-    for name, service in services.items():
-        if name != "trading-worker":
-            assert not service.get("secrets"), name
-    api_env = services["trading"]["environment"]
-    assert not [k for k in api_env if "BYBIT" in k and k != "HUB_TRADING_BYBIT_ENVIRONMENT"]
-
-
-# Fixed by Compose or meant for the host CLI only: `.env` must not move a container's exchange host.
-NOT_PASSED = {"bybit_environment", "bybit_base_url", "market_base_url", "core_url"}
-HOST_ONLY = {"interval_minutes", "starting_equity"}
+# Fixed by Compose or meant for the host CLI only: `.env` must not move a container's price source.
+NOT_PASSED = {"market_base_url", "core_url"}
+HOST_ONLY = {"interval_minutes"}
 
 
 def variable(field: str) -> str:
@@ -145,13 +129,10 @@ def test_every_adjustable_setting_in_env_reaches_the_container(
 
 
 @pytest.mark.parametrize("service", ["trading", "trading-worker"])
-def test_env_cannot_point_a_container_at_another_exchange_host(
+def test_env_cannot_point_a_container_at_another_price_source(
     services: dict[str, Any], service: str
 ) -> None:
-    env = services[service]["environment"]
-
-    assert variable("bybit_base_url") not in env
-    assert env.get(variable("bybit_environment"), "testnet") == "testnet"
+    assert variable("market_base_url") not in services[service]["environment"]
 
 
 def test_env_example_documents_every_trading_setting_with_its_default(

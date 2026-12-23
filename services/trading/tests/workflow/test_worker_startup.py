@@ -1,4 +1,4 @@
-"""`prepare_worker`: the account check comes first, the Schedules after it (carried item f)."""
+"""`prepare_worker`: the price check comes first, the Schedules after it (carried item f)."""
 
 import contextlib
 
@@ -7,7 +7,7 @@ from temporalio.service import RPCError
 from temporalio.testing import WorkflowEnvironment
 
 from trading.adapters.temporal.schedules import SCAN_SCHEDULE_ID, SYNC_SCHEDULE_ID
-from trading.domain.errors import PositionModeUnsupported
+from trading.domain.errors import ExchangeUnavailable
 from trading.settings import TradingSettings
 from trading.worker import prepare_worker
 
@@ -29,7 +29,7 @@ async def test_worker_ensures_schedules_at_start_after_the_preflight(
     assert events == ["preflight"]
 
 
-async def test_worker_creates_no_schedule_when_the_account_is_not_in_net_mode(
+async def test_worker_creates_no_schedule_when_there_is_no_price(
     local_temporal_env: WorkflowEnvironment,
 ) -> None:
     client = local_temporal_env.client
@@ -38,10 +38,10 @@ async def test_worker_creates_no_schedule_when_the_account_is_not_in_net_mode(
             await client.get_schedule_handle(schedule_id).delete()
 
     async def preflight() -> None:
-        message = "hedge mode"
-        raise PositionModeUnsupported(message)
+        message = "no price"
+        raise ExchangeUnavailable(message)
 
-    with pytest.raises(PositionModeUnsupported):
+    with pytest.raises(ExchangeUnavailable):
         await prepare_worker(client, TradingSettings(), preflight)
 
     with pytest.raises(Exception, match=r"not found|NOT_FOUND"):

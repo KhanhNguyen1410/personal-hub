@@ -13,3 +13,6 @@ Chỗ plan không khớp code thật hoặc để ngỏ, và cách đã chọn k
 | 7 | 2 | Dùng lại id của lệnh khác → `ExchangeRejected(duplicate_order_id)` | Chưa ghi gì nên không phải "không rõ kết quả" | Id đã duy nhất theo thiết kế, thực tế không gặp |
 | 8 | 3 | `close_position` chỉ thanh toán cặp đang đóng, không gọi `settle_due` cho cả tài khoản | Cặp kia mất giá không được chặn kill switch | Không có: cặp kia được thanh toán ở lần đọc kế tiếp |
 | 9 | 3 | Không tăng hạn chờ `findBy*` của test FE dù một lần `make check` đỏ 5 test vì quá hạn 1 giây; chạy lại thì xanh | Test có sẵn từ trước, nới hạn là nới test; không thuộc phạm vi P4b | Thỉnh thoảng phải chạy lại `make web-check` khi máy bận |
+| 10 | 4 | Xoá `make trading-smoke` và bài testnet ngay ở Task 4, không đợi Task 6 | Nó cần key và code đã xoá; để lại là một lệnh chắc chắn lỗi | Không có: `make paper-smoke` thay ở Task 6 |
+| 11 | 4 | Bỏ `adapters/bybit/errors.py` (plan gợi ý giữ `check_body`) | Không còn ai dùng: `market_data.py` coi mọi lỗi là `ExchangeUnavailable` | Viết lại khi có adapter private (P8) |
+| 12 | 4 | `obs-smoke.yaml` đặt `HUB_TRADING_MAX_TRADES_PER_DAY=100` | Hai bài smoke mở hơn 5 lệnh mỗi lượt | Chỉ ảnh hưởng stack smoke; giới hạn có unit test riêng |

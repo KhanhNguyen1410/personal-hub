@@ -1,5 +1,6 @@
 """Composition root: the only place that builds concrete objects and wires them together."""
 
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -7,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any, Final
 
+import httpx
 from fastapi import FastAPI
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -31,12 +33,13 @@ from hub_common.temporal.retry import OUTAGE_BUDGET
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
 from hub_common.web.http_client import internal_client
-from trading.adapters.bybit.client import BybitClient
-from trading.adapters.bybit.exchange import BybitExchange
+from trading.adapters.bybit.market_data import PublicMarketData
+from trading.adapters.db.paper import SqlPaperStore
 from trading.adapters.db.risk_state import SqlRiskStateStore
 from trading.adapters.db.snapshots import SqlSnapshotStore
 from trading.adapters.db.trades import SqlTradeJournal, SqlTradeReader
 from trading.adapters.http.account import build_account_router
+from trading.adapters.http.candles import build_candles_router
 from trading.adapters.http.kill_switch import build_kill_switch_router
 from trading.adapters.http.manifest import build_manifest_router
 from trading.adapters.http.problems import PROBLEMS
@@ -49,6 +52,7 @@ from trading.adapters.temporal.ops_activities import (
     SyncActivities,
 )
 from trading.adapters.temporal.starter import TemporalKillSwitchStarter
+from trading.application.candles import GetCandles
 from trading.application.kill_switch import (
     ActivateKillSwitch,
     CancelAllOrders,
@@ -58,6 +62,7 @@ from trading.application.kill_switch import (
     ScanKillState,
     SettleKilledTrades,
 )
+from trading.application.paper import PaperExchange, check_prices
 from trading.application.ports import (
     AccountExchange,
     Exchange,
@@ -83,9 +88,9 @@ from trading.application.trade import (
     TradeUseCases,
     VerifyStopLoss,
 )
+from trading.domain.paper import ENVIRONMENT
 from trading.domain.risk import RiskLimits
 from trading.domain.strategies import STRATEGIES
-from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
 
 
@@ -101,6 +106,37 @@ APPROVAL_SWEEP_MARGIN: Final = timedelta(minutes=15)
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+# httpx logs every request at INFO (method, URL with its query), several times a minute. Failures
+# still reach the log through our own exceptions.
+HTTP_LOG_LEVEL: Final = logging.WARNING
+
+
+def quiet_http_logs() -> None:
+    logging.getLogger("httpx").setLevel(HTTP_LOG_LEVEL)
+
+
+def market_client(settings: TradingSettings) -> httpx.AsyncClient:
+    """The one way out to the exchange: public prices, no key, no request id, no trace header."""
+    return httpx.AsyncClient(
+        base_url=settings.market_base_url, timeout=settings.request_timeout_seconds
+    )
+
+
+def paper_exchange(
+    *,
+    http: httpx.AsyncClient,
+    engine: AsyncEngine,
+    settings: TradingSettings,
+    clock: Clock = _now,
+) -> PaperExchange:
+    return PaperExchange(
+        market=PublicMarketData(http, now=clock),
+        store=SqlPaperStore(engine, starting_equity=settings.starting_equity),
+        limits=risk_limits(settings),
+        clock=clock,
+    )
 
 
 def build_trade_activities(  # noqa: PLR0913 - one wiring point; all keyword-only
@@ -210,12 +246,11 @@ async def build_worker_dependencies(
     settings: TradingSettings,
     database: DatabaseSettings,
     service_client: ServiceClientSettings,
-    credentials: BybitCredentials,
 ) -> AsyncIterator[WorkerDependencies]:
     """The activities of the `trading` worker, open for as long as the block runs.
 
-    The worker is the only holder of the Bybit key (`credentials`); it never leaves this block as
-    an activity argument or result. It reaches core with its own service token (`trading-worker`).
+    It trades on the paper account (ADR-019) and reaches core with its own service token
+    (`trading-worker`).
     """
     engine = create_database_engine(database)
     instrument_engine(engine)
@@ -226,8 +261,8 @@ async def build_worker_dependencies(
         auth=ServiceTokenAuth(ServiceTokenProvider(token_http, service_client)),
         timeout=timeout,
     )
-    bybit = BybitClient(settings, credentials)
-    exchange = BybitExchange(bybit)
+    prices = market_client(settings)
+    exchange = paper_exchange(http=prices, engine=engine, settings=settings)
     approvals = ApprovalActivities(core)
     journal = SqlTradeJournal(engine)
     starter = TemporalKillSwitchStarter(_temporal_client_factory())
@@ -245,10 +280,10 @@ async def build_worker_dependencies(
                 approvals.expire_approval,
                 approvals.send_notification,
             ],
-            preflight=partial(exchange.ensure_one_way_mode, settings.symbols),
+            preflight=partial(check_prices, exchange, settings.symbols),
         )
     finally:
-        await bybit.aclose()
+        await prices.aclose()
         await core.aclose()
         await token_http.aclose()
         await engine.dispose()
@@ -264,6 +299,45 @@ def _temporal_client_factory() -> Callable[[], Awaitable[Client]]:
             raise TemporalUnavailable(message) from err
 
     return connect_lazily
+
+
+def _include_trading_routers(
+    app: FastAPI,
+    settings: TradingSettings,
+    *,
+    prices: httpx.AsyncClient,
+    starter: KillSwitchStarter,
+) -> None:
+    engine: AsyncEngine = app.state.engine
+    app.include_router(build_manifest_router())
+    app.include_router(build_status_router(ENVIRONMENT))
+    journal = SqlTradeJournal(engine)
+    risk_state = SqlRiskStateStore(engine)
+    snapshots = SqlSnapshotStore(engine)
+    app.include_router(build_trades_router(SqlTradeReader(engine)))
+    app.include_router(
+        build_candles_router(
+            GetCandles(market=PublicMarketData(prices, now=_now), symbols=settings.symbols)
+        )
+    )
+    app.include_router(
+        build_account_router(
+            GetAccount(
+                snapshots=snapshots,
+                risk_state=risk_state,
+                journal=journal,
+                limits=risk_limits(settings),
+                clock=_now,
+            ),
+            ENVIRONMENT,
+        )
+    )
+    app.include_router(
+        build_kill_switch_router(
+            ActivateKillSwitch(risk_state=risk_state, starter=starter, clock=_now),
+            ReleaseKillSwitch(risk_state=risk_state, clock=_now),
+        )
+    )
 
 
 def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `learning`
@@ -296,11 +370,14 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
     # LEARN: JWKSClient chỉ gọi core khi cần khoá, nên core chết thì trading vẫn phục vụ
     # nhờ khoá đã cache.
     http_client = internal_client()
+    prices = market_client(settings)
+    quiet_http_logs()
     key_source = keys or JWKSClient(http_client, auth.jwks_url)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        await prices.aclose()
         await http_client.aclose()
         await engine.dispose()
         stop_observing()
@@ -316,30 +393,7 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
             timeout_seconds=settings.readiness_timeout_seconds,
         )
     )
-    app.include_router(build_manifest_router())
-    app.include_router(build_status_router(settings.bybit_environment))
-    journal = SqlTradeJournal(engine)
-    risk_state = SqlRiskStateStore(engine)
-    snapshots = SqlSnapshotStore(engine)
     starter = kill_switch_starter or TemporalKillSwitchStarter(_temporal_client_factory())
-    app.include_router(build_trades_router(SqlTradeReader(engine)))
-    app.include_router(
-        build_account_router(
-            GetAccount(
-                snapshots=snapshots,
-                risk_state=risk_state,
-                journal=journal,
-                limits=risk_limits(settings),
-                clock=_now,
-            ),
-            settings.bybit_environment,
-        )
-    )
-    app.include_router(
-        build_kill_switch_router(
-            ActivateKillSwitch(risk_state=risk_state, starter=starter, clock=_now),
-            ReleaseKillSwitch(risk_state=risk_state, clock=_now),
-        )
-    )
+    _include_trading_routers(app, settings, prices=prices, starter=starter)
     observe_app(app, engine)
     return app

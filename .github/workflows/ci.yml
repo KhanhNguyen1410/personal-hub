@@ -42,7 +42,7 @@ jobs:
       # `learning` profile: the second service the smoke tests call through the gateway.
       # `engine` profile: Temporal and the learning worker (P3). Never `telegram`: CI has no bot token.
       # `trading` profile: the journal API and its migration only (P4). Never `trading-worker`: it
-      # needs the exchange key files, and CI never calls the exchange.
+      # reads prices from the internet, and CI never calls the exchange.
       - run: make up profile="web learning engine trading"
       - run: make seed-dev-user
       - run: make seed-service-clients
@@ -66,7 +66,7 @@ jobs:
           path: web/test-results
           if-no-files-found: ignore
       # P5 acceptance on a second Compose project: the only place CI starts `trading-worker`, against
-      # a fake exchange with fake keys (hub_tools.obs_stack refuses anything else). Same ports as the
+      # fake prices (hub_tools.obs_stack refuses anything else). Same ports as the
       # stack above, so that one goes first.
       - run: make down
       - run: make obs-up

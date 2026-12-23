@@ -52,6 +52,15 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P4b / Task 4: worker chạy tài khoản giả, bỏ key, API nến
+- **Đã làm:** worker và CLI dùng `PaperExchange`; xoá code ký/đặt lệnh, `BybitCredentials`, hai Docker secret, `bybit_environment`, `bybit_base_url`, `recv_window_ms`, `trading-record-fixtures`, `trading-smoke`; `environment` = `"paper"`; `GET /v1/candles`; máy giả có `POST /__price`; `obs-smoke` đổi kịch bản; runbook `trading-paper.md`.
+- **File đã đổi:** `services/trading`, `deploy/compose`, `tools/hub_tools`, `Makefile`, `.env.example`, `ci.yml` (chỉ comment), docs. Test đã xoá: liệt kê ở `docs/notes/p4b/task-04-worker-and-candles.md`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make obs-up && make obs-smoke && make obs-down`.
+- **Bằng chứng:** RED `No module named 'trading.application.candles'`. `make obs-smoke`: `4 passed in 401.54s`. `make check`: rc 0, `1789 passed, 38 deselected`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`. Replay 6/6 history nằm trong đó.
+- **Lần đỏ trước đó:** `verifier` chạy `make check` lúc máy nghẽn: `1788 passed, 1 error` (Postgres của một test `core` không lên kịp 30 giây); chạy lại không sửa gì thì xanh.
+- **Câu hỏi mở:** Khánh tự xoá hai file key trong `var/secrets/` và key trên testnet.
+- **Bước tiếp theo:** Task 5.
+
 ### 2026-12-23 · P4b / Task 3: quét SL/TP
 - **Đã làm:** `find_exit` (thuần), `PaperExchange.settle_due` chạy trước mọi lần đọc/đổi tài khoản, `mark_checked`; test đầu-cuối sync, kill switch, worker tắt 3 ngày, thiếu nến, đua nhau, đối chiếu backtest.
 - **File đã đổi:** `services/trading/src/trading/{domain,application,adapters/db}/paper.py`, `ports.py`, test. Không sửa `sync.py`, workflow, history.

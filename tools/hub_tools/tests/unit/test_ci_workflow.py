@@ -39,13 +39,12 @@ def test_ci_runs_the_engine_acceptance_without_telegram() -> None:
     assert "telegram" not in up
 
 
-def test_ci_starts_the_trading_api_but_never_the_worker_that_holds_the_exchange_key() -> None:
+def test_ci_starts_the_trading_api_without_the_worker() -> None:
     commands = run_commands()
     ups = [command for command in commands if command.startswith("make up ")]
 
     assert ups == ['make up profile="web learning engine trading"']
     assert not any("trading-worker" in command for command in commands)
-    assert "make trading-smoke" not in commands
 
 
 def test_ci_seeds_the_trading_journal_before_the_browser_tests() -> None:
@@ -57,14 +56,6 @@ def test_ci_seeds_the_trading_journal_before_the_browser_tests() -> None:
 
 def test_the_e2e_stack_includes_the_trading_api() -> None:
     assert "--profile trading " in make_recipe("e2e-up")
-
-
-def test_make_smoke_never_places_testnet_orders() -> None:
-    # The round trip needs the worker and a real key: only `make trading-smoke` may run it.
-    path = "services/trading/tests/smoke/test_testnet_round_trip.py"
-
-    assert f"--ignore={path}" in make_recipe("smoke")
-    assert path in make_recipe("trading-smoke")
 
 
 def test_ci_proves_the_alert_chain_on_the_smoke_stack_after_the_browser_tests() -> None:

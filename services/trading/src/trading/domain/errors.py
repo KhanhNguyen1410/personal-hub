@@ -35,15 +35,11 @@ class ExchangeRejected(ExchangeError):  # noqa: N818 - names the situation, not 
 
 
 class ExchangeAuthFailed(ExchangeError):  # noqa: N818 - names the situation, not a fault class
-    """Wrong or expired key, signature, permission, IP or clock (10002-10005, 10010, 33004)."""
+    """Nothing raises it since ADR-019 (no key), but the workflows still name it."""
 
 
 class OrderOutcomeUnknown(ExchangeError):  # noqa: N818 - names the situation, not a fault class
     """An order or close was sent and we cannot tell whether it landed: look it up, never resend."""
-
-
-class PositionModeUnsupported(TradingError):  # noqa: N818 - names the situation, not a fault class
-    """The account is not in one-way position mode; we never switch it ourselves."""
 
 
 class InvalidTransition(TradingError):  # noqa: N818 - names the refused move, not a fault class
@@ -107,3 +103,7 @@ class OrderNotFoundYet(TradingError):  # noqa: N818 - names the situation, not a
 
 class PositionNotVisible(TradingError):  # noqa: N818 - names the situation, not a fault class
     """An entry landed but the exchange shows no position for it yet: retryable."""
+
+
+class SymbolNotWatched(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """Prices were asked for a pair that is not in `HUB_TRADING_SYMBOLS`."""

@@ -1,16 +1,13 @@
-"""The running Compose stack as the testnet smoke tests see it: gateway, worker CLI, containers."""
+"""The Hub behind the gateway, as the logged-in user of a smoke test."""
 
 import asyncio
-import json
 import os
-import subprocess
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final, Protocol
+from typing import Any, Final
 
 import httpx
 import pytest
@@ -18,100 +15,10 @@ import pytest
 CERT: Final = Path("var/certs/localhost.crt")
 HUB_ORIGIN: Final = f"https://localhost:{os.environ.get('HUB_GATEWAY_HTTPS_PORT', '8443')}"
 REQUEST_TIMEOUT_SECONDS: Final = 15.0  # the kill switch waits 10 s for Temporal
-PROFILES: Final = ("web", "learning", "engine", "trading", "trading-worker", "telegram")
-COMPOSE: Final = [
-    "docker",
-    "compose",
-    "--env-file",
-    ".env",
-    "-f",
-    "deploy/compose/compose.yaml",
-    *(arg for profile in PROFILES for arg in ("--profile", profile)),
-]
-COMPOSE_TIMEOUT_SECONDS: Final = 150
 POLL_SECONDS: Final = 1.0
 RELEASE_WAIT_SECONDS: Final = 180  # the sync takes a snapshot every minute
 APPROVALS: Final = "/api/core/v1/approvals"
 TRADING: Final = "/api/trading/v1"
-WORKER_CLI: Final = ("python", "-m", "trading.adapters.temporal.cli")
-
-
-class HaltProbe(Protocol):
-    async def halted(self) -> bool: ...
-
-
-async def require_not_halted(hub: HaltProbe) -> None:
-    """Stop the smoke when trading is already halted: someone halted it for a reason."""
-    # WATCH: smoke tự release một halt nó không bật là gỡ chốt an toàn của người khác (final
-    # review S7). Dừng lại và để người xem sàn rồi release tay.
-    if await hub.halted():
-        pytest.fail(
-            "trading is halted before the smoke started; check the exchange and release it by hand"
-            " (Hub → Tài khoản → Bật lại giao dịch), then run again"
-        )
-
-
-class Compose:
-    def __call__(self, *args: str) -> str:
-        done = subprocess.run(  # fixed argv, no shell
-            [*COMPOSE, *args],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=COMPOSE_TIMEOUT_SECONDS,
-        )
-        return done.stdout
-
-    def logs(self, service: str) -> str:
-        # WATCH: `compose logs` trả stderr của container qua stderr của chính nó, nên phải gộp.
-        done = subprocess.run(  # fixed argv, no shell
-            [*COMPOSE, "logs", "--no-log-prefix", "--tail", "200", service],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            check=True,
-            timeout=COMPOSE_TIMEOUT_SECONDS,
-        )
-        return done.stdout
-
-    def worker_cli(self, *args: str) -> str:
-        return self("exec", "-T", "trading-worker", *WORKER_CLI, *args).strip()
-
-    def inspect(self) -> dict[str, Any]:
-        account: dict[str, Any] = json.loads(self.worker_cli("inspect"))
-        return account
-
-    def force_signal(self, symbol: str, side: str) -> str:
-        workflow_id = self.worker_cli("force-signal", "--symbol", symbol, "--side", side)
-        # The candle time of a manual signal has one-second resolution: never two in one second.
-        time.sleep(1)
-        return workflow_id
-
-    def is_up(self, service: str) -> bool:
-        states = ("--status", "running", "--status", "restarting")
-        return bool(self("ps", "--quiet", *states, service).strip())
-
-    def require_worker(self) -> None:
-        """Fail with the worker's own error when it cannot reach the exchange account."""
-        try:
-            self.inspect()
-        except subprocess.CalledProcessError as error:
-            lines = self.logs("trading-worker").splitlines()
-            causes = [line for line in lines if "Error:" in line or "Failed:" in line]
-            pytest.fail(
-                "trading-worker is not usable: "
-                f"{error.stderr.strip()}\nlast errors in its log:\n" + "\n".join(causes[-4:])
-            )
-
-    @contextmanager
-    def stopped(self, service: str) -> Iterator[None]:
-        was_up = self.is_up(service)
-        self("stop", service)
-        try:
-            yield
-        finally:
-            if was_up:
-                self("up", "-d", "--no-deps", service)
 
 
 def candle_of(workflow_id: str) -> datetime:
@@ -185,6 +92,18 @@ class Hub:
             return None
 
         return await until(read, within=within, what=f"{status} trade of {workflow_id}")
+
+    async def approve(self, workflow_id: str) -> None:
+        await self.decide(await self.approval(workflow_id), "approve")
+
+    async def decide(self, approval: dict[str, Any], decision: str) -> None:
+        path = f"{APPROVALS}/{approval['id']}/decision"
+        response = await self.post(path, {"decision": decision})
+        assert response.status_code == 200, response.text
+
+    async def reject_what_is_pending(self) -> None:
+        for approval in (await self.get(APPROVALS, status="pending"))["items"]:
+            await self.decide(approval, "reject")
 
     async def halted(self) -> bool:
         account = await self.get(f"{TRADING}/account")

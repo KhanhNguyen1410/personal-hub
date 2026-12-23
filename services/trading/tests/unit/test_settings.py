@@ -1,4 +1,4 @@
-"""`TradingSettings`: defaults, Decimal parsing and the testnet-only rule."""
+"""`TradingSettings`: defaults, Decimal parsing and the bounds of each limit."""
 
 from decimal import Decimal
 
@@ -6,14 +6,6 @@ import pytest
 from pydantic import ValidationError
 
 from trading.settings import TradingSettings
-
-
-@pytest.mark.parametrize("value", ["mainnet", "live", "demo"])
-def test_settings_refuse_anything_but_testnet(value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HUB_TRADING_BYBIT_ENVIRONMENT", value)
-
-    with pytest.raises(ValidationError):
-        TradingSettings()
 
 
 def test_settings_parse_risk_limits_as_decimal(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -30,10 +22,7 @@ def test_settings_parse_risk_limits_as_decimal(monkeypatch: pytest.MonkeyPatch) 
 def test_settings_defaults_match_the_agreed_limits() -> None:
     settings = TradingSettings()
 
-    assert settings.bybit_environment == "testnet"
-    assert settings.bybit_base_url == "https://api-testnet.bybit.com"
     assert settings.market_base_url == "https://api.bybit.com"
-    assert settings.recv_window_ms == 5000
     assert settings.symbols == ("BTCUSDT", "ETHUSDT")
     assert settings.max_leverage == 3
     assert settings.taker_fee == Decimal("0.00055")
@@ -73,6 +62,7 @@ def test_settings_accept_fraction_of_one(monkeypatch: pytest.MonkeyPatch) -> Non
 @pytest.mark.parametrize(
     ("name", "value"),
     [
+        ("HUB_TRADING_STARTING_EQUITY", "0"),
         ("HUB_TRADING_MAX_LEVERAGE", "0"),
         ("HUB_TRADING_MAX_LEVERAGE", "11"),
         ("HUB_TRADING_MAX_TRADES_PER_DAY", "0"),

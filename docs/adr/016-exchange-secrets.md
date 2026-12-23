@@ -28,4 +28,4 @@ biết thư mục secret.
 ## Hệ quả
 
 - Ai có quyền Docker trên máy đều đọc được file (`docker exec`); chấp nhận ở demo. Live (P8) cần cách khác.
-- Xoay key = thay hai file rồi `docker compose up -d trading-worker`; xem `docs/runbooks/trading-testnet.md`.
+- Xoay key = thay hai file rồi `docker compose up -d trading-worker`; runbook testnet đã bỏ ở P4b (ADR-019).

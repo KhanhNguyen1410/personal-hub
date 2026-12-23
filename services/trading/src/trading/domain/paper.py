@@ -16,6 +16,8 @@ ExitReason = Literal["stop_loss", "take_profit", "manual"]
 NO_MARGIN_CODE: Final = "110007"
 POSITION_OPEN_CODE: Final = "position_open"
 LEVEL_PASSED_CODE: Final = "level_passed"
+# What the API answers as `environment`.
+ENVIRONMENT: Final = "paper"
 MINUTE: Final = timedelta(minutes=1)
 
 
