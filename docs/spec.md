@@ -1,4 +1,4 @@
-# Personal Hub — Spec v1.10
+# Personal Hub — Spec v1.12
 
 > Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**, sửa v1.9 (22/12/2026: quay lại Bybit testnet). Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
 > File này là nguồn sự thật cho mọi plan và session Claude Code. Nếu code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
@@ -304,8 +304,8 @@ personal-hub/
 | Prometheus + Grafana + Loki + Tempo + Alertmanager + OTel collector | 1,5 GB (trần; đo ~0,75–0,9 GB) |
 | **Tổng** | **≈ 4 GB** |
 
-- **Chạy chung 1 VPS** (khuyến nghị giai đoạn đầu): staging bỏ stack giám sát và dùng chung giám sát của prod, khoảng 2.3 GB; prod khoảng 4 GB. Tổng cần **VPS 8 GB**. Nếu VPS 4 GB thì chỉ chạy prod, còn staging chạy trên VM local.
-- **Gói VPS chưa chọn.** Từ P0 đến P5 mọi thứ chạy local (Compose; thử Ansible trên VM local). **Trước khi bắt đầu P6**, Claude đưa ra đề xuất gói VPS dựa trên **RAM đo thực tế** (`docker stats`) của hệ thống lúc đó, Khánh quyết. DNS quản lý tại **Hostinger**.
+- **Chạy chung 1 VPS 8 GB:** staging không chạy stack giám sát và `telegram-bot`, khoảng 2.3 GB; prod (P8) khoảng 4 GB.
+- **Gói VPS: Hostinger KVM 2 (8 GB)**, Ubuntu LTS, staging ở `staging.ndk-studio.tech` (ADR-020). Từ P0 đến P5 mọi thứ chạy local; Ansible thử trên máy ảo local trước. VPS tự kéo bản phát hành, GitHub không có quyền vào VPS (ADR-021). DNS quản lý tại **Hostinger**.
 
 ---
 
@@ -532,7 +532,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 
 ### 12.3 Bảo mật
 - HTTPS; bí mật mã hoá bằng SOPS (khoá ký JWT, Bybit key, Telegram token, mật khẩu DB), có quy trình xoay vòng trong runbook.
-- SSH chỉ dùng key; firewall chỉ mở 80/443 (+ SSH giới hạn IP); các dashboard nội bộ không public.
+- SSH chỉ dùng key; firewall chỉ mở 80/443 ra internet; SSH và các dashboard nội bộ chỉ vào qua Tailscale (ADR-020).
 
 ### 12.4 Landing — 3D "for fun"
 - **Ý tưởng:** trang giới thiệu bản thân dạng 3D, phong cách **siêu anh hùng / bối cảnh giả tưởng**. Ví dụ: Khánh là một "kỹ sư siêu anh hùng" trong một thành phố tương lai; mỗi khu vực trong cảnh (kỹ năng, dự án, kinh nghiệm, liên hệ) là một điểm tương tác; cuộn trang thì camera bay qua từng khu vực.
@@ -565,6 +565,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 ---
 
 ## 14. Nhật ký thay đổi
+- v1.12: chốt staging ở P6 (§8, §12.3, §15 dòng 2): VPS Hostinger KVM 2 (8 GB), quản trị qua Tailscale, VPS tự kéo bản phát hành (23/12/2026, ADR-007, ADR-020, ADR-021). v1.11 là của P4b, viết song song ở nhánh khác.
 - v1.10: chốt stack quan sát ở P5 (§6, §8): thêm Tempo cho trace, cảnh báo qua bot Telegram riêng, trần RAM cụm quan sát 1,5 GB (23/12/2026, ADR-017, ADR-018).
 - v1.9: quay lại **Bybit testnet** (hoàn tác phần đổi sàn của v1.8): Khánh đã tạo được key testnet (22/12/2026). Adapter vẫn tự viết trên `httpx`, không pybit (ADR-013).
 - v1.8: đổi sàn từ Bybit sang **OKX Demo Trading** (§4, §4.1, §6, §8, §9, §10, §12.3): Bybit chặn tài khoản của Khánh vì quy định khu vực (22/12/2026). OKX Demo dùng API thật, tiền ảo. Không dùng pybit; adapter tự viết trên `httpx` (ADR-013).
@@ -587,7 +588,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 | # | Chủ đề | Quyết định | Khi nào xem lại |
 |---|---|---|---|
 | 1 | learning / studio | ✅ Đúng như §4. Studio sẽ có spec riêng | Sau P8 |
-| 2 | Gói VPS | ⏸ Hoãn. Claude đề xuất dựa trên RAM đo thực tế. DNS ở Hostinger | **Trước P6** |
+| 2 | Gói VPS | ✅ Hostinger KVM 2 (8 GB), chung cho staging và prod (ADR-020). DNS ở Hostinger | P8, theo RAM đo trên VPS |
 | 3 | Tiêu chí Live trading | ✅ Winrate ≥ 75%, ≥ 100 lệnh paper, PF > 1.3, DD < 10% | — |
 | 4 | Nhịp độ | ✅ Khoảng 2h/ngày, không cố định; mọi bước lưu ra file (§11.5) | — |
 | 5 | Lưu trữ / backup | ✅ Interface `Storage` trên ổ đĩa. ⏸ Off-site chưa có, tạm kéo bản sao về máy | **Bắt buộc trước khi bật Live** |

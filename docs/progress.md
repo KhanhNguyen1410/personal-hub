@@ -5,16 +5,12 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
-- **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
-- **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong; Task 8 xong bước 1–3 (chưa chạy `make e2e`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
-- **Bước tiếp theo:** việc của Khánh ở danh sách ở cuối mục này.
+- **Phase:** P6 CI/CD + staging, nhánh `p6-staging` (tách từ `main` `0dcb02d`). Plan: [plan-p6.md](plan-p6.md).
+- **P5:** đã merge qua PR #15 (`0dcb02d`, 23/12/2026); CI của PR xanh (run `51345554265`, 20m11s) và trên `main` xanh (run `51350739159`, 18m18s), gồm lần đầu chạy bước quan sát và `make e2e` trên GitHub.
+- **Song song:** P4b (trading giả lập) ở nhánh `p4b-paper-trading`, phiên khác. P6 Task 3 trở đi chờ P4b merge. P4b thay cho phần nghiệm thu P4 trên sàn thật.
+- **Đang làm dở:** xem mục mới nhất bên dưới.
 
-**Việc còn chờ Khánh, theo thứ tự nên làm:**
-1. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
-2. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
-3. Trước P8: nghiệm thu P4 trên sàn thật (cần key testnet hợp lệ).
+**Việc còn chờ Khánh:** xem "Bước tiếp theo" của mục mới nhất.
 
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
@@ -25,8 +21,9 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong, Task 8 đã review và sửa, chưa push, chưa đóng (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
-| P6–P8 | ⚪ Chưa bắt đầu | – |
+| P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
+| P6 CI/CD + staging | 🟡 Đang làm (nhánh `p6-staging`) | [plan-p6.md](plan-p6.md) |
+| P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -49,6 +46,16 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P6 / Task 0: quyết định và spec
+- **Đã làm:** nhánh `p6-staging`; `plan-p6.md` (bản đã duyệt cộng phần "Chi tiết" cho từng task); ADR-007, ADR-020, ADR-021; spec v1.12 sửa §8, §12.3, §15 dòng 2; ADR-004 ghi lý do dời tách role sang P8; đóng sổ P5.
+- **File đã đổi:** `docs/` (plan, adr, spec, notes/p6, learn/p6).
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`; `git diff main -- docs/spec.md`.
+- **Bằng chứng:**
+  - PR #15: `check` SUCCESS, run `51345554265` (13:36:36Z → 13:56:47Z), merge `0dcb02d`; CI trên `main`: run `51350739159` success, 18m18s.
+  - `make test s=hub_tools`: `255 passed in 62.20s`.
+- **Câu hỏi mở:** không. (Số version spec: Khánh chốt v1.12, vì v1.11 đã có ở nhánh P4b.)
+- **Bước tiếp theo:** Task 1 (2FA).
 
 ### 2026-12-23 · P5 / Task 5 bước 5 và Task 7 bước 4: cảnh báo qua Telegram thật
 - **Đã làm:** Khánh tạo bot cảnh báo và tự lưu hai file bí mật; gửi tin thử từ stack dev, rồi nghiệm thu trên stack giả (sàn giả, key giả, bot thật).
