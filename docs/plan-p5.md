@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: dùng `superpowers:executing-plans` để làm từng task (không dùng subagent-driven, vì spec §11.7b yêu cầu code ở phiên chính). Mỗi task một phiên. Các bước dùng checkbox (`- [ ]`).
 
-> Trạng thái: lập 23/12/2026, **chờ Khánh duyệt**, chưa có code. Khánh đã chốt 4 câu: Loki + Tempo + Prometheus; Grafana với 3 dashboard bằng code; Alertmanager gửi thẳng Telegram bằng bot riêng; tổng `mem_limit` cụm quan sát 1,5 GB. Các điểm còn lại ở bảng "Quyết định đã chốt" cuối file.
+> Trạng thái: lập 23/12/2026, **Khánh đã duyệt 23/12/2026** (gồm dependency mới, hai dòng spec §6 và §8, và quyết định #10), chưa có code. Khánh đã chốt 4 câu: Loki + Tempo + Prometheus; Grafana với 3 dashboard bằng code; Alertmanager gửi thẳng Telegram bằng bot riêng; tổng `mem_limit` cụm quan sát 1,5 GB. Các điểm còn lại ở bảng "Quyết định đã chốt" cuối file.
 
 **Goal:** Khi một service lỗi, Khánh nhận tin Telegram trong vài phút, bấm link trong tin là thấy log của mọi service và trace của đúng request đó, nối với nhau bằng `X-Request-Id`.
 
