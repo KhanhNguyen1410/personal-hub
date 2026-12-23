@@ -1,0 +1,42 @@
+# Fixed uids: dashboards and alert links refer to them.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      # From a log line to its trace.
+      derivedFields:
+        - name: trace_id
+          matcherRegex: '"trace_id":\s*"(\w+)"'
+          # WATCH: `$$` vì Grafana thay `$x` bằng biến môi trường trong file provisioning.
+          url: $${__value.raw}
+          datasourceUid: tempo
+          urlDisplayLabel: Xem trace
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      # From a span to the log lines of its whole trace, in every service.
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        customQuery: true
+        query: '{service_name=~".+"} |= "$${__span.traceId}"'

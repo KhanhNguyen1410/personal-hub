@@ -397,7 +397,7 @@ def targets_for(profiles: Sequence[str]) -> list[TargetGroup]:
 
 **Makefile:** `up` thêm `-f deploy/compose/observability.yaml` khi `profile` có `observability`, và gọi `monitoring_targets`. `down`, `build`, `db-reset` luôn nạp cả hai file (không thì container và volume quan sát bị bỏ lại). Thêm `make grafana` in địa chỉ. File chồng không dùng `${VAR:?}`, để `make down` chạy được khi thiếu biến.
 
-- [ ] **Bước 1: Test đỏ, unit**
+- [x] **Bước 1: Test đỏ, unit**
 ```python
 def test_only_enabled_profiles_become_targets() -> None: ...
 def test_observability_memory_limits_total_1536_mib() -> None: ...
@@ -412,13 +412,13 @@ def test_traefik_observability_file_only_adds_tracing_and_metrics() -> (
 ): ...  # so dict với traefik.yaml
 def test_image_tags_are_pinned() -> None: ...
 ```
-- [ ] **Bước 2: Integration** (`docker run --rm`, marker `integration`): `promtool check config`; `otelcol-contrib validate --config=`; `loki -verify-config`; `tempo -config.verify=true`. Sửa sai một khoá → FAIL.
-- [ ] **Bước 3:** code tới khi xanh.
-- [ ] **Bước 4: Chạy thật** `make up profile="web learning engine trading observability"`, seed, rồi gửi một request có `X-Request-Id`:
+- [x] **Bước 2: Integration** (`docker run --rm`, marker `integration`): `promtool check config`; `otelcol-contrib validate --config=`; `loki -verify-config`; `tempo -config.verify=true`. Sửa sai một khoá → FAIL.
+- [x] **Bước 3:** code tới khi xanh.
+- [x] **Bước 4: Chạy thật** `make up profile="web learning engine trading observability"`, seed, rồi gửi một request có `X-Request-Id`:
   - Loki có dòng của `trading` và `gateway` với id đó; Tempo có trace gồm `gateway` → `trading`.
   - `docker stop` `otel-collector`: `make smoke` vẫn xanh; `docker compose restart trading` xong trong < 30 s. Bật lại: log mới tới Loki. *Nếu `docker stop` của container ứng dụng bị treo:* thêm `fluentd-force-stop-async-send: "true"` và ghi vào notes.
   - `make down` không để lại container; volume còn.
-- [ ] **Bước 5: Commit** `feat(deploy): add the observability stack behind a Compose profile`.
+- [x] **Bước 5: Commit** `feat(deploy): add the observability stack behind a Compose profile`.
 
 **Tiêu chí xong:** `make up` không có `observability` cho kết quả `docker compose config` giống trước task (so bằng test hoặc diff dán vào notes).
 

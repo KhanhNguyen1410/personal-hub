@@ -1,0 +1,68 @@
+# OTel Collector: logs from Docker (fluentd protocol) to Loki, traces (OTLP) to Tempo.
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  fluent_forward:
+    endpoint: 0.0.0.0:24224
+
+processors:
+  # LEARN: đầy RAM thì từ chối dữ liệu mới thay vì để container bị OOM kill. mem_limit là 224m.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 160
+    spike_limit_mib: 40
+  transform/logs:
+    error_mode: ignore
+    log_statements:
+      # The fluentd tag is the Compose service name (observability.yaml). It becomes the only
+      # index label in Loki.
+      - set(resource.attributes["service.name"], log.attributes["fluent.tag"])
+      - delete_key(log.attributes, "fluent.tag")
+      - delete_key(log.attributes, "container_name")
+
+  transform/traces:
+    error_mode: ignore
+    trace_statements:
+      # Traefik masks query values, but still records their names and the User-Agent header. Spans
+      # hold no header and no query (P5 constraint), so both go.
+      - delete_key(span.attributes, "user_agent.original")
+      - delete_key(span.attributes, "url.query")
+      - replace_pattern(span.attributes["url.full"], "\\?.*$", "")
+
+exporters:
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    sending_queue:
+      batch: {}
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+    sending_queue:
+      batch: {}
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    logs:
+      receivers: [fluent_forward]
+      processors: [memory_limiter, transform/logs]
+      exporters: [otlp_http/loki]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/traces]
+      exporters: [otlp_http/tempo]

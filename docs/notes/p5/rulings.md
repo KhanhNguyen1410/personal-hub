@@ -19,3 +19,11 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**. Quyết định
 - Ruling (T3): method HTTP lạ gom vào `other` (plan chỉ nói `route`) — client gửi được method bất kỳ, tức là tạo chuỗi tuỳ ý — giá nếu sai: không phân biệt được các method lạ.
 - Ruling (T3): đếm sự kiện auth trước khi ghi audit log — DB lỗi thì vẫn thấy các lần đăng nhập — giá nếu sai: số đếm lớn hơn audit log vài dòng khi DB chết.
 - Ruling (T3): gauge sync để 0 khi process mới khởi động, đúng chữ "chỉ khi thành công" — giá nếu sai: rule `SyncStale` ở Task 5 phải loại giá trị 0 hoặc xét thời điểm khởi động.
+- Ruling (T4): test tổng RAM cộng sẵn 96m cho `alertmanager` khi container chưa có — plan để Task 5 thêm container và secret — giá nếu sai: không; Task 5 khai trần khác 96m thì test fail.
+- Ruling (T4): chưa cho `alertmanager:9093` vào target của Prometheus — chưa có container thì `up` luôn bằng 0 — giá nếu sai: Task 5 quên thêm thì không biết Alertmanager chết.
+- Ruling (T4): Collector xoá `user_agent.original`, `url.query` và phần query của `url.full` (plan ghi "chép nguyên" `collector.yaml`) — ràng buộc chung cấm header và query trên span, Traefik ghi cả hai — giá nếu sai: thiếu dữ liệu khi tra lỗi do query.
+- Ruling (T4): tắt plugin tự tải của Grafana và 12 datasource không dùng — mặc định tải ~50 MB không ghim phiên bản mỗi lần khởi động — giá nếu sai: muốn dùng datasource khác thì bỏ tên khỏi danh sách.
+- Ruling (T4): mọi service trong `compose.yaml` (cả `demo`, job Temporal) gửi log qua fluentd, không có ngoại lệ — luật đơn giản, quên là test fail — giá nếu sai: thêm vài dòng log ít giá trị.
+- Ruling (T4): target của Prometheus mount ở `/etc/prometheus-targets` thay vì `/etc/prometheus/targets` — `/etc/prometheus` là mount chỉ đọc, Docker không tạo được điểm mount bên trong — giá nếu sai: không.
+- Ruling (T4): smoke test của learning bật lại container bằng `compose start` thay cho `up` — `up` với một file tạo lại container thiếu overlay — giá nếu sai: container bị xoá giữa test thì `start` không tạo lại.
+- Ruling (T4): `deploy/monitoring/loki/rules/README.md` giữ thư mục rule trong git — Loki thoát lúc khởi động nếu thiếu — giá nếu sai: không.

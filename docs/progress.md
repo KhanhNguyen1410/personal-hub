@@ -8,8 +8,8 @@
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** chưa có; `docs/plan-p5.md` đã được Khánh duyệt (23/12/2026), chưa có code P5.
-- **Bước tiếp theo:** Task 0–4 của P5, chạy liền một lượt theo yêu cầu của Khánh; dừng trước Task 5.
+- **Đang làm dở:** không. P5 Task 0–4 đã xong và commit trên máy, **chưa push**.
+- **Bước tiếp theo:** P5 Task 5 (luật cảnh báo, Alertmanager → Telegram, runbook).
 - **Cần từ Khánh:** bot Telegram riêng cho cảnh báo (trước bước chạy thật của Task 5); bot token mới cho `telegram-bot` (trước khi nghiệm thu P5).
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
@@ -20,7 +20,7 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Plan đã duyệt, chưa code (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
+| P5 Quan sát | 🟡 Đang làm: Task 0–4 xong, còn Task 5–8 (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -44,6 +44,20 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P5 / Task 4: cụm quan sát trong Compose
+- **Đã làm:** file chồng `observability.yaml` (Collector, Loki, Tempo, Prometheus, Grafana; log mọi container qua driver fluentd), cấu hình từng công cụ, `traefik.observability.yaml`, `hub_tools.monitoring_targets`, mật khẩu Grafana sinh ngẫu nhiên, `make grafana`. Alertmanager và secret để Task 5.
+- **File đã đổi:** `deploy/compose/observability.yaml`, `deploy/monitoring/`, `deploy/traefik/traefik.observability.yaml`, `tools/hub_tools/` (code + test), `Makefile`, `.env.example`, hai file smoke test của learning, `learn/harness.md`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make up profile="web learning engine trading observability"`; `make grafana`.
+- **Bằng chứng:**
+  - RED: `No module named 'hub_tools.monitoring_targets'`; `KeyError: 'transform/traces'`. Test sai một khoá: 4/4 công cụ từ chối.
+  - Chạy thật: một `X-Request-Id` → log ở `gateway` và `trading` trong Loki, một trace `gateway` → `trading` trong Tempo; token, query, User-Agent không có trong trace; 11/11 target `up`; 3 datasource Grafana OK.
+  - Tắt Collector: `make smoke` `30 passed`; restart `trading` 3,7 s; bật lại thì log mới tới Loki. `make engine-smoke` `4 passed` khi bật quan sát.
+  - `make down`: 0 container, volume còn. Không bật `observability`: `docker compose config` không khác dòng nào.
+  - RAM (MiB): ứng dụng 808 → 855, cụm quan sát 687 (trần 1440, chưa có Alertmanager 96).
+  - `make check` nguyên bản: exit 0, `1638 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `102` + `12`. `verifier`: lint, types, imports, web-check, 5 package xanh (898 passed, không gồm `trading`).
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 5 (cần bot Telegram riêng cho bước chạy thật).
 
 ### 2026-12-23 · P5 / Task 3: metric nội bộ
 - **Đã làm:** `hub_common.metrics` (cổng riêng, histogram HTTP theo route template, đếm 401/403), `MeteredAuditLog`, đếm thông báo và signal lỗi (thay hai thuộc tính `failures`), gauge lần sync cuối, metric của SDK Temporal qua `connect(metrics_port=)`.

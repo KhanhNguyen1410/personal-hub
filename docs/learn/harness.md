@@ -304,3 +304,12 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
   output `make check` cũng có ở `ad9fa69` (chạy cùng test trên `git worktree` + `PYTHONPATH`), không do đợt sửa.
 - **Chưa đạt, cần Khánh:** key testnet hợp lệ (10003), bot token mới, đồng ý push để có CI; khi đó chạy
   `make trading-smoke` ×3 + `via=telegram`, thu lại history thật, đo RAM worker thật.
+
+## P5: số đo RAM (Task 2 và Task 4, 2026-12-23)
+
+- **Nâng `mem_limit` 160m → 192m** cho `learning`, `learning-worker`, `trading`, `trading-worker`, `telegram-bot`: có OpenTelemetry,
+  `learning` lên 131 MiB và `trading` 131 MiB sau smoke, tức trần 160m chỉ còn 1,2 lần số đo (quy tắc ≥ 1,3).
+- **Cả stack sau `smoke` + `engine-smoke`** (MiB): phần ứng dụng 808 → 855, cụm quan sát 687 (chưa có Alertmanager, trần 1440). Bảng đủ:
+  `docs/notes/p5/task-04-stack.md`. `trading-worker` và `telegram-bot` chưa đo thật; đo ở Task 7.
+- **Verifier chỉ chạy lệnh `make` có trong danh sách của nó** và không chờ được lệnh quá 3 phút: giao từng package, phần `trading`
+  (3 test chờ 60 giây thật) chạy ở phiên chính.

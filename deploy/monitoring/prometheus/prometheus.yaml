@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # The monitoring stack itself and the gateway.
+  - job_name: platform
+    static_configs:
+      - targets: [prometheus:9090]
+        labels: {service: prometheus}
+      - targets: [loki:3100]
+        labels: {service: loki}
+      - targets: [tempo:3200]
+        labels: {service: tempo}
+      - targets: [otel-collector:8888]
+        labels: {service: otel-collector}
+      - targets: [grafana:3000]
+        labels: {service: grafana}
+      - targets: [gateway:8080]
+        labels: {service: gateway}
+
+  # Our processes: only those whose Compose profile is on, written by `make up`.
+  - job_name: hub
+    file_sd_configs:
+      - files: [/etc/prometheus-targets/targets.json]
+        refresh_interval: 10s
