@@ -5,10 +5,12 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: code Task 0–11 xong, review cuối (B1, S1–S8) và `/code-review high` (C1–C16) đã xử lý; nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
-- **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI. Spec §6 đã cập nhật (Khánh duyệt 23/12/2026).
-- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật, đo RAM worker; hỏi merge.
-- **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới; đồng ý push.
+- **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
+- **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
+- **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
+- **Đang làm dở:** khảo sát và lập `docs/plan-p5.md`.
+- **Bước tiếp theo:** Khánh duyệt plan P5 rồi mới code.
+- **Cần từ Khánh:** bot token Telegram mới, trước khi nghiệm thu P5.
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
@@ -17,8 +19,9 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Code Task 0–11 xong, review cuối đã xử lý; chạy thật (5, 8b, 9, 10) chờ key, CI chờ push, merge chờ Khánh (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
-| P5–P8 | ⚪ Chưa bắt đầu | – |
+| P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
+| P5 Quan sát | 🟡 Đang lập plan (nhánh `p5-observability`) | – |
+| P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
