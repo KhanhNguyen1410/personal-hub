@@ -1,4 +1,4 @@
-# Personal Hub — Spec v1.9
+# Personal Hub — Spec v1.10
 
 > Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**, sửa v1.9 (22/12/2026: quay lại Bybit testnet). Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
 > File này là nguồn sự thật cho mọi plan và session Claude Code. Nếu code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
@@ -258,7 +258,7 @@ Hết hạn → workflow timeout → mặc định **từ chối**
 | Đóng gói | Docker, Compose (có profiles), GHCR |
 | CI/CD | GitHub Actions + GitHub Environments |
 | Bí mật | **SOPS + age** |
-| Quan sát | OpenTelemetry, Prometheus, Grafana, Loki, Alertmanager → Telegram |
+| Quan sát | OpenTelemetry (trace), Prometheus, Grafana, Loki, Tempo, Alertmanager → Telegram bằng bot riêng (ADR-017, 018). Chốt ở P5. |
 
 ---
 
@@ -301,10 +301,10 @@ personal-hub/
 | Traefik | 96 MB |
 | core, learning, trading, ops: API ×4 + worker ×4 | 8 × ~120 MB ≈ 1 GB |
 | telegram-bot, web/landing (static) | ~150 MB |
-| Prometheus + Grafana + Loki + Alertmanager + OTel collector | ~1–1.2 GB |
-| **Tổng** | **≈ 3.5 GB** |
+| Prometheus + Grafana + Loki + Tempo + Alertmanager + OTel collector | 1,5 GB (trần; đo ~0,75–0,9 GB) |
+| **Tổng** | **≈ 4 GB** |
 
-- **Chạy chung 1 VPS** (khuyến nghị giai đoạn đầu): staging bỏ stack giám sát và dùng chung giám sát của prod, khoảng 2.3 GB; prod khoảng 3.5 GB. Tổng cần **VPS 8 GB**. Nếu VPS 4 GB thì chỉ chạy prod, còn staging chạy trên VM local.
+- **Chạy chung 1 VPS** (khuyến nghị giai đoạn đầu): staging bỏ stack giám sát và dùng chung giám sát của prod, khoảng 2.3 GB; prod khoảng 4 GB. Tổng cần **VPS 8 GB**. Nếu VPS 4 GB thì chỉ chạy prod, còn staging chạy trên VM local.
 - **Gói VPS chưa chọn.** Từ P0 đến P5 mọi thứ chạy local (Compose; thử Ansible trên VM local). **Trước khi bắt đầu P6**, Claude đưa ra đề xuất gói VPS dựa trên **RAM đo thực tế** (`docker stats`) của hệ thống lúc đó, Khánh quyết. DNS quản lý tại **Hostinger**.
 
 ---
@@ -565,6 +565,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 ---
 
 ## 14. Nhật ký thay đổi
+- v1.10: chốt stack quan sát ở P5 (§6, §8): thêm Tempo cho trace, cảnh báo qua bot Telegram riêng, trần RAM cụm quan sát 1,5 GB (23/12/2026, ADR-017, ADR-018).
 - v1.9: quay lại **Bybit testnet** (hoàn tác phần đổi sàn của v1.8): Khánh đã tạo được key testnet (22/12/2026). Adapter vẫn tự viết trên `httpx`, không pybit (ADR-013).
 - v1.8: đổi sàn từ Bybit sang **OKX Demo Trading** (§4, §4.1, §6, §8, §9, §10, §12.3): Bybit chặn tài khoản của Khánh vì quy định khu vực (22/12/2026). OKX Demo dùng API thật, tiền ảo. Không dùng pybit; adapter tự viết trên `httpx` (ADR-013).
 - v1.7: plugin dùng bản đồng bộ từ tài khoản thay vì cài ở cấp project (§11.6), vì cài trong project báo `plugin-not-installed`.

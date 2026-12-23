@@ -45,6 +45,17 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P5 / Task 0: dependency, ADR, spec
+- **Đã làm:** thêm bộ OTel `1.46.2`/`0.67b2`, `prometheus-client 0.27.0`, extra `temporalio[opentelemetry]`; `.importlinter` cấm `opentelemetry` và `prometheus_client` ở `domain` và `application`; ADR-017, ADR-018; spec v1.10 (§6, §8, §14).
+- **File đã đổi:** `libs/hub_common/pyproject.toml`, `uv.lock`, `.importlinter`, `docs/{spec,adr/017*,adr/018*,learn/p5,notes/p5/*}`.
+- **Lệnh để chạy / kiểm tra:** `make check`.
+- **Bằng chứng:**
+  - Thử phá: `import prometheus_client` trong `trading/domain/risk.py` → `Contracts: 10 kept, 2 broken`, `trading.domain.risk -> prometheus_client (l.3)`; đã hoàn lại.
+  - Lockfile chỉ thêm 16 package, `protobuf`, `fastapi`, `httpx`, `sqlalchemy` không đổi.
+  - `make check` exit 0: `Contracts: 12 kept, 0 broken`, `1539 passed, 37 deselected`, `coverage gate passed`; FE `102 passed` + `12 passed`.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 1.
+
 ### 2026-12-23 · P5 / Lập plan
 - **Đã làm:** cập nhật `main`, tách nhánh, sửa sự thật P4; khảo sát log, request id, health, RAM; thử thật cụm quan sát bằng container tạm (đã xoá). Khánh chốt 4 câu (kho dữ liệu, dashboard, đường cảnh báo, RAM).
 - **File đã đổi:** `docs/plan-p5.md` (mới), `docs/plan-p4.md`, `docs/progress.md`. Không có code.
