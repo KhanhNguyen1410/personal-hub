@@ -78,7 +78,7 @@ def btc(candle: datetime) -> SignalDTO:
 
 @pytest.fixture
 def eth(btc: SignalDTO) -> SignalDTO:
-    return replace(btc, symbol="ETH-USDT-SWAP")
+    return replace(btc, symbol="ETHUSDT")
 
 
 @pytest.fixture

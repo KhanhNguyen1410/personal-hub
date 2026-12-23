@@ -4,14 +4,14 @@
 
 ## Bối cảnh
 
-Key OKX (key, secret, passphrase) cho phép đặt lệnh. Spec §4.1: chỉ một process giữ nó. Temporal lưu mọi tham số và kết quả của
+Key Bybit (key, secret) cho phép đặt lệnh. Spec §4.1: chỉ một process giữ nó. Temporal lưu mọi tham số và kết quả của
 workflow/activity vào history, nên key không được đi qua đó; biến môi trường lộ ra ở `docker inspect`.
 
 ## Quyết định
 
-- Ba file `var/secrets/okx_api_key`, `okx_api_secret`, `okx_api_passphrase` (gitignored, `chmod 600`), khai báo ở khối
+- Hai file `var/secrets/bybit_api_key`, `bybit_api_secret` (gitignored, `chmod 600`), khai báo ở khối
   `secrets:` của Compose, gắn **chỉ** vào service `trading-worker` tại `/run/secrets/<tên>`.
-- `OkxCredentials` (pydantic-settings) đọc **chỉ** từ thư mục secret, không đọc biến môi trường hay `.env`; giá trị là `SecretStr`.
+- `BybitCredentials` (pydantic-settings) đọc **chỉ** từ thư mục secret, không đọc biến môi trường hay `.env`; giá trị là `SecretStr`.
 - Key không bao giờ là tham số hay kết quả của workflow/activity, không vào log (processor `redact_secrets` che các khoá tên
   `secret`, `api_key`, `passphrase`, `authorization`, `sign`), không vào fixture (lệnh ghi và test quét kiểm tra).
 - Lỗi từ client chỉ chứa method, path và loại exception, không chứa header ký.
@@ -27,4 +27,4 @@ biết thư mục secret.
 ## Hệ quả
 
 - Ai có quyền Docker trên máy đều đọc được file (`docker exec`); chấp nhận ở demo. Live (P8) cần cách khác.
-- Xoay key = thay ba file rồi `docker compose up -d trading-worker`; xem `docs/runbooks/trading-okx-demo.md`.
+- Xoay key = thay hai file rồi `docker compose up -d trading-worker`; xem `docs/runbooks/trading-testnet.md`.

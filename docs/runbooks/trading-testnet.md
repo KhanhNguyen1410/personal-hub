@@ -1,0 +1,49 @@
+# Runbook: Bybit testnet cho `trading-worker`
+
+Chỉ testnet (tiền ảo). Mainnet bị `TradingSettings` từ chối cho đến P8.
+
+## Tạo key (Khánh làm; Claude không đọc file key)
+
+1. Đăng nhập **https://testnet.bybit.com** (tài khoản riêng với bybit.com). Key của "Demo Trading" (trên bybit.com) **không**
+   dùng được ở testnet: `api-testnet` trả `10003 API key is invalid`.
+2. API → Create New Key → *System-generated*. Quyền: **Contract – Orders & Positions** (Read-Write). **Không** bật
+   Withdraw/Transfer. IP: để trống (IP nhà đổi liên tục).
+3. Xin USDT test (Assets → Request Test Coins), tài khoản Unified, **Position Mode = One-Way**. Worker kiểm lúc khởi động và
+   dừng nếu là Hedge; nó không tự đổi.
+4. Lưu hai giá trị, không xuống dòng thừa (`read -rs` không để secret trong shell history):
+   ```
+   read -rs v && printf '%s' "$v" > var/secrets/bybit_api_key
+   read -rs v && printf '%s' "$v" > var/secrets/bybit_api_secret
+   chmod 600 var/secrets/bybit_api_*
+   ```
+
+## Chạy thử
+
+```
+make trading-record-fixtures     # đặt lệnh nhỏ nhất BTCUSDT có SL/TP, tra, huỷ, đóng; ghi fixtures/bybit/
+git diff services/trading/tests/fixtures/bybit      # đọc diff trước khi commit
+make up profile="web learning engine trading trading-worker"
+make seed-service-clients
+make trading-inspect             # số dư, vị thế
+```
+- `record-fixtures` **từ chối ghi** nếu thấy key, secret hoặc chuỗi giống chữ ký, và ghi tất cả hoặc không file nào
+  (riêng phần public ghi trước, không cần key).
+- `permission denied` khi đọc `/run/secrets/bybit_api_key`: đặt `HUB_TRADING_WORKER_UID`/`_GID` trong `.env` (`id -u`, `id -g`).
+- `docker inspect <container> --format '{{json .Config.Env}}'` chỉ thấy `HUB_TRADING_BYBIT_ENVIRONMENT`, không có key.
+
+## Xoay key, hoặc nghi lộ key
+
+1. Xoá key trên testnet.bybit.com (API Management → Delete), tạo key mới, ghi đè hai file, `chmod 600`.
+2. `make up profile="web learning engine trading trading-worker"` (hoặc `docker compose ... up -d --force-recreate trading-worker`).
+3. Nghi lộ: kiểm `docs/`, fixture, log; `test_fixtures_contain_no_secrets` chạy trong `make check`.
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân |
+|---|---|
+| `10003` | Key không thuộc testnet (key mainnet/Demo Trading), đã xoá, hoặc file chứa nhầm secret |
+| `10004` | Secret sai (chữ ký không khớp) |
+| `10002` | Đồng hồ lệch quá `recv_window` (WSL ngủ rồi dậy): `sudo hwclock -s` hoặc khởi động lại WSL |
+| `10005` / `10010` | Key thiếu quyền / bị giới hạn IP |
+| `110007` | Không đủ margin |
+| `PositionModeUnsupported` | Đang Hedge Mode; đổi sang One-Way |

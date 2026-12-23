@@ -57,7 +57,7 @@ OrderStatus = Literal["new", "filled", "partially_filled", "cancelled", "rejecte
 
 
 def ensure_client_order_id(value: str) -> None:
-    """Raise `ValueError` unless `value` is 1 to 32 ASCII letters or digits (OKX `clOrdId`)."""
+    """Raise `ValueError` unless `value` is 1 to 32 ASCII letters or digits (`clOrdId`)."""
     if CLIENT_ORDER_ID_PATTERN.fullmatch(value) is None:
         msg = f"clOrdId must be 1-32 letters or digits, got {value!r}"
         raise ValueError(msg)

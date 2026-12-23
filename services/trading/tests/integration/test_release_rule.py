@@ -40,7 +40,7 @@ def snapshot(taken_at: datetime, *, positions: tuple[Position, ...] = ()) -> Acc
 
 def a_position() -> Position:
     return Position(
-        symbol="BTC-USDT-SWAP",
+        symbol="BTCUSDT",
         side=Side.BUY,
         size=Decimal(1),
         entry_price=Decimal(100),

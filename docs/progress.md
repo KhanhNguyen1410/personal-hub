@@ -5,10 +5,10 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4c, 6, 7 xong; Task 5 và Task 8 xong phần không cần key (nhánh `p4-trading`).
-- **Đang làm dở:** Task 8 Bước 3 (chạy thật) chờ key sàn; Task 5 Bước 1 (private) và Bước 4 chờ key.
-- **Bước tiếp theo:** Task 8b (Bybit testnet, spec v1.9), rồi chạy Step 3 của Task 8. Khánh: tạo API key OKX Demo (3 file `okx_api_key/secret/passphrase`, `chmod 600`) theo `docs/runbooks/trading-okx-demo.md` rồi chạy `record-fixtures` (Task 5 Bước 1 private, Bước 4); đổi bot token Telegram trước Task 10.
-- **Đang bị chặn bởi:** không có
+- **Phase:** P4 Trading: Task 0–4c, 6, 7 xong; Task 8 và 8b xong phần code, chưa chạy thật (nhánh `p4-trading`).
+- **Đang làm dở:** Task 8b Bước 1 (phần private) và Bước 4 (chạy thật): testnet từ chối key (`10003 API key is invalid`).
+- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com (không phải Demo Trading) theo `docs/runbooks/trading-testnet.md`; rồi `make trading-record-fixtures` và vòng thật. Đổi bot token Telegram trước Task 10.
+- **Đang bị chặn bởi:** key Bybit testnet hợp lệ.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -40,6 +40,22 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-22 · P4 / Task 8b: quay lại Bybit testnet (thay adapter OKX)
+- **Đã làm:** `adapters/bybit/` (client, signing, errors, parsing, exchange, history, recorder), xoá `adapters/okx/`; `BybitCredentials`, settings `bybit_*`, compose/Makefile/`.env.example`; `NO_POSITION_CODE` chuyển vào `domain/errors.py`; nến BTCUSDT + golden tải lại; ADR-013/016, runbook `trading-testnet.md`. **Chưa làm:** fixture private, `trading-inspect`, vòng thật.
+- **File đã đổi:** `services/trading/{src,tests}/**`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `docs/{adr,runbooks,notes/p4,learn}`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make trading-record-fixtures`.
+- **Bằng chứng:**
+  - RED: `ImportError: cannot import name 'BybitCredentials' from 'trading.secrets'` (`test_bybit_errors.py`, `test_bybit_exchange.py`), trước khi viết adapter.
+  - Fixture public ghi thật từ testnet: `tickers_`, `kline_`, `instruments_` × BTCUSDT, ETHUSDT. Nến: `2880 candles` từ `api.bybit.com`.
+  - Testnet, lời gọi private đầu tiên (`position/list`): `ExchangeAuthFailed: bybit 10003: API key is invalid.` Không lệnh nào được gửi.
+  - `make check` (exit 0): `All checks passed!`, `no issues found in 416 source files`, `Contracts: 11 kept, 0 broken.`, `1387 passed, 34 deselected`, `coverage gate passed`, FE `91 passed` + `12 passed`.
+- **Câu hỏi mở:** key trong `var/secrets/` thuộc môi trường nào? (nghi là Demo Trading; chưa thử ngoài testnet).
+- **Bước tiếp theo:** key testnet → ghi fixture private → vòng thật → Task 9.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet (subagent) | 2 (lần đầu dừng giữa chừng) | 0 | – | – | Không |
 
 ### 2026-12-22 · P4 / Task 8: scan, sync, `KillSwitchWorkflow`, worker, CLI
 - **Đã làm:** `ScanWorkflow` (child `TradeWorkflow` ABANDON + REJECT_DUPLICATE theo nến), `SyncWorkflow` (snapshot dấu giờ trước khi đọc sàn, ghi `closed` theo pnl, nhắc `unknown` mỗi giờ, quét `placing` mồ côi quá 15 phút, halted + còn vị thế → vòng kill mới + critical), `KillSwitchWorkflow` (cancel → ≤3 vòng quét/đóng/settle → cancel lần cuối; id đóng có run id), Schedule `trading.scan`/`trading.sync`, `TemporalKillSwitchStarter` (nối lười), `trading.worker`, CLI `force-signal`/`scan-now`, compose `trading-worker`, Makefile, `.env.example`. Sửa vòng Opus M1–M12 (Ruling trong `.superpowers/sdd/plan-p4/task-8-report.md`).

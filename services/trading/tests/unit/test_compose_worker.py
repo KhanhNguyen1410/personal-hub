@@ -42,7 +42,7 @@ def test_trading_worker_knows_temporal_core_and_its_own_client_identity(
     assert env["HUB_SERVICE_CLIENT_CLIENT_ID"] == "trading-worker"
     assert "HUB_SERVICE_SECRET_TRADING_WORKER" in env["HUB_SERVICE_CLIENT_CLIENT_SECRET"]
     assert env["HUB_DB_USER"] == "trading_svc"
-    assert env["HUB_TRADING_OKX_ENVIRONMENT"] == "demo"
+    assert env["HUB_TRADING_BYBIT_ENVIRONMENT"] == "testnet"
 
 
 def test_trading_worker_waits_for_temporal_and_its_migrations(services: dict[str, Any]) -> None:
@@ -90,7 +90,9 @@ def test_seed_service_clients_lets_telegram_bot_kill() -> None:
     assert "--scope trading:kill" in line
 
 
-@pytest.mark.parametrize("target", ["trading-signal", "trading-inspect", "trading-scan"])
+@pytest.mark.parametrize(
+    "target", ["trading-signal", "trading-inspect", "trading-scan", "trading-record-fixtures"]
+)
 def test_makefile_has_the_trading_operator_targets(target: str) -> None:
     text = MAKEFILE.read_text(encoding="utf-8")
 
@@ -98,16 +100,15 @@ def test_makefile_has_the_trading_operator_targets(target: str) -> None:
     assert target in text.split(".PHONY:")[1].splitlines()[0]
 
 
-def test_only_trading_worker_holds_the_okx_secrets_and_none_reach_the_others(
+def test_only_trading_worker_holds_the_bybit_secrets_and_none_reach_the_others(
     services: dict[str, Any],
 ) -> None:
     assert services["trading-worker"]["secrets"] == [
-        "okx_api_key",
-        "okx_api_secret",
-        "okx_api_passphrase",
+        "bybit_api_key",
+        "bybit_api_secret",
     ]
     for name, service in services.items():
         if name != "trading-worker":
             assert not service.get("secrets"), name
     api_env = services["trading"]["environment"]
-    assert not [k for k in api_env if "OKX" in k and k != "HUB_TRADING_OKX_ENVIRONMENT"]
+    assert not [k for k in api_env if "BYBIT" in k and k != "HUB_TRADING_BYBIT_ENVIRONMENT"]

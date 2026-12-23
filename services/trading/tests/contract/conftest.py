@@ -1,4 +1,4 @@
-"""The two adapters under one contract: `FakeExchange` and `OkxExchange` replaying fixtures."""
+"""The two adapters under one contract: `FakeExchange` and `BybitExchange` on a replayed testnet."""
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -7,19 +7,18 @@ from pathlib import Path
 
 import pytest
 import respx
+from bybit_replay import ENTRY, SYMBOL, forming_candle_at, replay_clock, replay_router
+from bybit_stub import write_credentials
 from contract_harness import Harness
 from fake_exchange import FakeExchange
-from okx_fixtures import load_fixture
-from okx_replay import ENTRY, SYMBOL, replay_router, write_credentials
 
-from trading.adapters.okx.client import OkxClient
-from trading.adapters.okx.exchange import OkxExchange
+from trading.adapters.bybit.client import BybitClient
+from trading.adapters.bybit.exchange import BybitExchange
 from trading.domain.errors import ExchangeRejected
 from trading.domain.market import Candle
 from trading.settings import TradingSettings
 
-REJECT_CODE = "51008"
-MS = 1000
+REJECT_CODE = "110007"
 
 
 def _fake() -> Harness:
@@ -53,30 +52,23 @@ def _fake() -> Harness:
     )
 
 
-def _open_candle_of_fixture() -> datetime | None:
-    for row in load_fixture(f"candles_{SYMBOL}")["data"]:
-        if row[8] == "0":
-            return datetime.fromtimestamp(int(row[0]) / MS, tz=UTC)
-    return None
-
-
-@pytest.fixture(params=["fake", "okx"])
+@pytest.fixture(params=["fake", "bybit"])
 async def harness(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncIterator[Harness]:
     if request.param == "fake":
         yield _fake()
         return
-    client = OkxClient(TradingSettings(), write_credentials(tmp_path))
+    client = BybitClient(TradingSettings(), write_credentials(tmp_path))
     with respx.mock(assert_all_called=False) as router:
         replay = replay_router(router)
 
         def reject() -> str:
-            replay.reject_next_with = "order_error_insufficient_margin"
+            replay.reject_next_with = int(REJECT_CODE)
             return REJECT_CODE
 
         yield Harness(
-            exchange=OkxExchange(client),
+            exchange=BybitExchange(client, now=replay_clock),
             entry=ENTRY,
-            open_candle_at=_open_candle_of_fixture(),
+            open_candle_at=forming_candle_at(),
             reject_next_order=reject,
         )
     await client.aclose()

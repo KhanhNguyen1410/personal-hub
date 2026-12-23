@@ -13,7 +13,7 @@ from trading.adapters.temporal.workflows import TASK_QUEUE, TradeInput, trade_wo
 from trading.domain.market import Side
 from trading.domain.strategies import MANUAL_STRATEGY, manual_signal
 
-SYMBOL = "BTC-USDT-SWAP"
+SYMBOL = "BTCUSDT"
 OPEN_AT = datetime(2026, 12, 22, 3, 0, 7, tzinfo=UTC)
 PRICE = Decimal(100000)
 
@@ -131,8 +131,8 @@ async def test_inspect_prints_balance_and_positions_but_no_secret() -> None:
     exchange = FakeExchange()
     exchange.set_price(SYMBOL, PRICE)
 
-    text = json.dumps(await describe_account(exchange, environment="demo"))
+    text = json.dumps(await describe_account(exchange, environment="testnet"))
 
-    assert '"environment": "demo"' in text
+    assert '"environment": "testnet"' in text
     assert '"equity": "10000"' in text
     assert not any(w in text.lower() for w in ("secret", "passphrase", "api_key", "apikey"))

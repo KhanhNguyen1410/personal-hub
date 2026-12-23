@@ -1,4 +1,4 @@
-"""OKX API credentials, read from Docker secret files and nowhere else."""
+"""Bybit API credentials, read from Docker secret files and nowhere else."""
 
 from typing import Final
 
@@ -12,21 +12,20 @@ from pydantic_settings import (
 SECRETS_DIR: Final = "/run/secrets"
 
 
-class OkxCredentials(BaseSettings):
-    """Key, secret and passphrase of the OKX Demo API key.
+class BybitCredentials(BaseSettings):
+    """Key and secret of the Bybit testnet API key.
 
-    Files: `/run/secrets/okx_api_key`, `okx_api_secret`, `okx_api_passphrase`. Only `trading-worker`
-    mounts them (spec §4.1). Values are `SecretStr`, so `repr` shows `**********`.
+    Files: `/run/secrets/bybit_api_key`, `bybit_api_secret`. Only `trading-worker` mounts them
+    (spec §4.1). Values are `SecretStr`, so `repr` shows `**********`.
     """
 
-    # WATCH: thiếu một file thì pydantic in `input_value=` gồm các secret đã đọc được; tắt nó đi.
+    # WATCH: thiếu một file thì pydantic in `input_value=` gồm secret đã đọc được; tắt nó đi.
     model_config = SettingsConfigDict(
         secrets_dir=SECRETS_DIR, frozen=True, hide_input_in_errors=True
     )
 
-    api_key: SecretStr = Field(validation_alias="okx_api_key")
-    api_secret: SecretStr = Field(validation_alias="okx_api_secret")
-    api_passphrase: SecretStr = Field(validation_alias="okx_api_passphrase")
+    api_key: SecretStr = Field(validation_alias="bybit_api_key")
+    api_secret: SecretStr = Field(validation_alias="bybit_api_secret")
 
     @classmethod
     def settings_customise_sources(  # noqa: PLR0913, PLR0917 - signature fixed by pydantic

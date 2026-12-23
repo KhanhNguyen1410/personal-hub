@@ -126,22 +126,22 @@ async def test_record_rejection_stores_a_terminal_row_with_reason(
 
 
 async def test_live_trades_lists_only_trades_holding_the_symbol(journal: SqlTradeJournal) -> None:
-    held = await opened(journal, symbol="BTC-USDT-SWAP")
-    gone = await opened(journal, symbol="ETH-USDT-SWAP")
+    held = await opened(journal, symbol="BTCUSDT")
+    gone = await opened(journal, symbol="ETHUSDT")
     await journal.transition(gone, TradeStatus.DECLINED, event="approval", detail={}, now=NOW)
 
     refs = await journal.live_trades()
 
     assert [(r.id, r.symbol, r.status) for r in refs] == [
-        (held, "BTC-USDT-SWAP", TradeStatus.AWAITING_APPROVAL)
+        (held, "BTCUSDT", TradeStatus.AWAITING_APPROVAL)
     ]
 
 
 async def test_live_trades_carry_when_the_trade_was_placed_for_the_orphan_sweep(
     journal: SqlTradeJournal,
 ) -> None:
-    waiting = await opened(journal, symbol="ETH-USDT-SWAP")
-    placing = await opened(journal, symbol="BTC-USDT-SWAP")
+    waiting = await opened(journal, symbol="ETHUSDT")
+    placing = await opened(journal, symbol="BTCUSDT")
     await journal.transition(
         placing,
         TradeStatus.PLACING,
@@ -161,8 +161,8 @@ async def test_live_trades_carry_when_the_trade_was_placed_for_the_orphan_sweep(
 async def test_trades_today_counts_placed_trades_of_the_business_day(
     journal: SqlTradeJournal,
 ) -> None:
-    today = await opened(journal, symbol="BTC-USDT-SWAP")
-    await opened(journal, symbol="ETH-USDT-SWAP")  # still awaiting approval: not counted
+    today = await opened(journal, symbol="BTCUSDT")
+    await opened(journal, symbol="ETHUSDT")  # still awaiting approval: not counted
     yesterday = await opened(journal, symbol="SOL-USDT-SWAP")
     await journal.transition(today, TradeStatus.PLACING, event="order", detail={}, now=NOW)
     await journal.transition(
@@ -206,7 +206,7 @@ async def test_list_recent_filters_by_status_and_symbol(
     journal: SqlTradeJournal, engine: AsyncEngine
 ) -> None:
     keep = await opened(journal, symbol=SYMBOL)
-    other = await opened(journal, symbol="ETH-USDT-SWAP")
+    other = await opened(journal, symbol="ETHUSDT")
     await journal.transition(other, TradeStatus.DECLINED, event="approval", detail={}, now=NOW)
 
     page = await SqlTradeReader(engine).list_recent(

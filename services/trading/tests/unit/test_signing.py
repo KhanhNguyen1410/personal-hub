@@ -1,59 +1,46 @@
-"""OKX request signature: Base64(HMAC-SHA256(secret, timestamp + METHOD + path + body))."""
-
-from datetime import UTC, datetime, timedelta, timezone
+"""Bybit v5 signature: hex(HMAC-SHA256(secret, timestamp + api_key + recv_window + payload))."""
 
 from pydantic import SecretStr
 
-from trading.adapters.okx.signing import okx_timestamp, sign
+from trading.adapters.bybit.signing import sign
 
-TIMESTAMP = "2020-12-08T09:08:57.715Z"
 SECRET = SecretStr("test-secret")
+API_KEY = "XXXXXXXXXX"  # the placeholder key of the Bybit docs examples
+RECV_WINDOW = 5000
 
 
-def test_signature_matches_okx_documented_example() -> None:
-    # Expected values come from `openssl dgst -sha256 -hmac test-secret -binary | base64` over the
-    # prehash string of the OKX docs example (GET /api/v5/account/balance?ccy=BTC).
+def test_get_signature_matches_the_documented_plaintext() -> None:
+    # Plaintext from https://bybit-exchange.github.io/docs/v5/guide (GET example). The docs'
+    # own signature uses a secret they do not publish, so the expected hex is computed
+    # independently with `openssl dgst -sha256 -hmac test-secret` over that exact plaintext.
     signature = sign(
         secret=SECRET,
-        timestamp=TIMESTAMP,
-        method="GET",
-        request_path="/api/v5/account/balance?ccy=BTC",
-        body="",
+        timestamp_ms=1658384314791,
+        api_key=API_KEY,
+        recv_window_ms=RECV_WINDOW,
+        payload="category=option&symbol=BTC-29JUL22-25000-C",
     )
 
-    assert signature == "5KlCItRxE039QKll2OJlbYeUcSiPGR/z10UR7bbl68o="
+    assert signature == "236d8f7132d3e4c8bad803010e296f3d07211356e54c01455b26c8229a682297"
 
 
-def test_post_signature_covers_exact_body_bytes() -> None:
-    body = '{"instId":"BTC-USDT","lever":"5","mgnMode":"isolated"}'
-    expected = "lP9iBBpxhlL3eFjP7QLB+Vc1emnyh9w5squ2tUZRORs="
+def test_post_signature_covers_the_exact_body_string() -> None:
+    body = '{"category":"option"}'
 
     signature = sign(
         secret=SECRET,
-        timestamp=TIMESTAMP,
-        method="POST",
-        request_path="/api/v5/account/set-leverage",
-        body=body,
+        timestamp_ms=1658385579423,
+        api_key=API_KEY,
+        recv_window_ms=RECV_WINDOW,
+        payload=body,
     )
     spaced = sign(
         secret=SECRET,
-        timestamp=TIMESTAMP,
-        method="POST",
-        request_path="/api/v5/account/set-leverage",
-        body=body.replace(",", ", "),
+        timestamp_ms=1658385579423,
+        api_key=API_KEY,
+        recv_window_ms=RECV_WINDOW,
+        payload='{"category": "option"}',
     )
 
-    assert signature == expected
-    assert spaced != expected
-
-
-def test_timestamp_is_utc_iso_with_milliseconds_and_z() -> None:
-    now = datetime(2020, 12, 8, 9, 8, 57, 715_123, tzinfo=UTC)
-
-    assert okx_timestamp(now) == TIMESTAMP
-
-
-def test_timestamp_converts_other_timezones_to_utc() -> None:
-    local = datetime(2020, 12, 8, 16, 8, 57, 715_000, tzinfo=timezone(timedelta(hours=7)))
-
-    assert okx_timestamp(local) == TIMESTAMP
+    assert signature == "e3676a46a81cbb68938e1360c1721d99c7d824982e24877c5a81229a3086c247"
+    assert spaced != signature

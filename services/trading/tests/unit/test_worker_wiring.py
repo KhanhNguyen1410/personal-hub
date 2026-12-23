@@ -14,7 +14,7 @@ from temporalio import activity
 from hub_common.auth import ServiceClientSettings
 from hub_common.db import DatabaseSettings
 from trading.bootstrap import build_worker_dependencies, risk_limits
-from trading.secrets import OkxCredentials
+from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
 
 REQUIRED: Final = {
@@ -51,12 +51,11 @@ REQUIRED: Final = {
 }
 
 
-def credentials() -> OkxCredentials:
+def credentials() -> BybitCredentials:
     # Built from keywords, never from /run/secrets; the values are placeholders.
-    return OkxCredentials(
-        okx_api_key=SecretStr("k"),
-        okx_api_secret=SecretStr("s"),
-        okx_api_passphrase=SecretStr("p"),
+    return BybitCredentials(
+        bybit_api_key=SecretStr("k"),
+        bybit_api_secret=SecretStr("s"),
     )
 
 

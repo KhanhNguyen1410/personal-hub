@@ -19,8 +19,9 @@ from trading.application.ports import (
     TradeJournal,
 )
 from trading.application.sync import PLACING_ORPHAN_AFTER
-from trading.application.trade import NO_POSITION_CODE, ReconcileOrder
+from trading.application.trade import ReconcileOrder
 from trading.domain.errors import (
+    NO_POSITION_CODE,
     ExchangeError,
     ExchangeRejected,
     InvalidTransition,
@@ -143,9 +144,9 @@ class CloseForKill:
     ) -> PlacedOrder | None:
         """The close order, or None when the exchange says there is no position to close.
 
-        WATCH: đóng lại ở vòng sau là an toàn: `close-position` chỉ đóng vị thế HIỆN CÓ của
-        symbol (không có size, không đảo chiều); hết vị thế thì sàn từ chối 51023. Đây KHÔNG phải
-        lý do để gửi lại lệnh VÀO.
+        WATCH: đóng lại ở vòng sau là an toàn: `close_position` chỉ đóng vị thế HIỆN CÓ của
+        symbol (reduce-only, không đảo chiều); hết vị thế thì adapter trả `NO_POSITION_CODE`. Đây
+        KHÔNG phải lý do để gửi lại lệnh VÀO.
         """
         client_order_id = kill_close_client_order_id(halt_id, symbol, run=run, attempt=attempt)
         try:

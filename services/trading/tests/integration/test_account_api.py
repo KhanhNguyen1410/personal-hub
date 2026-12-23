@@ -20,7 +20,7 @@ NOW = datetime.now(UTC)
 async def test_account_api_without_snapshot_returns_empty_positions(api: TradingApi) -> None:
     body = (await api.client.get("/v1/account", headers=api.auth())).json()
 
-    assert body["environment"] == "demo"
+    assert body["environment"] == "testnet"
     assert body["snapshot_at"] is None
     assert body["positions"] == []
     assert body["equity"] is None
@@ -41,7 +41,7 @@ async def test_account_api_shows_snapshot_and_day_loss(
     day = business_date(NOW)
     await risk_state.context(equity=Decimal(10000), day=day, open_symbols=frozenset())
     position = Position(
-        symbol="BTC-USDT-SWAP",
+        symbol="BTCUSDT",
         side=Side.BUY,
         size=Decimal("0.5"),
         entry_price=Decimal(100),
@@ -61,7 +61,7 @@ async def test_account_api_shows_snapshot_and_day_loss(
     assert (body["equity"], body["available"]) == ("9700", "9000")
     assert body["positions"] == [
         {
-            "symbol": "BTC-USDT-SWAP",
+            "symbol": "BTCUSDT",
             "side": "buy",
             "size": "0.5",
             "entry_price": "100",

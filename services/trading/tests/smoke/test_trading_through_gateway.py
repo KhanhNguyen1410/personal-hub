@@ -58,7 +58,7 @@ async def test_trading_health_through_gateway(gateway: httpx.AsyncClient) -> Non
     trades = await gateway.get("/api/trading/v1/trades", headers=headers)
 
     assert account.status_code == 200
-    assert account.json()["environment"] == "demo"
+    assert account.json()["environment"] == "testnet"
     assert account.json()["risk"]["halted"] is False
     assert trades.status_code == 200
     assert trades.json()["items"] is not None

@@ -4,8 +4,8 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from bybit_replay import ENTRY, SYMBOL
 from fake_exchange import FakeExchange
-from okx_replay import ENTRY, SYMBOL
 
 from trading.domain.errors import ExchangeRejected, OrderOutcomeUnknown
 

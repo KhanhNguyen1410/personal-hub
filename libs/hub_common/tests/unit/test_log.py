@@ -67,7 +67,7 @@ async def test_log_lines_carry_request_id(
 
 
 @pytest.mark.parametrize(
-    "key", ["api_key", "OKX_API_SECRET", "passphrase", "OK-ACCESS-SIGN", "Authorization", "sign"]
+    "key", ["api_key", "BYBIT_API_SECRET", "passphrase", "X-BAPI-SIGN", "Authorization", "sign"]
 )
 def test_log_redacts_secret_looking_fields(capsys: pytest.CaptureFixture[str], key: str) -> None:
     configure_logging(level="INFO")

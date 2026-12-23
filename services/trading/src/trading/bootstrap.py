@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 
 import httpx
@@ -27,6 +28,8 @@ from hub_common.temporal import TemporalSettings, TemporalUnavailable, connect
 from hub_common.temporal.approval import ApprovalActivities
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
+from trading.adapters.bybit.client import BybitClient
+from trading.adapters.bybit.exchange import BybitExchange
 from trading.adapters.db.risk_state import SqlRiskStateStore
 from trading.adapters.db.snapshots import SqlSnapshotStore
 from trading.adapters.db.trades import SqlTradeJournal, SqlTradeReader
@@ -36,8 +39,6 @@ from trading.adapters.http.manifest import build_manifest_router
 from trading.adapters.http.problems import PROBLEMS
 from trading.adapters.http.status import build_status_router
 from trading.adapters.http.trades import build_trades_router
-from trading.adapters.okx.client import OkxClient
-from trading.adapters.okx.exchange import OkxExchange
 from trading.adapters.temporal.activities import TradeActivities
 from trading.adapters.temporal.ops_activities import (
     KillSwitchActivities,
@@ -81,7 +82,7 @@ from trading.application.trade import (
 )
 from trading.domain.risk import RiskLimits
 from trading.domain.strategies import STRATEGIES
-from trading.secrets import OkxCredentials
+from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
 
 
@@ -194,11 +195,11 @@ async def build_worker_dependencies(
     settings: TradingSettings,
     database: DatabaseSettings,
     service_client: ServiceClientSettings,
-    credentials: OkxCredentials,
+    credentials: BybitCredentials,
 ) -> AsyncIterator[WorkerDependencies]:
     """The activities of the `trading` worker, open for as long as the block runs.
 
-    The worker is the only holder of the OKX key (`credentials`); it never leaves this block as
+    The worker is the only holder of the Bybit key (`credentials`); it never leaves this block as
     an activity argument or result. It reaches core with its own service token (`trading-worker`).
     """
     engine = create_database_engine(database)
@@ -209,8 +210,8 @@ async def build_worker_dependencies(
         auth=ServiceTokenAuth(ServiceTokenProvider(token_http, service_client)),
         timeout=timeout,
     )
-    okx = OkxClient(settings, credentials)
-    exchange = OkxExchange(okx)
+    bybit = BybitClient(settings, credentials)
+    exchange = BybitExchange(bybit)
     approvals = ApprovalActivities(core)
     journal = SqlTradeJournal(engine)
     starter = TemporalKillSwitchStarter(_temporal_client_factory())
@@ -226,10 +227,10 @@ async def build_worker_dependencies(
                 approvals.expire_approval,
                 approvals.send_notification,
             ],
-            preflight=exchange.ensure_net_mode,
+            preflight=partial(exchange.ensure_one_way_mode, settings.symbols),
         )
     finally:
-        await okx.aclose()
+        await bybit.aclose()
         await core.aclose()
         await token_http.aclose()
         await engine.dispose()
@@ -296,7 +297,7 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
         )
     )
     app.include_router(build_manifest_router())
-    app.include_router(build_status_router(settings.okx_environment))
+    app.include_router(build_status_router(settings.bybit_environment))
     journal = SqlTradeJournal(engine)
     risk_state = SqlRiskStateStore(engine)
     snapshots = SqlSnapshotStore(engine)
@@ -311,7 +312,7 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
                 limits=risk_limits(settings),
                 clock=_now,
             ),
-            settings.okx_environment,
+            settings.bybit_environment,
         )
     )
     app.include_router(

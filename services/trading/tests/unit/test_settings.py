@@ -1,4 +1,4 @@
-"""`TradingSettings`: defaults, Decimal parsing and the demo-only rule."""
+"""`TradingSettings`: defaults, Decimal parsing and the testnet-only rule."""
 
 from decimal import Decimal
 
@@ -8,8 +8,9 @@ from pydantic import ValidationError
 from trading.settings import TradingSettings
 
 
-def test_settings_refuse_live(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("HUB_TRADING_OKX_ENVIRONMENT", "live")
+@pytest.mark.parametrize("value", ["mainnet", "live", "demo"])
+def test_settings_refuse_anything_but_testnet(value: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HUB_TRADING_BYBIT_ENVIRONMENT", value)
 
     with pytest.raises(ValidationError):
         TradingSettings()
@@ -29,10 +30,13 @@ def test_settings_parse_risk_limits_as_decimal(monkeypatch: pytest.MonkeyPatch) 
 def test_settings_defaults_match_the_agreed_limits() -> None:
     settings = TradingSettings()
 
-    assert settings.okx_environment == "demo"
-    assert settings.symbols == ("BTC-USDT-SWAP", "ETH-USDT-SWAP")
+    assert settings.bybit_environment == "testnet"
+    assert settings.bybit_base_url == "https://api-testnet.bybit.com"
+    assert settings.history_base_url == "https://api.bybit.com"
+    assert settings.recv_window_ms == 5000
+    assert settings.symbols == ("BTCUSDT", "ETHUSDT")
     assert settings.max_leverage == 3
-    assert settings.taker_fee == Decimal("0.0005")
+    assert settings.taker_fee == Decimal("0.00055")
     assert settings.max_trades_per_day == 5
     assert settings.max_margin_fraction == Decimal("0.2")
     assert settings.max_price_drift == Decimal("0.003")

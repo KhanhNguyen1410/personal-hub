@@ -245,8 +245,8 @@ services:
       retries: 10
       start_period: 10s
 
-  # `trading-worker` (P4, ADR-016): the only holder of the OKX Demo key. Own profile on purpose:
-  # `profile="web trading"` (CI smoke, dev) must start without the three secret files; a missing
+  # `trading-worker` (P4, ADR-016): the only holder of the Bybit testnet key. Own profile on purpose:
+  # `profile="web trading"` (CI smoke, dev) must start without the two secret files; a missing
   # file makes `up` fail. Run with `make up profile="web learning engine trading trading-worker"`.
   trading-worker:
     build: *trading-build
@@ -259,10 +259,10 @@ services:
     # WATCH: Compose mounts the secret files with the host's owner and mode (0600, owner = you).
     # The image user (10001) could not read them, so run as your own uid (default 1000, WSL).
     user: "${HUB_TRADING_WORKER_UID:-1000}:${HUB_TRADING_WORKER_GID:-1000}"
-    secrets: [okx_api_key, okx_api_secret, okx_api_passphrase]
+    secrets: [bybit_api_key, bybit_api_secret]
     environment:
       <<: *trading-db-env
-      HUB_TRADING_OKX_ENVIRONMENT: demo
+      HUB_TRADING_BYBIT_ENVIRONMENT: testnet
       HUB_TRADING_CORE_URL: http://core:8000
       HUB_TEMPORAL_ADDRESS: temporal:7233
       HUB_TEMPORAL_NAMESPACE: hub
@@ -481,12 +481,10 @@ services:
 # ADR-016: files, not environment variables, so `docker inspect` never shows them. Only
 # `trading-worker` lists them. Keep them out of git: `var/` is ignored.
 secrets:
-  okx_api_key:
-    file: ../../var/secrets/okx_api_key
-  okx_api_secret:
-    file: ../../var/secrets/okx_api_secret
-  okx_api_passphrase:
-    file: ../../var/secrets/okx_api_passphrase
+  bybit_api_key:
+    file: ../../var/secrets/bybit_api_key
+  bybit_api_secret:
+    file: ../../var/secrets/bybit_api_secret
 
 networks:
   default:

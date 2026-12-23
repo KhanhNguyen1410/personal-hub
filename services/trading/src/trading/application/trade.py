@@ -20,6 +20,7 @@ from trading.application.ports import (
     TradeJournal,
 )
 from trading.domain.errors import (
+    NO_POSITION_CODE,
     ExchangeRejected,
     InvalidTransition,
     OrderNotFoundYet,
@@ -43,8 +44,6 @@ Clock = Callable[[], datetime]
 
 # Reasons that mean "the market moved", not "a limit was hit": the trade ends `cancelled_stale`.
 STALE_REASONS = frozenset({RejectReason.STALE_PRICE, RejectReason.STOP_ALREADY_HIT})
-# OKX: "position does not exist" on close-position.
-NO_POSITION_CODE = "51023"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

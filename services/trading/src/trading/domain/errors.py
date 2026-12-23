@@ -1,5 +1,10 @@
 """Exception tree of `trading`; every deliberate error derives from `TradingError`."""
 
+from typing import Final
+
+# `code` of the `ExchangeRejected` an adapter raises when `close_position` finds nothing to close.
+NO_POSITION_CODE: Final = "no_position"
+
 
 class TradingError(Exception):
     """Base of all `trading` errors."""
@@ -10,7 +15,7 @@ class SizeBelowMinimum(TradingError):  # noqa: N818 - reads like the reject reas
 
 
 class ExchangeError(TradingError):
-    """Base of the errors the exchange adapters raise; `code` is OKX's own code, `""` if none."""
+    """Base of the errors the exchange adapters raise; `code` is Bybit's `retCode`, `""` if none."""
 
     def __init__(self, message: str, *, code: str = "") -> None:
         super().__init__(message)
@@ -19,15 +24,15 @@ class ExchangeError(TradingError):
 
 
 class ExchangeUnavailable(ExchangeError):  # noqa: N818 - names the situation, not a fault class
-    """Network, HTTP 5xx or a busy exchange (50011, 50001, 50004, 50013): retrying is safe."""
+    """Network, HTTP 5xx or a busy exchange (10000, 10006, 10016, 10018): retrying is safe."""
 
 
 class ExchangeRejected(ExchangeError):  # noqa: N818 - names the situation, not a fault class
-    """The exchange understood the request and refused it (e.g. 51008 no margin): do not retry."""
+    """The exchange understood the request and refused it (e.g. 110007 no margin): do not retry."""
 
 
 class ExchangeAuthFailed(ExchangeError):  # noqa: N818 - names the situation, not a fault class
-    """Wrong key, signature, passphrase or clock (50102, 50103-50105, 50111-50114): alert."""
+    """Wrong or expired key, signature, permission, IP or clock (10002-10005, 10010, 33004)."""
 
 
 class OrderOutcomeUnknown(ExchangeError):  # noqa: N818 - names the situation, not a fault class
@@ -35,7 +40,7 @@ class OrderOutcomeUnknown(ExchangeError):  # noqa: N818 - names the situation, n
 
 
 class PositionModeUnsupported(TradingError):  # noqa: N818 - names the situation, not a fault class
-    """The account is not in one-way (net) position mode; we never switch it ourselves."""
+    """The account is not in one-way position mode; we never switch it ourselves."""
 
 
 class InvalidTransition(TradingError):  # noqa: N818 - names the refused move, not a fault class

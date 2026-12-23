@@ -10,7 +10,7 @@ from fake_exchange import FakeExchange
 from trading.application.scan import ScanMarket
 from trading.domain.market import Candle, Side, Signal
 
-SYMBOLS = ("BTC-USDT-SWAP", "ETH-USDT-SWAP")
+SYMBOLS = ("BTCUSDT", "ETHUSDT")
 
 
 @dataclass
@@ -96,8 +96,8 @@ async def test_scan_returns_one_signal_per_firing_strategy_and_symbol() -> None:
     signals = await scan()
 
     assert sorted((s.symbol, s.strategy) for s in signals) == [
-        ("BTC-USDT-SWAP", "fires"),
-        ("ETH-USDT-SWAP", "fires"),
+        ("BTCUSDT", "fires"),
+        ("ETHUSDT", "fires"),
     ]
 
 

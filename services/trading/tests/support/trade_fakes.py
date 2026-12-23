@@ -31,7 +31,7 @@ from trading.domain.journal import TradeStatus, can_transition
 
 TRADE_ID: Final = "5b0c7a7e-2f4d-4e43-9c55-2d6b8f1a9e01"
 SIGNAL: Final = SignalDTO(
-    symbol="BTC-USDT-SWAP",
+    symbol="BTCUSDT",
     side="buy",
     strategy="rsi_trend",
     candle_open_at=datetime(2026, 12, 22, 2, 45, tzinfo=UTC),
@@ -40,7 +40,7 @@ SIGNAL: Final = SignalDTO(
     take_profit="102000",
 )
 PLAN: Final = OrderPlanDTO(
-    symbol="BTC-USDT-SWAP",
+    symbol="BTCUSDT",
     side="buy",
     qty="0.06",
     leverage=3,

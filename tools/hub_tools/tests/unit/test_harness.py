@@ -207,7 +207,7 @@ def test_harness_denies_reading_exchange_secrets() -> None:
 
 def test_var_secrets_is_ignored_by_git() -> None:
     result = subprocess.run(
-        ["git", "check-ignore", "-q", "var/secrets/okx_api_key"],
+        ["git", "check-ignore", "-q", "var/secrets/bybit_api_key"],
         cwd=REPO_ROOT,
         check=False,
     )

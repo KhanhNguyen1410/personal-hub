@@ -17,12 +17,12 @@ from temporalio.client import Client
 from temporalio.common import WorkflowIDReusePolicy
 
 from hub_common.temporal import TemporalSettings, connect
+from trading.adapters.bybit.client import BybitClient
+from trading.adapters.bybit.exchange import BybitExchange
+from trading.adapters.bybit.history import CandleQuery, download_candles, download_instrument
+from trading.adapters.bybit.recorder import record_private, record_public
 from trading.adapters.candles_csv import read_candles_csv, write_candles_csv
 from trading.adapters.instrument_json import read_instrument_json, write_instrument_json
-from trading.adapters.okx.client import OkxClient
-from trading.adapters.okx.exchange import OkxExchange
-from trading.adapters.okx.history import CandleQuery, download_candles, download_instrument
-from trading.adapters.okx.recorder import record_private, record_public
 from trading.adapters.temporal.activities import SignalDTO
 from trading.adapters.temporal.ops_workflows import ScanInput, ScanWorkflow
 from trading.adapters.temporal.workflows import (
@@ -36,7 +36,7 @@ from trading.domain.backtest import BacktestConfig, BacktestReport, report_to_js
 from trading.domain.market import Side, Signal
 from trading.domain.sizing import RiskLimits
 from trading.domain.strategies import STRATEGIES, manual_signal
-from trading.secrets import OkxCredentials
+from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
 
 INSTRUMENT_SUFFIX = ".instrument.json"
@@ -68,7 +68,7 @@ async def download(settings: TradingSettings, request: DownloadRequest) -> int:
         candles = [c async for c in download_candles(http, query)]
         rules = await download_instrument(http, symbol=symbol)
     comment = (
-        f"OKX v5 /market/history-candles {symbol} 15m, {start:%Y-%m-%d} to {end:%Y-%m-%d} UTC, "
+        f"Bybit v5 /market/kline linear {symbol} 15m, {start:%Y-%m-%d} to {end:%Y-%m-%d} UTC, "
         f"downloaded {datetime.now(UTC):%Y-%m-%d} from {settings.history_base_url}"
     )
     write_candles_csv(out, candles, comment=comment)
@@ -77,9 +77,9 @@ async def download(settings: TradingSettings, request: DownloadRequest) -> int:
 
 
 async def record_fixtures(settings: TradingSettings, out: Path, *, public_only: bool) -> list[str]:
-    """Record OKX answers into `out`; only the private walk reads the secret files."""
-    credentials = None if public_only else OkxCredentials()
-    client = OkxClient(settings, credentials)
+    """Record Bybit answers into `out`; only the private walk reads the secret files."""
+    credentials = None if public_only else BybitCredentials()
+    client = BybitClient(settings, credentials)
     try:
         written = await record_public(client, out, symbols=settings.symbols)
         if not public_only:
@@ -114,11 +114,11 @@ async def describe_account(exchange: PositionReader, *, environment: str) -> dic
 
 
 async def inspect(settings: TradingSettings) -> dict[str, object]:
-    client = OkxClient(settings, OkxCredentials())
+    client = BybitClient(settings, BybitCredentials())
     try:
-        exchange = OkxExchange(client)
-        await exchange.ensure_net_mode()
-        return await describe_account(exchange, environment=settings.okx_environment)
+        exchange = BybitExchange(client)
+        await exchange.ensure_one_way_mode(settings.symbols)
+        return await describe_account(exchange, environment=settings.bybit_environment)
     finally:
         await client.aclose()
 
@@ -152,9 +152,9 @@ async def force_signal(
     settings: TradingSettings, *, symbol: str, side: Side, stop_pct: Decimal
 ) -> str:
     """Price from the exchange (public data, no key), then the normal trade workflow."""
-    http = OkxClient(settings, None)
+    http = BybitClient(settings, None)
     try:
-        price = await OkxExchange(http).last_price(symbol)
+        price = await BybitExchange(http).last_price(symbol)
     finally:
         await http.aclose()
     now = datetime.now(UTC).replace(microsecond=0)
@@ -211,7 +211,7 @@ def summary(report: BacktestReport) -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="trading-cli")
     sub = parser.add_subparsers(dest="command", required=True)
-    dl = sub.add_parser("download-candles", help="download closed 15m candles from public OKX")
+    dl = sub.add_parser("download-candles", help="download closed 15m candles from public Bybit")
     dl.add_argument("--symbol", required=True)
     dl.add_argument("--start", required=True, type=_day, help="YYYY-MM-DD (UTC, inclusive)")
     dl.add_argument("--end", required=True, type=_day, help="YYYY-MM-DD (UTC, exclusive)")
@@ -220,7 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
     bt.add_argument("--strategy", required=True, choices=sorted(STRATEGIES))
     bt.add_argument("--file", required=True, type=Path)
     bt.add_argument("--json-out", type=Path, help="also write the report as JSON (golden file)")
-    rec = sub.add_parser("record-fixtures", help="record OKX answers as test fixtures")
+    rec = sub.add_parser("record-fixtures", help="record Bybit answers as test fixtures")
     rec.add_argument("--out", required=True, type=Path)
     rec.add_argument("--public-only", action="store_true", help="no key: market data only")
     sub.add_parser("inspect", help="print equity and open positions as JSON")

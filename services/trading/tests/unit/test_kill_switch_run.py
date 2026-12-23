@@ -26,8 +26,8 @@ from trading.domain.journal import TradeStatus
 from trading.domain.market import EntryOrder, Side
 from trading.domain.trade import entry_client_order_id, kill_close_client_order_id
 
-BTC = "BTC-USDT-SWAP"
-ETH = "ETH-USDT-SWAP"
+BTC = "BTCUSDT"
+ETH = "ETHUSDT"
 NOW = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)
 HALT_ID = uuid.UUID("0123456789abcdef0123456789abcdef")
 S = TradeStatus

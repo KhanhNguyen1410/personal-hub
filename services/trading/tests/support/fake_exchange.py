@@ -1,7 +1,7 @@
 """In-memory `Exchange` for tests: fills market orders at the last price, no fees, no slippage.
 
-It obeys the same contract as `OkxExchange` (tests/contract), plus knobs to stage failures that
-are hard to produce on a real exchange. Unlike OKX it refuses a second entry on the same symbol,
+It obeys the same contract as `BybitExchange` (tests/contract), plus knobs to stage failures that
+are hard to produce on a real exchange. Unlike Bybit it refuses a second entry on the same symbol,
 because the journal allows only one live trade per symbol.
 """
 
@@ -11,7 +11,12 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Final
 
-from trading.domain.errors import ExchangeError, ExchangeRejected, OrderOutcomeUnknown
+from trading.domain.errors import (
+    NO_POSITION_CODE,
+    ExchangeError,
+    ExchangeRejected,
+    OrderOutcomeUnknown,
+)
 from trading.domain.market import (
     AccountBalance,
     Candle,
@@ -26,15 +31,15 @@ from trading.domain.market import (
 )
 
 DEFAULT_RULES: Final = {
-    "BTC-USDT-SWAP": InstrumentRules(
-        symbol="BTC-USDT-SWAP",
+    "BTCUSDT": InstrumentRules(
+        symbol="BTCUSDT",
         tick_size=Decimal("0.1"),
         qty_step=Decimal("0.0001"),
         min_qty=Decimal("0.0001"),
         max_leverage=Decimal(100),
     ),
-    "ETH-USDT-SWAP": InstrumentRules(
-        symbol="ETH-USDT-SWAP",
+    "ETHUSDT": InstrumentRules(
+        symbol="ETHUSDT",
         tick_size=Decimal("0.01"),
         qty_step=Decimal("0.1"),
         min_qty=Decimal("0.1"),
@@ -42,7 +47,6 @@ DEFAULT_RULES: Final = {
     ),
 }
 START_EQUITY: Final = Decimal(10000)
-NO_POSITION_CODE: Final = "51023"
 
 
 @dataclass(slots=True)

@@ -24,7 +24,7 @@ from trading.domain.journal import TradeStatus
 from trading.domain.market import EntryOrder, PlacedOrder, Side, Signal
 from trading.domain.trade import close_client_order_id, entry_client_order_id
 
-SYMBOL = "BTC-USDT-SWAP"
+SYMBOL = "BTCUSDT"
 NOW = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)  # minute 0: the hourly reminder minute
 PRICE = Decimal(100000)
 STOP = Decimal(99000)

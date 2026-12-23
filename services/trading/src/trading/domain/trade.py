@@ -40,13 +40,12 @@ def kill_close_client_order_id(halt_id: uuid.UUID, symbol: str, *, run: str, att
     Example: `k0123456789abdeadbeefBTCUSDT1` (29 characters). The halt id survives a second call of
     the API (`halt()` keeps it while halted), so the workflow RUN (8 hex of its run id) is part of
     the id: a new run never reuses a close id of an earlier one, which the exchange would refuse and
-    a lookup would mistake for "already closed". `SWAP` and punctuation are dropped from the symbol
-    (`BTC-USDT-SWAP` → `BTCUSDT`).
+    a lookup would mistake for "already closed". Punctuation is dropped from the symbol.
 
     Raises:
         ValueError: the result is not 1 to 32 letters or digits (a long symbol is refused, not cut).
     """
-    base = _NOT_ALNUM.sub("", symbol.replace("SWAP", ""))
+    base = _NOT_ALNUM.sub("", symbol)
     value = f"{KILL_ID_PREFIX}{halt_id.hex[:_HALT_CHARS]}{run}{base}{attempt}"
     ensure_client_order_id(value)
     return value

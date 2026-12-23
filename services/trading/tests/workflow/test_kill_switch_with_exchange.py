@@ -38,8 +38,8 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 TASK_QUEUE = "test-kill-switch-exchange"
 HALT_ID = uuid.UUID("0123456789abcdef0123456789abcdef")
-BTC = "BTC-USDT-SWAP"
-ETH = "ETH-USDT-SWAP"
+BTC = "BTCUSDT"
+ETH = "ETHUSDT"
 NOW = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)
 S = TradeStatus
 OLD = PLACING_ORPHAN_AFTER + timedelta(seconds=1)

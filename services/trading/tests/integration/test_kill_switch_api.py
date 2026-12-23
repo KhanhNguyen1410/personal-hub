@@ -89,7 +89,7 @@ async def test_release_refused_while_positions_open(
 ) -> None:
     await risk_state.halt(by="hub", now=NOW)
     position = Position(
-        symbol="BTC-USDT-SWAP",
+        symbol="BTCUSDT",
         side=Side.BUY,
         size=Decimal(1),
         entry_price=Decimal(100),

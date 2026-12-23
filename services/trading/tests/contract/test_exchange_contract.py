@@ -1,8 +1,8 @@
-"""One behaviour contract, two adapters (LSP): `FakeExchange` and `OkxExchange`."""
+"""One behaviour contract, two adapters (LSP): `FakeExchange` and `BybitExchange`."""
 
 import pytest
+from bybit_replay import SYMBOL
 from contract_harness import Harness
-from okx_replay import SYMBOL
 
 from trading.domain.errors import ExchangeRejected
 from trading.domain.market import Side
@@ -64,7 +64,7 @@ async def test_cancel_all_then_close_leaves_no_position(harness: Harness) -> Non
     cancelled = await harness.exchange.cancel_all()
     closed = await harness.exchange.close_position(SYMBOL, "hubclose0001")
 
-    assert cancelled == 1
+    assert cancelled >= 1  # one TP/SL pair in the fake, two conditional orders on Bybit
     assert closed.client_order_id == "hubclose0001"
     assert await harness.exchange.positions() == []
 

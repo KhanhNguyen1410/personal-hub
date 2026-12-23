@@ -42,7 +42,7 @@ async def test_sync_reports_the_closed_count_and_notifies_each_note(
     sync.report = SyncReportDTO(
         closed=1,
         notes=[
-            note("Đã đóng lệnh BTC-USDT-SWAP, PnL -50", "info"),
+            note("Đã đóng lệnh BTCUSDT, PnL -50", "info"),
             note("Kiểm tra tay", "critical"),
         ],
     )
@@ -51,7 +51,7 @@ async def test_sync_reports_the_closed_count_and_notifies_each_note(
 
     assert result.closed == 1
     assert [(n.title, n.severity) for n in notifier.sent] == [
-        ("Đã đóng lệnh BTC-USDT-SWAP, PnL -50", "info"),
+        ("Đã đóng lệnh BTCUSDT, PnL -50", "info"),
         ("Kiểm tra tay", "critical"),
     ]
 

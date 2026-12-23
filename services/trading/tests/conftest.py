@@ -1,4 +1,4 @@
-"""Tests never reach a real OKX host; only the `smoke` marker may."""
+"""Tests never reach a real Bybit host; only the `smoke` marker may."""
 
 import socket
 from collections.abc import Callable, Iterator
@@ -9,15 +9,15 @@ from testcontainers.core.container import DockerContainer
 
 from hub_tools.testing.postgres import PostgresStartError, start_postgres
 
-REAL_HOST_SUFFIX: Final = "okx.com"
+REAL_HOST_SUFFIX: Final = "bybit.com"
 
 
 class RealExchangeBlocked(OSError):  # noqa: N818 - an OSError so httpx maps it to ConnectError
-    """A test tried to resolve an OKX host."""
+    """A test tried to resolve a Bybit host."""
 
 
 @pytest.fixture(autouse=True)
-def block_real_okx_hosts(
+def block_real_bybit_hosts(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[None]:
     # LEARN: respx chặn ở tầng httpx và không bao giờ phát DNS; chặn thêm ở getaddrinfo để một

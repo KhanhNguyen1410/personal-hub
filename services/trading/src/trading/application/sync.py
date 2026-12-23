@@ -107,7 +107,7 @@ class SyncAccount:
     ) -> tuple[SyncNote | None, bool]:
         if trade.opened_at is None or any(p.symbol == trade.symbol for p in positions):
             return None, False
-        # WATCH: positions-history của OKX không có order id (adapter dùng `posId`), nên khớp theo
+        # WATCH: closed-pnl mang order id của lệnh ĐÓNG (không phải lệnh vào), nên khớp theo
         # symbol + thời gian: mỗi cặp chỉ có một lệnh sống nên không nhập nhằng. Chưa có bản ghi thì
         # chờ phút sau; nhiều bản ghi (đóng từng phần) thì cộng lại.
         records = await self.exchange.closed_pnl(trade.symbol, since=trade.opened_at)

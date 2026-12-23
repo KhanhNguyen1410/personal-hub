@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -41,10 +41,11 @@ help:
 	@echo "engine-smoke    P3 acceptance on a stack with profile engine (stops containers)"
 	@echo "morning-plan    start the morning-plan workflow now (ttl=<seconds> for its approval)"
 	@echo "temporal-history  save a finished workflow's history (wf=<id> out=<file.json>)"
-	@echo "trading-signal  hand-made signal, still approved (symbol=BTC-USDT-SWAP side=buy)"
+	@echo "trading-signal  hand-made signal, still approved (symbol=BTCUSDT side=buy)"
 	@echo "trading-inspect  equity and positions as JSON (worker)"
 	@echo "trading-scan  start a scan now (worker)"
-	@echo "trading-candles  download 15m candles (symbol=BTC-USDT-SWAP start=2026-11-01 end=2026-12-01 out=<file.csv>)"
+	@echo "trading-record-fixtures  re-record the Bybit testnet fixtures (places and closes one minimal order)"
+	@echo "trading-candles  download 15m candles (symbol=BTCUSDT start=2026-11-01 end=2026-12-01 out=<file.csv>)"
 	@echo "backtest   run a strategy over a candle file (strategy=rsi_trend file=<file.csv>)"
 	@echo "backtest-golden  regenerate the golden backtest reports (review the diff!)"
 	@echo "engine-ui  where the Temporal UI is (local port, or the SSH tunnel in production)"
@@ -162,7 +163,7 @@ engine-ui:
 	@echo "local: http://127.0.0.1:8233 (after make up profile=engine; HUB_TEMPORAL_UI_PORT)"
 	@echo "production: ssh -N -L 8233:127.0.0.1:8233 <vps>, then open http://127.0.0.1:8233"
 
-# Public OKX market data (history-candles), no key. Writes <out> and <out>.instrument.json.
+# Public Bybit mainnet klines, no key. Writes <out> and <out>.instrument.json.
 trading-candles:
 	uv run python -m trading.adapters.temporal.cli download-candles --symbol "$(symbol)" --start "$(start)" --end "$(end)" --out "$(out)"
 
@@ -177,12 +178,17 @@ trading-inspect:
 trading-scan:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli scan-now
 
+# Real testnet answers for the adapter tests. Runs in the worker image because only it may mount
+# the key files; places the smallest order with SL/TP, then cancels and closes it.
+trading-record-fixtures:
+	$(COMPOSE) --profile engine --profile trading-worker run --rm --no-deps --build -v $(CURDIR)/services/trading/tests/fixtures/bybit:/out trading-worker python -m trading.adapters.temporal.cli record-fixtures --out /out
+
 backtest:
 	uv run python -m trading.adapters.temporal.cli backtest --strategy "$(strategy)" --file "$(file)"
 
 # WATCH: đổi quy tắc mô phỏng thì chạy lại và giải thích diff của file golden trong commit.
-GOLDEN_CSV := services/trading/tests/fixtures/candles/BTC-USDT-SWAP_15m_2026-11.csv
+GOLDEN_CSV := services/trading/tests/fixtures/candles/BTCUSDT_15m_2026-11.csv
 GOLDEN_DIR := services/trading/tests/fixtures/golden
 backtest-golden:
-	uv run python -m trading.adapters.temporal.cli backtest --strategy rsi_trend --file $(GOLDEN_CSV) --json-out $(GOLDEN_DIR)/BTC-USDT-SWAP_15m_2026-11_rsi_trend.json
-	uv run python -m trading.adapters.temporal.cli backtest --strategy breakout_retest --file $(GOLDEN_CSV) --json-out $(GOLDEN_DIR)/BTC-USDT-SWAP_15m_2026-11_breakout_retest.json
+	uv run python -m trading.adapters.temporal.cli backtest --strategy rsi_trend --file $(GOLDEN_CSV) --json-out $(GOLDEN_DIR)/BTCUSDT_15m_2026-11_rsi_trend.json
+	uv run python -m trading.adapters.temporal.cli backtest --strategy breakout_retest --file $(GOLDEN_CSV) --json-out $(GOLDEN_DIR)/BTCUSDT_15m_2026-11_breakout_retest.json

@@ -574,10 +574,10 @@ def test_force_signal_builds_two_r_target_from_stop_pct() -> None: ...
 - Đơn vị: Bybit linear tính `qty` bằng coin (`lotSizeFilter.qtyStep`, `minOrderQty`; `priceFilter.tickSize`; `leverageFilter.maxLeverage`) — không đổi contract.
 
 - [ ] **Bước 1: Ghi dữ liệu thật** bằng `record-fixtures` trên testnet (lệnh nhỏ nhất BTCUSDT có SL/TP, tra theo `orderLinkId`, huỷ hết, đóng, closed-pnl, một lỗi `retCode` thật); tự xoá `userId`, header, từ chối ghi nếu có key/secret; `test_fixtures_contain_no_secrets` quét `X-BAPI-`, `apiKey`, chuỗi hex 64 ký tự.
-- [ ] **Bước 2: Test (xem FAIL)**: chữ ký khớp ví dụ tài liệu v5; POST ký đúng byte gửi; map `retCode` (10006 rate limit, 10016 → Unavailable; 10003/10004/10005 → AuthFailed; nghiệp vụ → Rejected); contract test chung `FakeExchange`/`BybitExchange`; `close_position` trên cặp không có vị thế không gửi lệnh; lỗi kết nối khi đặt lệnh → `OrderOutcomeUnknown`.
-- [ ] **Bước 3: Code**, xoá OKX; `grep -ri okx services/trading` rỗng (trừ ADR/notes lịch sử).
+- [x] **Bước 2: Test (xem FAIL)**: chữ ký khớp ví dụ tài liệu v5; POST ký đúng byte gửi; map `retCode` (10006 rate limit, 10016 → Unavailable; 10003/10004/10005 → AuthFailed; nghiệp vụ → Rejected); contract test chung `FakeExchange`/`BybitExchange`; `close_position` trên cặp không có vị thế không gửi lệnh; lỗi kết nối khi đặt lệnh → `OrderOutcomeUnknown`.
+- [x] **Bước 3: Code**, xoá OKX; `grep -ri okx services/trading` rỗng (trừ ADR/notes lịch sử).
 - [ ] **Bước 4: Chạy thật:** `make trading-inspect` trên testnet (số dư, vị thế), rồi Bước 3 của Task 8 (Schedule chạy, một vòng tín hiệu → duyệt → lệnh có SL → kill switch đóng hết).
-- [ ] **Bước 5: Commit** `refactor(trading): back to Bybit testnet adapter (spec v1.9)`. Gọi `verifier`.
+- [x] **Bước 5: Commit** `refactor(trading): back to Bybit testnet adapter (spec v1.9)`. Gọi `verifier`.
 
 **Tiêu chí xong:** `make check` xanh; fixture `bybit/` toàn bộ ghi thật; một vòng thật trên testnet ghi vào `progress.md`.
 

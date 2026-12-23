@@ -42,12 +42,12 @@ async def test_context_carries_open_symbols_halt_and_trades_today(
     await risk_state.halt(by="hub", now=NOW)
 
     context = await risk_state.context(
-        equity=Decimal(10000), day=DAY, open_symbols=frozenset({"BTC-USDT-SWAP"})
+        equity=Decimal(10000), day=DAY, open_symbols=frozenset({"BTCUSDT"})
     )
 
     assert context.halted
     assert context.trades_today == 1
-    assert context.open_symbols == {"BTC-USDT-SWAP"}
+    assert context.open_symbols == {"BTCUSDT"}
 
 
 async def test_halt_twice_returns_the_same_halt_id(risk_state: SqlRiskStateStore) -> None:
@@ -86,7 +86,7 @@ async def test_fresh_database_is_not_halted(risk_state: SqlRiskStateStore) -> No
 
 async def test_snapshot_round_trips_positions_exactly(snapshots: SqlSnapshotStore) -> None:
     position = Position(
-        symbol="BTC-USDT-SWAP",
+        symbol="BTCUSDT",
         side=Side.SELL,
         size=Decimal("0.123"),
         entry_price=Decimal("97450.5"),

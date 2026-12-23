@@ -37,7 +37,7 @@ from trading.domain.market import EntryOrder, PlacedOrder, Side, Signal
 from trading.domain.risk import OrderPlan, RejectReason, RiskContext, evaluate_risk
 from trading.domain.trade import close_client_order_id, entry_client_order_id
 
-SYMBOL = "BTC-USDT-SWAP"
+SYMBOL = "BTCUSDT"
 NOW = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)
 ENTRY = Decimal(100000)
 MAX_DRIFT = Decimal("0.003")

@@ -30,7 +30,7 @@ from trading.domain.errors import KillSwitchNotStarted
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
-BTC = "BTC-USDT-SWAP"
+BTC = "BTCUSDT"
 
 
 @dataclass

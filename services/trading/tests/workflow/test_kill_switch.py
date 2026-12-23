@@ -28,8 +28,8 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 TASK_QUEUE = "test-kill-switch"
 HALT_ID = "01234567-89ab-cdef-0123-456789abcdef"
-BTC = "BTC-USDT-SWAP"
-ETH = "ETH-USDT-SWAP"
+BTC = "BTCUSDT"
+ETH = "ETHUSDT"
 STICKY_CACHE = 1000
 Run = Callable[[], Awaitable[KillSwitchResult]]
 

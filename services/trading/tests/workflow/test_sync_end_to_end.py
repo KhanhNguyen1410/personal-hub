@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="session")
 
 TASK_QUEUE = "test-sync-e2e"
 MIGRATIONS_DIR = Path(__file__).parents[2] / "migrations"
-SYMBOL = "BTC-USDT-SWAP"
+SYMBOL = "BTCUSDT"
 NOW = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)
 OPENED = NOW - timedelta(hours=1)
 

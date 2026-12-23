@@ -1,4 +1,4 @@
-"""The OKX key reaches `trading-worker` only, as files (ADR-016)."""
+"""The Bybit key reaches `trading-worker` only, as files (ADR-016)."""
 
 from pathlib import Path
 from typing import Any
@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 COMPOSE = Path(__file__).parents[4] / "deploy" / "compose" / "compose.yaml"
-SECRETS = {"okx_api_key", "okx_api_secret", "okx_api_passphrase"}
+SECRETS = {"bybit_api_key", "bybit_api_secret"}
 
 
 @pytest.fixture(scope="module")
@@ -16,7 +16,7 @@ def compose() -> dict[str, Any]:
     return loaded
 
 
-def test_only_trading_worker_mounts_the_okx_secrets(compose: dict[str, Any]) -> None:
+def test_only_trading_worker_mounts_the_bybit_secrets(compose: dict[str, Any]) -> None:
     holders = {
         name
         for name, service in compose["services"].items()
@@ -38,7 +38,7 @@ def test_no_service_passes_the_key_through_environment(compose: dict[str, Any]) 
     for name, service in compose["services"].items():
         env = service.get("environment") or {}
         names = env if isinstance(env, dict) else [e.split("=")[0] for e in env]
-        assert not [n for n in names if "OKX_API" in n or "PASSPHRASE" in n], name
+        assert not [n for n in names if "BYBIT_API" in n], name
 
 
 def test_trading_worker_stays_out_of_the_profile_ci_uses(compose: dict[str, Any]) -> None:

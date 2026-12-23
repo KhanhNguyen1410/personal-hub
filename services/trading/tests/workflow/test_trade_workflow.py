@@ -146,8 +146,7 @@ async def test_approval_asks_with_the_trade_title_and_ten_minute_ttl(
     request = core.created[0]
     assert (request.kind, request.ttl_seconds) == ("trading.entry", 600)
     assert request.title == (
-        "LONG BTC-USDT-SWAP 0.06 @ 100000 · SL 99000.0 · TP 102000.0 · rsi_trend"
-        " · rủi ro 68.36 USDT"
+        "LONG BTCUSDT 0.06 @ 100000 · SL 99000.0 · TP 102000.0 · rsi_trend · rủi ro 68.36 USDT"
     )
     assert request.details["trade_id"] == TRADE_ID
 
@@ -281,7 +280,7 @@ async def test_order_visible_only_after_100_seconds_still_opens(
     start: Start, trading: FakeTrading
 ) -> None:
     trading.place_mode = "landed"
-    trading.visible_after = timedelta(seconds=100)  # OKX trouble: lookups fail for a while
+    trading.visible_after = timedelta(seconds=100)  # exchange trouble: lookups fail for a while
 
     result = await (await start()).result()
 
@@ -445,7 +444,7 @@ def critical_alert(trading: FakeTrading) -> str:
 
 
 async def test_workflow_id_names_symbol_strategy_and_candle() -> None:
-    assert trade_workflow_id(SIGNAL) == "trading.trade.BTC-USDT-SWAP.rsi_trend.1797907500"
+    assert trade_workflow_id(SIGNAL) == "trading.trade.BTCUSDT.rsi_trend.1797907500"
 
 
 async def test_reconcile_policy_gives_up_at_once_on_auth_and_rejection_errors() -> None:

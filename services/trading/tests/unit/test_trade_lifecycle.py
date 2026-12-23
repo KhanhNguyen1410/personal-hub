@@ -18,7 +18,7 @@ TRADE_ID = uuid.UUID("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0")
 
 def plan(**overrides: object) -> OrderPlan:
     values: dict[str, object] = {
-        "symbol": "BTC-USDT-SWAP",
+        "symbol": "BTCUSDT",
         "side": Side.BUY,
         "qty": Decimal("0.06"),
         "leverage": 3,
@@ -55,8 +55,7 @@ def test_entry_title_has_every_number_the_approver_needs() -> None:
     title = entry_title(plan(), strategy="rsi_trend")
 
     assert title == (
-        "LONG BTC-USDT-SWAP 0.06 @ 100000.0 · SL 99000.0 · TP 102000.0 · rsi_trend"
-        " · rủi ro 68.36 USDT"
+        "LONG BTCUSDT 0.06 @ 100000.0 · SL 99000.0 · TP 102000.0 · rsi_trend · rủi ro 68.36 USDT"
     )
 
 
