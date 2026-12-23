@@ -7,12 +7,14 @@ LEARN: sync là người đối soát cuối cùng giữa sàn và nhật ký. N
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Final, Literal, Protocol
 
 import structlog
 
+from hub_common.temporal.time import business_date
+from trading.application.closing import close_evidence
 from trading.application.ports import (
     AccountExchange,
     KillSwitchStarter,
@@ -42,14 +44,16 @@ Severity = Literal["info", "warning", "critical"]
 # Giới hạn: tính theo đồng hồ treo tường; worker chết > 15 phút rồi dậy thì workflow và sync cùng
 # ghi. Vẫn an toàn: chuyển trạng thái có kiểm tra, `RecordOutcome` coi "đã ở đích" là no-op.
 PLACING_ORPHAN_AFTER: Final = timedelta(minutes=15)
-# `unknown` được nhắc lại mỗi giờ (phút 0 của đồng hồ sync), không phải mỗi phút.
-UNKNOWN_REMINDER_MINUTE: Final = 0
+# Việc cần người xem được nhắc lại mỗi giờ (phút 0 của đồng hồ sync), không phải mỗi phút.
+REMINDER_MINUTE: Final = 0
 STOP_MISSING: Final = "stop_loss_missing"
 APPROVAL_ABANDONED: Final = "approval_abandoned"
 ORDER_NOT_FOUND: Final = "order_not_found"
 
 
-class HaltReader(Protocol):
+class SyncRiskState(Protocol):
+    async def record_day_start(self, *, day: date, equity: Decimal) -> None: ...
+
     async def halt_state(self) -> HaltState: ...
 
 
@@ -70,7 +74,7 @@ class SyncAccount:
     exchange: AccountExchange
     journal: TradeJournal
     snapshots: SnapshotStore
-    risk_state: HaltReader
+    risk_state: SyncRiskState
     starter: KillSwitchStarter
     clock: Callable[[], datetime]
     # WATCH: lâu hơn MỌI thời gian một TradeWorkflow còn sống có thể giữ `awaiting_approval`
@@ -93,6 +97,9 @@ class SyncAccount:
                 positions=tuple(positions),
             )
         )
+        # WATCH: mốc lỗ ngày là equity lúc 0 giờ VN, không phải lúc có tín hiệu đầu tiên (quyết
+        # định #5): lỗ của vị thế qua đêm phải được tính. Đã có mốc thì lệnh này không đổi gì.
+        await self.risk_state.record_day_start(day=business_date(now), equity=balance.equity)
         notes: list[SyncNote] = []
         closed = 0
         for trade in await self.journal.live_trades():
@@ -109,7 +116,7 @@ class SyncAccount:
         if trade.status is TradeStatus.OPEN:
             return await self._book_close(trade, positions, now)
         if trade.status is TradeStatus.UNKNOWN:
-            return _remind(trade, now), False
+            return await self._resolve_unknown(trade, positions, now)
         if trade.status is TradeStatus.PLACING and _orphaned(trade, now):
             return await self._sweep(trade, positions, now), False
         if trade.status is TradeStatus.AWAITING_APPROVAL and self._abandoned(trade, now):
@@ -137,29 +144,70 @@ class SyncAccount:
     async def _book_close(
         self, trade: TradeRef, positions: list[Position], now: datetime
     ) -> tuple[SyncNote | None, bool]:
-        if trade.opened_at is None or any(p.symbol == trade.symbol for p in positions):
+        if _position_of(trade, positions) is not None:
             return None, False
-        # WATCH: closed-pnl mang order id của lệnh ĐÓNG (không phải lệnh vào), nên khớp theo
-        # symbol + thời gian: mỗi cặp chỉ có một lệnh sống nên không nhập nhằng. Chưa có bản ghi thì
-        # chờ phút sau; nhiều bản ghi (đóng từng phần) thì cộng lại.
-        records = await self.exchange.closed_pnl(trade.symbol, since=trade.opened_at)
-        if not records:
-            return None, False
-        pnl = sum((r.pnl for r in records), Decimal(0))
-        closed_at = max(r.closed_at for r in records)
-        # `fees` để trống: pnl của sàn đã trừ phí và không tách riêng.
-        fields = TradeFields(realized_pnl=pnl, closed_at=closed_at)
+        note = await self._close_on_evidence(trade, now)
+        if note is not None:
+            return note, True
+        return _remind_flat(trade, now), False
+
+    async def _close_on_evidence(self, trade: TradeRef, now: datetime) -> SyncNote | None:
+        """`closed`, once closed-pnl covers the whole trade; None while it does not."""
+        try:
+            evidence = await close_evidence(self.exchange, trade)
+        except ExchangeError as err:
+            # WATCH: lỗi của MỘT cặp không được làm hỏng cả lượt sync: các thông báo đã có
+            # (trạng thái đã commit nên không sinh lại được) và vòng kill mới vẫn phải đi. Phút sau
+            # hỏi lại.
+            log.warning("sync_closed_pnl_failed", symbol=trade.symbol, error=type(err).__name__)
+            return None
+        if evidence is None:
+            return None
+        # `fees` để trống: pnl của sàn đã trừ phí và không tách riêng. `entry_price` là giá khớp
+        # thật: lúc mở, lệnh có thể còn `New` nên journal đang giữ giá của tín hiệu.
+        fields = TradeFields(
+            realized_pnl=evidence.pnl,
+            closed_at=evidence.closed_at,
+            entry_price=evidence.entry_price,
+        )
+        detail = {"pnl": str(evidence.pnl)}
         moved = await self._move(
-            trade,
-            TradeStatus.CLOSED,
-            event="closed",
-            detail={"pnl": str(pnl)},
-            now=now,
-            fields=fields,
+            trade, TradeStatus.CLOSED, event="closed", detail=detail, now=now, fields=fields
         )
         if not moved:
-            return None, False
-        return SyncNote(title=f"Đã đóng lệnh {trade.symbol}, PnL {pnl}", severity="info"), True
+            return None
+        return SyncNote(title=f"Đã đóng lệnh {trade.symbol}, PnL {evidence.pnl}", severity="info")
+
+    async def _resolve_unknown(
+        self, trade: TradeRef, positions: list[Position], now: datetime
+    ) -> tuple[SyncNote | None, bool]:
+        """Leave `unknown` on exchange evidence only; without it a human is reminded."""
+        position = _position_of(trade, positions)
+        if position is None:
+            note = await self._close_on_evidence(trade, now)
+            return note or _remind(trade, now), note is not None
+        # WATCH: vị thế không SL, hoặc ngược chiều, KHÔNG phải bằng chứng: giữ `unknown`.
+        if position.stop_loss is None or position.side is not trade.side:
+            return _remind(trade, now), False
+        return await self._reopen(trade, position, now), False
+
+    async def _reopen(self, trade: TradeRef, position: Position, now: datetime) -> SyncNote | None:
+        stop = str(position.stop_loss)
+        moved = await self._move(
+            trade,
+            TradeStatus.OPEN,
+            event="stop_loss_verified",
+            detail={"via": "sync", "stop_loss": stop},
+            now=now,
+            fields=TradeFields(entry_price=position.entry_price),
+        )
+        if not moved:
+            return None
+        if _has_planned_stop(position, trade):
+            title = f"Lệnh {trade.symbol} hết `unknown`: vị thế còn trên sàn, có SL {stop}"
+            return SyncNote(title=title, severity="info")
+        title = f"Lệnh {trade.symbol} hết `unknown` với SL {stop}, khác kế hoạch {trade.stop_loss}"
+        return SyncNote(title=title, severity="warning")
 
     async def _sweep(
         self, trade: TradeRef, positions: list[Position], now: datetime
@@ -186,7 +234,7 @@ class SyncAccount:
             )
             title = f"Lệnh {trade.symbol} bị sàn huỷ: {reason}"
             return SyncNote(title=title, severity="warning") if moved else None
-        position = next((p for p in positions if p.symbol == trade.symbol), None)
+        position = _position_of(trade, positions)
         if position is None or _has_planned_stop(position, trade):
             return await self._open(trade, found, now)
         return await self._close_naked(trade, now)
@@ -310,6 +358,10 @@ def _close_words(order: PlacedOrder, *, sent_now: bool) -> str:
     return "đã đóng khẩn cấp" if sent_now else "đã có lệnh đóng"
 
 
+def _position_of(trade: TradeRef, positions: list[Position]) -> Position | None:
+    return next((p for p in positions if p.symbol == trade.symbol), None)
+
+
 def _orphaned(trade: TradeRef, now: datetime) -> bool:
     return trade.opened_at is not None and now - trade.opened_at > PLACING_ORPHAN_AFTER
 
@@ -320,9 +372,19 @@ def _has_planned_stop(position: Position, trade: TradeRef) -> bool:
 
 
 def _remind(trade: TradeRef, now: datetime) -> SyncNote | None:
-    if now.minute != UNKNOWN_REMINDER_MINUTE:
+    if now.minute != REMINDER_MINUTE:
         return None
     return SyncNote(
         title=f"Lệnh {trade.symbol} ({trade.client_order_id}) đang `unknown`, cần người kiểm tra",
         severity="critical",
+    )
+
+
+def _remind_flat(trade: TradeRef, now: datetime) -> SyncNote | None:
+    """An `open` trade without a position, long after its entry, whose close is not published."""
+    if now.minute != REMINDER_MINUTE or not _orphaned(trade, now):
+        return None
+    return SyncNote(
+        title=f"Lệnh {trade.symbol} ({trade.client_order_id}) hết vị thế, sàn chưa đủ closed-pnl",
+        severity="warning",
     )

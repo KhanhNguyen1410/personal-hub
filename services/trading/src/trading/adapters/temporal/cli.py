@@ -1,10 +1,11 @@
-"""Operator commands: `download-candles`, `backtest`, `record-fixtures`, `inspect`, and the
-Temporal ones: `force-signal`, `scan-now`."""
+"""Operator commands: `download-candles`, `backtest`, `record-fixtures`, `inspect`,
+`resolve-trade`, and the Temporal ones: `force-signal`, `scan-now`."""
 
 import argparse
 import asyncio
 import json
 import sys
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -16,12 +17,14 @@ import httpx
 from temporalio.client import Client
 from temporalio.common import WorkflowIDReusePolicy
 
+from hub_common.db import DatabaseSettings, create_database_engine
 from hub_common.temporal import TemporalSettings, connect
 from trading.adapters.bybit.client import BybitClient
 from trading.adapters.bybit.exchange import BybitExchange
 from trading.adapters.bybit.history import CandleQuery, download_candles, download_instrument
 from trading.adapters.bybit.recorder import record_private, record_public
 from trading.adapters.candles_csv import read_candles_csv, write_candles_csv
+from trading.adapters.db.trades import SqlTradeJournal
 from trading.adapters.instrument_json import read_instrument_json, write_instrument_json
 from trading.adapters.temporal.activities import SignalDTO
 from trading.adapters.temporal.ops_workflows import ScanInput, ScanWorkflow
@@ -32,7 +35,9 @@ from trading.adapters.temporal.workflows import (
     trade_workflow_id,
 )
 from trading.application.ports import PositionReader
+from trading.application.resolve import ResolveTrade
 from trading.domain.backtest import BacktestConfig, BacktestReport, report_to_json, run_backtest
+from trading.domain.errors import ResolveRefused
 from trading.domain.market import Side, Signal
 from trading.domain.strategies import STRATEGIES, manual_signal
 from trading.secrets import BybitCredentials
@@ -119,6 +124,24 @@ async def inspect(settings: TradingSettings) -> dict[str, object]:
         await exchange.ensure_one_way_mode(settings.symbols)
         return await describe_account(exchange, environment=settings.bybit_environment)
     finally:
+        await client.aclose()
+
+
+async def resolve_trade(
+    settings: TradingSettings, trade_id: uuid.UUID, *, reason: str
+) -> Decimal | None:
+    """End an `unknown` trade the exchange holds nothing of; the booked PnL, if there is one."""
+    client = BybitClient(settings, BybitCredentials())
+    engine = create_database_engine(DatabaseSettings())
+    try:
+        resolve = ResolveTrade(
+            exchange=BybitExchange(client),
+            journal=SqlTradeJournal(engine),
+            clock=lambda: datetime.now(UTC),
+        )
+        return await resolve(trade_id, reason=reason)
+    finally:
+        await engine.dispose()
         await client.aclose()
 
 
@@ -214,6 +237,11 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--out", required=True, type=Path)
     rec.add_argument("--public-only", action="store_true", help="no key: market data only")
     sub.add_parser("inspect", help="print equity and open positions as JSON")
+    rt = sub.add_parser(
+        "resolve-trade", help="close an `unknown` trade the exchange has no order or position of"
+    )
+    rt.add_argument("--trade-id", required=True, type=uuid.UUID)
+    rt.add_argument("--reason", required=True, help="what you checked; kept in the journal")
     fs = sub.add_parser(
         "force-signal", help="start a trade from a hand-made signal (still approved)"
     )
@@ -237,6 +265,15 @@ def _record(settings: TradingSettings, args: argparse.Namespace) -> None:
 
 def _inspect(settings: TradingSettings, _: argparse.Namespace) -> None:
     sys.stdout.write(json.dumps(asyncio.run(inspect(settings)), indent=2) + "\n")
+
+
+def _resolve_trade(settings: TradingSettings, args: argparse.Namespace) -> None:
+    try:
+        pnl = asyncio.run(resolve_trade(settings, args.trade_id, reason=args.reason))
+    except ResolveRefused as err:
+        message = f"refused: {err}"
+        raise SystemExit(message) from err
+    sys.stdout.write(f"{args.trade_id} closed, pnl {'unknown' if pnl is None else pnl}\n")
 
 
 def _force_signal(settings: TradingSettings, args: argparse.Namespace) -> None:
@@ -266,6 +303,7 @@ COMMANDS: Final = {
     "download-candles": _download,
     "record-fixtures": _record,
     "inspect": _inspect,
+    "resolve-trade": _resolve_trade,
     "force-signal": _force_signal,
     "scan-now": _scan_now,
     "backtest": _backtest,

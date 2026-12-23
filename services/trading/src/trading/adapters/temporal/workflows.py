@@ -86,6 +86,10 @@ NOTHING_TO_CLOSE: Final = "không còn vị thế"
 CLOSE_DEAD: Final = "lệnh đóng bị huỷ, vị thế còn"
 # Close outcomes that leave a human with a possibly stopless position.
 CLOSE_NEEDS_HUMAN: Final = frozenset({UNKNOWN_CLOSE, CLOSE_DEAD})
+# `workflow.patched` ids (code review C10, C11); never rename them.
+ALERT_WITHOUT_JOURNAL: Final = "trade-alert-when-journal-fails"
+RECHECK_INVISIBLE_ENTRY: Final = "trade-recheck-invisible-entry"
+NOT_WRITTEN: Final = " (không ghi được nhật ký)"
 S = TradeStatus
 
 
@@ -202,11 +206,7 @@ class TradeWorkflow:
                 TradeActivities.verify_stop_loss, request, HTTP_CALL, ORDER_TIMEOUT
             )
         except ActivityError:
-            if await _kill_switch_is_on():
-                return await self._opened_then_killed(request, placed)
-            await _mark(TradeActivities.mark_unknown, trade_id, "position_not_visible")
-            await _alert(f"Không thấy vị thế của lệnh {_client_order_id(trade_id)}")
-            return _ended(trade_id, S.UNKNOWN, "position_not_visible")
+            return await self._not_visible(request, placed)
         if has_stop:
             opened = OpenRequest(
                 trade_id=trade_id,
@@ -221,13 +221,35 @@ class TradeWorkflow:
         # đóng rồi, còn kill switch có thể đã chết giữa chừng.
         closed = await self._close_now(request)
         if await _kill_switch_is_on():
-            # `cancel_all` của kill switch có thể đã gỡ SL: không phải lỗi của lệnh. Ghi `open`
-            # để sync ghi `closed`; chỉ báo động khi không rõ lệnh đóng có tới sàn không.
+            # Ghi `open` để sync ghi `closed` (còn vị thế thì sync khởi động vòng kill mới); chỉ
+            # báo động khi không rõ lệnh đóng có tới sàn không.
             return await self._opened_then_killed(request, placed, close_outcome=closed)
         # Không halted: để `unknown` cho người xem; sync ghi `closed` khi vị thế đã hết.
-        await _mark(TradeActivities.mark_unknown, trade_id, "stop_loss_missing")
-        await _alert(f"Lệnh {_client_order_id(trade_id)} thiếu SL, đóng khẩn cấp: {closed}")
+        note = TradeNote(trade_id=trade_id, reason="stop_loss_missing")
+        suffix = await _write_or_suffix(TradeActivities.mark_unknown, note)
+        await _alert(f"Lệnh {_client_order_id(trade_id)} thiếu SL, đóng khẩn cấp: {closed}{suffix}")
         return _ended(trade_id, S.UNKNOWN, "stop_loss_missing")
+
+    async def _not_visible(self, request: PlaceRequest, placed: PlaceResult) -> TradeResult:
+        """The entry was accepted but no position shows: dead, closed by the kill, or unknown."""
+        trade_id = request.trade_id
+        # WATCH: `order/create` của Bybit là bất đồng bộ: lệnh `new` lúc đặt có thể bị huỷ ngay sau
+        # đó. Tra lại TRƯỚC khi hỏi kill switch: ghi `open` cho một lệnh chết thì sync chờ mãi một
+        # lần đóng không bao giờ có, và release bị chặn.
+        if workflow.patched(RECHECK_INVISIBLE_ENTRY):
+            found = await _reconcile(TradeActivities.reconcile_entry, request)
+            if found is not None and found.status == "rejected":
+                reason = f"order_{found.reason}"
+                await _mark(TradeActivities.mark_failed, trade_id, reason)
+                await _notify(f"Lệnh {request.plan.symbol} bị sàn huỷ: {reason}", "warning")
+                return _ended(trade_id, S.FAILED, reason)
+            placed = found or placed
+        if await _kill_switch_is_on():
+            return await self._opened_then_killed(request, placed)
+        note = TradeNote(trade_id=trade_id, reason="position_not_visible")
+        suffix = await _write_or_suffix(TradeActivities.mark_unknown, note)
+        await _alert(f"Không thấy vị thế của lệnh {_client_order_id(trade_id)}{suffix}")
+        return _ended(trade_id, S.UNKNOWN, "position_not_visible")
 
     async def _opened_then_killed(
         self, request: PlaceRequest, placed: PlaceResult, *, close_outcome: str | None = None
@@ -241,15 +263,18 @@ class TradeWorkflow:
             exchange_order_id=placed.exchange_order_id,
             avg_price=placed.avg_price,
         )
-        await _call(TradeActivities.mark_open, opened, DB_WRITE, DB_TIMEOUT)
+        suffix = await _write_or_suffix(TradeActivities.mark_open, opened)
         symbol = request.plan.symbol
         if close_outcome in CLOSE_NEEDS_HUMAN:
             client_order_id = _client_order_id(request.trade_id)
-            await _alert(f"Lệnh {client_order_id} thiếu SL khi kill switch bật: {close_outcome}")
+            await _alert(
+                f"Lệnh {client_order_id} thiếu SL khi kill switch bật: {close_outcome}{suffix}"
+            )
         elif close_outcome == CLOSED:
-            await _notify(f"Lệnh {symbol} thiếu SL khi kill switch bật, đã đóng khẩn cấp", "info")
+            title = f"Lệnh {symbol} thiếu SL khi kill switch bật, đã đóng khẩn cấp{suffix}"
+            await _notify(title, "info")
         else:
-            await _notify(f"Lệnh {symbol} đã vào rồi bị kill switch đóng", "info")
+            await _notify(f"Lệnh {symbol} đã vào rồi bị kill switch đóng{suffix}", "info")
         return _ended(request.trade_id, S.OPEN, None)
 
     async def _close_now(self, request: PlaceRequest) -> str:
@@ -352,6 +377,21 @@ async def _mark(
     await workflow.execute_activity_method(
         activity, note, start_to_close_timeout=DB_TIMEOUT, retry_policy=DB_WRITE
     )
+
+
+async def _write_or_suffix[T](
+    activity: workflow.MethodAsyncSingleParam[TradeActivities, T, None], arg: T
+) -> str:
+    """Write the journal; when it cannot be written, "" becomes the words the alert must add."""
+    # WATCH: báo động về vị thế có thể KHÔNG có SL phải đi kể cả khi Postgres chết. Journal còn
+    # `placing`: sync đối soát nó sau 15 phút, khi DB sống lại.
+    try:
+        await _call(activity, arg, DB_WRITE, DB_TIMEOUT)
+    except ActivityError:
+        if not workflow.patched(ALERT_WITHOUT_JOURNAL):
+            raise
+        return NOT_WRITTEN
+    return ""
 
 
 async def _notify(title: str, severity: str) -> None:

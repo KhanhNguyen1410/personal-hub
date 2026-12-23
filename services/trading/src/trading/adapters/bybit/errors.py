@@ -10,9 +10,11 @@ from trading.domain.errors import (
 )
 
 OK_CODE: Final = 0
-# 10006 / 10018: rate limit; 10000 / 10016: server timeout or error. Retrying a read is safe; an
+# 10006 / 10018: rate limit; 10000 / 10016: server timeout or error; 429: the trading service is
+# overloaded ("please retry"); 10429: system-level frequency protection (the docs list it for the
+# WebSocket order entry; kept here because its meaning is the same). Retrying a read is safe; an
 # order that met them is still "unknown" (the adapter turns it into `OrderOutcomeUnknown`).
-UNAVAILABLE_CODES: Final = frozenset({10000, 10006, 10016, 10018})
+UNAVAILABLE_CODES: Final = frozenset({429, 10000, 10006, 10016, 10018, 10429})
 # 10003 invalid key, 10004 bad signature, 10005 no permission, 10010 IP not allowed, 33004 key
 # expired; 10002 timestamp outside recv_window. Retrying cannot fix any of them: a human must.
 AUTH_CODES: Final = frozenset({10002, 10003, 10004, 10005, 10010, 33004})

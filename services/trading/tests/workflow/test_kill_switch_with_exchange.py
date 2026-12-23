@@ -15,12 +15,16 @@ from builders import stored_signal
 from exchange_probe import ExchangeProbe
 from fake_exchange import FakeExchange
 from memory_trading import MemoryTradingState
-from ops_fakes import Notifier
+from ops_fakes import Notifier, finish
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
 from trading.adapters.temporal.ops_activities import KillSwitchActivities
-from trading.adapters.temporal.ops_workflows import KillSwitchResult, KillSwitchWorkflow
+from trading.adapters.temporal.ops_workflows import (
+    KillSwitchResult,
+    KillSwitchWorkflow,
+    NotifyWorkflow,
+)
 from trading.application.kill_switch import (
     CancelAllOrders,
     CloseForKill,
@@ -31,7 +35,7 @@ from trading.application.kill_switch import (
 from trading.application.sync import PLACING_ORPHAN_AFTER
 from trading.application.trade import ReconcileOrder
 from trading.domain.journal import TradeStatus
-from trading.domain.market import EntryOrder, Side
+from trading.domain.market import EntryOrder, PlacedOrder, Side
 from trading.domain.trade import entry_client_order_id
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -97,7 +101,7 @@ class Rig:
         async with Worker(
             self.env.client,
             task_queue=TASK_QUEUE,
-            workflows=[KillSwitchWorkflow],
+            workflows=[KillSwitchWorkflow, NotifyWorkflow],
             activities=[
                 activities.cancel_all,
                 activities.scan,
@@ -107,12 +111,13 @@ class Rig:
                 *self.notifier.activities(),
             ],
         ):
-            return await self.env.client.execute_workflow(
+            handle = await self.env.client.start_workflow(
                 KillSwitchWorkflow.run,
                 str(HALT_ID),
                 id=f"test.kill-e2e.{uuid.uuid4()}",
                 task_queue=TASK_QUEUE,
             )
+            return await finish(self.env, handle)
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -243,3 +248,43 @@ async def test_kill_during_a_reconciling_trade_workflow_leaves_a_closed_trade_an
     assert outcome.positions == []
     assert outcome.kill_clean is True
     assert outcome.critical_titles == []
+
+
+async def test_an_entry_that_lands_after_the_last_scan_keeps_its_stop_loss(rig: Rig) -> None:
+    # Code review C8: the final cancel_all must not strip the stop of a position nobody closed.
+    trade_id = rig.trade(S.PLACING, age=YOUNG)
+    cancel_calls = 0
+    inner_cancel = rig.probe.cancel_all
+
+    async def lands_before_the_last_sweep() -> int:
+        nonlocal cancel_calls
+        cancel_calls += 1
+        if cancel_calls == 2:
+            await rig.land(trade_id)
+        return await inner_cancel()
+
+    rig.probe.cancel_all = lands_before_the_last_sweep  # type: ignore[method-assign]
+
+    result = await rig.run()
+
+    [position] = await rig.exchange.positions()
+    assert position.stop_loss == Decimal(90)
+    assert result.clean is False
+
+
+async def test_a_position_the_kill_could_not_close_keeps_its_stop_loss(rig: Rig) -> None:
+    # The FIRST cancel_all matters as much as the last one.
+    await rig.exchange.place_entry(entry(BTC, uuid.uuid4()))
+    rig.probe.close_answer = PlacedOrder(
+        client_order_id="dead",
+        exchange_order_id="dead",
+        status="cancelled",
+        filled_qty=Decimal(0),
+        avg_price=None,
+    )
+
+    result = await rig.run()
+
+    [position] = await rig.exchange.positions()
+    assert position.stop_loss == Decimal(90)
+    assert result.clean is False

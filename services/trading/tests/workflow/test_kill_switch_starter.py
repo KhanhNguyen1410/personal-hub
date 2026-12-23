@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from ops_fakes import FakeKill, Notifier
+from ops_fakes import FakeKill, Notifier, finish
 from temporalio.client import Client
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.testing import WorkflowEnvironment
@@ -22,6 +22,7 @@ from hub_common.temporal.client import TemporalUnavailable
 from trading.adapters.temporal.ops_workflows import (
     KillSwitchResult,
     KillSwitchWorkflow,
+    NotifyWorkflow,
     kill_switch_workflow_id,
 )
 from trading.adapters.temporal.starter import TemporalKillSwitchStarter
@@ -57,7 +58,7 @@ async def kill(time_skipping_env: WorkflowEnvironment) -> AsyncIterator[FakeKill
     async with Worker(
         time_skipping_env.client,
         task_queue=TASK_QUEUE,
-        workflows=[KillSwitchWorkflow],
+        workflows=[KillSwitchWorkflow, NotifyWorkflow],
         activities=[*fake.activities(), *notifier.activities()],
     ):
         yield fake
@@ -75,7 +76,7 @@ async def test_starter_starts_the_kill_switch_workflow_named_by_the_halt_id(
     workflow_id = await TemporalKillSwitchStarter(factory).start(halt_id)
 
     handle = time_skipping_env.client.get_workflow_handle(workflow_id, result_type=KillSwitchResult)
-    result = await handle.result()
+    result = await finish(time_skipping_env, handle)
     assert workflow_id == kill_switch_workflow_id(str(halt_id))
     assert (result.closed, result.clean) == ([BTC], True)
 
@@ -97,7 +98,7 @@ async def test_starting_twice_while_it_runs_reuses_the_same_workflow(
     handle = time_skipping_env.client.get_workflow_handle(first)
     first_run = (await handle.describe()).run_id
     kill.gate.set()
-    await handle.result()
+    await finish(time_skipping_env, handle)
     assert first == second
     second_handle = time_skipping_env.client.get_workflow_handle(second)
     assert (await second_handle.describe()).run_id == first_run
@@ -115,11 +116,11 @@ async def test_starting_again_after_it_finished_runs_it_again(
 
     starter = TemporalKillSwitchStarter(factory)
     workflow_id = await starter.start(halt_id)
-    await time_skipping_env.client.get_workflow_handle(workflow_id).result()
+    await finish(time_skipping_env, time_skipping_env.client.get_workflow_handle(workflow_id))
     before = kill.calls["kill_cancel_all"]
 
     await starter.start(halt_id)
-    await time_skipping_env.client.get_workflow_handle(workflow_id).result()
+    await finish(time_skipping_env, time_skipping_env.client.get_workflow_handle(workflow_id))
 
     assert kill.calls["kill_cancel_all"] == before + 2  # a whole second run
 
@@ -195,7 +196,7 @@ async def test_is_running_tells_a_running_kill_from_a_finished_one(
     await kill.started.wait()
     assert await starter.is_running(halt_id) is True
     kill.gate.set()
-    await time_skipping_env.client.get_workflow_handle(workflow_id).result()
+    await finish(time_skipping_env, time_skipping_env.client.get_workflow_handle(workflow_id))
 
     assert await starter.is_running(halt_id) is False
 

@@ -112,7 +112,11 @@ class CancelAllOrders:
     orders: OrderPlacer
 
     async def __call__(self) -> int:
-        """Cancel every pending and conditional order; raises when it cannot cancel them all."""
+        """Cancel every entry and conditional order; raises when it cannot cancel them all.
+
+        WATCH: SL/TP của vị thế KHÔNG bị huỷ (code review C8): vòng kill có thể đóng hụt, và vị
+        thế còn lại phải còn SL. Đóng được thì sàn tự gỡ SL/TP theo vị thế.
+        """
         return await self.orders.cancel_all()
 
 

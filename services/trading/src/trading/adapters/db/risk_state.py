@@ -40,14 +40,8 @@ class SqlRiskStateStore:
     async def context(
         self, *, equity: Decimal, day: date, open_symbols: frozenset[str]
     ) -> RiskContext:
-        # LEARN: ON CONFLICT DO NOTHING làm "lần đầu trong ngày" an toàn khi hai tiến trình cùng
-        # hỏi: chỉ một bên ghi được, bên kia đọc lại giá trị của bên thắng.
         async with self._engine.begin() as conn:
-            await conn.execute(
-                pg_insert(risk_days)
-                .values(day=day, start_equity=equity)
-                .on_conflict_do_nothing(index_elements=[risk_days.c.day])
-            )
+            await self._fix_day_start(conn, day, equity)
             start = (
                 await conn.execute(select(risk_days.c.start_equity).where(risk_days.c.day == day))
             ).scalar_one()
@@ -61,6 +55,20 @@ class SqlRiskStateStore:
             trades_today=trades_today,
             open_symbols=open_symbols,
             halted=bool(halted),
+        )
+
+    async def record_day_start(self, *, day: date, equity: Decimal) -> None:
+        async with self._engine.begin() as conn:
+            await self._fix_day_start(conn, day, equity)
+
+    @staticmethod
+    async def _fix_day_start(conn: AsyncConnection, day: date, equity: Decimal) -> None:
+        # LEARN: ON CONFLICT DO NOTHING làm "lần đầu trong ngày" an toàn khi hai tiến trình cùng
+        # hỏi: chỉ một bên ghi được, bên kia đọc lại giá trị của bên thắng.
+        await conn.execute(
+            pg_insert(risk_days)
+            .values(day=day, start_equity=equity)
+            .on_conflict_do_nothing(index_elements=[risk_days.c.day])
         )
 
     async def day_start_equity(self, day: date) -> Decimal | None:

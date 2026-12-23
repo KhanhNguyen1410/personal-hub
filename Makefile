@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures trading-smoke e2e-seed-trading
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures trading-resolve trading-smoke e2e-seed-trading
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -43,6 +43,7 @@ help:
 	@echo "temporal-history  save a finished workflow's history (wf=<id> out=<file.json>)"
 	@echo "trading-signal  hand-made signal, still approved (symbol=BTCUSDT side=buy)"
 	@echo "trading-inspect  equity and positions as JSON (worker)"
+	@echo "trading-resolve  close an unknown trade the exchange holds nothing of (id=<trade id> reason=\"...\")"
 	@echo "trading-scan  start a scan now (worker)"
 	@echo "trading-smoke  P4 acceptance on Bybit testnet (via=telegram to approve on the phone)"
 	@echo "e2e-seed-trading  write the fixed journal rows the trading e2e test reads"
@@ -182,6 +183,10 @@ trading-signal:
 
 trading-inspect:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli inspect
+
+# Refuses while the exchange still has a position or an unfinished entry order (see the runbook).
+trading-resolve:
+	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli resolve-trade --trade-id "$(id)" --reason "$(reason)"
 
 trading-scan:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli scan-now

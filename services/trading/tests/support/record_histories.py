@@ -33,7 +33,12 @@ from hub_common.temporal.approval import SIGNAL as APPROVAL_SIGNAL
 from hub_common.temporal.client import DATA_CONVERTER
 from trading.adapters.temporal.activities import SignalDTO
 from trading.adapters.temporal.ops_activities import ScanActivities, SyncActivities
-from trading.adapters.temporal.ops_workflows import KillSwitchWorkflow, ScanWorkflow, SyncWorkflow
+from trading.adapters.temporal.ops_workflows import (
+    KillSwitchWorkflow,
+    NotifyWorkflow,
+    ScanWorkflow,
+    SyncWorkflow,
+)
 from trading.adapters.temporal.workflows import TradeInput, TradeWorkflow, trade_workflow_id
 from trading.application.scan import ScanMarket
 from trading.application.sync import SyncAccount
@@ -148,7 +153,8 @@ async def kill_switch(world: World) -> WorkflowHandle[Any, Any]:
         id=f"trading.kill-switch.{halt_id}",
         task_queue=TASK_QUEUE,
     )
-    return await _run_once(world.worker([KillSwitchWorkflow], activities.all()), start)
+    workflows = [KillSwitchWorkflow, NotifyWorkflow]
+    return await _run_once(world.worker(workflows, activities.all()), start)
 
 
 @dataclass
@@ -197,7 +203,7 @@ async def sync_closed(world: World) -> WorkflowHandle[Any, Any]:
     start = world.env.client.start_workflow(
         SyncWorkflow.run, id="trading.sync", task_queue=TASK_QUEUE
     )
-    return await _run_once(world.worker([SyncWorkflow], activities.all()), start)
+    return await _run_once(world.worker([SyncWorkflow, NotifyWorkflow], activities.all()), start)
 
 
 SCENARIOS: Final = {

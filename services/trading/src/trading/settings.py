@@ -11,6 +11,8 @@ from trading.domain.sizing import RiskLimits
 # WATCH: phần trăm là phân số trong (0, 1]. Không chặn thì `HUB_TRADING_MAX_DAILY_LOSS=3` (ý là 3 %)
 # bị đọc thành 300 % và risk gate không bao giờ khoá.
 Fraction = Annotated[Decimal, Field(gt=0, le=1)]
+# WATCH: phí hay trượt giá âm làm rủi ro mỗi đơn vị nhỏ đi, tức là lệnh TO hơn.
+CostRate = Annotated[Decimal, Field(ge=0, lt=1)]
 # Ruling P4 Task 3: trần cứng 10x dù config ghi cao hơn; đòn bẩy đã chốt là 3x.
 LEVERAGE_HARD_CAP: Final = 10
 # Cùng khoảng TTL mà `core` nhận khi tạo approval (MIN_TTL, MAX_TTL); trading không import core.
@@ -60,7 +62,8 @@ class TradingSettings(BaseSettings):
     history_base_url: str = "https://api.bybit.com"
     recv_window_ms: PositiveInt = 5000
     symbols: tuple[str, ...] = ("BTCUSDT", "ETHUSDT")
-    interval_minutes: Literal[15] = 15
+    # Only 15 works; bounds instead of `Literal[15]`, which refuses the env string "15".
+    interval_minutes: Annotated[int, Field(ge=15, le=15)] = 15
     risk_per_trade: Fraction = Decimal("0.01")
     max_daily_loss: Fraction = Decimal("0.03")
     max_trades_per_day: PositiveInt = 5
@@ -70,8 +73,8 @@ class TradingSettings(BaseSettings):
         int, Field(ge=MIN_APPROVAL_TTL_SECONDS, le=MAX_APPROVAL_TTL_SECONDS)
     ] = 600
     max_price_drift: Fraction = Decimal("0.003")
-    taker_fee: Decimal = Decimal("0.00055")
-    backtest_slippage: Decimal = Decimal("0.0002")
+    taker_fee: CostRate = Decimal("0.00055")
+    backtest_slippage: CostRate = Decimal("0.0002")
     starting_equity: Decimal = Decimal(10000)
 
     def risk_limits(self) -> RiskLimits:

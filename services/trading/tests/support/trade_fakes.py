@@ -95,6 +95,8 @@ class FakeTrading:
     first_lookup: datetime | None = None
     last_lookup: datetime | None = None
     mark_lost_fails: bool = False
+    marks_fail: bool = False  # Postgres is down: `mark_open` and the notes raise
+    entry_dies: bool = False  # accepted as `new`, then cancelled by the engine with no fill
     # `reconcile_entry` raises this (an `ExchangeError` subclass) for the first
     # `reconcile_error_calls` lookups, or every time when that is None.
     reconcile_error: type[ExchangeError] | None = None
@@ -243,6 +245,8 @@ class FakeTrading:
         hidden = self.visible_after is not None and now - self.first_lookup < self.visible_after
         if client_order_id not in self.on_exchange or hidden:
             raise FakeOutageError
+        if self.entry_dies:
+            return PlaceResult(status="rejected", exchange_order_id="ord-1", reason="cancelled")
         return PlaceResult(
             status="placed", exchange_order_id="ord-1", reason=None, avg_price="100010"
         )
@@ -250,6 +254,8 @@ class FakeTrading:
     def _marks(self) -> list[Callable[..., Any]]:
         @activity.defn(name="mark_open")
         async def mark_open(request: OpenRequest) -> None:
+            if self.marks_fail:
+                raise FakeOutageError
             self.move(TradeStatus.OPEN)
             self.marks.append(("open", request))
 
@@ -277,6 +283,8 @@ class FakeTrading:
         def note(name: str) -> Callable[..., Any]:
             @activity.defn(name=f"mark_{name}")
             async def mark(request: TradeNote) -> None:
+                if self.marks_fail:
+                    raise FakeOutageError
                 self.move(targets[name])
                 self.marks.append((name, request))
 

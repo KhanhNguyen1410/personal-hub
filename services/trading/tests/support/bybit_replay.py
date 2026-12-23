@@ -43,6 +43,7 @@ def replay_clock() -> datetime:
 class BybitReplay:
     position_open: bool = False
     stops_set: bool = False
+    resting: bool = False  # someone's limit order in the book
     orders: dict[str, str] = field(default_factory=dict)  # orderLinkId -> qty filled
     reject_next_with: int | None = None
     echo: str = ""  # makes the balance answer echo a value, to test the recorder's leak check
@@ -66,7 +67,12 @@ class BybitReplay:
         link = request.url.params.get("orderLinkId")
         if link is None:  # listing of open orders: the two conditional orders of a Full TP/SL
             open_stops = self.position_open and self.stops_set
-            return listing(*([order_row("", "Untriggered")] * 2 if open_stops else []))
+            stops = [
+                order_row("", "Untriggered", stopOrderType=kind)
+                for kind in ("StopLoss", "TakeProfit")
+            ]
+            resting = [order_row("byhand", "New")] if self.resting else []
+            return listing(*resting, *(stops if open_stops else []))
         return listing(*([order_row(link)] if link in self.orders else []))
 
     def history(self, request: httpx.Request) -> httpx.Response:
@@ -80,9 +86,18 @@ class BybitReplay:
         stops = {} if self.stops_set else {"stopLoss": "", "takeProfit": ""}
         return listing(position_row(**stops))
 
-    def cancel_all(self, _: httpx.Request) -> httpx.Response:
-        cancelled = [{"orderId": "sl"}, {"orderId": "tp"}] if self.stops_set else []
-        self.stops_set = False
+    def cancel_all(self, request: httpx.Request) -> httpx.Response:
+        # v5 docs: without `orderFilter` every kind goes, TP/SL included; `StopOrder` spares TP/SL
+        # only together with `stopOrderType=Stop`.
+        body = json.loads(request.content)
+        order_filter = body.get("orderFilter")
+        takes_stops = order_filter is None or (
+            order_filter == "StopOrder" and body.get("stopOrderType") != "Stop"
+        )
+        cancelled: list[dict[str, str]] = []
+        if takes_stops and self.stops_set:
+            cancelled = [{"orderId": "sl"}, {"orderId": "tp"}]
+            self.stops_set = False
         return answer({"list": cancelled, "success": "1"})
 
     def wallet(self, _: httpx.Request) -> httpx.Response:

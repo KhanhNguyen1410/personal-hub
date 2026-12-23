@@ -542,3 +542,62 @@ async def test_reconcile_that_only_fails_for_a_while_is_still_retried(
 
     assert result.status == "open"
     assert trading.calls["reconcile_entry"] == 4
+
+
+# --- code review C10: the alert goes out even when the journal cannot be written ----------------
+async def test_a_stopless_position_is_reported_while_the_journal_is_down(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = False
+    trading.close_mode = "dead"
+    trading.marks_fail = True
+
+    result = await (await start()).result()
+
+    assert (result.status, result.reason) == ("unknown", "stop_loss_missing")
+    alert = critical_alert(trading)
+    assert "thiếu SL" in alert
+    assert "không ghi được nhật ký" in alert
+
+
+async def test_an_invisible_position_is_reported_while_the_journal_is_down(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = "invisible"
+    trading.marks_fail = True
+
+    result = await (await start()).result()
+
+    assert result.status == "unknown"
+    assert critical_alert(trading).startswith("Không thấy vị thế")
+
+
+async def test_a_stopless_position_during_a_halt_is_reported_while_the_journal_is_down(
+    start: Start, trading: FakeTrading
+) -> None:
+    trading.verify = False
+    trading.kill_switch_on = True
+    trading.close_mode = "dead"
+    trading.marks_fail = True
+
+    await (await start()).result()
+
+    assert "thiếu SL khi kill switch bật" in critical_alert(trading)
+
+
+# --- code review C11: an entry accepted as `new`, then cancelled unfilled -----------------------
+@pytest.mark.parametrize("halted", [False, True])
+async def test_an_entry_that_died_after_its_acceptance_ends_failed(
+    start: Start, trading: FakeTrading, *, halted: bool
+) -> None:
+    # While halted, `open` would be worse: sync would wait for a close that never happens.
+    trading.verify = "invisible"
+    trading.entry_dies = True
+    trading.kill_switch_on = halted
+
+    result = await (await start()).result()
+
+    assert (result.status, result.reason) == ("failed", "order_cancelled")
+    assert trading.statuses() == ["failed"]
+    assert not [n for n in trading.notifications if n.severity == "critical"]
+    assert trading.calls["place_entry"] == 1

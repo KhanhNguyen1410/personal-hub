@@ -2,6 +2,26 @@
 # `up` sẽ tạo lại container của project kia.
 name: personal-hub-dev
 
+# Adjustable HUB_TRADING_* settings, for both `trading` and `trading-worker`.
+# WATCH: khoá không có giá trị = Compose lấy từ `.env`; `.env` không đặt thì container cũng
+# không có biến đó và mặc định trong code được dùng. Thêm setting mới thì thêm vào đây.
+# Host của sàn (HUB_TRADING_BYBIT_BASE_URL) cố ý KHÔNG đi qua: P4 chỉ testnet.
+x-trading-settings: &trading-settings-env
+  HUB_TRADING_LOG_LEVEL:
+  HUB_TRADING_SYMBOLS:
+  HUB_TRADING_RISK_PER_TRADE:
+  HUB_TRADING_MAX_DAILY_LOSS:
+  HUB_TRADING_MAX_TRADES_PER_DAY:
+  HUB_TRADING_MAX_LEVERAGE:
+  HUB_TRADING_MAX_MARGIN_FRACTION:
+  HUB_TRADING_APPROVAL_TTL_SECONDS:
+  HUB_TRADING_MAX_PRICE_DRIFT:
+  HUB_TRADING_TAKER_FEE:
+  HUB_TRADING_BACKTEST_SLIPPAGE:
+  HUB_TRADING_RECV_WINDOW_MS:
+  HUB_TRADING_REQUEST_TIMEOUT_SECONDS:
+  HUB_TRADING_READINESS_TIMEOUT_SECONDS:
+
 services:
   postgres:
     image: postgres:19.0-alpine
@@ -224,7 +244,7 @@ services:
     # Measured 112 MiB after the smoke tests (P4 Task 10): 128m left 13 % headroom.
     mem_limit: 160m
     environment:
-      <<: *trading-db-env
+      <<: [*trading-db-env, *trading-settings-env]
       HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
       HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
       # The API starts the kill-switch workflow; it connects on first use, so it boots without Temporal.
@@ -262,7 +282,7 @@ services:
     user: "${HUB_TRADING_WORKER_UID:-1000}:${HUB_TRADING_WORKER_GID:-1000}"
     secrets: [bybit_api_key, bybit_api_secret]
     environment:
-      <<: *trading-db-env
+      <<: [*trading-db-env, *trading-settings-env]
       HUB_TRADING_BYBIT_ENVIRONMENT: testnet
       HUB_TRADING_CORE_URL: http://core:8000
       HUB_TEMPORAL_ADDRESS: temporal:7233

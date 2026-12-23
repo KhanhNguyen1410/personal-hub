@@ -40,8 +40,9 @@ class MemoryTradingState:
 
     halted: bool = False
     halt_id: uuid.UUID = HALT_ID
-    day_start_equity: Decimal | None = None
+    day_start_equity: Decimal | None = None  # a test may pin it over `day_starts`
     placed_today: int = 0
+    day_starts: dict[date, Decimal] = field(default_factory=dict)
     trades: dict[uuid.UUID, MemoryTrade] = field(default_factory=dict)
 
     # --- TradeJournal ----------------------------------------------------------------------
@@ -65,6 +66,12 @@ class MemoryTradingState:
         *,
         now: datetime,  # noqa: ARG002 - matches the port
     ) -> uuid.UUID:
+        for known_id, known in self.trades.items():
+            if known.signal == signal and known.status is TradeStatus.AWAITING_APPROVAL:
+                known.status = TradeStatus.REJECTED_BY_RISK
+                known.reject_reason = rejected.reason.value
+                known.events.append(("risk", {"reason": rejected.reason.value}))
+                return known_id
         trade_id = uuid.uuid4()
         trade = MemoryTrade(signal, TradeStatus.REJECTED_BY_RISK, rejected.reason.value)
         trade.events.append(("risk", {"reason": rejected.reason.value}))
@@ -120,6 +127,7 @@ class MemoryTradingState:
                 exchange_order_id=_text(trade.fields.get("exchange_order_id")),
                 opened_at=_when(trade.fields.get("opened_at")),
                 stop_loss=_decimal(trade.fields.get("stop_loss")),
+                qty=_decimal(trade.fields.get("qty")),
                 created_at=trade.created_at,
             )
             for trade_id, trade in self.trades.items()
@@ -135,6 +143,7 @@ class MemoryTradingState:
         exchange_order_id: str | None = None,
         opened_at: datetime | None = None,
         stop_loss: Decimal | None = None,
+        qty: Decimal | None = None,
         created_at: datetime | None = None,
     ) -> uuid.UUID:
         """Put a trade straight into `status` (what the workflow would have left behind)."""
@@ -148,6 +157,7 @@ class MemoryTradingState:
                     "exchange_order_id": exchange_order_id,
                     "opened_at": opened_at,
                     "stop_loss": stop_loss,
+                    "qty": qty,
                 }.items()
                 if v is not None
             }
@@ -167,15 +177,17 @@ class MemoryTradingState:
     async def context(
         self, *, equity: Decimal, day: date, open_symbols: frozenset[str]
     ) -> RiskContext:
-        if self.day_start_equity is None:
-            self.day_start_equity = equity
+        await self.record_day_start(day=day, equity=equity)
         return RiskContext(
             equity=equity,
-            day_start_equity=self.day_start_equity,
+            day_start_equity=self.day_start_equity or self.day_starts[day],
             trades_today=await self.trades_today(day),
             open_symbols=open_symbols,
             halted=self.halted,
         )
+
+    async def record_day_start(self, *, day: date, equity: Decimal) -> None:
+        self.day_starts.setdefault(day, equity)
 
     async def is_halted(self) -> bool:
         return self.halted

@@ -264,9 +264,40 @@ async def test_cancel_all_cancels_usdt_linear_orders_and_checks_none_are_left(
     )
     left = respx.get(REALTIME).mock(return_value=listing())
 
-    assert await exchange.cancel_all() == 2
-    assert sent(cancel) == {"category": "linear", "settleCoin": "USDT"}
+    assert await exchange.cancel_all() == 4  # two in each of the two calls
+    scope = {"category": "linear", "settleCoin": "USDT"}
+    assert [json.loads(c.request.content) for c in cancel.calls] == [
+        {**scope, "orderFilter": "Order"},
+        {**scope, "orderFilter": "StopOrder", "stopOrderType": "Stop"},
+    ]
     assert left.calls[0].request.url.params["settleCoin"] == "USDT"
+
+
+@respx.mock
+@pytest.mark.parametrize("kind", ["StopLoss", "TakeProfit", "PartialStopLoss", "TrailingStop"])
+async def test_cancel_all_is_done_while_a_position_still_has_its_own_stops(
+    exchange: BybitExchange, kind: str
+) -> None:
+    respx.post(CANCEL).mock(return_value=answer({"list": [], "success": "1"}))
+    respx.get(REALTIME).mock(return_value=listing(order_row("", "Untriggered", stopOrderType=kind)))
+
+    assert await exchange.cancel_all() == 0
+
+
+@respx.mock
+async def test_cancel_all_sees_an_entry_listed_behind_a_page_of_stops(
+    exchange: BybitExchange,
+) -> None:
+    respx.post(CANCEL).mock(return_value=answer({"list": [], "success": "1"}))
+    stops = listing(order_row("", "Untriggered", stopOrderType="StopLoss"), cursor="next")
+
+    def page(request: httpx.Request) -> httpx.Response:
+        return listing(order_row("stuck", "New")) if "cursor" in request.url.params else stops
+
+    respx.get(REALTIME).mock(side_effect=page)
+
+    with pytest.raises(ExchangeUnavailable):
+        await exchange.cancel_all()
 
 
 @respx.mock

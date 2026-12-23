@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 import yaml
 
+from trading.settings import TradingSettings
+
 ROOT = Path(__file__).parents[4]
 COMPOSE = ROOT / "deploy" / "compose" / "compose.yaml"
 MAKEFILE = ROOT / "Makefile"
@@ -91,7 +93,14 @@ def test_seed_service_clients_lets_telegram_bot_kill() -> None:
 
 
 @pytest.mark.parametrize(
-    "target", ["trading-signal", "trading-inspect", "trading-scan", "trading-record-fixtures"]
+    "target",
+    [
+        "trading-signal",
+        "trading-inspect",
+        "trading-scan",
+        "trading-record-fixtures",
+        "trading-resolve",
+    ],
 )
 def test_makefile_has_the_trading_operator_targets(target: str) -> None:
     text = MAKEFILE.read_text(encoding="utf-8")
@@ -112,3 +121,48 @@ def test_only_trading_worker_holds_the_bybit_secrets_and_none_reach_the_others(
             assert not service.get("secrets"), name
     api_env = services["trading"]["environment"]
     assert not [k for k in api_env if "BYBIT" in k and k != "HUB_TRADING_BYBIT_ENVIRONMENT"]
+
+
+# Fixed by Compose or meant for the host CLI only: `.env` must not move a container's exchange host.
+NOT_PASSED = {"bybit_environment", "bybit_base_url", "history_base_url", "core_url"}
+HOST_ONLY = {"interval_minutes", "starting_equity"}
+
+
+def variable(field: str) -> str:
+    return f"HUB_TRADING_{field.upper()}"
+
+
+@pytest.mark.parametrize("service", ["trading", "trading-worker"])
+def test_every_adjustable_setting_in_env_reaches_the_container(
+    services: dict[str, Any], service: str
+) -> None:
+    env = services[service]["environment"]
+    adjustable = set(TradingSettings.model_fields) - NOT_PASSED - HOST_ONLY
+
+    # A key without a value: Compose passes the `.env` value, or nothing (the code default stays).
+    assert {f for f in adjustable if variable(f) not in env} == set()
+    assert {f for f in adjustable if env[variable(f)] is not None} == set()
+
+
+@pytest.mark.parametrize("service", ["trading", "trading-worker"])
+def test_env_cannot_point_a_container_at_another_exchange_host(
+    services: dict[str, Any], service: str
+) -> None:
+    env = services[service]["environment"]
+
+    assert variable("bybit_base_url") not in env
+    assert env.get(variable("bybit_environment"), "testnet") == "testnet"
+
+
+def test_env_example_documents_every_trading_setting_with_its_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = ENV_EXAMPLE.read_text(encoding="utf-8")
+    documented = dict(re.findall(r"^# (HUB_TRADING_\w+)=(.*)$", text, re.MULTILINE))
+    names = {variable(field) for field in TradingSettings.model_fields}
+    defaults = TradingSettings()
+
+    assert names - set(documented) == set()
+    for name in names:
+        monkeypatch.setenv(name, documented[name])
+    assert TradingSettings() == defaults

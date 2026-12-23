@@ -3,7 +3,7 @@
 ## Việc của service
 Giao dịch (P4): chiến lược, risk gate, đặt lệnh có stop-loss trên **Bybit testnet**, nhật ký và kill switch.
 Tự verify JWT của `core` bằng `JWKSClient`; schema và role Postgres riêng (`trading`, `trading_svc`).
-Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), `/v1/trades`, `/v1/account`, `/v1/kill-switch`. `TradeWorkflow` + activity (Task 7); `ScanWorkflow`, `SyncWorkflow`, `KillSwitchWorkflow` + worker (Task 8).
+Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), `/v1/trades`, `/v1/account`, `/v1/kill-switch`. `TradeWorkflow` + activity (Task 7); `ScanWorkflow`, `SyncWorkflow`, `KillSwitchWorkflow`, `NotifyWorkflow` (child gửi thông báo) + worker (Task 8).
 
 ## Bản đồ file
 - `domain/`: `market.py`, `indicators.py`, `strategies.py`, `risk.py` (risk gate, kiểm lại), `sizing.py` (size, làm tròn), `errors.py` (cây `TradingError`).
@@ -12,12 +12,13 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 - `domain/journal.py`: `TradeStatus` + `can_transition` (quyết định #12), record đọc ra, `plain()` (Decimal → chuỗi phẳng). `application/`: `kill_switch.py`, `queries.py`, `paging.py`.
 - `adapters/db/`: `tables.py`, `trades.py`, `risk_state.py`, `snapshots.py` (SQLAlchemy Core). `adapters/http/`: `manifest.py`, `status.py`, `trades.py`, `account.py`, `kill_switch.py`, `problems.py`.
 - `domain/trade.py`: `clOrdId` (quyết định #14), tiêu đề duyệt (#13), `order_landed`. `application/trade.py`: use case của từng activity (`TradeUseCases`).
-- `adapters/temporal/`: `workflows.py` (`TradeWorkflow`), `ops_workflows.py` (scan, sync, kill switch), `activities.py` + `ops_activities.py` (DTO chuỗi), `schedules.py` (`trading.scan` 15 phút, `trading.sync` 60 s), `starter.py` (`TemporalKillSwitchStarter`, nối lười), `cli.py` (`force-signal`, `scan-now`, `inspect`). `worker.py`: `python -m trading.worker`. `application/`: `scan.py`, `sync.py`, `kill_switch.py` (API + phần worker).
+- `adapters/temporal/`: `workflows.py` (`TradeWorkflow`), `ops_workflows.py` (scan, sync, kill switch), `activities.py` + `ops_activities.py` (DTO chuỗi), `schedules.py` (`trading.scan` 15 phút, `trading.sync` 60 s), `starter.py` (`TemporalKillSwitchStarter`, nối lười), `cli.py` (`force-signal`, `scan-now`, `inspect`, `resolve-trade`). `worker.py`: `python -m trading.worker`. `application/`: `scan.py`, `sync.py`, `closing.py` (bằng chứng đã đóng), `resolve.py` (gỡ `unknown` bằng tay), `kill_switch.py` (API + phần worker).
 - `bootstrap.py`: `create_app(settings, database, auth, keys)`, `trade_activities(exchange=, engine=, settings=)`.
 - Test: `tests/workflow` (time-skipping; fake ở `support/trade_fakes.py`; đầu-cuối Postgres + `FakeExchange`), `tests/contract` (Fake và Bybit chung một hợp đồng; phản hồi private trong `support/bybit_replay.py` còn viết tay từ tài liệu), `tests/unit`, `tests/integration` (Postgres thật), `tests/smoke` (qua gateway); helper `tests/support/trading_api.py`.
 
 ## Lệnh riêng
 - `make trading-record-fixtures`: ghi lại fixture testnet (đặt rồi đóng một lệnh nhỏ nhất). Runbook: `docs/runbooks/trading-testnet.md`.
+- `make trading-resolve id=<trade id> reason="..."`: đóng một lệnh `unknown` mà sàn không còn giữ gì (runbook).
 - `make test s=trading`; `make up profile="web trading"` rồi `make smoke`.
 - `make trading-smoke [via=telegram]`: vòng thật trên testnet (đặt lệnh, kill switch). Replay: `tests/workflow/test_replay.py`, history ghi bằng `tests/support/record_histories.py`; history cũ không sửa.
 - Sau khi sửa `deploy/registry.yaml`, restart `core` (registry chỉ đọc lúc khởi động).
@@ -38,3 +39,9 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 - Sync lưu snapshot MỖI lần chạy, dấu giờ lấy trước khi đọc sàn; halted + còn vị thế thì khởi động vòng kill mới (nếu không có vòng nào đang chạy) và báo critical.
 - Risk gate lần 2 không bao giờ tăng qty: gửi min(qty mới, `approved_qty`). Lệnh đóng "chết, filled 0" là vị thế CÒN (critical), chỉ `no_position` là hết.
 - Mọi trạng thái sống có đường thoát: `awaiting_approval` quá `approval_orphan_after` bị sync chuyển `cancelled_stale`. Patch id `kill-close-skip-reconcile-when-not-sent` không được đổi tên.
+- `cancel_all` KHÔNG huỷ SL/TP/trailing stop của vị thế (`POSITION_STOPS`); chỉ lệnh vào và lệnh điều kiện. Vị thế kill switch chưa đóng được phải còn SL.
+- `closed` là trạng thái cuối: chỉ ghi khi closed-pnl phủ đủ qty của lệnh (hoặc qty đã khớp của lệnh vào đã xong), `closing.py`.
+- `unknown` chỉ rời đi theo bằng chứng của sàn (có SL → `open`; hết vị thế + đủ closed-pnl → `closed`) hoặc `resolve-trade`; `resolve-trade` từ chối khi sàn còn vị thế hay lệnh vào chưa xong.
+- Equity đầu ngày do lần sync đầu sau 0 giờ VN ghi, không ghi đè trong ngày; risk gate chỉ là dự phòng.
+- Sync và kill switch không chờ core: thông báo đi qua child `NotifyWorkflow` (ABANDON). Patch id không được đổi tên: `ops-notify-in-child`, `trade-alert-when-journal-fails`, `trade-recheck-invisible-entry`.
+- Thêm setting vào `TradingSettings` thì thêm vào `x-trading-settings` (compose) và `.env.example`; host của sàn cố ý không truyền vào container.

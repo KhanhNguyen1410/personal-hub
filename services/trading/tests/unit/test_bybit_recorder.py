@@ -12,6 +12,7 @@ from bybit_stub import TEST_SECRET, write_credentials
 
 from trading.adapters.bybit.client import BybitClient
 from trading.adapters.bybit.recorder import (
+    AccountNotFlat,
     FixtureLeak,
     record_private,
     record_public,
@@ -126,6 +127,25 @@ async def test_private_recording_refuses_when_a_response_echoes_the_secret(
         await record_private(client, out_dir, symbol="BTCUSDT")
     await client.aclose()
 
+    assert is_empty(out_dir)
+
+
+@respx.mock
+@pytest.mark.parametrize("left", ["position", "order"])
+async def test_private_recording_refuses_an_account_that_is_not_flat(
+    tmp_path: Path, out_dir: Path, left: str
+) -> None:
+    replay = replay_router(respx.mock)
+    replay.position_open = replay.stops_set = left == "position"
+    replay.resting = left == "order"
+    client = BybitClient(TradingSettings(), write_credentials(tmp_path))
+
+    with pytest.raises(AccountNotFlat):
+        await record_private(client, out_dir, symbol="BTCUSDT")
+    await client.aclose()
+
+    sent = [c.request for c in respx.calls if c.request.method == "POST"]
+    assert sent == []  # nothing placed, cancelled or closed, not even by the cleanup
     assert is_empty(out_dir)
 
 

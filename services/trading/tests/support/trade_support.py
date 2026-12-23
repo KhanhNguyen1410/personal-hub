@@ -15,13 +15,17 @@ from exchange_probe import ExchangeProbe
 from fake_exchange import FakeExchange
 from fake_starter import FakeKillSwitchStarter
 from memory_trading import MemorySnapshots, MemoryTradingState
-from ops_fakes import Notifier
+from ops_fakes import Notifier, finish
 from temporalio.client import WorkflowHandle
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 from trade_fakes import SIGNAL
 
-from trading.adapters.temporal.ops_workflows import KillSwitchResult, KillSwitchWorkflow
+from trading.adapters.temporal.ops_workflows import (
+    KillSwitchResult,
+    KillSwitchWorkflow,
+    NotifyWorkflow,
+)
 from trading.adapters.temporal.workflows import TradeInput, TradeWorkflow
 from trading.application.sync import SyncAccount
 from trading.bootstrap import (
@@ -83,7 +87,7 @@ async def run_trade_during_kill(env: WorkflowEnvironment) -> Outcome:
     async with Worker(
         env.client,
         task_queue=TASK_QUEUE,
-        workflows=[TradeWorkflow, KillSwitchWorkflow],
+        workflows=[TradeWorkflow, KillSwitchWorkflow, NotifyWorkflow],
         activities=[*trade.all(), *kill.all(), *notifier.activities(), *core.activities()],
     ):
         result = await env.client.execute_workflow(
@@ -92,7 +96,7 @@ async def run_trade_during_kill(env: WorkflowEnvironment) -> Outcome:
             id=f"test.trade-during-kill.{uuid.uuid4()}",
             task_queue=TASK_QUEUE,
         )
-        kill_result = await kills[0].result()
+        kill_result = await finish(env, kills[0])
     sync = SyncAccount(
         exchange=probe,
         journal=journal,

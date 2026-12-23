@@ -93,3 +93,14 @@ def test_settings_accept_leverage_hard_cap_of_ten(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("HUB_TRADING_MAX_LEVERAGE", "10")
 
     assert TradingSettings().max_leverage == 10
+
+
+@pytest.mark.parametrize("name", ["HUB_TRADING_TAKER_FEE", "HUB_TRADING_BACKTEST_SLIPPAGE"])
+@pytest.mark.parametrize("value", ["-0.0001", "1"])
+def test_settings_refuse_a_cost_rate_that_would_enlarge_or_empty_the_order(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValidationError):
+        TradingSettings()

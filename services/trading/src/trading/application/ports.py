@@ -55,7 +55,7 @@ class OrderPlacer(Protocol):
         ...
 
     async def close_position(self, symbol: str, client_order_id: str) -> PlacedOrder:
-        """Close the whole position at market and cancel its attached TP/SL."""
+        """Close the whole position at market; the exchange drops its TP/SL with it."""
         ...
 
     async def find_order(self, symbol: str, client_order_id: str) -> PlacedOrder | None:
@@ -63,7 +63,11 @@ class OrderPlacer(Protocol):
         ...
 
     async def cancel_all(self) -> int:
-        """Cancel every pending and conditional order; returns how many were cancelled."""
+        """Cancel every order that could open or change a position; returns how many.
+
+        A position's own stop-loss, take-profit and trailing stop stay: they go when the position
+        does, and a position nobody managed to close must keep its stop.
+        """
         ...
 
 
@@ -96,7 +100,12 @@ class TradeJournal(Protocol):
 
     async def record_rejection(
         self, signal: Signal, rejected: Rejected, *, now: datetime
-    ) -> uuid.UUID: ...
+    ) -> uuid.UUID:
+        """Keep the signal as `rejected_by_risk`; a row of it still awaiting approval ends so too.
+
+        A row already past that wait (an order may be out) is left alone.
+        """
+        ...
 
     async def transition(  # noqa: PLR0913 - the journal's one write; the event rides along
         self,
@@ -157,7 +166,10 @@ class RiskContextReader(Protocol):
     async def context(
         self, *, equity: Decimal, day: date, open_symbols: frozenset[str]
     ) -> RiskContext:
-        """The risk gate's input; the first call of a day fixes that day's start equity."""
+        """The risk gate's input.
+
+        Fixes the day's start equity if the sync has not (`record_day_start`).
+        """
         ...
 
     async def is_halted(self) -> bool:
@@ -166,6 +178,10 @@ class RiskContextReader(Protocol):
 
 
 class RiskStateStore(RiskContextReader, Protocol):
+    async def record_day_start(self, *, day: date, equity: Decimal) -> None:
+        """Fix the start equity of business day `day`; a day that has one keeps it."""
+        ...
+
     async def day_start_equity(self, day: date) -> Decimal | None: ...
 
     async def halt(self, *, by: str, now: datetime) -> HaltState:

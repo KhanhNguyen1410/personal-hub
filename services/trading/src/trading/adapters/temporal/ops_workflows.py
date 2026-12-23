@@ -1,4 +1,5 @@
-"""`ScanWorkflow`, `SyncWorkflow` and `KillSwitchWorkflow`: three small loops around activities.
+"""`ScanWorkflow`, `SyncWorkflow` and `KillSwitchWorkflow`: three small loops around activities,
+and `NotifyWorkflow`, the child that delivers what the last two have to say.
 
 WATCH: code ở đây chạy lại khi replay: không I/O, không `datetime.now()`, không `uuid4()`.
 WATCH: không có activity đặt lệnh VÀO nào ở đây; kill switch chỉ huỷ và đóng.
@@ -45,7 +46,8 @@ KILL_EVENT: Final = "trading.kill-switch"
 RUN_ID_CHARS: Final = 8
 # `workflow.patched` id (final review S3): runs started before it reconcile every close failure.
 SKIP_RECONCILE_WHEN_NOT_SENT: Final = "kill-close-skip-reconcile-when-not-sent"
-
+# Code review C1, C3: runs started before it send their notifications themselves.
+NOTIFY_IN_CHILD: Final = "ops-notify-in-child"
 
 # Temporal reports an activity's exception by its class NAME.
 NOT_SENT_ERRORS: Final = frozenset(
@@ -56,6 +58,11 @@ NOT_SENT_ERRORS: Final = frozenset(
 def kill_switch_workflow_id(halt_id: str) -> str:
     """`trading.kill-switch.<halt id>`: one workflow per halt, however often the API is called."""
     return f"trading.kill-switch.{halt_id}"
+
+
+def notify_workflow_id(workflow_id: str, run_id: str) -> str:
+    """The child that delivers one run's notifications; the run id keeps two runs apart."""
+    return f"{workflow_id}.notify.{run_id}"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -110,14 +117,37 @@ class ScanWorkflow:
 
 
 @workflow.defn
+class NotifyWorkflow:
+    """Delivers one run's notifications, for as long as `OUTAGE_BUDGET` each, on its own time."""
+
+    @workflow.run
+    async def run(self, notes: list[NotificationRequest]) -> int:
+        """How many notes core accepted."""
+        sent = 0
+        for note in notes:
+            try:
+                await _notify(note.event, note.title, note.severity)
+            except ActivityError:
+                # One note core refuses (4xx) must not drop the ones after it.
+                workflow.logger.error("notification not delivered: %s", note.title)
+                continue
+            sent += 1
+        return sent
+
+
+@workflow.defn
 class SyncWorkflow:
     @workflow.run
     async def run(self) -> SyncResult:
         report = await workflow.execute_activity_method(
             SyncActivities.sync_account, start_to_close_timeout=SYNC_TIMEOUT, retry_policy=HTTP_CALL
         )
-        for note in report.notes:
-            await _notify(SYNC_EVENT, note.title, note.severity)
+        await _hand_over(
+            [
+                NotificationRequest(event=SYNC_EVENT, title=note.title, severity=note.severity)
+                for note in report.notes
+            ]
+        )
         return SyncResult(closed=report.closed)
 
 
@@ -144,7 +174,7 @@ class KillSwitchWorkflow:
             await _settle()
             await workflow.sleep(KILL_CHECK_INTERVAL)
             await looks.scan()
-        # An entry that landed during the run brought its own stop/target orders; sweep them last.
+        # Orders that appeared during the run go too; a position's own stop-loss never does (C8).
         late = await _cancel_all()
         cancel_ok = cancelled is not None and late is not None
         total = (cancelled or 0) + (late or 0)
@@ -240,6 +270,26 @@ async def _reconcile_close(request: KillCloseRequest) -> PlaceResult | None:
         return None
 
 
+async def _hand_over(notes: list[NotificationRequest]) -> None:
+    """Give the notes to a child that outlives this run, and do not wait for them."""
+    # WATCH: core chết thì gửi thông báo thử lại tới 1 giờ. Chờ ở đây là giữ workflow "đang chạy":
+    # Schedule sync (overlap SKIP) ngừng chạy, và gọi lại kill switch chỉ nhập vào vòng đã xong việc
+    # chứ không đóng thêm gì. Child ABANDON gửi tiếp một mình; thông báo muộn chứ không mất.
+    if not notes:
+        return
+    if not workflow.patched(NOTIFY_IN_CHILD):
+        for note in notes:
+            await _notify(note.event, note.title, note.severity)
+        return
+    info = workflow.info()
+    await workflow.start_child_workflow(
+        NotifyWorkflow.run,
+        notes,
+        id=notify_workflow_id(info.workflow_id, info.run_id),
+        parent_close_policy=workflow.ParentClosePolicy.ABANDON,
+    )
+
+
 async def _summary(cancelled: int, closed: list[str], *, clean: bool, scans_failed: int) -> None:
     state = "sạch" if clean else "CHƯA SẠCH, kiểm tra tay trên sàn"
     what = ", ".join(closed) or "không vị thế nào"
@@ -248,7 +298,7 @@ async def _summary(cancelled: int, closed: list[str], *, clean: bool, scans_fail
         title += f" ({scans_failed} lần quét sàn lỗi)"
     # A scan that failed is a critical event even when a later one recovered.
     severity = "warning" if clean and not scans_failed else "critical"
-    await _notify(KILL_EVENT, title, severity)
+    await _hand_over([NotificationRequest(event=KILL_EVENT, title=title, severity=severity)])
 
 
 async def _notify(event: str, title: str, severity: str) -> None:

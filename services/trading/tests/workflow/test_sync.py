@@ -5,12 +5,13 @@ from collections.abc import AsyncIterator
 
 import pytest
 import pytest_asyncio
-from ops_fakes import FakeSync, Notifier, note
+from ops_fakes import FakeSync, Notifier, finish, note
+from temporalio.client import WorkflowHandle
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
 from trading.adapters.temporal.ops_activities import SyncReportDTO
-from trading.adapters.temporal.ops_workflows import SyncResult, SyncWorkflow
+from trading.adapters.temporal.ops_workflows import NotifyWorkflow, SyncResult, SyncWorkflow
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -23,14 +24,16 @@ async def env(time_skipping_env: WorkflowEnvironment) -> AsyncIterator[tuple[Fak
     async with Worker(
         time_skipping_env.client,
         task_queue=TASK_QUEUE,
-        workflows=[SyncWorkflow],
+        workflows=[SyncWorkflow, NotifyWorkflow],
         activities=[*sync.activities(), *notifier.activities()],
     ):
         yield sync, notifier
 
 
-async def run_sync(time_skipping_env: WorkflowEnvironment) -> SyncResult:
-    return await time_skipping_env.client.execute_workflow(
+async def start_sync(
+    time_skipping_env: WorkflowEnvironment,
+) -> WorkflowHandle[SyncWorkflow, SyncResult]:
+    return await time_skipping_env.client.start_workflow(
         SyncWorkflow.run, id=f"test.sync.{uuid.uuid4()}", task_queue=TASK_QUEUE
     )
 
@@ -47,7 +50,7 @@ async def test_sync_reports_the_closed_count_and_notifies_each_note(
         ],
     )
 
-    result = await run_sync(time_skipping_env)
+    result = await finish(time_skipping_env, await start_sync(time_skipping_env))
 
     assert result.closed == 1
     assert [(n.title, n.severity) for n in notifier.sent] == [
@@ -61,7 +64,7 @@ async def test_sync_with_nothing_to_report_sends_nothing(
 ) -> None:
     _, notifier = env
 
-    result = await run_sync(time_skipping_env)
+    result = await (await start_sync(time_skipping_env)).result()
 
     assert result.closed == 0
     assert notifier.sent == []
@@ -73,6 +76,38 @@ async def test_sync_retries_the_activity_when_the_exchange_is_briefly_down(
     sync, _ = env
     sync.failures = 2
 
-    result = await run_sync(time_skipping_env)
+    result = await (await start_sync(time_skipping_env)).result()
 
     assert (result.closed, sync.calls["sync_account"]) == (0, 3)
+
+
+async def test_sync_ends_at_once_while_core_is_down_and_the_note_arrives_later(
+    time_skipping_env: WorkflowEnvironment, env: tuple[FakeSync, Notifier]
+) -> None:
+    # Overlap is SKIP: a run waiting for core would stop every later sync (code review C1).
+    sync, notifier = env
+    sync.report = SyncReportDTO(closed=1, notes=[note("Kiểm tra tay", "critical")])
+    notifier.down = True
+
+    handle = await start_sync(time_skipping_env)
+    result = await handle.result()
+    description = await handle.describe()
+    notifier.down = False
+    await finish(time_skipping_env, handle)
+
+    assert result.closed == 1
+    assert description.close_time is not None
+    assert (description.close_time - description.start_time).total_seconds() < 30
+    assert [n.title for n in notifier.sent] == ["Kiểm tra tay"]
+
+
+async def test_a_note_core_refuses_does_not_drop_the_notes_after_it(
+    time_skipping_env: WorkflowEnvironment, env: tuple[FakeSync, Notifier]
+) -> None:
+    sync, notifier = env
+    sync.report = SyncReportDTO(closed=0, notes=[note("bad"), note("Kiểm tra tay", "critical")])
+    notifier.refused = {"bad"}
+
+    await finish(time_skipping_env, await start_sync(time_skipping_env))
+
+    assert [n.title for n in notifier.sent] == ["Kiểm tra tay"]

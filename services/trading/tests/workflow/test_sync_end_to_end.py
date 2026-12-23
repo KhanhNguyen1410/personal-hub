@@ -11,7 +11,7 @@ import pytest_asyncio
 from builders import stored_signal
 from fake_exchange import FakeExchange
 from fake_starter import FakeKillSwitchStarter
-from ops_fakes import Notifier
+from ops_fakes import Notifier, finish
 from sqlalchemy.ext.asyncio import AsyncEngine
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
@@ -22,7 +22,7 @@ from hub_common.db import DatabaseSettings, create_database_engine
 from hub_tools.testing.service_db import migrated_service_database
 from trading.adapters.db.snapshots import SqlSnapshotStore
 from trading.adapters.db.trades import SqlTradeJournal, SqlTradeReader
-from trading.adapters.temporal.ops_workflows import SyncResult, SyncWorkflow
+from trading.adapters.temporal.ops_workflows import NotifyWorkflow, SyncResult, SyncWorkflow
 from trading.bootstrap import sync_activities
 from trading.domain.journal import TradeFields, TradeStatus
 from trading.domain.market import EntryOrder, Side
@@ -72,7 +72,7 @@ async def notifier(
     async with Worker(
         time_skipping_env.client,
         task_queue=TASK_QUEUE,
-        workflows=[SyncWorkflow],
+        workflows=[SyncWorkflow, NotifyWorkflow],
         activities=[activities.sync_account, *notifier.activities()],
     ):
         yield notifier
@@ -102,10 +102,11 @@ async def open_trade(journal: SqlTradeJournal, exchange: FakeExchange) -> uuid.U
     return trade_id
 
 
-async def run_sync(env: WorkflowEnvironment) -> SyncResult:
-    return await env.client.execute_workflow(
+async def run_sync(env: WorkflowEnvironment, *, notes: bool = False) -> SyncResult:
+    handle = await env.client.start_workflow(
         SyncWorkflow.run, id=f"test.sync-e2e.{uuid.uuid4()}", task_queue=TASK_QUEUE
     )
+    return await (finish(env, handle) if notes else handle.result())
 
 
 @pytest.mark.usefixtures("notifier")
@@ -115,7 +116,7 @@ async def test_sync_closes_the_journal_trade_when_the_stop_loss_filled_on_the_ex
     trade_id = await open_trade(SqlTradeJournal(engine), exchange)
     exchange.hit_stop(SYMBOL)  # -50 USDT
 
-    result = await run_sync(time_skipping_env)
+    result = await run_sync(time_skipping_env, notes=True)
 
     detail = await SqlTradeReader(engine).get(trade_id)
     assert result.closed == 1
@@ -133,7 +134,7 @@ async def test_sync_notifies_the_close_and_keeps_snapshotting(
     await open_trade(SqlTradeJournal(engine), exchange)
     exchange.hit_stop(SYMBOL)
 
-    await run_sync(time_skipping_env)
+    await run_sync(time_skipping_env, notes=True)
     again = await run_sync(time_skipping_env)
 
     assert again.closed == 0  # the second run finds nothing left to close

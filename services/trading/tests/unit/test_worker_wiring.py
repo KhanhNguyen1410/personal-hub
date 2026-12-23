@@ -18,7 +18,7 @@ from hub_common.db import DatabaseSettings
 from trading.bootstrap import build_worker_dependencies, risk_limits
 from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
-from trading.worker import quiet_http_logs
+from trading.worker import WORKFLOWS, quiet_http_logs
 
 REQUIRED: Final = {
     "is_halted",
@@ -85,6 +85,18 @@ async def test_worker_registers_every_activity_the_workflows_call_exactly_once(
     assert set(names) >= REQUIRED
     assert [n for n, count in names.items() if count > 1] == []
     assert not {n for n in names if n not in REQUIRED}, "an activity no workflow calls"
+
+
+def test_worker_registers_every_workflow_including_the_notification_child() -> None:
+    names = {workflow.__name__ for workflow in WORKFLOWS}
+
+    assert names == {
+        "TradeWorkflow",
+        "ScanWorkflow",
+        "SyncWorkflow",
+        "KillSwitchWorkflow",
+        "NotifyWorkflow",
+    }
 
 
 def test_worker_builds_risk_limits_from_settings_including_fee_and_slippage() -> None:

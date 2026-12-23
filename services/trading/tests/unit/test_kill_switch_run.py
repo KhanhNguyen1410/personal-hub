@@ -4,6 +4,7 @@ Carried item (a): symbols with a live trade OR a position are closed after `canc
 path places a new entry.
 """
 
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -120,9 +121,34 @@ def test_kill_close_id_is_valid_for_the_exchange_and_never_an_entry_or_emergency
     assert value[0] == "k"
 
 
-def test_kill_close_id_for_a_symbol_that_would_not_fit_is_refused_not_truncated() -> None:
-    with pytest.raises(ValueError, match="clOrdId"):
-        kill_close_client_order_id(HALT_ID, "1000PEPE-USDT-SWAP", run=RUN, attempt=1)
+# Too long, with punctuation, or not ASCII: names that do not fit as they are (code review C6).
+ODD_SYMBOLS = (
+    "1000PEPEUSDT",
+    "1000BONKUSDT",
+    "BTCUSDT-26DEC25",
+    "BTC-USDT",
+    "币安人生USDT",
+    "龙虾USDT",
+)
+
+
+def test_kill_close_id_of_any_symbol_is_valid_and_distinct() -> None:
+    symbols = (BTC, ETH, *ODD_SYMBOLS)
+    ids = {
+        kill_close_client_order_id(HALT_ID, symbol, run=RUN, attempt=attempt)
+        for symbol in symbols
+        for attempt in (1, 2, 3)
+    }
+
+    assert len(ids) == len(symbols) * 3
+    assert all(re.fullmatch(r"k[A-Za-z0-9]{1,31}", i) for i in ids)
+
+
+def test_kill_close_id_of_a_long_symbol_is_deterministic() -> None:
+    first = kill_close_client_order_id(HALT_ID, "1000PEPEUSDT", run=RUN, attempt=1)
+    again = kill_close_client_order_id(HALT_ID, "1000PEPEUSDT", run=RUN, attempt=1)
+
+    assert first == again
 
 
 # --- what to close ----------------------------------------------------------------------------
@@ -203,10 +229,15 @@ async def test_close_for_kill_lets_other_exchange_refusals_through(world: World)
 
 
 # --- cancelling -------------------------------------------------------------------------------
-async def test_cancel_all_returns_how_many_orders_went(world: World) -> None:
+async def test_cancel_all_returns_how_many_orders_went_and_keeps_position_stops(
+    world: World,
+) -> None:
     await world.exchange.place_entry(entry(BTC, uuid.uuid4()))  # carries a stop-loss and a target
+    world.exchange.rest_orders(2)
 
-    assert await CancelAllOrders(orders=world.probe)() == 1
+    assert await CancelAllOrders(orders=world.probe)() == 2
+    [position] = await world.exchange.positions()
+    assert position.stop_loss == Decimal(90)
 
 
 async def test_cancel_all_raises_when_the_exchange_cannot_cancel_everything(world: World) -> None:

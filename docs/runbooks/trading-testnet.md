@@ -28,8 +28,10 @@ make trading-inspect             # số dư, vị thế
 ```
 - `record-fixtures` **từ chối ghi** nếu thấy key, secret hoặc chuỗi giống chữ ký, và ghi tất cả hoặc không file nào
   (riêng phần public ghi trước, không cần key).
+- `record-fixtures` cũng **từ chối chạy** (`AccountNotFlat`) khi tài khoản đang có vị thế hoặc lệnh mở, vì nó đóng vị thế ở
+  bước dọn dẹp. Đóng hết trước đã.
 - `permission denied` khi đọc `/run/secrets/bybit_api_key`: đặt `HUB_TRADING_WORKER_UID`/`_GID` trong `.env` (`id -u`, `id -g`).
-- `docker inspect <container> --format '{{json .Config.Env}}'` chỉ thấy `HUB_TRADING_BYBIT_ENVIRONMENT`, không có key.
+- `docker inspect <container> --format '{{json .Config.Env}}'` thấy các `HUB_TRADING_*` không bí mật, không có key.
 
 ## Nghiệm thu P4
 
@@ -44,7 +46,23 @@ Tài khoản trước khi chạy lại. Chi tiết: `docs/notes/p4/task-10-accep
 - Smoke **không** tự nhả một kill switch đang bật: thấy halted là dừng ngay. Xem sàn, đợi snapshot sạch, rồi "Bật lại giao
   dịch" trên Hub trước khi chạy lại.
 - Một lượt đủ (3 smoke Hub + 1 Telegram + seed e2e) dùng đúng 5 lệnh = `HUB_TRADING_MAX_TRADES_PER_DAY`; chạy lại cùng ngày
-  (giờ VN) sẽ bị `daily_trade_limit`. Đợi qua 0 giờ VN hoặc tăng tạm giới hạn trên testnet.
+  (giờ VN) sẽ bị `daily_trade_limit`. Đợi qua 0 giờ VN hoặc tăng tạm giới hạn trong `.env` rồi chạy lại `make up`.
+
+## Gỡ một lệnh `unknown`
+
+Sync tự gỡ khi sàn có bằng chứng: còn vị thế có SL → `open`; hết vị thế và đủ closed-pnl → `closed`. Còn lại nó nhắc mỗi giờ.
+Kill switch không nhả được khi còn lệnh `unknown`.
+
+1. Xem sàn: `make trading-inspect` và trang Orders trên testnet.bybit.com.
+2. Còn vị thế: đặt SL cho nó trên sàn (sync chuyển sang `open` trong 1 phút), hoặc đóng nó trên sàn.
+3. Không còn vị thế, không còn lệnh vào đang chờ mà vẫn `unknown` (ví dụ lệnh chưa từng khớp):
+   ```
+   make trading-resolve id=<trade id> reason="không có lệnh trên sàn"
+   ```
+   `id` là mã 32 ký tự trong thông báo (`client_order_id` của lệnh vào). Lệnh bị từ chối nếu sàn còn vị thế hoặc lệnh vào
+   chưa xong. PnL chỉ được ghi khi sàn có đủ closed-pnl; `pnl unknown` nghĩa là để trống.
+
+Lệnh này cũng dùng cho lệnh `open` bị nhắc "sàn chưa đủ closed-pnl".
 
 ## Xoay key, hoặc nghi lộ key
 

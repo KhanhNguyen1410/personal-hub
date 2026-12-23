@@ -5,9 +5,9 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: code Task 0–11 xong, review cuối đã xử lý (B1, S1–S8); nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
+- **Phase:** P4 Trading: code Task 0–11 xong, review cuối (B1, S1–S8) và `/code-review high` (C1–C16) đã xử lý; nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
 - **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI. Spec §6 chờ Khánh duyệt ghi chú phiên bản.
-- **Bước tiếp theo:** Khánh duyệt đoạn spec §6 (trong `.superpowers/sdd/plan-p4/final-fix-report.md`), tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật, đo RAM worker; hỏi merge.
+- **Bước tiếp theo:** Khánh duyệt đoạn spec §6 (mục "Đề xuất spec §6" trong `docs/notes/p4/rulings.md`), tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật, đo RAM worker; hỏi merge.
 - **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới; đồng ý push.
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
@@ -41,6 +41,22 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P4 / Task 11: đợt sửa thứ hai (`/code-review high`, C1–C16)
+- **Đã làm:** xác nhận và sửa cả 16 điểm (C12 đúng một phần). Kill switch giữ SL của vị thế chưa đóng được và đóng được mọi symbol; `unknown` có đường ra (sync theo bằng chứng, hoặc `make trading-resolve`); equity đầu ngày do sync ghi; `closed` chờ đủ closed-pnl; thông báo qua child `NotifyWorkflow`; mức rủi ro trong `.env` tới được container. Chi tiết: `notes/p4/task-11-final-review.md`, `notes/p4/rulings.md`.
+- **File đã đổi:** `services/trading/src/trading/**` (mới: `application/{closing,resolve}.py`), `services/trading/tests/**`, `deploy/compose/compose.yaml`, `.env.example`, `Makefile`, `docs/**`. Không có migration.
+- **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest services/trading/tests/workflow/test_replay.py`.
+- **Bằng chứng:**
+  - RED C8: `assert None == Decimal('96500')` (SL bị huỷ); C6: `ValueError: clOrdId must be 1-32 letters or digits`; C2: `assert UNKNOWN is OPEN`; C4: `'SqlRiskStateStore' object has no attribute 'record_day_start'`; C13: `assert (1, CLOSED) == (0, OPEN)`; C1/C3/C10: `WorkflowFailureError`.
+  - Replay 6 history cũ xanh, không thu lại.
+  - `make check` exit 0: `1521 passed, 37 deselected, 1 warning`, `coverage gate passed`; FE `102 passed` + `12 passed`.
+- **Chưa kiểm được:** hành vi `cancel-all` mới và việc sàn tự gỡ SL/TP chỉ dựa vào tài liệu Bybit (key còn 10003); ba nhánh `patched` mới chưa có history.
+- **Câu hỏi mở:** duyệt đoạn spec §6? đồng ý push + PR nháp?
+- **Bước tiếp theo:** key + token → vòng thật → hỏi merge.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-23 · P4 / Task 11: review cuối và đóng phase (phần không cần key)
 - **Đã làm:** sửa B1 (lệnh đóng khẩn cấp chết không khớp bị báo "không còn vị thế"), S1 (qty lần 2 ≤ qty đã duyệt), S2 (đọc vị thế trước khi đóng thử 3 lần), S3 (kill switch không tra cứu lỗi chắc chắn chưa gửi, `workflow.patched`), S4 (2xx thiếu `retCode` → không rõ), S5 (sync dọn `awaiting_approval` mồ côi), S6 (`void invalidateQueries`), S7 (smoke không tự release), S8 (test flaky) và 10 gợi ý rẻ. Tài liệu: `learn/p4.md` mục Task 11, `notes/p4/rulings.md`, `notes/p4/task-11-final-review.md`, ADR-014 (mới), cập nhật ADR-013/015, `learn/harness.md`, runbook, plan (environment `testnet`, bảng nghiệm thu).

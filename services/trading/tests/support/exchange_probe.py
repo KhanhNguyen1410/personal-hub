@@ -32,6 +32,7 @@ class ExchangeProbe:
     log: list[str] = field(default_factory=list)
     fail_find: bool = False
     fail_cancel_all: bool = False
+    fail_pnl: set[str] = field(default_factory=set)  # symbols whose close history errors
     closes: list[tuple[str, str]] = field(default_factory=list)  # (symbol, clOrdId)
     # Runs right after `cancel_all`: lets a test land an entry "late", as a real in-flight one can.
     # Runs inside `find_order` before it answers: lets a test move a trade "meanwhile", as its
@@ -56,6 +57,9 @@ class ExchangeProbe:
         return await self.inner.equity()
 
     async def closed_pnl(self, symbol: str, *, since: datetime) -> list[ClosedPnl]:
+        if symbol in self.fail_pnl:
+            message = "exchange busy"
+            raise ExchangeUnavailable(message)
         return await self.inner.closed_pnl(symbol, since=since)
 
     async def find_order(self, symbol: str, client_order_id: str) -> PlacedOrder | None:

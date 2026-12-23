@@ -3,6 +3,7 @@
 import re
 import uuid
 from decimal import ROUND_UP, Decimal
+from hashlib import sha256
 from typing import Final
 
 from trading.domain.market import PlacedOrder, Side, ensure_client_order_id
@@ -31,7 +32,9 @@ def close_client_order_id(trade_id: uuid.UUID) -> str:
 
 KILL_ID_PREFIX: Final = "k"
 _HALT_CHARS: Final = 12
-_NOT_ALNUM: Final = re.compile(r"[^A-Za-z0-9]")
+_SYMBOL_CHARS: Final = 10
+# Symbols that go into the id as they are; every other one goes in as a hash.
+_PLAIN_SYMBOL: Final = re.compile(rf"[A-Z0-9]{{1,{_SYMBOL_CHARS}}}")
 
 
 def kill_close_client_order_id(halt_id: uuid.UUID, symbol: str, *, run: str, attempt: int) -> str:
@@ -40,12 +43,19 @@ def kill_close_client_order_id(halt_id: uuid.UUID, symbol: str, *, run: str, att
     Example: `k0123456789abdeadbeefBTCUSDT1` (29 characters). The halt id survives a second call of
     the API (`halt()` keeps it while halted), so the workflow RUN (8 hex of its run id) is part of
     the id: a new run never reuses a close id of an earlier one, which the exchange would refuse and
-    a lookup would mistake for "already closed". Punctuation is dropped from the symbol.
+    a lookup would mistake for "already closed".
+
+    A symbol that is not 1 to 10 capitals and digits (`1000PEPEUSDT`) goes in as the first 10 hex
+    digits of its SHA-256, so any position can be closed.
 
     Raises:
-        ValueError: the result is not 1 to 32 letters or digits (a long symbol is refused, not cut).
+        ValueError: `run` or `attempt` make the id longer than 32 letters or digits.
     """
-    base = _NOT_ALNUM.sub("", symbol)
+    # WATCH: symbol ngắn GIỮ nguyên định dạng cũ: một KillSwitchWorkflow chạy dở tra lại đúng id nó
+    # đã gửi trước khi nâng cấp. Symbol dài thì id cũ luôn ném ValueError nên chưa từng gửi gì.
+    # Hash là hex THƯỜNG, symbol là chữ HOA: chỉ trùng được khi 10 ký tự hash toàn là số.
+    plain = _PLAIN_SYMBOL.fullmatch(symbol) is not None
+    base = symbol if plain else sha256(symbol.encode()).hexdigest()[:_SYMBOL_CHARS]
     value = f"{KILL_ID_PREFIX}{halt_id.hex[:_HALT_CHARS]}{run}{base}{attempt}"
     ensure_client_order_id(value)
     return value

@@ -39,6 +39,8 @@ FAILURES = [
     answer(code=10006),
     answer(code=10016),
     answer(code=10000),
+    answer(code=429),
+    answer(code=10429),
     # 2xx JSON that is not a Bybit envelope (a proxy page, a truncated answer): after the request
     # left, an odd reply is "unknown", never "certainly refused" (final review S4).
     httpx.Response(200, json={"unexpected": True}),
@@ -53,6 +55,8 @@ IDS = [
     "10006",
     "10016",
     "10000",
+    "ret-429",
+    "10429",
     "2xx-no-retcode",
     "2xx-not-object",
 ]

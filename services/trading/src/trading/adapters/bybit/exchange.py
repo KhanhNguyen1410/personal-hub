@@ -55,6 +55,23 @@ PNL_PAGE: Final = "100"
 # closed-pnl accepts at most a seven-day window per query.
 PNL_WINDOW: Final = timedelta(days=7)
 MAX_CANCEL_PASSES: Final = 5
+# WATCH: `cancel-all` không có `orderFilter` huỷ CẢ SL/TP của vị thế (tài liệu v5). Hai lời gọi này
+# chỉ huỷ lệnh thường, và lệnh điều kiện trừ TP/SL và trailing stop (`stopOrderType=Stop`).
+CANCEL_FILTERS: Final = (
+    {"orderFilter": "Order"},
+    {"orderFilter": "StopOrder", "stopOrderType": "Stop"},
+)
+# `stopOrderType` of orders that only ever reduce the position they belong to.
+POSITION_STOPS: Final = frozenset(
+    {
+        "StopLoss",
+        "TakeProfit",
+        "PartialStopLoss",
+        "PartialTakeProfit",
+        "TrailingStop",
+        "MmRateClose",
+    }
+)
 # Reads of the position before a close is sent (final review S2); pause between them, seconds.
 CLOSE_READ_ATTEMPTS: Final = 3
 CLOSE_READ_PAUSE_SECONDS: Final = 0.5
@@ -255,22 +272,37 @@ class BybitExchange:
         return None
 
     async def cancel_all(self) -> int:
-        """Cancel every USDT linear order, TP/SL included; raises unless none is left."""
+        """Cancel every USDT linear order except a position's own TP/SL; raises unless all went."""
         scope = {"category": CATEGORY, "settleCoin": SETTLE_COIN}
         cancelled = 0
         for _ in range(MAX_CANCEL_PASSES):
-            result = await self._client.post("/v5/order/cancel-all", scope)
-            # WATCH: kill switch dựa vào hợp đồng "huỷ hết hoặc ném lỗi"; `success` khác "1", hay
-            # còn lệnh mở sau mọi lượt, đều là lỗi để activity thử lại.
-            if result.get("success") != "1":
-                msg = "cancel-all did not succeed"
-                raise ExchangeUnavailable(msg)
-            cancelled += len(result.get("list") or [])
-            query = {"settleCoin": SETTLE_COIN, "limit": ORDER_PAGE}
-            if not await self._rows("/v5/order/realtime", query, private=True):
+            for order_filter in CANCEL_FILTERS:
+                result = await self._client.post("/v5/order/cancel-all", {**scope, **order_filter})
+                # WATCH: kill switch dựa vào hợp đồng "huỷ hết hoặc ném lỗi"; `success` khác "1",
+                # hay còn lệnh mở sau mọi lượt, đều là lỗi để activity thử lại.
+                if result.get("success") != "1":
+                    msg = "cancel-all did not succeed"
+                    raise ExchangeUnavailable(msg)
+                cancelled += len(result.get("list") or [])
+            if not await self.has_open_orders():
                 return cancelled
         msg = f"orders are still open after {MAX_CANCEL_PASSES} cancel-all passes"
         raise ExchangeUnavailable(msg)
+
+    async def has_open_orders(self) -> bool:
+        """Whether any USDT linear order is open, other than a position's own TP/SL."""
+        # WATCH: phải đọc hết các trang: SL/TP được giữ lại có thể lấp đầy trang đầu.
+        query = {"category": CATEGORY, "settleCoin": SETTLE_COIN, "limit": ORDER_PAGE}
+        cursor = ""
+        while True:
+            params = {**query, "cursor": cursor} if cursor else query
+            result = await self._client.get("/v5/order/realtime", params, private=True)
+            rows = result.get("list") or []
+            if any(row.get("stopOrderType") not in POSITION_STOPS for row in rows):
+                return True
+            cursor = result.get("nextPageCursor") or ""
+            if not cursor or not rows:
+                return False
 
     # --- PositionReader --------------------------------------------------------------------
     async def positions(self) -> list[Position]:

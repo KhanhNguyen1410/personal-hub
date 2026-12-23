@@ -59,6 +59,27 @@ Quyết định có ảnh hưởng tiền đánh dấu 💰. Khánh có thể ph
 - Ruling (gợi ý, không sửa): `ExchangeAuthFailed` lúc đặt lệnh vẫn đi đường tra cứu → `unknown` + critical, không chuyển thành `failed` — cách hiện tại bảo thủ, đằng nào người cũng phải sửa key — giá nếu sai: cặp tiền bị giữ ở `unknown` tới khi người xem.
 - Ruling (gợi ý): `RecheckAndSize` chạy lại sau khi lần trước đã commit lời từ chối thì trả kết quả theo journal (idempotent) — giá nếu sai: không.
 
+## Ruling của đợt sửa code review (C1–C16)
+
+- 💰 Ruling (C2, controller): sync tự gỡ `unknown` khi sàn có bằng chứng: vị thế cùng chiều có SL → `open`; hết vị thế và closed-pnl phủ đủ qty → `closed`. SL khác kế hoạch vẫn sang `open` nhưng báo `warning` — giá nếu sai: lệnh chạy với SL lệch tới khi người đọc cảnh báo.
+- 💰 Ruling (C2): `resolve-trade` chỉ chuyển `unknown`/`open` → `closed`, từ chối khi sàn còn vị thế hoặc lệnh vào còn khớp được; không có bằng chứng thì PnL để trống, không ghi 0. Quy tắc release không đổi — giá nếu sai: nhật ký thiếu PnL của lệnh đó.
+- 💰 Ruling (C4, controller): ngày là ngày VN (quyết định #5); equity đầu ngày do lần sync đầu sau 0 giờ ghi, không ghi đè — giá nếu sai: worker tắt lúc 0 giờ thì mốc là lần sync đầu sau đó.
+- 💰 Ruling (C8): `cancel_all` tách được theo tài liệu v5 (`orderFilter=Order`, rồi `StopOrder` + `stopOrderType=Stop`), nên SL/TP của vị thế được giữ ở cả lần huỷ đầu và cuối; sàn tự gỡ khi vị thế đóng. Lệnh điều kiện do người tự đặt vẫn bị huỷ — giá nếu sai: SL sót lại sau khi đóng (reduce-only) hoặc bị huỷ như trước; chưa kiểm trên sàn thật.
+- 💰 Ruling (C6): id đóng của kill switch giữ định dạng cũ khi symbol là 1–10 chữ HOA/số (BTC, ETH), để `KillSwitchWorkflow` đang chạy ở Temporal dev tra đúng lệnh đã gửi; symbol khác dùng 10 ký tự SHA-256 — giá nếu sai: hai symbol trùng hash (≈ 2^-40) thì một lệnh đóng bị coi là đã gửi.
+- 💰 Ruling (C13): đủ bằng chứng = tổng qty closed-pnl ≥ qty của lệnh, hoặc ≥ qty đã khớp của lệnh vào đã xong (khớp một phần); chưa đủ thì chờ và nhắc mỗi giờ — giá nếu sai: lệnh nằm ở `open` lâu hơn, gỡ bằng `resolve-trade`.
+- Ruling (C1, C3): thông báo của sync và kill switch đi qua child `NotifyWorkflow` ABANDON, sau `workflow.patched("ops-notify-in-child")` — core chết không giữ Schedule sync và vòng kill — giá nếu sai: thông báo tới muộn, dồn một loạt khi core sống lại.
+- 💰 Ruling (C10): vẫn ghi nhật ký trước rồi báo động; ghi lỗi thì vẫn báo, kèm "không ghi được nhật ký" — giá nếu sai: báo động chậm bằng thời gian thử lại DB.
+- 💰 Ruling (C11): không thấy vị thế thì tra lại lệnh vào (≤ 2 phút) trước khi hỏi kill switch; sàn đã huỷ → `failed` — giá nếu sai: báo động "không thấy vị thế" chậm thêm tối đa 2 phút.
+- 💰 Ruling (C5): mọi mức chỉnh được đi từ `.env` vào `trading` và `trading-worker`; môi trường và host của sàn thì không, để `.env` không vượt được khoá testnet. Phí và trượt giá bị chặn trong [0, 1) — giá nếu sai: phải sửa compose để đổi host.
+- Ruling (C12): thêm `429` (có trong bảng lỗi REST) và `10429` (tài liệu chỉ ghi cho WebSocket) vào nhóm thử lại — giá nếu sai: không.
+- Ruling (C15): `entry_price` được sửa theo sàn lúc đóng (hoặc lúc `unknown` → `open`); khi đang mở nhật ký có thể còn giá của tín hiệu — giá nếu sai: giá vào hiển thị lệch nhẹ khi lệnh đang mở.
+
+## Đề xuất spec §6 (chờ Khánh duyệt, chưa áp dụng)
+
+Thay dòng Trading ở `docs/spec.md` §6 bằng:
+
+| Trading | Bybit API v5 (testnet ở P4, mainnet từ P8) qua `httpx` tự viết, ký HMAC-SHA256 bằng stdlib, không thêm dependency (ADR-013); chỉ báo và backtest tự viết bằng `Decimal` (ADR-014); key sàn là Docker secret chỉ `trading-worker` đọc (ADR-016). Chốt ở P4 (23/12/2026). |
+
 ## Điều cần ghi nhớ (chấp nhận, không sửa ở P4)
 
 - T2: hai phá vỡ chồng nhau của `breakout_retest` có thể cho hai retest gần nhau; chấp nhận (một lệnh sống mỗi cặp vẫn chặn).

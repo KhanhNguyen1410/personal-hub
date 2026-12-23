@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 
 import pytest
 import pytest_asyncio
-from ops_fakes import CloseMode, FakeKill, Notifier
+from ops_fakes import CloseMode, FakeKill, Notifier, finish
 from temporalio.client import WorkflowHandle
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
@@ -21,6 +21,7 @@ from trading.adapters.temporal.ops_workflows import (
     KILL_MAX_SCAN_FAILURES,
     KillSwitchResult,
     KillSwitchWorkflow,
+    NotifyWorkflow,
     kill_switch_workflow_id,
 )
 
@@ -38,7 +39,7 @@ def worker(env: WorkflowEnvironment, kill: FakeKill, notifier: Notifier, *, stic
     return Worker(
         env.client,
         task_queue=TASK_QUEUE,
-        workflows=[KillSwitchWorkflow],
+        workflows=[KillSwitchWorkflow, NotifyWorkflow],
         activities=[*kill.activities(), *notifier.activities()],
         max_cached_workflows=STICKY_CACHE if sticky else 0,
     )
@@ -70,7 +71,7 @@ async def run(
     time_skipping_env: WorkflowEnvironment, kill: FakeKill, notifier: Notifier
 ) -> AsyncIterator[Run]:
     async def go() -> KillSwitchResult:
-        return await (await start(time_skipping_env)).result()
+        return await finish(time_skipping_env, await start(time_skipping_env))
 
     async with worker(time_skipping_env, kill, notifier, sticky=True):
         yield go
@@ -122,10 +123,10 @@ async def test_a_second_kill_run_for_the_same_halt_never_reuses_a_close_id(
     # same halt id. Its close ids must differ from the first run's, or the exchange refuses them
     # (51016) or a lookup mistakes run 1's filled close for run 2's.
     async with worker(time_skipping_env, kill, notifier, sticky=True):
-        await (await start(time_skipping_env)).result()
+        await finish(time_skipping_env, await start(time_skipping_env))
         first = {(r, s, a) for (r, s, a) in kill.landed}
         kill.positions = {BTC, ETH}
-        await (await start(time_skipping_env)).result()
+        await finish(time_skipping_env, await start(time_skipping_env))
 
     second = kill.landed - first
     assert first
@@ -260,7 +261,7 @@ async def test_kill_switch_survives_a_worker_restart_mid_close(
 
     kill.hang_symbol = None
     async with worker(time_skipping_env, kill, notifier, sticky=True):
-        result = await handle.result()
+        result = await finish(time_skipping_env, handle)
 
     assert (sorted(result.closed), result.clean) == ([BTC, ETH], True)
     assert kill.positions == set()
@@ -268,3 +269,23 @@ async def test_kill_switch_survives_a_worker_restart_mid_close(
 
 async def test_workflow_id_names_the_halt() -> None:
     assert kill_switch_workflow_id(HALT_ID) == f"trading.kill-switch.{HALT_ID}"
+
+
+async def test_kill_run_ends_while_core_is_down_so_a_new_round_can_start(
+    time_skipping_env: WorkflowEnvironment, kill: FakeKill, notifier: Notifier
+) -> None:
+    # Code review C3: a run stuck on its summary counts as running, and the API only joins it.
+    kill.positions = {BTC}
+    kill.default_mode = "stuck"
+    notifier.down = True
+    async with worker(time_skipping_env, kill, notifier, sticky=True):
+        handle = await start(time_skipping_env)
+        result = await handle.result()
+        description = await handle.describe()
+        notifier.down = False
+        await finish(time_skipping_env, handle)
+
+    assert result.clean is False
+    assert description.close_time is not None
+    assert (description.close_time - description.start_time).total_seconds() < 60
+    assert notifier.severities() == ["critical"]  # late, not lost

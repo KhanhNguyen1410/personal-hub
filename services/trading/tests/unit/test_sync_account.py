@@ -7,7 +7,7 @@ reported.
 
 import uuid
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -29,7 +29,7 @@ from trading.application.sync import PLACING_ORPHAN_AFTER, SyncAccount, SyncRepo
 from trading.bootstrap import approval_orphan_after
 from trading.domain.errors import OrderOutcomeUnknown
 from trading.domain.journal import TradeStatus
-from trading.domain.market import EntryOrder, PlacedOrder, Side, Signal
+from trading.domain.market import ClosedPnl, EntryOrder, PlacedOrder, Side, Signal
 from trading.domain.trade import close_client_order_id, entry_client_order_id
 from trading.settings import MAX_APPROVAL_TTL_SECONDS, TradingSettings
 
@@ -141,6 +141,7 @@ async def test_sync_closes_trade_when_exchange_position_is_gone(world: World) ->
         signal=signal(),
         client_order_id=entry_client_order_id(uuid.uuid4()),
         opened_at=NOW - timedelta(hours=1),
+        qty=QTY,
     )
     await world.exchange.place_entry(entry(trade_id))
     world.exchange.hit_stop(SYMBOL)  # loses (99000 - 100000) * 0.05 = -50
@@ -406,10 +407,10 @@ async def test_orphan_emergency_close_with_a_lost_answer_is_not_sent_again(world
     first = await world.run()
     second = await world.run()  # the activity retry / the next minute
 
-    assert world.status(trade_id) is S.UNKNOWN  # written BEFORE the close was sent
-    assert world.probe.calls["close_position"] == 1
+    assert world.probe.calls["close_position"] == 1  # `unknown` was written BEFORE it was sent
     assert any(n.severity == "critical" for n in first.notes)
-    assert second.closed == 0
+    # The second run has the exchange's evidence: flat, and the whole entry is in closed-pnl.
+    assert (world.status(trade_id), second.closed) == (S.CLOSED, 1)
 
 
 async def test_orphan_sweep_does_not_close_again_when_an_x_close_already_exists(
@@ -507,7 +508,9 @@ async def test_sync_does_nothing_about_kill_while_not_halted(world: World) -> No
 
 # --- several close records (M11) --------------------------------------------------------------
 async def test_sync_sums_the_pnl_of_several_records_since_the_trade_opened(world: World) -> None:
-    trade_id = world.journal.seed(S.OPEN, signal=signal(), opened_at=NOW - timedelta(hours=1))
+    trade_id = world.journal.seed(
+        S.OPEN, signal=signal(), opened_at=NOW - timedelta(hours=1), qty=QTY * 2
+    )
     first, second = uuid.uuid4(), uuid.uuid4()
     await world.exchange.place_entry(entry(first))
     world.now = NOW - timedelta(minutes=10)
@@ -540,3 +543,209 @@ def test_stale_approval_threshold_outlasts_every_wait_of_a_live_trade_workflow()
     longest_wait = timedelta(seconds=MAX_APPROVAL_TTL_SECONDS) + 3 * OUTAGE_BUDGET
 
     assert approval_orphan_after(settings) > longest_wait + RISK_TIMEOUT
+
+
+# --- code review C2: `unknown` leaves on exchange evidence only ---------------------------------
+def unknown_trade(world: World, *, qty: Decimal | None = QTY) -> uuid.UUID:
+    return world.journal.seed(
+        S.UNKNOWN,
+        signal=signal(),
+        client_order_id=entry_client_order_id(uuid.uuid4()),
+        opened_at=NOW - timedelta(hours=1),
+        stop_loss=STOP,
+        qty=qty,
+    )
+
+
+def close_record(qty: Decimal, pnl: str = "-20", entry_price: str = "100250") -> ClosedPnl:
+    return ClosedPnl(
+        symbol=SYMBOL,
+        order_id=f"close-{qty}-{pnl}",
+        closed_at=NOW - timedelta(minutes=1),
+        qty=qty,
+        entry_price=Decimal(entry_price),
+        exit_price=Decimal(99000),
+        pnl=Decimal(pnl),
+    )
+
+
+async def test_unknown_trade_is_closed_once_flat_with_its_whole_qty_in_closed_pnl(
+    world: World,
+) -> None:
+    trade_id = unknown_trade(world)
+    world.exchange.book_pnl(close_record(QTY))
+
+    report = await world.run()
+
+    assert (world.status(trade_id), report.closed) == (S.CLOSED, 1)
+    assert world.journal.fields(trade_id)["realized_pnl"] == Decimal(-20)
+    assert [n.severity for n in report.notes] == ["info"]
+
+
+async def test_unknown_trade_stays_unknown_when_closed_pnl_covers_only_part(world: World) -> None:
+    trade_id = unknown_trade(world)
+    world.exchange.book_pnl(close_record(QTY / 2))
+
+    report = await world.run()
+
+    assert world.status(trade_id) is S.UNKNOWN
+    assert [n.severity for n in report.notes] == ["critical"]  # the reminder goes on
+
+
+async def test_unknown_trade_with_a_protected_position_becomes_open(world: World) -> None:
+    trade_id = unknown_trade(world)
+    await world.exchange.place_entry(entry(trade_id))
+
+    report = await world.run()
+
+    assert world.status(trade_id) is S.OPEN
+    assert world.journal.fields(trade_id)["entry_price"] == PRICE
+    assert [n.severity for n in report.notes] == ["info"]
+
+
+async def test_unknown_trade_reopened_under_another_stop_warns(world: World) -> None:
+    trade_id = unknown_trade(world)
+    await world.exchange.place_entry(replace(entry(trade_id), stop_loss=Decimal(98000)))
+
+    report = await world.run()
+
+    assert world.status(trade_id) is S.OPEN
+    (note,) = report.notes
+    assert (note.severity, "98000" in note.title) == ("warning", True)
+
+
+async def test_unknown_trade_whose_position_has_no_stop_stays_unknown(world: World) -> None:
+    trade_id = unknown_trade(world)
+    world.exchange.drop_stop_loss_on_next_fill()
+    await world.exchange.place_entry(entry(trade_id))
+
+    await world.run()
+
+    assert world.status(trade_id) is S.UNKNOWN
+
+
+async def test_unknown_trade_is_not_opened_by_a_position_on_the_other_side(world: World) -> None:
+    trade_id = unknown_trade(world)
+    await world.exchange.place_entry(replace(entry(trade_id), side=Side.SELL))
+
+    await world.run()
+
+    assert world.status(trade_id) is S.UNKNOWN
+
+
+async def test_unknown_trade_stays_unknown_when_the_close_history_errors(world: World) -> None:
+    trade_id = unknown_trade(world)
+    world.exchange.book_pnl(close_record(QTY))
+    world.probe.fail_pnl = {SYMBOL}
+
+    await world.run()
+
+    assert world.status(trade_id) is S.UNKNOWN
+
+
+# --- code review C13, C15: book the whole close, at the real entry price ------------------------
+def open_trade(world: World, *, symbol: str = SYMBOL, qty: Decimal = QTY) -> uuid.UUID:
+    trade_id = uuid.uuid4()
+    return world.journal.seed(
+        S.OPEN,
+        signal=stored_signal(symbol=symbol),
+        client_order_id=entry_client_order_id(trade_id),
+        opened_at=NOW - timedelta(hours=1),
+        qty=qty,
+    )
+
+
+async def test_sync_waits_until_closed_pnl_covers_the_whole_trade(world: World) -> None:
+    trade_id = open_trade(world)
+    world.exchange.book_pnl(close_record(QTY / 5, pnl="-10"))
+
+    first = await world.run()
+    status_after_first = world.status(trade_id)
+    world.exchange.book_pnl(close_record(QTY * 4 / 5, pnl="-40"))
+    second = await world.run()
+
+    assert (first.closed, status_after_first) == (0, S.OPEN)
+    assert (second.closed, world.status(trade_id)) == (1, S.CLOSED)
+    assert world.journal.fields(trade_id)["realized_pnl"] == Decimal(-50)
+
+
+async def test_a_partly_filled_entry_is_booked_when_its_filled_qty_is_closed(
+    world: World,
+) -> None:
+    # A market order may fill in part and cancel the rest: the planned qty never shows up.
+    trade_id = open_trade(world)
+    link = str(world.journal.fields(trade_id)["client_order_id"])
+    world.exchange._orders[link] = PlacedOrder(
+        client_order_id=link,
+        exchange_order_id="partial",
+        status="cancelled",
+        filled_qty=QTY / 5,
+        avg_price=PRICE,
+    )
+    world.exchange.book_pnl(close_record(QTY / 5, pnl="-10"))
+
+    await world.run()
+
+    assert world.status(trade_id) is S.CLOSED
+
+
+async def test_an_open_trade_flat_for_long_without_a_full_close_record_is_reported_hourly(
+    world: World,
+) -> None:
+    trade_id = open_trade(world)
+
+    report = await world.run()
+
+    assert world.status(trade_id) is S.OPEN
+    assert [n.severity for n in report.notes] == ["warning"]
+
+
+async def test_booking_a_close_corrects_the_entry_price_from_the_exchange(world: World) -> None:
+    trade_id = open_trade(world)
+    world.exchange.book_pnl(close_record(QTY, entry_price="100250"))
+
+    await world.run()
+
+    assert world.journal.fields(trade_id)["entry_price"] == Decimal(100250)
+
+
+# --- code review C7: one symbol's failing history does not abort the run ------------------------
+async def test_a_failing_close_history_keeps_the_other_notes_and_the_kill_restart(
+    world: World,
+) -> None:
+    naked = old_placing(world)
+    world.exchange.drop_stop_loss_on_next_fill()
+    await land(world, naked)
+    world.probe.close_answer = PlacedOrder(  # the close dies: a position is left while halted
+        client_order_id=close_client_order_id(naked),
+        exchange_order_id="x-dead",
+        status="cancelled",
+        filled_qty=Decimal(0),
+        avg_price=None,
+    )
+    eth = open_trade(world, symbol="ETHUSDT")
+    world.probe.fail_pnl = {"ETHUSDT"}
+    world.journal.halted = True
+
+    report = await world.run()
+
+    assert any("thiếu SL" in n.title for n in report.notes)
+    assert world.starter.started == [world.journal.halt_id]
+    assert world.status(eth) is S.OPEN
+
+
+# --- code review C4: the day starts at Vietnamese midnight ---------------------------------------
+async def test_first_sync_after_midnight_fixes_the_start_equity_of_the_vietnamese_day() -> None:
+    world = World(now=datetime(2026, 12, 22, 16, 59, tzinfo=UTC))  # 23:59 on the 22nd in Vietnam
+    await world.run()
+    world.now = datetime(2026, 12, 22, 17, 0, tzinfo=UTC)  # 00:00 on the 23rd
+    world.exchange.cash = Decimal(9900)
+    await world.run()
+    world.now += timedelta(hours=10)
+    world.exchange.cash = Decimal(9400)
+    await world.run()
+
+    assert world.journal.day_starts == {
+        date(2026, 12, 22): Decimal(10000),
+        date(2026, 12, 23): Decimal(9900),
+    }

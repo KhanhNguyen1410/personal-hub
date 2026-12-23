@@ -126,3 +126,14 @@ async def test_an_older_snapshot_never_replaces_a_newer_one(snapshots: SqlSnapsh
     await snapshots.save(older)
 
     assert await snapshots.latest() == newer
+
+
+async def test_day_start_recorded_by_the_sync_is_what_the_risk_gate_compares_with(
+    risk_state: SqlRiskStateStore,
+) -> None:
+    await risk_state.record_day_start(day=DAY, equity=Decimal(10000))
+    await risk_state.record_day_start(day=DAY, equity=Decimal(9500))  # later syncs change nothing
+
+    context = await risk_state.context(equity=Decimal(9500), day=DAY, open_symbols=frozenset())
+
+    assert context.day_start_equity == Decimal(10000)

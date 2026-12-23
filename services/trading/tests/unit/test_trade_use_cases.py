@@ -10,6 +10,7 @@ from builders import limits
 from fake_exchange import DEFAULT_RULES, FakeExchange
 from memory_trading import MemoryTradingState
 
+from hub_common.temporal.time import business_date
 from trading.application.trade import (
     Accepted,
     CloseNow,
@@ -550,3 +551,29 @@ async def test_record_outcome_still_refuses_a_different_move(
 
     with pytest.raises(InvalidTransition):
         await record(trade.trade_id, Outcome(to=TradeStatus.OPEN, event="stop_loss_verified"))
+
+
+# --- code review C4, C9 -------------------------------------------------------------------------
+async def test_prepare_counts_a_loss_made_before_the_first_signal_of_the_day(
+    prepare: PrepareTrade, state: MemoryTradingState, exchange: FakeExchange
+) -> None:
+    await state.record_day_start(day=business_date(NOW), equity=exchange.cash)  # the midnight sync
+    exchange.cash = Decimal(9500)
+
+    result = await prepare(SIGNAL)
+
+    assert isinstance(result, Refused)
+    assert result.rejected.reason is RejectReason.DAILY_LOSS_LIMIT
+
+
+async def test_prepare_retried_into_a_rejection_frees_the_pair(
+    prepare: PrepareTrade, state: MemoryTradingState
+) -> None:
+    trade = await accepted(prepare)  # committed, then the activity failed and is retried
+    state.placed_today = LIMITS.max_trades_per_day
+
+    result = await prepare(SIGNAL)
+
+    assert isinstance(result, Refused)
+    assert result.trade_id == trade.trade_id
+    assert await state.live_trades() == []

@@ -16,7 +16,12 @@ from hub_common.db import DatabaseSettings
 from hub_common.log import configure_logging
 from hub_common.temporal import TemporalSettings, connect
 from hub_common.temporal.worker import run_worker
-from trading.adapters.temporal.ops_workflows import KillSwitchWorkflow, ScanWorkflow, SyncWorkflow
+from trading.adapters.temporal.ops_workflows import (
+    KillSwitchWorkflow,
+    NotifyWorkflow,
+    ScanWorkflow,
+    SyncWorkflow,
+)
 from trading.adapters.temporal.schedules import ensure_trading_schedules
 from trading.adapters.temporal.workflows import TASK_QUEUE, TradeWorkflow
 from trading.bootstrap import build_worker_dependencies
@@ -25,7 +30,7 @@ from trading.settings import TradingSettings
 
 log = structlog.get_logger()
 
-WORKFLOWS = [TradeWorkflow, ScanWorkflow, SyncWorkflow, KillSwitchWorkflow]
+WORKFLOWS = [TradeWorkflow, ScanWorkflow, SyncWorkflow, KillSwitchWorkflow, NotifyWorkflow]
 # httpx logs every request at INFO (method, URL with its query); the worker calls Bybit and core
 # several times a minute. Failures still reach the log through our own exceptions.
 HTTP_LOG_LEVEL = logging.WARNING

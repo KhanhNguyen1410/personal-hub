@@ -92,6 +92,8 @@ class TradeRef:
     # `since` of the exchange's close history. `stop_loss` is the planned (rounded) one.
     opened_at: datetime | None = None
     stop_loss: Decimal | None = None
+    # The size sent at `placing`: how much closed-pnl must add up to before the trade is `closed`.
+    qty: Decimal | None = None
     # When the signal row was written: the clock of the stale-approval sweep.
     created_at: datetime | None = None
 

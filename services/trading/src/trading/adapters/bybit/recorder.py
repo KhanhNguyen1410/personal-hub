@@ -54,6 +54,10 @@ class FixtureLeak(TradingError):  # noqa: N818 - says what was found
     """A response about to be saved contains a secret or something shaped like a signature."""
 
 
+class AccountNotFlat(TradingError):  # noqa: N818 - says what was found
+    """The private walk was asked on an account that already has a position or an open order."""
+
+
 def sanitize(value: Any) -> Any:
     """Drop account identifiers at any depth."""
     if isinstance(value, dict):
@@ -177,12 +181,14 @@ class _Walk:
     async def unwind(self, started: datetime) -> None:
         await self.exchange.cancel_all()
         self.keep("cancel_all", ("POST", "/v5/order/cancel-all"))
-        self.keep("open_orders_empty", REALTIME)
         await self.exchange.close_position(self.symbol, f"hubclose{token_hex(6)}")
         self.keep("close_place", CREATE)
         self.keep("close_realtime", REALTIME)
         await self.exchange.positions()
         self.keep("positions_empty", POSITIONS)
+        # The position's TP/SL survive `cancel_all`; the exchange drops them with the position.
+        await self.exchange.has_open_orders()
+        self.keep("open_orders_empty", REALTIME)
         for _ in range(PNL_ATTEMPTS):
             if await self.exchange.closed_pnl(self.symbol, since=started):
                 break
@@ -206,8 +212,15 @@ class _Walk:
 
 
 async def record_private(client: BybitClient, out: Path, *, symbol: str) -> list[str]:
-    """Walk one minimal trade on the testnet and save each raw answer. Needs credentials."""
+    """Walk one minimal trade on the testnet and save each raw answer. Needs credentials.
+
+    Raises:
+        AccountNotFlat: a position or an open order exists; nothing was sent.
+    """
     walk = _Walk(client, symbol)
+    # WATCH: kiểm TRƯỚC khối `try`: `_close_leftovers` ở `finally` đóng vị thế của symbol, kể cả vị
+    # thế thật của worker.
+    await _require_flat(walk.exchange)
     client.tap = walk.tap
     started = datetime.now(UTC) - CLOCK_MARGIN
     try:
@@ -220,6 +233,12 @@ async def record_private(client: BybitClient, out: Path, *, symbol: str) -> list
         client.tap = None
         await _close_leftovers(walk.exchange, symbol)
     return write_all(out, walk.bodies, secrets=client.secret_values())
+
+
+async def _require_flat(exchange: BybitExchange) -> None:
+    if await exchange.positions() or await exchange.has_open_orders():
+        msg = "the account has a position or an open order; close it before recording fixtures"
+        raise AccountNotFlat(msg)
 
 
 async def _close_leftovers(exchange: BybitExchange, symbol: str) -> None:

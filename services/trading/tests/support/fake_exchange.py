@@ -68,6 +68,7 @@ class FakeExchange:
     _pnl: list[ClosedPnl] = field(default_factory=list)
     _staged: _Staged | None = None
     _drop_stop: bool = False
+    _resting: int = 0
     _answer_status: OrderStatus | None = None
     _open_candle: Candle | None = None
 
@@ -97,6 +98,14 @@ class FakeExchange:
 
     def drop_stop_loss_on_next_fill(self) -> None:
         self._drop_stop = True
+
+    def rest_orders(self, count: int) -> None:
+        """Entry or conditional orders waiting in the book (not a position's own TP/SL)."""
+        self._resting = count
+
+    def book_pnl(self, record: ClosedPnl) -> None:
+        """A close record the exchange published, whatever the positions say."""
+        self._pnl.append(record)
 
     def hit_stop(self, symbol: str) -> None:
         """Price reaches the stop-loss: the position closes there and the loss is booked."""
@@ -170,11 +179,7 @@ class FakeExchange:
         return self._orders.get(client_order_id)
 
     async def cancel_all(self) -> int:
-        cancelled = 0
-        for symbol, position in list(self._positions.items()):
-            if position.stop_loss is not None or position.take_profit is not None:
-                cancelled += 1
-                self._positions[symbol] = replace(position, stop_loss=None, take_profit=None)
+        cancelled, self._resting = self._resting, 0  # a position keeps its own TP/SL (C8)
         return cancelled
 
     # --- PositionReader --------------------------------------------------------------------

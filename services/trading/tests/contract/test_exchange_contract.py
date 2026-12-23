@@ -58,13 +58,22 @@ async def test_set_leverage_twice_is_not_an_error(harness: Harness) -> None:
     await harness.exchange.set_leverage(SYMBOL, 3)
 
 
+async def test_cancel_all_leaves_a_position_its_stop_loss(harness: Harness) -> None:
+    await harness.exchange.place_entry(harness.entry)
+
+    await harness.exchange.cancel_all()
+
+    [position] = await harness.exchange.positions()
+    assert position.stop_loss == harness.entry.stop_loss
+    assert position.take_profit == harness.entry.take_profit
+
+
 async def test_cancel_all_then_close_leaves_no_position(harness: Harness) -> None:
     await harness.exchange.place_entry(harness.entry)
 
-    cancelled = await harness.exchange.cancel_all()
+    await harness.exchange.cancel_all()
     closed = await harness.exchange.close_position(SYMBOL, "hubclose0001")
 
-    assert cancelled >= 1  # one TP/SL pair in the fake, two conditional orders on Bybit
     assert closed.client_order_id == "hubclose0001"
     assert await harness.exchange.positions() == []
 

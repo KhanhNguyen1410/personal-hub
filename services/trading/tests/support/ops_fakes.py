@@ -11,8 +11,12 @@ from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
 from temporalio import activity
+from temporalio.api.testservice.v1 import UnlockTimeSkippingRequest
+from temporalio.client import WorkflowExecutionStatus, WorkflowHandle
+from temporalio.testing import WorkflowEnvironment
 
 from hub_common.temporal.approval import NotificationRequest
+from hub_common.temporal.retry import PermanentActivityError
 from trading.adapters.temporal.activities import PlaceResult, SignalDTO
 from trading.adapters.temporal.ops_activities import (
     KillCloseRequest,
@@ -20,9 +24,12 @@ from trading.adapters.temporal.ops_activities import (
     NoteDTO,
     SyncReportDTO,
 )
+from trading.adapters.temporal.ops_workflows import notify_workflow_id
 from trading.domain.errors import ExchangeRejected, ExchangeUnavailable
 
 HANG: Final = 3600.0
+NOTIFY_STEP_SECONDS: Final = 1.0
+NOTIFY_POLL_SECONDS: Final = 0.05
 
 
 class OpsOutageError(RuntimeError):
@@ -34,16 +41,43 @@ class Notifier:
     """`send_notification` under its real name."""
 
     sent: list[NotificationRequest] = field(default_factory=list)
+    down: bool = False  # core unreachable
+    refused: set[str] = field(default_factory=set)  # titles core answers 4xx for
 
     def activities(self) -> list[Callable[..., Any]]:
         @activity.defn(name="send_notification")
         async def send_notification(request: NotificationRequest) -> None:
+            if self.down:
+                raise OpsOutageError
+            if request.title in self.refused:
+                raise PermanentActivityError(request.title)
             self.sent.append(request)
 
         return [send_notification]
 
     def severities(self) -> list[str]:
         return [n.severity for n in self.sent]
+
+
+async def finish[R](env: WorkflowEnvironment, handle: WorkflowHandle[Any, R]) -> R:
+    """The workflow's result, once the child that delivers its notifications is done too."""
+    result = await handle.result()
+    parent = await env.client.get_workflow_handle(handle.id).describe()
+    child = env.client.get_workflow_handle(notify_workflow_id(parent.id, parent.run_id))
+    # LEARN: đồng hồ chỉ tự nhảy khi chờ `result()` của handle từ `start_workflow`; handle lấy
+    # bằng id thì phải tự đẩy đồng hồ, không thì chờ backoff của child theo giờ thật.
+    while (ended := await child.describe()).status == WorkflowExecutionStatus.RUNNING:
+        await asyncio.sleep(NOTIFY_POLL_SECONDS)  # usually enough: core answers at once
+        if (await child.describe()).status == WorkflowExecutionStatus.RUNNING:
+            await env.sleep(NOTIFY_STEP_SECONDS)
+    await child.result()
+    assert ended.close_time is not None
+    assert parent.close_time is not None
+    # WATCH: lỗi của time-skipping server: child ABANDON xong SAU khi cha đã đóng thì khoá đồng hồ
+    # "notify parent" không được trả, và mọi test sau chạy theo giờ thật. Trả hộ đúng một lần.
+    if ended.close_time >= parent.close_time:
+        await env.client.test_service.unlock_time_skipping(UnlockTimeSkippingRequest())
+    return result
 
 
 @dataclass

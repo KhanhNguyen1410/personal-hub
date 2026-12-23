@@ -264,3 +264,44 @@ async def test_status_of_reads_the_current_status(journal: SqlTradeJournal) -> N
 async def test_status_of_unknown_trade_raises(journal: SqlTradeJournal) -> None:
     with pytest.raises(TradeNotFound):
         await journal.status_of(uuid.uuid4())
+
+
+async def test_rejecting_a_signal_that_already_waits_ends_that_row(
+    journal: SqlTradeJournal, engine: AsyncEngine
+) -> None:
+    # `prepare_trade` retried after `open_signal` committed: the gate now says no (code review C9).
+    trade_id = await opened(journal)
+    rejected = Rejected(reason=RejectReason.DAILY_TRADE_LIMIT, detail="5 trades today")
+
+    same = await journal.record_rejection(stored_signal(), rejected, now=NOW)
+
+    detail = await SqlTradeReader(engine).get(trade_id)
+    assert same == trade_id
+    assert detail.trade.status is TradeStatus.REJECTED_BY_RISK
+    assert detail.trade.reject_reason == "daily_trade_limit"
+    assert [e.kind for e in detail.events] == ["signal", "risk"]
+    assert await journal.live_trades() == []  # the pair is free again
+
+
+async def test_rejecting_a_signal_whose_order_is_out_never_touches_that_row(
+    journal: SqlTradeJournal,
+) -> None:
+    trade_id = await opened(journal)
+    await journal.transition(trade_id, TradeStatus.PLACING, event="order", detail={}, now=NOW)
+    rejected = Rejected(reason=RejectReason.DAILY_TRADE_LIMIT, detail="5 trades today")
+
+    await journal.record_rejection(stored_signal(), rejected, now=NOW)
+
+    assert await journal.status_of(trade_id) is TradeStatus.PLACING
+
+
+async def test_live_trades_carry_the_planned_qty(journal: SqlTradeJournal) -> None:
+    trade_id = await opened(journal)
+    fields = TradeFields(qty=Decimal("0.05"))
+    await journal.transition(
+        trade_id, TradeStatus.PLACING, event="order", detail={}, now=NOW, fields=fields
+    )
+
+    [ref] = await journal.live_trades()
+
+    assert ref.qty == Decimal("0.05")

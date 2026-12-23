@@ -14,7 +14,20 @@
   dùng chung cho worker và backtest; xoá `recorder.write_fixture`; httpx log ở WARNING trong worker; nhãn "PnL ròng (đã
   trừ phí)"; comment OKX cũ; `# WATCH:` cho số lệnh/ngày không khoá và trần `maxMktOrderQty`.
 
+## Đợt sửa thứ hai (`/code-review high`, C1–C16)
+Cả 16 điểm đều đúng (C12 đúng một phần: `10429` chỉ có trong tài liệu WebSocket). Lý do từng quyết định ở `rulings.md`.
+- **Kill switch:** giữ SL/TP của vị thế (C8), đóng được mọi symbol (C6), kết thúc ngay khi core chết (C3).
+- **Sync:** `unknown` có đường ra (C2), equity đầu ngày (C4), lỗi một cặp không hỏng cả lượt (C7), chờ đủ closed-pnl (C13),
+  sửa giá vào (C15), không chờ core (C1).
+- **TradeWorkflow:** vẫn báo động khi Postgres chết (C10); lệnh bị sàn huỷ sau khi nhận → `failed` (C11).
+- **Còn lại:** giới hạn từ `.env` tới được container (C5, C16), mã lỗi 429 (C12), từ chối đè dòng đang chờ duyệt (C9),
+  recorder từ chối tài khoản đang có vị thế hoặc lệnh mở (C14).
+
 ## Cần lưu ý
+- Ba patch id mới: `ops-notify-in-child`, `trade-alert-when-journal-fails`, `trade-recheck-invisible-entry`. 6 history cũ
+  replay nhánh cũ; nhánh mới chưa có history riêng, thu cùng lúc với history thật.
+- Time-skipping server giữ khoá đồng hồ khi child ABANDON xong sau cha: `finish()` trong `support/ops_fakes.py` trả khoá,
+  nếu không các test sau chạy theo giờ thật.
 - Replay: 6 history cũ vẫn xanh, **không thu lại**. S3 dùng patch id `kill-close-skip-reconcile-when-not-sent`; không
   được đổi tên id này (workflow đã chạy với marker sẽ không replay được).
 - `approval_orphan_after` lấy từ `approval_ttl_seconds`; đổi `OUTAGE_BUDGET` của `hub_common` thì ngưỡng tự đổi theo.

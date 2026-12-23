@@ -24,7 +24,10 @@ class ExchangeError(TradingError):
 
 
 class ExchangeUnavailable(ExchangeError):  # noqa: N818 - names the situation, not a fault class
-    """Network, HTTP 5xx or a busy exchange (10000, 10006, 10016, 10018): retrying is safe."""
+    """Network, HTTP 5xx or a busy exchange (429, 10000, 10006, 10016, 10018, 10429).
+
+    Retrying a read is safe.
+    """
 
 
 class ExchangeRejected(ExchangeError):  # noqa: N818 - names the situation, not a fault class
@@ -85,6 +88,10 @@ class TradesStillLive(ReleaseRefused):
     """The journal has a trade in `placing`, `open` or `unknown`."""
 
     code = "trades_still_live"
+
+
+class ResolveRefused(TradingError):  # noqa: N818 - names the situation, not a fault class
+    """An operator asked to end a trade that may still have an order or a position."""
 
 
 class TradingHalted(TradingError):  # noqa: N818 - names the situation, not a fault class

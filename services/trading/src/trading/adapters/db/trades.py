@@ -144,10 +144,35 @@ class SqlTradeJournal:
     ) -> uuid.UUID:
         async with self._engine.begin() as conn:
             initial = _Initial(TradeStatus.REJECTED_BY_RISK, rejected.reason.value)
-            trade_id = (await self._insert(conn, signal, initial, now)).id
+            stored = await self._insert(conn, signal, initial, now)
+            trade_id = stored.id
+            if stored.status is TradeStatus.AWAITING_APPROVAL:
+                await self._reject_waiting(conn, trade_id, rejected, now)
             risk = {"reason": rejected.reason.value, "detail": rejected.detail}
             await _add_event(conn, trade_id, TradeEvent(at=now, kind="risk", detail=risk))
         return trade_id
+
+    @staticmethod
+    async def _reject_waiting(
+        conn: AsyncConnection, trade_id: uuid.UUID, rejected: Rejected, now: datetime
+    ) -> None:
+        """End the row an earlier attempt of the same signal left waiting for an approval."""
+        # WATCH: `prepare_trade` chạy lại sau khi `open_signal` đã commit mà lần này bị risk gate
+        # chặn: để nguyên dòng cũ thì nó giữ chỗ của cặp tiền hơn 3 giờ. Điều kiện `status` trong
+        # WHERE: lệnh đã đi tiếp (placing trở đi) thì không đụng tới.
+        await conn.execute(
+            update(trades)
+            .where(
+                trades.c.id == trade_id,
+                trades.c.status == TradeStatus.AWAITING_APPROVAL.value,
+            )
+            .values(
+                status=TradeStatus.REJECTED_BY_RISK.value,
+                reject_reason=rejected.reason.value,
+                version=trades.c.version + 1,
+                updated_at=now,
+            )
+        )
 
     @staticmethod
     async def _insert(
@@ -270,6 +295,7 @@ class SqlTradeJournal:
                 exchange_order_id=row["exchange_order_id"],
                 opened_at=row["opened_at"],
                 stop_loss=row["stop_loss"],
+                qty=row["qty"],
                 created_at=row["created_at"],
             )
             for row in rows
