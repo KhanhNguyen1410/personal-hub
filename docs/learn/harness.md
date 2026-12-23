@@ -333,6 +333,6 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
   đỏ trước.
 - **Smoke xanh vẫn lọt 2 lỗi nghiêm trọng:** fixture làm sạch trạng thái (tạo lại Alertmanager) và lưu lượng thấp (không gộp lô log)
   che mất chúng. Bài học: test cấu hình của công cụ ngoài phải đẩy đầu vào **đồng thời** và **cách nhau theo thời gian**.
-- **Plan yêu cầu sửa `.claude/` trong phiên tự động:** luật phiên tự động cấm, nên bước sửa skill `/new-service` còn lại cho Khánh. Plan
+- **Plan yêu cầu sửa `.claude/` trong phiên tự động:** luật phiên tự động cấm, nên bước sửa skill `/new-service` phải làm ở phiên quản lý. Plan
   phase sau nên để việc sửa `.claude/` ngoài task chạy tự động.
 - **Số đo P5:** 9 task, `make check` cuối 1747 test Python, FE 106 + 12; CI chưa chạy.

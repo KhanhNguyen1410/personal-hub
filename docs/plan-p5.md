@@ -556,7 +556,7 @@ Thời hạn 120 s: activity thử 5 lần (chờ 1+2+4+8 s), rule chạy mỗi 
 
 - [x] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; mọi nơi ghi attribute lên span; label có cardinality cao; cổng publish; hai secret mới; interceptor có thể đổi command của workflow không.
 - [x] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do. Chạy `/code-review high`.
-- [ ] **Bước 3:** `/phase-close`: `docs/learn/p5.md` (sơ đồ log/trace/metric/cảnh báo; 5–10 đoạn `file:dòng`; contextvars, baggage, histogram, cardinality, sampling; lỗi thường gặp; thứ tự đọc), `docs/notes/p5/rulings.md`, `harness.md` mục P5, `CLAUDE.md` (dòng `make obs-*`; file vẫn ≤ 80 dòng), skill `/new-service` thêm bước khai log, metric, target.
+- [x] **Bước 3:** `/phase-close`: `docs/learn/p5.md` (sơ đồ log/trace/metric/cảnh báo; 5–10 đoạn `file:dòng`; contextvars, baggage, histogram, cardinality, sampling; lỗi thường gặp; thứ tự đọc), `docs/notes/p5/rulings.md`, `harness.md` mục P5, `CLAUDE.md` (dòng `make obs-*`; file vẫn ≤ 80 dòng), skill `/new-service` thêm bước khai log, metric, target.
 - [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
 
 **Tiêu chí xong:** bảng Nghiệm thu P5 tick hết; CI xanh; Khánh đồng ý merge.

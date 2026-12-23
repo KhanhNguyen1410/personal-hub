@@ -30,8 +30,4 @@ Hai lượt review trên `main...HEAD`: subagent `reviewer` (Opus) và `/code-re
 
 ## Chưa làm
 
-- Sửa skill `/new-service` (thêm bước khai log, metric, target): phiên tự động không được sửa `.claude/`. Nội dung cần thêm vào mục B:
-
-  > 11. Quan sát (P5): trong `deploy/compose/observability.yaml` thêm service với `logging: *fluentd`, `HUB_OBS_SERVICE_NAME` và env
-  >     `*observed`; `bootstrap.py`/`worker.py` gọi `observe_process` / `observe_app` (`hub_common.observe`); thêm target ở
-  >     `tools/hub_tools/src/hub_tools/monitoring_targets.py`; `.importlinter` cấm `opentelemetry`, `prometheus_client` ở `domain/` và `application/`.
+- `make e2e`: đụng kill switch của DB dev.

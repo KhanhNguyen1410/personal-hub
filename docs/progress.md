@@ -8,17 +8,16 @@
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong trừ bước 4–5; Task 8 xong bước 1–2 và phần tài liệu của bước 3 (còn skill `/new-service`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
+- **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong trừ bước 4–5; Task 8 xong bước 1–3 (chưa chạy `make e2e`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
 - **Bước tiếp theo:** việc của Khánh ở danh sách ở cuối mục này.
 
 **Việc còn chờ Khánh, theo thứ tự nên làm:**
 1. Tạo bot cảnh báo, lưu token và chat id vào `var/secrets/` (`docs/runbooks/alerts.md`); đổi token cũ của `telegram-bot` trong `.env`.
 2. Task 5 bước 5: `make up` với `observability` rồi `make alert-test`; `make down`. Task 7 bước 4: `make obs-up && make obs-smoke via=telegram`, bấm link trong tin; `make obs-down`.
 3. Task 7 bước 5: chạy `telegram-bot` với token mới, duyệt trên điện thoại.
-4. Thêm mục "Quan sát" vào skill `/new-service` (nội dung ở `docs/notes/p5/task-08-review.md`).
-5. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
-6. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
-7. Trước P8: nghiệm thu P4 trên sàn thật (cần key testnet hợp lệ).
+4. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
+5. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
+6. Trước P8: nghiệm thu P4 trên sàn thật (cần key testnet hợp lệ).
 
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
@@ -55,8 +54,8 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ### 2026-12-23 · P5 / Task 8: review toàn nhánh (bước 1, 2, phần tài liệu của bước 3)
-- **Đã làm:** `reviewer` (Opus) và `/code-review high` trên `main...HEAD`; sửa 1 lỗi chặn merge (lỗi đơn lẻ không bao giờ được báo) và các mục nên sửa, mỗi mục test đỏ trước (`docs/notes/p5/task-08-review.md`). Mục không sửa ở `rulings.md`.
-- **Chưa làm:** bước 4 (push, merge); skill `/new-service` (phiên tự động không được sửa `.claude/`); `make e2e` và `/phase-close` đầy đủ (e2e đụng kill switch của DB dev).
+- **Đã làm:** `reviewer` (Opus) và `/code-review high` trên `main...HEAD`; sửa 1 lỗi chặn merge (lỗi đơn lẻ không bao giờ được báo) và các mục nên sửa, mỗi mục test đỏ trước (`docs/notes/p5/task-08-review.md`). Skill `/new-service` có mục B.11 (quan sát), làm ở phiên quản lý vì phiên tự động không được sửa `.claude/`. Mục không sửa ở `rulings.md`.
+- **Chưa làm:** bước 4 (push, merge); `make e2e` và `/phase-close` đầy đủ (e2e đụng kill switch của DB dev).
 - **Lệnh để chạy / kiểm tra:** `make check`; `make down && make obs-up && make obs-smoke && make obs-down`.
 - **Bằng chứng:**
   - RED: `19 failed, 131 passed`; Collector thật gán nhầm 396/600 dòng; Alertmanager thật không gửi alert B sống 5 s; probe Docker cắt dòng 40 000 ký tự thành 3 record.
