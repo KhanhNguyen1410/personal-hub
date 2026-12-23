@@ -19,6 +19,7 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 ## Lệnh riêng
 - `make trading-record-fixtures`: ghi lại fixture testnet (đặt rồi đóng một lệnh nhỏ nhất). Runbook: `docs/runbooks/trading-testnet.md`.
 - `make test s=trading`; `make up profile="web trading"` rồi `make smoke`.
+- `make trading-smoke [via=telegram]`: vòng thật trên testnet (đặt lệnh, kill switch). Replay: `tests/workflow/test_replay.py`, history ghi bằng `tests/support/record_histories.py`; history cũ không sửa.
 - Sau khi sửa `deploy/registry.yaml`, restart `core` (registry chỉ đọc lúc khởi động).
 
 ## Bất biến không được phá

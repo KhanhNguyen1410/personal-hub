@@ -637,7 +637,7 @@ async def test_kill_from_foreign_chat_is_ignored() -> None: ...
 
 **Interfaces:** `make trading-smoke [via=telegram]` = `uv run pytest services/trading/tests/smoke/test_demo_round_trip.py -m smoke` trên stack `web learning engine trading [telegram]` đang chạy. `via=telegram` chờ tối đa 5 phút để Khánh bấm nút trên Telegram; mặc định duyệt qua Hub API bằng token dev user.
 
-- [ ] **Bước 1: Smoke** (OKX Demo thật, không chạy trong CI):
+- [ ] **Bước 1: Smoke** (OKX Demo thật, không chạy trong CI; code đã viết cho Bybit testnet, chưa chạy xanh: key bị từ chối):
 
 ```python
 async def test_signal_to_journal_round_trip_on_okx_demo(gateway, compose, via) -> None:
@@ -648,12 +648,12 @@ async def test_signal_to_journal_round_trip_on_okx_demo(gateway, compose, via) -
 async def test_new_signal_is_blocked_while_halted(gateway) -> None: ...  # rejected_by_risk HALTED; rồi release
 async def test_trading_api_keeps_serving_when_worker_and_temporal_are_down(gateway, compose) -> None: ...  # G2
 ```
-- [ ] **Bước 2: Replay:** thu bằng `make temporal-history` các history thật: `trade_v1_{open,declined,stale}.json`, `kill_switch_v1.json`, `scan_v1.json`, `sync_v1_closed.json`; `test_replay.py` → `replay_directory(...) == 6`. **Quét** mọi history: không chứa key, secret, passphrase, `OK-ACCESS-SIGN` (Review Focus 5). Sửa thử thứ tự activity → replay FAIL (dán dòng lỗi), rồi hoàn lại.
-- [ ] **Bước 3: E2E:** `trading.spec.ts`: `make e2e-seed-trading` chạy `web/e2e/fixtures/trading.sql` bằng `psql` trong container `postgres` (role `trading_svc`, không cần sàn) → Hub nhật ký hiện → chi tiết → kill switch xác nhận → hiện 503 hoặc halted (CI không có worker: kỳ vọng thông báo 503 đúng chữ).
-- [ ] **Bước 4: Chạy thật:** `make trading-smoke` 3 lần liên tiếp xanh; `make trading-smoke via=telegram` 1 lần (bằng chứng: ảnh hoặc mô tả tin nhắn); `make smoke`, `make engine-smoke` vẫn xanh.
-- [ ] **Bước 5: Đo:** `docker stats --no-stream` toàn stack có `trading` và `trading-worker`, `pg_stat_activity`; cập nhật ADR-004, `harness.md`, đầu vào cho đề xuất VPS (§8).
-- [ ] **Bước 6: CI:** đẩy nhánh, mở PR nháp **sau khi Khánh đồng ý push**; job ≤ 25 phút.
-- [ ] **Bước 7: Commit** `test: prove P4 acceptance on OKX demo trading`.
+- [ ] **Bước 2: Replay** (xong phần test và quét; 6 history ghi từ test env, chờ history thật): thu bằng `make temporal-history` các history thật: `trade_v1_{open,declined,stale}.json`, `kill_switch_v1.json`, `scan_v1.json`, `sync_v1_closed.json`; `test_replay.py` → `replay_directory(...) == 6`. **Quét** mọi history: không chứa key, secret, passphrase, `OK-ACCESS-SIGN` (Review Focus 5). Sửa thử thứ tự activity → replay FAIL (dán dòng lỗi), rồi hoàn lại.
+- [x] **Bước 3: E2E:** `trading.spec.ts`: `make e2e-seed-trading` chạy `web/e2e/fixtures/trading.sql` bằng `psql` trong container `postgres` (role `trading_svc`, không cần sàn) → Hub nhật ký hiện → chi tiết → kill switch xác nhận → hiện 503 hoặc halted (CI không có worker: kỳ vọng thông báo 503 đúng chữ).
+- [ ] **Bước 4: Chạy thật** (`make smoke`, `make engine-smoke` xanh; `trading-smoke` chờ key testnet và bot token): `make trading-smoke` 3 lần liên tiếp xanh; `make trading-smoke via=telegram` 1 lần (bằng chứng: ảnh hoặc mô tả tin nhắn); `make smoke`, `make engine-smoke` vẫn xanh.
+- [ ] **Bước 5: Đo** (đã đo, nhưng `trading-worker` là bản thế thân; đo lại khi có key): `docker stats --no-stream` toàn stack có `trading` và `trading-worker`, `pg_stat_activity`; cập nhật ADR-004, `harness.md`, đầu vào cho đề xuất VPS (§8).
+- [ ] **Bước 6: CI** (chờ Khánh đồng ý push): đẩy nhánh, mở PR nháp **sau khi Khánh đồng ý push**; job ≤ 25 phút.
+- [x] **Bước 7: Commit** `test: prove P4 acceptance on OKX demo trading`.
 
 **Tiêu chí xong:** smoke OKX Demo xanh 3/3 và 1 lần qua Telegram; replay 6 history xanh trên CI.
 

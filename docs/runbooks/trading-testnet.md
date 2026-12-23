@@ -31,6 +31,16 @@ make trading-inspect             # số dư, vị thế
 - `permission denied` khi đọc `/run/secrets/bybit_api_key`: đặt `HUB_TRADING_WORKER_UID`/`_GID` trong `.env` (`id -u`, `id -g`).
 - `docker inspect <container> --format '{{json .Config.Env}}'` chỉ thấy `HUB_TRADING_BYBIT_ENVIRONMENT`, không có key.
 
+## Nghiệm thu P4
+
+```
+make up profile="web learning engine trading trading-worker"
+make seed-dev-user seed-service-clients
+make trading-smoke                  # via=telegram: thêm profile telegram, bấm nút trong 5 phút
+```
+Đặt lệnh thật trên testnet, bật rồi nhả kill switch. Test dừng giữa chừng thì xem `make trading-inspect` và trang
+Tài khoản trước khi chạy lại. Chi tiết: `docs/notes/p4/task-10-acceptance.md`.
+
 ## Xoay key, hoặc nghi lộ key
 
 1. Xoá key trên testnet.bybit.com (API Management → Delete), tạo key mới, ghi đè hai file, `chmod 600`.

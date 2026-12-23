@@ -221,7 +221,8 @@ services:
     image: personal-hub-trading:dev
     command: ["uvicorn", "trading.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
     profiles: ["trading"]
-    mem_limit: 128m
+    # Measured 112 MiB after the smoke tests (P4 Task 10): 128m left 13 % headroom.
+    mem_limit: 160m
     environment:
       <<: *trading-db-env
       HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json

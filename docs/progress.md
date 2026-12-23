@@ -5,11 +5,11 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: Task 0–4c, 6, 7 xong; Task 8, 8b, 9 xong phần code, chưa chạy thật với sàn (nhánh `p4-trading`).
-- **Đang làm dở:** các bước chạy thật của Task 8b và 9: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi.
-- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com (không phải Demo Trading) theo `docs/runbooks/trading-testnet.md` và đổi bot token; rồi vòng thật, sau đó Task 10.
-- **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới.
-- **Lưu ý hạ tầng dev:** kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` chờ worker. Khi worker chạy được, nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub.
+- **Phase:** P4 Trading: code Task 0–10 đã viết; nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
+- **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI.
+- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật. Sau đó Task 11.
+- **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới; đồng ý push.
+- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -17,7 +17,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–4c, 6, 7 xong; 5, 8b, 9 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Đang làm: Task 0–4c, 6, 7 xong; 5, 8b, 9, 10 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -41,6 +41,24 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P4 / Task 10: nghiệm thu trên Bybit testnet (phần không cần key)
+- **Đã làm:** smoke vòng thật (`make trading-smoke [via=telegram]`), replay 6 history + quét bí mật, e2e trang Giao dịch + seed, CI thêm API `trading`, đo RAM/connection, trần RAM `trading` 128 → 160 MiB. **Chưa đạt:** smoke testnet 3/3, Telegram, history thật, CI trên GitHub.
+- **File đã đổi:** `services/trading/tests/{smoke,workflow,support}/**`, `web/e2e/**`, `Makefile`, `.github/workflows/ci.yml`, `deploy/{compose/compose.yaml,registry.e2e.yaml}`, `tools/hub_tools/tests/unit/test_ci_workflow.py`, `docs/**`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make smoke`; `make engine-smoke`; `make e2e-up e2e-seed-trading e2e`; `make trading-smoke`.
+- **Bằng chứng:**
+  - RED: 5 test `test_ci_workflow` fail; `ModuleNotFoundError: No module named 'history_secrets'`; replay + quét fail khi chưa có history.
+  - Đổi thứ tự activity: `[TMPRL1100] Nondeterminism error: Activity type of scheduled event 'mark_open' does not match activity type of activity command 'send_notification'` (đã hoàn lại).
+  - `make smoke` `30 passed`; `make engine-smoke` `4 passed in 85.83s`; `make e2e` `15 passed (50.1s)`.
+  - `make trading-smoke` (mong đợi fail): `ExchangeAuthFailed: bybit 10003: API key is invalid.`, `1 passed, 2 errors` (test G2 xanh).
+  - `make check` exit 0: `427 source files` mypy, `11 kept`, `1427 passed`, `coverage gate passed`, FE `101` + `12 passed`.
+  - `docker stats`: `trading` 111.7 MiB, worker thế thân 109.6 MiB; `pg_stat_activity` 36 / 150 (ADR-004).
+- **Câu hỏi mở:** đồng ý push + PR nháp?
+- **Bước tiếp theo:** key + token → vòng thật → Task 11.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet 5.6 (subagent) | 1 | 0 | – | `make trading-smoke`, `make e2e-seed-trading`, quét history | Không |
 
 ### 2026-12-23 · P4 / Task 9: trang Giao dịch trên Hub và `/kill` trên Telegram
 - **Đã làm:** module FE `trading` (nhật ký, tài khoản, kill switch); bot `/kill` (nút xác nhận, nonce 60 s một lần) gọi `POST /v1/kill-switch`. **Chưa làm:** `/kill` từ Telegram thật; đóng vị thế rồi bật lại từ Hub.

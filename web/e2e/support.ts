@@ -106,3 +106,17 @@ export function requestApproval(title: string): string {
   if (!id) throw new Error(`no approval id in: ${out}`);
   return id;
 }
+
+/** Whether a service of any profile has a running container. */
+export function isRunning(service: string): boolean {
+  const out = execFileSync(
+    "docker",
+    [...COMPOSE, "--profile", "*", "ps", "--quiet", "--status", "running", service],
+    { cwd: "..", encoding: "utf-8" },
+  );
+  return out.trim() !== "";
+}
+
+export const stopService = (service: string) => compose("--profile", "*", "stop", service);
+export const startService = (service: string) =>
+  compose("--profile", "*", "up", "--detach", "--wait", "--no-deps", service);

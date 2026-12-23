@@ -271,3 +271,20 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
 - **WATCH:** `hub_tools` và `hub_common` độc lập theo import-linter; `service_db` cần `DatabaseSettings` nên có một
   `ignore_imports` đúng một dòng trong `.importlinter`.
 - `ruff format` kiểm cả code trong `docs/plan-*.md`: plan P4 phải chạy `make format` sau khi commit plan.
+
+## P4: nghiệm thu (2026-12-23, Task 10)
+
+- **Số đo RAM** (`docker stats --no-stream` sau `make smoke`, MiB, trần trong ngoặc): `trading` 111.7 (128 → nâng 160),
+  `trading-worker` 109.6 (160; **bản thế thân**, xem dưới), `core` 110.7 (256), `learning` 111.7 (160),
+  `learning-worker` 95 (160), `postgres` 130.5 (512), `temporal` 101.9 (384), `temporal-ui` 10.9 (128),
+  `gateway` 66.5 (96), `web` 22, `landing` 21.6. Cộng ≈ 890 MiB; thêm `telegram-bot` 118 (số P3) ≈ 1.0 GB.
+- **Đầu vào đề xuất VPS (§8):** P4 thêm ≈ 220 MiB (dự trù 240). Với P5 (quan sát ~1–1.2 GB) tổng ≈ 2.0–2.2 GB,
+  dưới mốc 3.5 GB; chưa có lý do đổi cỡ máy trong §8.
+- **Bản thế thân:** worker thật thoát ở preflight (key testnet 10003) nên đo một process cùng image, import cả
+  `trading.worker`, chạy `Worker` trên queue rỗng, một connection DB. Thiếu client sàn và tải thật: đo lại.
+- **Connection:** 36 / 150 (ADR-004).
+- **Harness thêm:** `make trading-smoke`, `make e2e-seed-trading`, quét bí mật trong history (payload base64).
+- **Bài học:** (1) `make smoke` chạy mọi test marker `smoke`, nên test đặt lệnh thật phải `--ignore` và có test giữ
+  dòng đó. (2) E2E bấm nút nguy hiểm để lại trạng thái; smoke không được giả định DB sạch. (3) `compose logs` trả
+  stderr của container qua stderr của nó, `capture_output` chỉ lấy stdout thì mất traceback.
+- **Auto mode:** một lệnh đọc `.env` (chỉ lấy tên biến) bị chặn đúng theo luật deny; không cần tới nó.

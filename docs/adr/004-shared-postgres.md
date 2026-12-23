@@ -69,6 +69,22 @@ và giám sát, vẫn dưới 150. Nếu thêm service có DB (P4, P5) làm tổ
 
 Worker `learning` thêm một process có pool (trần 7) nhưng chỉ dùng khi workflow chạy. Ngân sách 116 vẫn đúng.
 
+### Số đo P4 (2026-12-23, stack `web learning engine trading` + worker thế thân, sau `make smoke`)
+
+| Role / database | Connection |
+|---|---|
+| `temporal` / `temporal` | 24 |
+| `temporal` / `temporal_visibility` | 4 |
+| `trading_svc` / `hub` (API + worker thế thân) | 3 |
+| `learning_svc` / `hub` | 2 |
+| `core_svc` / `hub` | 1 |
+| `postgres` (gồm lệnh đo) | 2 |
+| Tổng | 36 (dòng có role) / `max_connections` 150 |
+
+Pool `trading`: giữ mặc định `pool_size` 5 + `max_overflow` 2 mỗi process (API và worker), đã nằm trong ngân sách
+8 process app. Worker thật chưa chạy được (key testnet bị từ chối) nên connection của nó là số của bản thế thân;
+đo lại cùng lúc với RAM khi có key. `telegram-bot` không có DB.
+
 ## Hệ quả
 
 - Thêm service: thêm tên vào `HUB_DB_SERVICES` và biến `HUB_DB_PASSWORD_<SVC>` (trong `.env` và

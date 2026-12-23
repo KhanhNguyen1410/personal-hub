@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures trading-smoke e2e-seed-trading
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 
@@ -44,6 +44,8 @@ help:
 	@echo "trading-signal  hand-made signal, still approved (symbol=BTCUSDT side=buy)"
 	@echo "trading-inspect  equity and positions as JSON (worker)"
 	@echo "trading-scan  start a scan now (worker)"
+	@echo "trading-smoke  P4 acceptance on Bybit testnet (via=telegram to approve on the phone)"
+	@echo "e2e-seed-trading  write the fixed journal rows the trading e2e test reads"
 	@echo "trading-record-fixtures  re-record the Bybit testnet fixtures (places and closes one minimal order)"
 	@echo "trading-candles  download 15m candles (symbol=BTCUSDT start=2026-11-01 end=2026-12-01 out=<file.csv>)"
 	@echo "backtest   run a strategy over a candle file (strategy=rsi_trend file=<file.csv>)"
@@ -103,8 +105,9 @@ db-provision:
 db-reset:
 	$(COMPOSE) --profile "*" down --volumes
 
+# Places testnet orders, so only `make trading-smoke` runs it.
 smoke:
-	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py
+	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py --ignore=services/trading/tests/smoke/test_testnet_round_trip.py
 
 # P3 acceptance (needs profile engine): kills the worker, stops Temporal, races decisions.
 engine-smoke:
@@ -145,7 +148,7 @@ e2e-up: export HUB_REGISTRY_FILE := registry.e2e.yaml
 e2e-up:
 	uv run python -m hub_tools.certs
 	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
-	$(COMPOSE) --profile web --profile learning --profile e2e up -d --wait
+	$(COMPOSE) --profile web --profile learning --profile trading --profile e2e up -d --wait
 
 web-check:
 	npm run lint --workspaces --if-present
@@ -157,6 +160,11 @@ web-dev:
 
 e2e:
 	npm run e2e -w web
+
+# Fixed journal rows for web/e2e/trading.spec.ts, written as `trading_svc`: no exchange, no worker.
+e2e-seed-trading:
+	$(COMPOSE) cp web/e2e/fixtures/trading.sql postgres:/tmp/e2e-trading.sql
+	$(COMPOSE) exec -T postgres psql --username trading_svc --dbname hub --set ON_ERROR_STOP=1 --file /tmp/e2e-trading.sql
 
 # Local: the UI is published on 127.0.0.1 by the `engine` profile. Production publishes nothing.
 engine-ui:
@@ -177,6 +185,12 @@ trading-inspect:
 
 trading-scan:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli scan-now
+
+# P4 acceptance on a stack with web, learning, engine, trading and trading-worker (+ telegram when
+# via=telegram: then someone presses the button within 5 minutes). Places real testnet orders.
+trading-smoke: export TRADING_SMOKE_VIA := $(or $(via),hub)
+trading-smoke:
+	uv run pytest services/trading/tests/smoke/test_testnet_round_trip.py -m smoke
 
 # Real testnet answers for the adapter tests. Runs in the worker image because only it may mount
 # the key files; places the smallest order with SL/TP, then cancels and closes it.
