@@ -8,3 +8,5 @@
 - `bybit/*.json`: phản hồi **ghi thật** từ Bybit testnet bằng `make trading-record-fixtures` (`_source: recorded`; đã xoá
   `userId`/cursor). Hiện mới có dữ liệu thị trường (tickers, kline, instruments). Phản hồi private còn thiếu vì testnet từ
   chối key (10003); trong lúc đó `support/bybit_replay.py` dùng thân viết tay theo tài liệu v5.
+- `bybit/kline_1m_{BTCUSDT,ETHUSDT}.json`: 30 nến 1 phút mỗi cặp (nến đầu danh sách còn đang chạy), ghi thật ngày 2026-12-23 từ
+  API công khai mainnet `https://api.bybit.com/v5/market/kline?category=linear&interval=1&limit=30`, không key.

@@ -52,6 +52,14 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P4b / Task 1: nguồn giá công khai
+- **Đã làm:** `PublicMarketData` (`GET /v5/market/*`, không key), `CandleInterval`, port `CandleReader`/`MarketFeed`, `market_base_url`, fixture nến 1 phút, `FakeExchange.seed_minutes`/`market_down`.
+- **File đã đổi:** `services/trading/src/trading/{adapters/bybit,application/ports.py,domain/market.py,settings.py}`, test, `.env.example`.
+- **Lệnh để chạy / kiểm tra:** `make test s=trading`, `make lint`, `make types`, `make imports`.
+- **Bằng chứng:** RED `No module named 'trading.adapters.bybit.market_data'`; sau đó `test_market_data.py` 62 passed; `825 passed, 10 deselected`; mypy `no issues found in 476 source files`; `12 kept, 0 broken`.
+- **Câu hỏi mở:** không (ruling 3, 4).
+- **Bước tiếp theo:** Task 2.
+
 ### 2026-12-23 · P4b / Task 0: spec v1.11, ADR-019, thử nguồn giá
 - **Đã làm:** spec chuyển sang paper (đúng bảng của plan), ADR-019 với luật mô phỏng, ADR-013/016 ghi "được thay một phần". Bỏ phần chờ merge PR #15 theo quyết định của Khánh.
 - **File đã đổi:** `docs/spec.md`, `docs/adr/{013,016,019}*.md`, `docs/{notes,learn}/p4b*`.

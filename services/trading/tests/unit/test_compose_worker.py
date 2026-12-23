@@ -124,7 +124,7 @@ def test_only_trading_worker_holds_the_bybit_secrets_and_none_reach_the_others(
 
 
 # Fixed by Compose or meant for the host CLI only: `.env` must not move a container's exchange host.
-NOT_PASSED = {"bybit_environment", "bybit_base_url", "history_base_url", "core_url"}
+NOT_PASSED = {"bybit_environment", "bybit_base_url", "market_base_url", "core_url"}
 HOST_ONLY = {"interval_minutes", "starting_equity"}
 
 

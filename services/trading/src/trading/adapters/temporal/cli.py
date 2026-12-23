@@ -67,13 +67,13 @@ async def download(settings: TradingSettings, request: DownloadRequest) -> int:
     """Write candles to `out` and the instrument rules next to it; returns the candle count."""
     symbol, start, end, out = request.symbol, request.start, request.end, request.out
     timeout = settings.request_timeout_seconds
-    async with httpx.AsyncClient(base_url=settings.history_base_url, timeout=timeout) as http:
+    async with httpx.AsyncClient(base_url=settings.market_base_url, timeout=timeout) as http:
         query = CandleQuery(symbol=symbol, start=start, end=end)
         candles = [c async for c in download_candles(http, query)]
         rules = await download_instrument(http, symbol=symbol)
     comment = (
         f"Bybit v5 /market/kline linear {symbol} 15m, {start:%Y-%m-%d} to {end:%Y-%m-%d} UTC, "
-        f"downloaded {datetime.now(UTC):%Y-%m-%d} from {settings.history_base_url}"
+        f"downloaded {datetime.now(UTC):%Y-%m-%d} from {settings.market_base_url}"
     )
     write_candles_csv(out, candles, comment=comment)
     write_instrument_json(instrument_path(out), rules)

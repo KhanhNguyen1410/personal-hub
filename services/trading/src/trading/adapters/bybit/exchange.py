@@ -17,6 +17,7 @@ from trading.adapters.bybit.errors import (
     REDUCE_ONLY_NO_POSITION,
 )
 from trading.adapters.bybit.parsing import (
+    CANDLE_INTERVAL,
     CATEGORY,
     INTERVAL,
     candle_from_row,
@@ -140,7 +141,7 @@ class BybitExchange:
         rows = await self._rows("/v5/market/kline", params)
         now = self._now()
         candles = (candle_from_row(symbol, row) for row in rows)
-        closed = [c for c in candles if is_closed(c, now)]
+        closed = [c for c in candles if is_closed(c, CANDLE_INTERVAL, now)]
         # WATCH: Bybit trả mới nhất trước.
         return closed[::-1][-limit:]
 

@@ -23,6 +23,7 @@ from trading.domain.journal import (
 from trading.domain.market import (
     AccountBalance,
     Candle,
+    CandleInterval,
     ClosedPnl,
     EntryOrder,
     InstrumentRules,
@@ -43,6 +44,26 @@ class MarketDataReader(Protocol):
     async def instrument(self, symbol: str) -> InstrumentRules:
         """Exchange limits in coin units."""
         ...
+
+
+class CandleReader(Protocol):
+    async def candles_since(self, symbol: str, *, since: datetime) -> list[Candle]:
+        """Every closed 1m candle with `open_at >= since`, oldest first, without gaps.
+
+        Raises:
+            ExchangeUnavailable: a page failed or a minute is missing; nothing is guessed.
+        """
+        ...
+
+    async def recent_candles(
+        self, symbol: str, interval: CandleInterval, *, limit: int
+    ) -> list[Candle]:
+        """For the chart: newest `limit` candles, oldest first, the forming one included."""
+        ...
+
+
+class MarketFeed(MarketDataReader, CandleReader, Protocol):
+    """All public market data: what the paper account prices and settles with."""
 
 
 class OrderPlacer(Protocol):

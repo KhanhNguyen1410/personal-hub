@@ -9,6 +9,7 @@ from typing import Any, Final
 import httpx
 
 from trading.adapters.bybit.parsing import (
+    CANDLE_INTERVAL,
     CATEGORY,
     INTERVAL,
     candle_from_row,
@@ -75,7 +76,9 @@ async def download_candles(http: httpx.AsyncClient, query: CandleQuery) -> Async
     now = datetime.now(UTC)
     for open_at in sorted(collected):
         # WATCH: nến đang chạy bị bỏ; lấy nó thì backtest thấy giá chưa chốt.
-        if query.start <= open_at < query.end and is_closed(collected[open_at], now):
+        if query.start <= open_at < query.end and is_closed(
+            collected[open_at], CANDLE_INTERVAL, now
+        ):
             yield collected[open_at]
 
 

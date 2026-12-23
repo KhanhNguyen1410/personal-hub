@@ -34,7 +34,7 @@ class TradingSettings(BaseSettings):
         bybit_environment: Only `testnet` in P4; `mainnet` is refused at startup.
         bybit_base_url: Bybit REST host used for trading.
         recv_window_ms: How long after its timestamp Bybit still accepts a signed request.
-        history_base_url: Public mainnet host, only for historical candles (no key).
+        market_base_url: Public Bybit host for prices and candles (`GET /v5/market/*`, no key).
         symbols: Pairs the scan watches.
         interval_minutes: Candle interval.
         risk_per_trade: Share of equity risked per trade (distance to stop-loss sets the size).
@@ -59,7 +59,7 @@ class TradingSettings(BaseSettings):
     # WATCH: P4 chỉ testnet (mainnet ở P8); Literal từ chối giá trị khác lúc khởi động.
     bybit_environment: Literal["testnet"] = "testnet"
     bybit_base_url: str = "https://api-testnet.bybit.com"
-    history_base_url: str = "https://api.bybit.com"
+    market_base_url: str = "https://api.bybit.com"
     recv_window_ms: PositiveInt = 5000
     symbols: tuple[str, ...] = ("BTCUSDT", "ETHUSDT")
     # Only 15 works; bounds instead of `Literal[15]`, which refuses the env string "15".

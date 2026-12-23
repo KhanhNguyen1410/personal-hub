@@ -93,7 +93,12 @@ Theo `CLAUDE.md`. Ghi `docs/notes/p4b/task-NN-<tên>.md`, `docs/notes/p4b/ruling
 **Interfaces (Produces):**
 ```python
 class CandleInterval(StrEnum):  # domain/market.py; giá trị là mã `interval` của Bybit
-    M1 = "1"; M5 = "5"; M15 = "15"; H1 = "60"; H4 = "240"
+    M1 = "1"
+    M5 = "5"
+    M15 = "15"
+    H1 = "60"
+    H4 = "240"
+
 
 class CandleReader(Protocol):  # application/ports.py
     async def candles_since(self, symbol: str, *, since: datetime) -> list[Candle]:
@@ -101,18 +106,22 @@ class CandleReader(Protocol):  # application/ports.py
 
         Raises: ExchangeUnavailable: a page failed or a minute is missing; nothing is guessed.
         """
-    async def recent_candles(self, symbol: str, interval: CandleInterval, *, limit: int) -> list[Candle]:
+
+    async def recent_candles(
+        self, symbol: str, interval: CandleInterval, *, limit: int
+    ) -> list[Candle]:
         """For the chart: newest `limit` candles, oldest first, the forming one included."""
+
 
 class PublicMarketData:  # implements MarketDataReader and CandleReader
     def __init__(self, http: httpx.AsyncClient, *, now: Callable[[], datetime]) -> None: ...
 ```
 
-- [ ] **Bước 1: Test đỏ** (`respx`, dữ liệu ghi sẵn): thứ tự tăng dần; bỏ nến đang chạy ở `candles_since`, giữ ở `recent_candles`; phân trang quá 1000 nến; **thiếu một phút ở giữa → `ExchangeUnavailable`**; `retCode` khác 0, HTTP 403/429/5xx, timeout, JSON hỏng → `ExchangeUnavailable`; giá đọc bằng `Decimal`; mọi request là `GET /v5/market/` và không có header `X-BAPI-*`.
-- [ ] **Bước 2: Code.** `last_price` dùng `tickers`; `instrument` cache trong process. `is_closed` và `candle_from_row` nhận độ dài nến thay vì cố định 15 phút; `history.py` và golden test backtest giữ nguyên kết quả.
-- [ ] **Bước 3: Settings.** `history_base_url` đổi tên thành `market_base_url` (mặc định `https://api.bybit.com`); chưa xoá setting khác (Task 4). `FakeExchange` thêm hai method mới và `seed_minutes()`.
-- [ ] **Bước 4:** ghi lại fixture nến 1 phút của BTCUSDT và ETHUSDT (30 nến mỗi cặp) từ API công khai vào `tests/fixtures/bybit/`, ghi nguồn và ngày vào `tests/fixtures/README.md`.
-- [ ] **Bước 5:** `make test s=trading`, `make lint`, `make types`, `make imports`. **Commit** `feat(trading): read public prices and one-minute candles without a key`.
+- [x] **Bước 1: Test đỏ** (`respx`, dữ liệu ghi sẵn): thứ tự tăng dần; bỏ nến đang chạy ở `candles_since`, giữ ở `recent_candles`; phân trang quá 1000 nến; **thiếu một phút ở giữa → `ExchangeUnavailable`**; `retCode` khác 0, HTTP 403/429/5xx, timeout, JSON hỏng → `ExchangeUnavailable`; giá đọc bằng `Decimal`; mọi request là `GET /v5/market/` và không có header `X-BAPI-*`.
+- [x] **Bước 2: Code.** `last_price` dùng `tickers`; `instrument` cache trong process. `is_closed` và `candle_from_row` nhận độ dài nến thay vì cố định 15 phút; `history.py` và golden test backtest giữ nguyên kết quả.
+- [x] **Bước 3: Settings.** `history_base_url` đổi tên thành `market_base_url` (mặc định `https://api.bybit.com`); chưa xoá setting khác (Task 4). `FakeExchange` thêm hai method mới và `seed_minutes()`.
+- [x] **Bước 4:** ghi lại fixture nến 1 phút của BTCUSDT và ETHUSDT (30 nến mỗi cặp) từ API công khai vào `tests/fixtures/bybit/`, ghi nguồn và ngày vào `tests/fixtures/README.md`.
+- [x] **Bước 5:** `make test s=trading`, `make lint`, `make types`, `make imports`. **Commit** `feat(trading): read public prices and one-minute candles without a key`.
 
 ### Task 2: Tài khoản giả và `PaperExchange`
 

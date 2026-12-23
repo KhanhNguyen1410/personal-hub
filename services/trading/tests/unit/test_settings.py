@@ -32,7 +32,7 @@ def test_settings_defaults_match_the_agreed_limits() -> None:
 
     assert settings.bybit_environment == "testnet"
     assert settings.bybit_base_url == "https://api-testnet.bybit.com"
-    assert settings.history_base_url == "https://api.bybit.com"
+    assert settings.market_base_url == "https://api.bybit.com"
     assert settings.recv_window_ms == 5000
     assert settings.symbols == ("BTCUSDT", "ETHUSDT")
     assert settings.max_leverage == 3
