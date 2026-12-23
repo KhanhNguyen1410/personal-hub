@@ -1,7 +1,7 @@
 # Task 5: cảnh báo
 
 ## Trạng thái
-Rule, Alertmanager, mẫu tin và runbook đã chạy thật với **máy nhận Telegram giả**. Chưa gửi tin qua Telegram thật: chờ token (bước 5).
+Rule, Alertmanager, mẫu tin và runbook đã chạy thật với **máy nhận Telegram giả**. Telegram thật: đã thử ngày 23/12/2026, tin tới và link `127.0.0.1` bấm được.
 Còn phải kiểm khi có token: tin tới máy, link `127.0.0.1` bấm được trên Telegram Desktop, `alertmanager_notifications_failed_total` = 0.
 
 ## Đo được với máy nhận giả

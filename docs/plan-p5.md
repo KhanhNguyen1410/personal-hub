@@ -479,7 +479,7 @@ Hai secret là Docker secret như ADR-016, nguồn `${HUB_ALERT_SECRETS_DIR:-../
 - [x] **Bước 2:** test đọc YAML: mọi alert có đủ 3 annotation, và mục runbook tương ứng tồn tại trong `alerts.md`; chỉ `alertmanager` khai hai secret.
 - [x] **Bước 3:** code tới khi xanh. `docs/runbooks/alerts.md`: mỗi alert gồm nghĩa · xem gì trước · cách xử lý; cách tạo bot và lưu token; cách tắt tạm (`amtool silence add`).
 - [x] **Bước 4: `make alert-test`** gửi một alert `ManualTest` qua API của Alertmanager (chạy trong container).
-- [ ] **Bước 5: Chạy thật** (chờ bot của Khánh): `make alert-test` → tin tới Telegram. **Kiểm link `127.0.0.1` bấm được** trên Telegram Desktop; nếu Telegram bỏ link thì đổi mẫu sang in URL dạng chữ và ghi vào notes. `alertmanager_notifications_failed_total{integration="telegram"}` = 0.
+- [x] **Bước 5: Chạy thật**: `make alert-test` → tin tới Telegram. **Kiểm link `127.0.0.1` bấm được** trên Telegram Desktop; nếu Telegram bỏ link thì đổi mẫu sang in URL dạng chữ và ghi vào notes. `alertmanager_notifications_failed_total{integration="telegram"}` = 0.
 - [x] **Bước 6: Commit** `feat(monitoring): alert on failures through a dedicated Telegram bot`.
 
 **Tiêu chí xong:** mọi rule có test bắn và không bắn; tin thật đã tới (hoặc ghi rõ đang chờ bot).
@@ -540,7 +540,7 @@ Fixture `stack` đưa về trạng thái sạch trước mỗi test: sàn giả 
 
 Thời hạn 120 s: activity thử 5 lần (chờ 1+2+4+8 s), rule chạy mỗi 15 s, `group_wait` 10 s.
 - [x] **Bước 3:** code tới khi xanh; chạy `make obs-smoke` 3 lần liên tiếp. Phá thử: bỏ `ActivityContextInterceptor` khỏi `run_worker` → bước 4 FAIL (dán lỗi), rồi hoàn lại.
-- [ ] **Bước 4: Nghiệm thu với Khánh** (cần bot riêng): `make obs-smoke via=telegram`; Khánh bấm link trong tin trên máy tính, thấy log và trace. Ghi ảnh hoặc mô tả tin vào `progress.md`.
+- [x] **Bước 4: Nghiệm thu với Khánh**: `make obs-smoke via=telegram`; Khánh bấm link trong tin trên máy tính, thấy log và trace. Ghi ảnh hoặc mô tả tin vào `progress.md`.
 - [ ] **Bước 5: `telegram-bot` với token mới** (cần token mới): `make up profile="web learning engine telegram observability"`, `make telegram-smoke`, duyệt trên điện thoại; log `telegram-bot` và `core` có cùng `request_id` cho lần bấm.
 - [x] **Bước 6: Đo:** `docker stats --no-stream` toàn stack sau smoke và sau 30 phút chạy nền; container quan sát nào > 75% trần thì chia lại trong tổng 1536 MiB; `pg_stat_activity`. Cập nhật `harness.md` (đầu vào chọn VPS ở P6).
 - [x] **Bước 7: CI:** sau `make e2e`: `make down`, `make obs-up`, `make obs-smoke`, và khi fail thì in 200 dòng log cuối của `trading-worker`, `alertmanager`, `loki`. `test_ci_workflow.py`: CI không bật profile `trading-worker` ngoài `obs-up`, và `obs-smoke.yaml` trỏ sàn tới host nội bộ, không phải `*.bybit.com`. Mục tiêu: cả job ≤ 25 phút (hiện 12–13 phút).
@@ -565,7 +565,7 @@ Thời hạn 120 s: activity thử 5 lần (chờ 1+2+4+8 s), rule chạy mỗi 
 
 ## Nghiệm thu P5 (đối chiếu spec §9, §3.4, §8, §12.1)
 
-- [ ] Cố ý làm `trading-worker` lỗi → nhận cảnh báo Telegram thật → từ link mở được log và trace cùng `X-Request-Id` (Task 7).
+- [x] Cố ý làm `trading-worker` lỗi → nhận cảnh báo Telegram thật → từ link mở được log và trace cùng `X-Request-Id` (Task 7).
 - [x] `X-Request-Id` và `traceparent` đi gateway → service → workflow → activity → log (Task 1, 2, 7).
 - [x] Worker chết, worker crash lúc khởi động, sync đứng: mỗi trường hợp một cảnh báo (Task 5, 7).
 - [x] Metric 401, 403, backoff, refresh dùng lại (Task 3).
