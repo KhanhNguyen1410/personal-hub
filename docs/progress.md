@@ -14,7 +14,7 @@
 **Việc còn chờ Khánh, theo thứ tự nên làm:**
 1. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
 2. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
-3. Trước P8: nghiệm thu P4 trên sàn thật (cần key testnet hợp lệ).
+3. Sau khi merge P5: làm `docs/plan-p4b.md` (trading giả lập trên giá công khai, không cần key; thay nghiệm thu P4 trên testnet), mỗi task một phiên, nhánh `p4b-paper-trading`.
 
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
