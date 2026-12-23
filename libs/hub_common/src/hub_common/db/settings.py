@@ -22,7 +22,8 @@ class DatabaseSettings(BaseSettings):
     """
 
     # JAVA≈: @ConfigurationProperties("hub.db") kèm @Validated: thiếu biến là fail lúc khởi tạo.
-    model_config = SettingsConfigDict(env_prefix="HUB_DB_", frozen=True)
+    # WATCH: pydantic in `input_value=` (gồm cả bí mật đã đọc được) khi thiếu hoặc sai một biến.
+    model_config = SettingsConfigDict(env_prefix="HUB_DB_", frozen=True, hide_input_in_errors=True)
 
     host: str
     port: int = Field(default=5432, ge=1, le=65535)

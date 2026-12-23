@@ -1,8 +1,12 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures trading-resolve trading-smoke e2e-seed-trading
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures trading-resolve trading-smoke e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
+# The overlay of the `observability` profile. Commands that stop or build everything always load it;
+# otherwise its containers and volumes would be left behind.
+OBSERVABILITY_FILE := deploy/compose/observability.yaml
+COMPOSE_ALL := $(COMPOSE) -f $(OBSERVABILITY_FILE)
 
 # `make test s=<package>` limits pytest to one package.
 ifdef s
@@ -26,7 +30,8 @@ help:
 	@echo "test-unit  run tests that need no Docker"
 	@echo "build      build the service images"
 	@echo "up         start the Compose stack (profile=\"web learning engine telegram\" for more services)"
-	@echo "           profiles: web (SPA, landing), learning, engine (Temporal + UI), e2e (demo)"
+	@echo "           profiles: web (SPA, landing), learning, engine (Temporal + UI), e2e (demo),"
+	@echo "           observability (logs, traces, metrics, Grafana)"
 	@echo "down       stop the stack, keeping data"
 	@echo "db-provision  create missing roles and schemas, update passwords"
 	@echo "db-reset   stop the stack and DELETE its data"
@@ -51,6 +56,13 @@ help:
 	@echo "trading-candles  download 15m candles (symbol=BTCUSDT start=2026-11-01 end=2026-12-01 out=<file.csv>)"
 	@echo "backtest   run a strategy over a candle file (strategy=rsi_trend file=<file.csv>)"
 	@echo "backtest-golden  regenerate the golden backtest reports (review the diff!)"
+	@echo "grafana    where Grafana is and how to log in"
+	@echo "alert-test  send a test alert to Telegram (docs/runbooks/alerts.md)"
+	@echo "obs-up     P5 smoke stack with a fake exchange, its own Compose project (make down first)"
+	@echo "obs-smoke  P5 acceptance on it: alert, log, trace (via=telegram: the real alert bot)"
+	@echo "obs-down   stop the smoke stack and delete its data"
+	@echo "obs-logs   last log lines of the smoke stack's worker, Alertmanager and Loki"
+	@echo "autopilot  run approved tasks unattended (p=p5 [jobs=\"task-06 task-07\"], docs/runbooks/autopilot.md)"
 	@echo "engine-ui  where the Temporal UI is (local port, or the SSH tunnel in production)"
 
 setup:
@@ -85,30 +97,32 @@ test-unit:
 	uv run pytest -m "not integration and not smoke" $(TEST_PATHS)
 
 build:
-	$(COMPOSE) --profile "*" build
+	$(COMPOSE_ALL) --profile "*" build
 
 # core sends alerts to telegram-bot only when that profile runs (see compose: DNS cost).
 up: export HUB_CORE_TELEGRAM_URL := $(if $(filter telegram,$(profile)),http://telegram-bot:8000,)
 up:
 	uv run python -m hub_tools.certs
 	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
-	$(COMPOSE) $(foreach p,$(profile),--profile $(p)) up -d --wait
+	uv run python -m hub_tools.alert_secrets $(profile)
+	uv run python -m hub_tools.monitoring_targets $(profile)
+	$(COMPOSE) $(if $(filter observability,$(profile)),-f $(OBSERVABILITY_FILE),) $(foreach p,$(profile),--profile $(p)) up -d --wait
 
 down:
-	$(COMPOSE) --profile "*" down
+	$(COMPOSE_ALL) --profile "*" down
 
 # `up` first, so the container picks up new variables from .env. The script is the init script:
 # the whole deploy/compose/postgres directory is mounted there.
 db-provision:
-	$(COMPOSE) up -d --wait postgres
+	$(COMPOSE) up -d --wait --no-recreate postgres
 	$(COMPOSE) exec -T -w /docker-entrypoint-initdb.d postgres bash provision-db.sh
 
 db-reset:
-	$(COMPOSE) --profile "*" down --volumes
+	$(COMPOSE_ALL) --profile "*" down --volumes
 
 # Places testnet orders, so only `make trading-smoke` runs it.
 smoke:
-	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py --ignore=services/trading/tests/smoke/test_testnet_round_trip.py
+	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py --ignore=services/trading/tests/smoke/test_testnet_round_trip.py --ignore=services/trading/tests/smoke/test_observability.py
 
 # P3 acceptance (needs profile engine): kills the worker, stops Temporal, races decisions.
 engine-smoke:
@@ -171,6 +185,31 @@ e2e-seed-trading:
 engine-ui:
 	@echo "local: http://127.0.0.1:8233 (after make up profile=engine; HUB_TEMPORAL_UI_PORT)"
 	@echo "production: ssh -N -L 8233:127.0.0.1:8233 <vps>, then open http://127.0.0.1:8233"
+
+grafana:
+	@echo "http://127.0.0.1:13000 (after make up profile=\"... observability\"; HUB_GRAFANA_PORT)"
+	@echo "user admin, password HUB_GRAFANA_ADMIN_PASSWORD in .env (generated by make setup)"
+
+# Inside the container: Alertmanager publishes no port.
+alert-test:
+	$(COMPOSE_ALL) exec -T alertmanager amtool alert add alertname=ManualTest service=hub severity=warning --annotation=summary="Test alert from make alert-test" --annotation=dashboard_url=http://127.0.0.1:13000/d/hub-overview --alertmanager.url=http://127.0.0.1:9093
+
+# P5 acceptance, on Compose project `personal-hub-obs`: fake exchange, fake keys (hub_tools.obs_stack).
+obs-up:
+	uv run python -m hub_tools.obs_stack up
+
+obs-smoke:
+	uv run python -m hub_tools.obs_stack smoke --via $(or $(via),hub)
+
+obs-down:
+	uv run python -m hub_tools.obs_stack down
+
+obs-logs:
+	uv run python -m hub_tools.obs_stack logs
+
+# One fresh Claude session per file in docs/autopilot/<p>/; waits out usage limits, never pushes.
+autopilot:
+	uv run python -m hub_tools.autopilot docs/autopilot/$(p) $(jobs)
 
 # Public Bybit mainnet klines, no key. Writes <out> and <out>.instrument.json.
 trading-candles:

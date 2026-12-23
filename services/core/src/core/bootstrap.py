@@ -26,6 +26,7 @@ from core.adapters.http.token import build_token_router, install_token_problems
 from core.adapters.http.wellknown import build_wellknown_router
 from core.adapters.keys.issuer import RsaAccessTokenIssuer
 from core.adapters.keys.keyring import Keyring, load_keyring, static_key_source_keys
+from core.adapters.metrics import MeteredAuditLog
 from core.adapters.notify.db import DbNotifier
 from core.adapters.notify.fanout import FanoutNotifier
 from core.adapters.notify.log import LogNotifier
@@ -54,9 +55,12 @@ from core.settings import CoreSettings
 from hub_common.auth import StaticKeySource, install_auth
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
+from hub_common.observe import observe_app, observe_process
+from hub_common.otel import ObservabilitySettings
 from hub_common.temporal import TemporalSettings
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
+from hub_common.web.http_client import internal_client
 
 DUMMY_PASSWORD_BYTES = 16
 
@@ -117,21 +121,23 @@ def create_app(  # noqa: PLR0913 - test seams, all optional; production passes n
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
     """
     # WATCH: BaseSettings() đọc env; thiếu biến bắt buộc thì ValidationError ngay ở đây.
+    configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = settings or CoreSettings()
     database = database or DatabaseSettings()
-    configure_logging(level=settings.log_level)
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
     # LEARN: engine tạo ngay (nó chỉ kết nối khi dùng lần đầu) để test không cần chạy lifespan;
     # lifespan chỉ lo phần dọn dẹp.
     engine = create_database_engine(database)
 
     # LEARN: một AsyncClient dùng chung (connection pool); đóng khi tắt service.
-    http_client = httpx.AsyncClient()
+    http_client = internal_client()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await http_client.aclose()
         await engine.dispose()
+        stop_observing()
 
     app = FastAPI(lifespan=lifespan, title="hub core")
     app.state.engine = engine
@@ -169,15 +175,19 @@ def create_app(  # noqa: PLR0913 - test seams, all optional; production passes n
             )
         )
     )
-    entries = load_registry(settings.registry_file) if settings.registry_file else ()
-    fetcher = manifest_fetcher or HttpManifestFetcher(http_client)
-    registry = GetRegistry(entries=entries, fetcher=fetcher)
-    app.include_router(build_registry_router(registry=registry))
+    _wire_registry(app, settings, manifest_fetcher or HttpManifestFetcher(http_client))
+    observe_app(app, engine)
     return app
 
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def _wire_registry(app: FastAPI, settings: CoreSettings, fetcher: ManifestFetcher) -> None:
+    entries = load_registry(settings.registry_file) if settings.registry_file else ()
+    registry = GetRegistry(entries=entries, fetcher=fetcher)
+    app.include_router(build_registry_router(registry=registry))
 
 
 def _relay(
@@ -223,10 +233,11 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
     notifier, issuer = shared.notifier, shared.issuer
     passwords = Argon2Passwords()
     users = SqlUserRepository(engine)
+    audit = MeteredAuditLog(SqlAuditLog(engine, _utc_now))
     login = Login(
         users=users,
         refresh_tokens=SqlRefreshTokenRepository(engine),
-        audit=SqlAuditLog(engine, _utc_now),
+        audit=audit,
         passwords=passwords,
         issuer=issuer,
         clock=_utc_now,
@@ -239,7 +250,6 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
         ),
     )
     refresh_tokens = SqlRefreshTokenRepository(engine)
-    audit = SqlAuditLog(engine, _utc_now)
     refresh = RefreshSession(
         users=users,
         refresh_tokens=refresh_tokens,

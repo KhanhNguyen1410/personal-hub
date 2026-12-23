@@ -42,8 +42,9 @@ def compose(*args: str) -> None:
 
 
 def start_and_wait(service: str) -> None:
-    # `--no-deps`: only this container; its migration job and postgres are already there.
-    compose("up", "-d", "--wait", "--wait-timeout", str(COMPOSE_WAIT_SECONDS), "--no-deps", service)
+    # `start`, not `up`: the same container again. `up` would rebuild it from compose.yaml alone and
+    # drop what the observability overlay added.
+    compose("start", "--wait", "--wait-timeout", str(COMPOSE_WAIT_SECONDS), service)
 
 
 @contextmanager

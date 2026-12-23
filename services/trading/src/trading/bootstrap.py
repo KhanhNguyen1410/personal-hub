@@ -7,7 +7,6 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any, Final
 
-import httpx
 from fastapi import FastAPI
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -24,11 +23,14 @@ from hub_common.auth import (
 )
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
+from hub_common.observe import observe_app, observe_process
+from hub_common.otel import ObservabilitySettings, instrument_engine
 from hub_common.temporal import TemporalSettings, TemporalUnavailable, connect
 from hub_common.temporal.approval import ApprovalActivities
 from hub_common.temporal.retry import OUTAGE_BUDGET
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
+from hub_common.web.http_client import internal_client
 from trading.adapters.bybit.client import BybitClient
 from trading.adapters.bybit.exchange import BybitExchange
 from trading.adapters.db.risk_state import SqlRiskStateStore
@@ -216,9 +218,10 @@ async def build_worker_dependencies(
     an activity argument or result. It reaches core with its own service token (`trading-worker`).
     """
     engine = create_database_engine(database)
+    instrument_engine(engine)
     timeout = settings.request_timeout_seconds
-    token_http = httpx.AsyncClient(timeout=timeout)
-    core = httpx.AsyncClient(
+    token_http = internal_client(timeout=timeout)
+    core = internal_client(
         base_url=settings.core_url,
         auth=ServiceTokenAuth(ServiceTokenProvider(token_http, service_client)),
         timeout=timeout,
@@ -284,14 +287,15 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
     Returns:
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
     """
+    configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = settings or TradingSettings()
     database = database or DatabaseSettings()
     auth = auth or AuthSettings()
-    configure_logging(level=settings.log_level)
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
     engine = create_database_engine(database)
     # LEARN: JWKSClient chỉ gọi core khi cần khoá, nên core chết thì trading vẫn phục vụ
     # nhờ khoá đã cache.
-    http_client = httpx.AsyncClient()
+    http_client = internal_client()
     key_source = keys or JWKSClient(http_client, auth.jwks_url)
 
     @asynccontextmanager
@@ -299,6 +303,7 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
         yield
         await http_client.aclose()
         await engine.dispose()
+        stop_observing()
 
     app = FastAPI(lifespan=lifespan, title="hub trading")
     app.state.engine = engine
@@ -336,4 +341,5 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
             ReleaseKillSwitch(risk_state=risk_state, clock=_now),
         )
     )
+    observe_app(app, engine)
     return app

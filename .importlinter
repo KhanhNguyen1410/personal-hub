@@ -43,6 +43,8 @@ forbidden_modules =
     structlog
     jwt
     argon2
+    opentelemetry
+    prometheus_client
 
 [importlinter:contract:learning-layers]
 name = learning depends inward only
@@ -69,6 +71,8 @@ forbidden_modules =
     structlog
     jwt
     argon2
+    opentelemetry
+    prometheus_client
 
 [importlinter:contract:trading-layers]
 name = trading depends inward only
@@ -95,6 +99,8 @@ forbidden_modules =
     structlog
     jwt
     argon2
+    opentelemetry
+    prometheus_client
 
 [importlinter:contract:telegram-bot-layers]
 name = telegram_bot depends inward only
@@ -120,6 +126,20 @@ forbidden_modules =
     structlog
     aiogram
     aiohttp
+    opentelemetry
+    prometheus_client
+
+[importlinter:contract:application-stays-free-of-telemetry]
+name = Use cases may log, but never touch metrics or traces
+type = forbidden
+source_modules =
+    core.application
+    learning.application
+    telegram_bot.application
+    trading.application
+forbidden_modules =
+    opentelemetry
+    prometheus_client
 
 [importlinter:contract:no-test-helpers-in-production]
 name = Production code does not import test helpers

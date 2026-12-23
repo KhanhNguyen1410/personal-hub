@@ -21,7 +21,10 @@ class TelegramSettings(BaseSettings):
         readiness_timeout_seconds: How long `/health/ready` waits for its checks.
     """
 
-    model_config = SettingsConfigDict(env_prefix="HUB_TELEGRAM_", frozen=True)
+    # WATCH: pydantic in `input_value=` (gồm cả bí mật đã đọc được) khi thiếu hoặc sai một biến.
+    model_config = SettingsConfigDict(
+        env_prefix="HUB_TELEGRAM_", frozen=True, hide_input_in_errors=True
+    )
 
     # Compose passes an empty string when .env lacks it: refuse to start, loudly.
     bot_token: Annotated[SecretStr, Field(min_length=1)]

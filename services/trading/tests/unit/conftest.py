@@ -6,9 +6,12 @@ from pathlib import Path
 import pytest
 from bybit_stub import write_credentials
 
+from hub_common.testing.tracing import spans
 from trading.adapters.bybit.client import BybitClient
 from trading.adapters.bybit.exchange import BybitExchange
 from trading.settings import TradingSettings
+
+__all__ = ["exchange", "spans"]
 
 
 @pytest.fixture

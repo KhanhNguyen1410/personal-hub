@@ -21,11 +21,19 @@ from hub_common.auth import (
     install_auth,
 )
 from hub_common.log import configure_logging
+from hub_common.observe import observe_app, observe_process
+from hub_common.otel import ObservabilitySettings
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
+from hub_common.web.http_client import internal_client
 from telegram_bot.adapters.core_api import CoreApprovalApi
 from telegram_bot.adapters.http.messages import build_messages_router
-from telegram_bot.adapters.telegram.bot import Polling, build_kill_router, build_router
+from telegram_bot.adapters.telegram.bot import (
+    Polling,
+    build_kill_router,
+    build_router,
+    new_dispatcher,
+)
 from telegram_bot.adapters.telegram.messenger import AiogramMessenger
 from telegram_bot.adapters.trading_api import TradingKillApi
 from telegram_bot.application.decide import HandleDecisionCallback
@@ -60,19 +68,17 @@ def create_app(
         keys: Signing keys; a `JWKSClient` on `auth.jwks_url` when omitted.
         service_client: `HUB_SERVICE_CLIENT_*`: the bot's own client for core's approval API.
     """
+    configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = settings or TelegramSettings()
     auth = auth or AuthSettings()
     service_client = service_client or ServiceClientSettings()
-    configure_logging(level=settings.log_level)
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
     timeout = settings.request_timeout_seconds
-    http = httpx.AsyncClient(timeout=timeout)
+    http = internal_client(timeout=timeout)
     token = ServiceTokenAuth(ServiceTokenProvider(http, service_client))
     core, trading = _service_clients(settings, token)
     bot = _bot(settings)
-    dispatcher = Dispatcher()
-    handle = HandleDecisionCallback(api=CoreApprovalApi(core), owner_chat_id=settings.chat_id)
-    dispatcher.include_router(build_router(handle, settings.chat_id))
-    dispatcher.include_router(_kill_router(trading, settings.chat_id))
+    dispatcher = _dispatcher(core, trading, settings.chat_id)
     polling = Polling(dispatcher, bot, timeout_seconds=settings.polling_timeout_seconds)
 
     @asynccontextmanager
@@ -84,6 +90,7 @@ def create_app(
         await core.aclose()
         await trading.aclose()
         await http.aclose()
+        stop_observing()
 
     app = FastAPI(lifespan=lifespan, title="hub telegram-bot")
     app.add_middleware(RequestIdMiddleware)
@@ -96,6 +103,7 @@ def create_app(
     )
     messenger = AiogramMessenger(bot, settings.chat_id, timeout_seconds=int(timeout))
     app.include_router(build_messages_router(messenger))
+    observe_app(app)
     return app
 
 
@@ -103,13 +111,23 @@ def _service_clients(
     settings: TelegramSettings, token: ServiceTokenAuth
 ) -> tuple[httpx.AsyncClient, httpx.AsyncClient]:
     """`core` and `trading`, both as `client:telegram-bot`."""
-    core = httpx.AsyncClient(
+    core = internal_client(
         base_url=settings.core_url, auth=token, timeout=settings.request_timeout_seconds
     )
-    trading = httpx.AsyncClient(
+    trading = internal_client(
         base_url=settings.trading_url, auth=token, timeout=KILL_TIMEOUT_SECONDS
     )
     return core, trading
+
+
+def _dispatcher(
+    core: httpx.AsyncClient, trading: httpx.AsyncClient, owner_chat_id: int
+) -> Dispatcher:
+    dispatcher = new_dispatcher()
+    handle = HandleDecisionCallback(api=CoreApprovalApi(core), owner_chat_id=owner_chat_id)
+    dispatcher.include_router(build_router(handle, owner_chat_id))
+    dispatcher.include_router(_kill_router(trading, owner_chat_id))
+    return dispatcher
 
 
 def _kill_router(trading: httpx.AsyncClient, owner_chat_id: int) -> Router:

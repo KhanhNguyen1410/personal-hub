@@ -65,3 +65,32 @@ def test_make_smoke_never_places_testnet_orders() -> None:
 
     assert f"--ignore={path}" in make_recipe("smoke")
     assert path in make_recipe("trading-smoke")
+
+
+def test_ci_proves_the_alert_chain_on_the_smoke_stack_after_the_browser_tests() -> None:
+    commands = run_commands()
+
+    order = ["make e2e", "make down", "make obs-up", "make obs-smoke", "make obs-logs"]
+    assert [command for command in commands if command in order] == order
+
+
+def test_ci_prints_the_smoke_logs_only_when_it_fails() -> None:
+    workflow = yaml.safe_load((REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["check"]["steps"]
+    logs = next(step for step in steps if step.get("run") == "make obs-logs")
+
+    assert logs["if"] == "failure()"
+
+
+def test_only_the_smoke_stack_ever_starts_the_worker() -> None:
+    # `obs-up` is the one way in: it refuses any exchange host but the fake one.
+    commands = run_commands()
+
+    assert not any("trading-worker" in command for command in commands)
+    assert "hub_tools.obs_stack up" in make_recipe("obs-up")
+
+
+def test_make_smoke_leaves_the_observability_smoke_to_obs_smoke() -> None:
+    path = "services/trading/tests/smoke/test_observability.py"
+
+    assert f"--ignore={path}" in make_recipe("smoke")

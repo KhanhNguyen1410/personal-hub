@@ -6,8 +6,9 @@ Like `activities.py`, every payload is made of strings and numbers; no key ever 
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
+from prometheus_client import Gauge
 from temporalio import activity
 
 from trading.adapters.temporal.activities import NO_POSITION_REASON, PlaceResult, SignalDTO
@@ -15,6 +16,11 @@ from trading.application.kill_switch import KillSwitchUseCases
 from trading.application.scan import ScanMarket
 from trading.application.sync import SyncAccount, SyncReport
 from trading.domain.trade import kill_close_client_order_id
+
+# WATCH: 0 cho tới lần sync thành công đầu tiên của process; rule `SyncStale` phải tính tới điều đó.
+LAST_SYNC: Final = Gauge(
+    "hub_trading_last_sync_timestamp_seconds", "Unix time of the last successful account sync."
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -71,7 +77,9 @@ class SyncActivities:
 
     @activity.defn(name="sync_account")
     async def sync_account(self) -> SyncReportDTO:
-        return SyncReportDTO.from_report(await self._sync())
+        report = await self._sync()
+        LAST_SYNC.set_to_current_time()
+        return SyncReportDTO.from_report(report)
 
 
 class KillSwitchActivities:

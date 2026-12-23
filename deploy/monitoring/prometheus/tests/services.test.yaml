@@ -1,0 +1,123 @@
+# promtool test rules: each alert firing and not firing. Series start at the epoch, so a gauge of 0
+# and "now" differ by the evaluation time.
+rule_files: [../rules/services.yaml]
+evaluation_interval: 15s
+
+tests:
+  - name: a service that stops answering
+    interval: 15s
+    input_series:
+      - {series: 'up{job="hub", service="trading", port="app"}', values: "1x3 0x20"}
+      - {series: 'up{job="hub", service="core", port="app"}', values: "1x24"}
+      - {series: 'up{job="hub", service="learning", port="app"}', values: "1x3 0 0 1x20"}
+    alert_rule_test:
+      - {eval_time: 90s, alertname: TargetDown, exp_alerts: []}
+      - eval_time: 3m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: hub, service: trading, port: app}
+            exp_annotations:
+              summary: "trading không trả lời (cổng app)"
+              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-7d
+              runbook: docs/runbooks/alerts.md#targetdown
+
+  - name: the trading worker links to its own dashboard
+    interval: 15s
+    input_series:
+      - {series: 'up{job="hub", service="trading-worker", port="app"}', values: "0x20"}
+      - {series: 'hub_trading_last_sync_timestamp_seconds{service="trading-worker", port="app"}', values: "1x60"}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: hub, service: trading-worker, port: app}
+            exp_annotations:
+              summary: "trading-worker không trả lời (cổng app)"
+              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-7d
+              runbook: docs/runbooks/alerts.md#targetdown
+
+  - name: a dead worker is TargetDown, not SyncStale
+    interval: 15s
+    input_series:
+      - {series: 'up{job="hub", service="trading-worker", port="app"}', values: "0x80"}
+      - {series: 'hub_trading_last_sync_timestamp_seconds{service="trading-worker", port="app"}', values: "1x80"}
+    alert_rule_test:
+      - {eval_time: 15m, alertname: SyncStale, exp_alerts: []}
+
+  - name: a living worker whose sync stopped
+    interval: 15s
+    input_series:
+      - {series: 'up{job="hub", service="trading-worker", port="app"}', values: "1x80"}
+      - {series: 'hub_trading_last_sync_timestamp_seconds{service="trading-worker", port="app"}', values: "60x80"}
+      - {series: 'process_start_time_seconds{service="trading-worker", port="app"}', values: "1x80"}
+    alert_rule_test:
+      - {eval_time: 6m, alertname: SyncStale, exp_alerts: []}
+      - eval_time: 10m
+        alertname: SyncStale
+        exp_alerts:
+          - exp_labels: {severity: critical, service: trading-worker, port: app}
+            exp_annotations:
+              summary: "Đã 9m 0s chưa đồng bộ được tài khoản"
+              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-7d
+              runbook: docs/runbooks/alerts.md#syncstale
+
+  - name: a worker that just started has not synced yet
+    interval: 15s
+    input_series:
+      - {series: 'up{job="hub", service="trading-worker", port="app"}', values: "1x100"}
+      - {series: 'hub_trading_last_sync_timestamp_seconds{service="trading-worker", port="app"}', values: "0x100"}
+      - {series: 'process_start_time_seconds{service="trading-worker", port="app"}', values: "600x100"}
+    alert_rule_test:
+      - {eval_time: 14m, alertname: SyncStale, exp_alerts: []}
+      - eval_time: 20m
+        alertname: SyncStale
+        exp_alerts:
+          - exp_labels: {severity: critical, service: trading-worker, port: app}
+            exp_annotations:
+              summary: "Đã 10m 0s chưa đồng bộ được tài khoản"
+              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-7d
+              runbook: docs/runbooks/alerts.md#syncstale
+
+  - name: the API process exposes the same gauge but never syncs
+    interval: 15s
+    input_series:
+      - {series: 'up{job="hub", service="trading", port="app"}', values: "1x80"}
+      - {series: 'hub_trading_last_sync_timestamp_seconds{service="trading", port="app"}', values: "0x80"}
+    alert_rule_test:
+      - {eval_time: 15m, alertname: SyncStale, exp_alerts: []}
+
+  - name: a monitoring container that stops answering
+    interval: 15s
+    input_series:
+      - {series: 'up{job="platform", service="loki"}', values: "0x60"}
+      - {series: 'up{job="platform", service="tempo"}', values: "1x60"}
+    alert_rule_test:
+      - {eval_time: 4m, alertname: ObservabilityDown, exp_alerts: []}
+      - eval_time: 6m
+        alertname: ObservabilityDown
+        exp_alerts:
+          - exp_labels: {severity: warning, job: platform, service: loki}
+            exp_annotations:
+              summary: "loki không trả lời; log, trace hoặc metric có thể thiếu"
+              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-7d
+              runbook: docs/runbooks/alerts.md#observabilitydown
+
+  - name: one service fails half of its requests, another fails a few
+    interval: 1m
+    input_series:
+      - {series: 'traefik_service_requests_total{service="gateway", exported_service="trading@file", code="200"}', values: "0+10x10"}
+      - {series: 'traefik_service_requests_total{service="gateway", exported_service="trading@file", code="502"}', values: "0+10x10"}
+      # 4 failures in 5 minutes: a high rate of very little traffic.
+      - {series: 'traefik_service_requests_total{service="gateway", exported_service="core@file", code="500"}', values: "0 0 0 0 0 0 1 2 3 4 4"}
+      # Many failures, but 1 % of the traffic.
+      - {series: 'traefik_service_requests_total{service="gateway", exported_service="web@file", code="200"}', values: "0+990x10"}
+      - {series: 'traefik_service_requests_total{service="gateway", exported_service="web@file", code="500"}', values: "0+10x10"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: GatewayErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, service: trading@file, exported_service: trading@file}
+            exp_annotations:
+              summary: "50% request tới trading@file trả 5xx"
+              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-7d
+              runbook: docs/runbooks/alerts.md#gatewayerrors

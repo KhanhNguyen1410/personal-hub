@@ -76,3 +76,20 @@ def test_accepts_a_pool_without_overflow(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setenv("HUB_DB_MAX_OVERFLOW", "0")
 
     assert make_settings(password="pw").max_overflow == 0
+
+
+def test_invalid_settings_never_print_the_value() -> None:
+    values = {"host": "db", "name": "hub", "user": "u", "password": "s3cret-value", "port": "nan"}
+
+    with pytest.raises(ValidationError) as caught:
+        DatabaseSettings.model_validate(values)
+
+    assert "s3cret-value" not in str(caught.value)
+    assert "input_value" not in str(caught.value)
+
+
+def test_missing_setting_never_prints_the_others() -> None:
+    with pytest.raises(ValidationError) as caught:
+        DatabaseSettings.model_validate({"password": "s3cret-value"})
+
+    assert "s3cret-value" not in str(caught.value)

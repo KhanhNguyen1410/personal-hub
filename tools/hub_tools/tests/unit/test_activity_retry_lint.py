@@ -56,3 +56,14 @@ def test_tests_are_not_scanned(tmp_path: Path) -> None:
 
 def test_repository_workflows_all_name_a_retry_policy() -> None:
     assert find_calls_without_retry_policy(REPO_ROOT) == []
+
+
+def test_interceptor_passing_the_call_on_is_not_a_workflow_call(tmp_path: Path) -> None:
+    _write_module(
+        tmp_path,
+        "class Inbound:\n"
+        "    async def execute_activity(self, input):\n"
+        "        return await super().execute_activity(input)\n",
+    )
+
+    assert find_calls_without_retry_policy(tmp_path) == []

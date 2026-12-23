@@ -1,10 +1,10 @@
 """Send one notification to several channels; a failing channel never fails the caller."""
 
-from collections import Counter
 from collections.abc import Mapping, Sequence
 
 import structlog
 
+from core.adapters.metrics import NOTIFY_FAILURES
 from core.application.ports import Notifier
 from core.domain.errors import NotifyFailed
 from core.domain.notifications import Severity
@@ -21,9 +21,6 @@ class FanoutNotifier:
 
     def __init__(self, notifiers: Sequence[Notifier]) -> None:
         self._notifiers = tuple(notifiers)
-        # Failures per channel since start; there is no metrics endpoint yet (P5), the log has
-        # each one too.
-        self.failures: Counter[str] = Counter()
 
     async def notify(
         self, event: str, *, severity: Severity, details: Mapping[str, object]
@@ -33,11 +30,10 @@ class FanoutNotifier:
                 await notifier.notify(event, severity=severity, details=details)
             except NotifyFailed as err:
                 channel = type(notifier).__name__
-                self.failures[channel] += 1
+                NOTIFY_FAILURES.labels(channel=channel).inc()
                 log.warning(
                     "notify_failed",
                     channel=channel,
                     notification=event,
                     error=str(err),
-                    failures=self.failures[channel],
                 )

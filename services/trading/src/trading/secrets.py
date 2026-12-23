@@ -1,8 +1,9 @@
 """Bybit API credentials, read from Docker secret files and nowhere else."""
 
+import re
 from typing import Final
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -10,6 +11,7 @@ from pydantic_settings import (
 )
 
 SECRETS_DIR: Final = "/run/secrets"
+SENDABLE: Final = re.compile(r"[!-~]+")  # printable ASCII, no space
 
 
 class BybitCredentials(BaseSettings):
@@ -26,6 +28,15 @@ class BybitCredentials(BaseSettings):
 
     api_key: SecretStr = Field(validation_alias="bybit_api_key")
     api_secret: SecretStr = Field(validation_alias="bybit_api_secret")
+
+    # WATCH: giá trị không đặt được vào header thì h11 ném lỗi kèm nguyên giá trị, tức key vào log.
+    @field_validator("api_key", "api_secret")
+    @classmethod
+    def _fits_in_a_header(cls, value: SecretStr) -> SecretStr:
+        if not SENDABLE.fullmatch(value.get_secret_value()):
+            message = "must be one word of printable ASCII"
+            raise ValueError(message)
+        return value
 
     @classmethod
     def settings_customise_sources(  # noqa: PLR0913, PLR0917 - signature fixed by pydantic

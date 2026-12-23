@@ -5,12 +5,13 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-# Client secrets of the service clients (`make seed-service-clients`). Random per machine, so
-# they are generated here instead of sitting in `.env.example`.
+# Client secrets of the service clients (`make seed-service-clients`) and Grafana's admin password.
+# Random per machine, so they are generated here instead of sitting in `.env.example`.
 GENERATED_SECRETS = (
     "HUB_SERVICE_SECRET_LEARNING_WORKER",
     "HUB_SERVICE_SECRET_TRADING_WORKER",
     "HUB_SERVICE_SECRET_TELEGRAM_BOT",
+    "HUB_GRAFANA_ADMIN_PASSWORD",
 )
 SECRET_BYTES = 32
 

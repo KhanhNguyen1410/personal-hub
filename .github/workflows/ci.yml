@@ -16,7 +16,8 @@ jobs:
   # WATCH: the ruleset on `main` requires this job by name; renaming it blocks every merge.
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # About 13 minutes up to the browser tests and 9 for the smoke stack after them (P5).
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -64,3 +65,12 @@ jobs:
           name: playwright-results
           path: web/test-results
           if-no-files-found: ignore
+      # P5 acceptance on a second Compose project: the only place CI starts `trading-worker`, against
+      # a fake exchange with fake keys (hub_tools.obs_stack refuses anything else). Same ports as the
+      # stack above, so that one goes first.
+      - run: make down
+      - run: make obs-up
+      - run: make obs-smoke
+      - name: smoke stack logs
+        if: failure()
+        run: make obs-logs

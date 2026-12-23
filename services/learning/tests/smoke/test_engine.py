@@ -108,8 +108,8 @@ def stopped(service: str, *, kill: bool = False) -> Iterator[None]:
     try:
         yield
     finally:
-        wait = ["--wait", "--wait-timeout", str(COMPOSE_WAIT_SECONDS)]
-        compose("up", "-d", *wait, "--no-deps", service)
+        # `start`, not `up`: see `start_and_wait` in test_learning_survives_core.py.
+        compose("start", "--wait", "--wait-timeout", str(COMPOSE_WAIT_SECONDS), service)
 
 
 def today() -> date:

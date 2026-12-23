@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from hub_common.log import mark_reported
 from hub_common.web.request_id import REQUEST_ID_HEADER, SCOPE_KEY
 
 PROBLEM_MEDIA_TYPE: Final = "application/problem+json"
@@ -107,6 +108,7 @@ def install_problem_handlers(app: FastAPI, mapping: Mapping[type[Exception], Pro
     async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
         # WATCH: handler này chạy sau khi middleware request id đã trả về, nên bind id bằng tay.
         log.exception("unhandled_error", request_id=request.scope.get(SCOPE_KEY), exc_info=exc)
+        mark_reported(exc)
         spec = ProblemSpec(status=500, slug="internal-error", title="Internal error")
         return problem_response(request, spec=spec, detail=INTERNAL_ERROR_DETAIL)
 

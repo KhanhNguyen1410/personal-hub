@@ -5,10 +5,17 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: code Task 0–11 xong, review cuối (B1, S1–S8) và `/code-review high` (C1–C16) đã xử lý; nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
-- **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI. Spec §6 đã cập nhật (Khánh duyệt 23/12/2026).
-- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật, đo RAM worker; hỏi merge.
-- **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới; đồng ý push.
+- **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
+- **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
+- **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
+- **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong; Task 8 xong bước 1–3 (chưa chạy `make e2e`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
+- **Bước tiếp theo:** việc của Khánh ở danh sách ở cuối mục này.
+
+**Việc còn chờ Khánh, theo thứ tự nên làm:**
+1. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
+2. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
+3. Trước P8: nghiệm thu P4 trên sàn thật (cần key testnet hợp lệ).
+
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
@@ -17,8 +24,9 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Code Task 0–11 xong, review cuối đã xử lý; chạy thật (5, 8b, 9, 10) chờ key, CI chờ push, merge chờ Khánh (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
-| P5–P8 | ⚪ Chưa bắt đầu | – |
+| P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
+| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong, Task 8 đã review và sửa, chưa push, chưa đóng (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
+| P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -41,6 +49,168 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P5 / Task 5 bước 5 và Task 7 bước 4: cảnh báo qua Telegram thật
+- **Đã làm:** Khánh tạo bot cảnh báo và tự lưu hai file bí mật; gửi tin thử từ stack dev, rồi nghiệm thu trên stack giả (sàn giả, key giả, bot thật).
+- **Bằng chứng:**
+  - `make alert-test`: `alertmanager_notifications_total{integration="telegram"}` 0 → 1 sau khoảng 12 s, mọi `notifications_failed_total` = 0. Khánh xác nhận: tin tới, link `127.0.0.1` bấm được trên Telegram của máy tính, mở ra Grafana.
+  - `make obs-smoke via=telegram`: `4 passed in 356.14s`. Khánh nhận tin lỗi; từ tin `activity_failed (kill_cancel_all)` bấm link, thấy đủ log và trace.
+  - Task 7 bước 5: `make telegram-smoke`, Khánh duyệt trên điện thoại → approval `100630c0-…` `approved`; log `telegram-bot` và `core` cùng `request_id` `a8ba1233-0ed3-4bf6-b521-da0030e14bda`. Token đầu sai: `telegram_polling_stopped` (`Unauthorized`) và có alert đúng như thiết kế.
+- **Đã thấy:** approval của `telegram-smoke` không gắn workflow thật (`manual.cli`), nên `core` ghi `approval_signal_failed` mức `error` và sinh một cảnh báo; không ảnh hưởng việc duyệt.
+- **Key Bybit testnet mới (Khánh cho phép kiểm):** `trading-worker` dừng ở bước kiểm lúc khởi động, vẫn `10003`; chưa có lệnh nào được gửi, kill switch dev vẫn bật. Đã tắt worker.
+- **CHƯA kiểm:** CI; `make e2e`.
+- **Bước tiếp theo:** danh sách "Việc còn chờ Khánh" ở đầu file.
+
+### 2026-12-23 · P5 / Task 8: review toàn nhánh (bước 1, 2, phần tài liệu của bước 3)
+- **Đã làm:** `reviewer` (Opus) và `/code-review high` trên `main...HEAD`; sửa 1 lỗi chặn merge (lỗi đơn lẻ không bao giờ được báo) và các mục nên sửa, mỗi mục test đỏ trước (`docs/notes/p5/task-08-review.md`). Skill `/new-service` có mục B.11 (quan sát), làm ở phiên quản lý vì phiên tự động không được sửa `.claude/`. Mục không sửa ở `rulings.md`.
+- **Chưa làm:** bước 4 (push, merge); `make e2e` và `/phase-close` đầy đủ (e2e đụng kill switch của DB dev).
+- **Lệnh để chạy / kiểm tra:** `make check`; `make down && make obs-up && make obs-smoke && make obs-down`.
+- **Bằng chứng:**
+  - RED: `19 failed, 131 passed`; Collector thật gán nhầm 396/600 dòng; Alertmanager thật không gửi alert B sống 5 s; probe Docker cắt dòng 40 000 ký tự thành 3 record.
+  - `make check`: `1747 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`.
+  - `make obs-smoke`: `4 passed` (342 s); Loki có 13 `service_name`, không tên rỗng; ruler `health ok`; Postgres `terse`.
+  - `make smoke` trên stack dev: `30 passed`. Cả hai stack đã down.
+- **CHƯA kiểm:** CI; Telegram thật; RAM Loki/Tempo khi link 7 ngày quét đủ dữ liệu; Grafana đo một lần ngay sau smoke là 369/448 MiB (82%).
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** danh sách "Việc còn chờ Khánh" ở đầu file.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet (review: Opus) | 1 | 0 | – | – | không |
+
+### 2026-12-23 · P5 / Task 7: nghiệm thu trên stack giả (bước 1–3, 6–8)
+- **Đã làm:** máy Bybit + Telegram giả, stack `personal-hub-obs` (`make obs-up/obs-smoke/obs-down/obs-logs`, chốt "chỉ sàn giả" trong `hub_tools.obs_stack`), 4 kịch bản smoke, bước CI. Sửa lỗi Tempo bị OOM kill khi đọc trace; chia lại RAM cụm quan sát.
+- **Chờ Khánh:** bước 4 (`via=telegram`, bấm link trong tin) và bước 5 (`telegram-bot` token mới). **Chưa làm, chưa kiểm.**
+- **File đã đổi:** `deploy/compose/{obs-smoke,observability}.yaml`, `deploy/monitoring/alertmanager/alertmanager.smoke.yaml`, `services/trading/tests/{support,smoke,unit}/`, `tools/hub_tools/` (code + test), `Makefile`, `.github/workflows/ci.yml`, `docs/`.
+- **Lệnh để chạy / kiểm tra:** `make down && make obs-up && make obs-smoke && make obs-down`; `make check`.
+- **Bằng chứng:**
+  - RED: `No module named 'bybit_server'`; `cannot import name 'obs_stack'`; `KeyError: 'environment'` (GOMEMLIMIT); `cannot import name 'without_ids'`.
+  - `docker compose config` của stack smoke: `trading`, `trading-worker` → `http://bybit-fake:8080`; bốn secret ở `var/obs-smoke/`.
+  - `make obs-smoke` ×3 liên tiếp: `4 passed` (372 s, 364 s, 400 s); lần 4 sau khi đổi trần RAM: `4 passed` (438 s). `order/create` = 0.
+  - Phá thử (bỏ `ActivityContextInterceptor`): `an alert of ed0a5f08-…: nothing after 120 s`; hoàn lại: `1 passed`.
+  - Tempo trước khi sửa: `docker events` `oom` → `die 137`, `RestartCount` 4; sau `GOMEMLIMIT`: đọc 510 trace, 0 restart.
+  - DB dev trước/sau: `halt_state` giống hệt (`halted`, `93ce333e`), `account_snapshot` 0 dòng cả hai lần.
+  - `make check`: `1725 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`.
+- **CHƯA kiểm:** CI trên GitHub (chưa push); Telegram thật; số RAM rảnh 30 phút với trần mới; từng panel của `hub-trading-worker`; `make smoke` trên stack dev không chạy lại (chỉ thêm một `--ignore`, có test).
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 8 bước 1–3.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | không |
+
+### 2026-12-23 · P5 / Task 6: ba dashboard; FE gửi và hiện mã yêu cầu
+- **Đã làm:** `hub-overview`, `hub-trading-worker`, `hub-request` provision từ git; FE gửi `X-Request-Id` mới cho mỗi lần gửi, `ProblemError.requestId`, `KillSwitchPanel` hiện "Mã yêu cầu".
+- **File đã đổi:** `deploy/monitoring/grafana/{dashboards,provisioning/dashboards}/`, `deploy/compose/observability.yaml`, `web/src/hub/auth/`, `web/src/modules/trading/KillSwitchPanel.tsx`, test hai bên.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make up profile="web learning engine trading observability"` rồi `make grafana`.
+- **Bằng chứng:**
+  - RED: 5 test dashboard fail (chưa có file; `'hub-request' in {}`); FE `4 failed | 18 passed` (header `null`, không có `requestId`, không có "Mã yêu cầu").
+  - `make check`: `1685 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`. `make smoke`: `30 passed`.
+  - Stack thật: ảnh `docs/notes/p5/hub-{overview,trading-worker,request}.png`; "Tổng quan" và "Một request" không panel nào "No data".
+  - Bấm bằng Playwright: dòng log → "Xem trace" mở đúng trace; span → "Related logs" mở Loki theo `trace_id` (3 dòng).
+  - Lỗi cố ý (dừng `postgres`, đăng nhập → 500): `ErrorWithRequestId` hiện "Firing" trên "Tổng quan"; Alertmanager đã dừng, không gửi gì.
+  - SPA đã build: `POST /api/core/v1/auth/login` gửi `X-Request-Id`, response trả đúng id đó.
+- **CHƯA kiểm:** `hub-trading-worker` với worker thật (mọi panel trống, đúng vì không bật profile; 4 truy vấn thử bằng `learning-worker`), để Task 7. Dòng "Mã yêu cầu" mới kiểm bằng vitest, chưa bấm kill switch thật (cố ý).
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 7 bước 1–3.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | không |
+
+### 2026-12-23 · Harness: chạy task tự động (`make autopilot`)
+- **Đã làm:** `hub_tools.autopilot`: mỗi task trong `docs/autopilot/p5/` là một phiên `claude -p` mới; hết hạn mức thì chờ tới giờ reset rồi mở lại đúng phiên; chỉ sang task sau khi có commit mới, tree sạch và `make check` xanh. Theo yêu cầu của Khánh.
+- **Lệnh để chạy / kiểm tra:** `make autopilot p=p5`, `var/autopilot/autopilot.log`, `docs/runbooks/autopilot.md`.
+- **Bằng chứng:** 17 test của runner; chạy thử ở repo tạm: lệnh push lọt luật thì gặp địa chỉ không tồn tại, `gh` bị từ chối, `STOPPED` dừng cả chuỗi, resume nhớ nội dung phiên cũ. Đủ bộ `1680 passed`, `coverage gate passed`.
+- **CHƯA kiểm:** hết hạn mức thật; mới kiểm bằng test với dữ liệu giả.
+- **Phạm vi được duyệt (Khánh, 23/12/2026):** Task 6; Task 7 bước 1–3, 6, 7, 8; Task 8 bước 1–3. Chỉ commit trên máy.
+- **Bước tiếp theo:** runner làm Task 6 → 7 → 8.
+
+### 2026-12-23 · P5 / Task 5: luật cảnh báo, Alertmanager → Telegram, runbook (chờ token cho tin thật)
+- **Đã làm:** 6 alert (2 từ log ở Loki, 4 ở Prometheus), Alertmanager với bot riêng, mẫu tin, `docs/runbooks/alerts.md`, `make alert-test`, `hub_tools.alert_secrets` chặn `make up` khi thiếu token.
+- **File đã đổi:** `deploy/monitoring/{loki/rules/fake,prometheus,alertmanager}/`, `deploy/compose/observability.yaml`, `Makefile`, `.env.example`, `tools/hub_tools/` (code + test).
+- **Lệnh để chạy / kiểm tra:** các phần của `make check` chạy song song; `make alert-test` (cần token).
+- **Bằng chứng:**
+  - RED: 18 failed, 3 errors (chưa có file rule, Alertmanager); ca nhiễu của Temporal: `Left contains one more item: {'service_name': 'temporal'}`; `No module named 'hub_tools.alert_secrets'`.
+  - Mọi rule có test bắn và không bắn (`promtool test rules`; Loki thật cho rule log). Mẫu tin: 7 alert → 5 mục + "2 lỗi khác", HTML bị escape.
+  - Chạy thật với **máy nhận Telegram giả**: crash → 22 s, dừng worker → `TargetDown` ~85 s, bật lại → "Đã hết" 38 s, `make alert-test` 10 s; 12/12 target `up`; token không có trong `docker inspect`.
+  - Đủ bộ: `1663 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `102` + `12`.
+- **CHƯA làm:** bước 5, gửi tin qua Telegram thật và kiểm link bấm được. Chờ Khánh lưu token.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 6 (không cần token); bước 5 khi có token.
+
+### 2026-12-23 · P5 / Task 4: cụm quan sát trong Compose
+- **Đã làm:** file chồng `observability.yaml` (Collector, Loki, Tempo, Prometheus, Grafana; log mọi container qua driver fluentd), cấu hình từng công cụ, `traefik.observability.yaml`, `hub_tools.monitoring_targets`, mật khẩu Grafana sinh ngẫu nhiên, `make grafana`. Alertmanager và secret để Task 5.
+- **File đã đổi:** `deploy/compose/observability.yaml`, `deploy/monitoring/`, `deploy/traefik/traefik.observability.yaml`, `tools/hub_tools/` (code + test), `Makefile`, `.env.example`, hai file smoke test của learning, `learn/harness.md`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make up profile="web learning engine trading observability"`; `make grafana`.
+- **Bằng chứng:**
+  - RED: `No module named 'hub_tools.monitoring_targets'`; `KeyError: 'transform/traces'`. Test sai một khoá: 4/4 công cụ từ chối.
+  - Chạy thật: một `X-Request-Id` → log ở `gateway` và `trading` trong Loki, một trace `gateway` → `trading` trong Tempo; token, query, User-Agent không có trong trace; 11/11 target `up`; 3 datasource Grafana OK.
+  - Tắt Collector: `make smoke` `30 passed`; restart `trading` 3,7 s; bật lại thì log mới tới Loki. `make engine-smoke` `4 passed` khi bật quan sát.
+  - `make down`: 0 container, volume còn. Không bật `observability`: `docker compose config` không khác dòng nào.
+  - RAM (MiB): ứng dụng 808 → 855, cụm quan sát 687 (trần 1440, chưa có Alertmanager 96).
+  - `make check` nguyên bản: exit 0, `1638 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `102` + `12`. `verifier`: lint, types, imports, web-check, 5 package xanh (898 passed, không gồm `trading`).
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 5 (cần bot Telegram riêng cho bước chạy thật).
+
+### 2026-12-23 · P5 / Task 3: metric nội bộ
+- **Đã làm:** `hub_common.metrics` (cổng riêng, histogram HTTP theo route template, đếm 401/403), `MeteredAuditLog`, đếm thông báo và signal lỗi (thay hai thuộc tính `failures`), gauge lần sync cuối, metric của SDK Temporal qua `connect(metrics_port=)`.
+- **File đã đổi:** `libs/hub_common/src/hub_common/{metrics,observe}.py`, `auth/dependencies.py`, `temporal/client.py`, `core/adapters/{metrics.py,notify/fanout.py,temporal/signals.py}`, `core/bootstrap.py`, hai `worker.py`, `trading/adapters/temporal/ops_activities.py`, test kèm theo.
+- **Lệnh để chạy / kiểm tra:** các phần của `make check` chạy song song; `core` với `HUB_OBS_METRICS_PORT=9464`.
+- **Bằng chứng:**
+  - RED: `No module named 'hub_common.metrics'`; `connect() got an unexpected keyword argument 'metrics_port'`; `assert 0 == (0 + 1)`; `assert 0 > 0` (gauge).
+  - Chạy thật: đăng nhập sai (401) → `hub_auth_events_total{event="login_failed"} 1.0`, route `/v1/auth/login`; `GET https://localhost:8443/api/core/metrics` → 404.
+  - Đủ bộ: `1606 passed`, `coverage gate passed`, types 454 file, `12 kept, 0 broken`; FE `102` + `12`.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 4.
+
+### 2026-12-23 · P5 / Task 2: trace
+- **Đã làm:** `hub_common.otel` (settings, provider, instrument từng app/engine/client), `hub_common.observe` gom phần khởi động; log có `trace_id`, `span_id`; span `hub.request_id`; span tay cho Bybit; nâng `mem_limit` 5 process Python 160m → 192m.
+- **File đã đổi:** `libs/hub_common/src/hub_common/{otel/,observe,log}.py`, `web/{request_id,http_client}.py`, `temporal/interceptors.py`, `services/*/bootstrap.py`, hai `worker.py`, `trading/adapters/bybit/client.py`, `compose.yaml`, `.env.example`, test kèm theo.
+- **Lệnh để chạy / kiểm tra:** các phần của `make check` chạy song song; `make smoke`; `make engine-smoke`; `verifier`.
+- **Bằng chứng:**
+  - RED: `No module named 'hub_common.otel'`; test Bybit `not enough values to unpack (expected 1, got 0)` (chưa có span).
+  - Test: HTTP → workflow → activity chung một `trace_id`; span không có query, header, giá trị bind, key; Collector đóng cổng: 20 request < 1 s; Collector im lặng: tắt < 3 s.
+  - Chạy thật, không đặt `HUB_OBS_*`: `make smoke` `30 passed`, `make engine-smoke` `4 passed`; log `trading` có `"trace_id": "3dadc24b…"`.
+  - Đủ bộ: `1589 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `102` + `12`. `verifier`: lint, types, imports, web-check và 5/6 package xanh; package `trading` của nó chưa trả kết quả cuối, kết quả lấy từ bộ đủ.
+  - RAM trước → sau (MiB, sau smoke): `core` 117 → 125, `learning` 117 → 131, `trading` 104 → 125. Bảng đủ: `notes/p5/task-02-tracing.md`.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 3.
+
+### 2026-12-23 · P5 / Task 1: log đủ dùng, `request_id` xuyên HTTP và Temporal
+- **Đã làm:** `hub_common.correlation` (contextvar + structlog + baggage), `internal_client`, `ActivityContextInterceptor`, `TracingInterceptor` ở `connect()`; uvicorn qua JSON, bỏ dòng `/health` và `/metrics`, `process_crashed` một dòng; settings có bí mật không in giá trị nhập; mỗi update Telegram một id. Ngoài plan: `hide_parameters` cho SQLAlchemy, lỗi 500 chỉ ghi một lần (xem `notes/p5/rulings.md`).
+- **File đã đổi:** `libs/hub_common/src/hub_common/{correlation,log}.py`, `web/{http_client,request_id,problems}.py`, `temporal/{client,worker,interceptors}.py`, `testing/{temporal,tracing}.py`, `auth/service_token.py`, `db/{settings,engine}.py`, `services/*/bootstrap.py`, hai `worker.py`, `telegram_bot/{settings.py,adapters/telegram/bot.py}`, `hub_tools/activity_retry_lint.py`, test kèm theo.
+- **Lệnh để chạy / kiểm tra:** các phần của `make check` chạy song song; `make smoke`; `make engine-smoke`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'hub_common.correlation'`; `'s3cret-value' is contained here: input_value={'password': 's3cret-value'}`; `'123:secret' is contained here`; traceback 7 dòng thay vì một dòng JSON.
+  - Chạy thật: `learning-worker` ghi `"activity": "send_notification", "request_id": "01a2a17c-856d-…"` bằng đúng `workflow_run_id`; `curl` với `X-Request-Id: bb5a2046-…` → dòng `GET /v1/trades` của `trading` và access log của gateway cùng id; 0 dòng `/health`; container thiếu biến → một dòng `process_crashed`, không có mật khẩu.
+  - lint, types (440 file), imports `12 kept, 0 broken`, `1572 passed`, `coverage gate passed`; FE `102 passed` + `12 passed`. `make smoke` `30 passed`, `make engine-smoke` `4 passed`.
+  - Không file `*workflows.py` hay history nào đổi; mọi history cũ replay xanh với `TracingInterceptor`.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 2.
+
+### 2026-12-23 · P5 / Task 0: dependency, ADR, spec
+- **Đã làm:** thêm bộ OTel `1.46.2`/`0.67b2`, `prometheus-client 0.27.0`, extra `temporalio[opentelemetry]`; `.importlinter` cấm `opentelemetry` và `prometheus_client` ở `domain` và `application`; ADR-017, ADR-018; spec v1.10 (§6, §8, §14).
+- **File đã đổi:** `libs/hub_common/pyproject.toml`, `uv.lock`, `.importlinter`, `docs/{spec,adr/017*,adr/018*,learn/p5,notes/p5/*}`.
+- **Lệnh để chạy / kiểm tra:** `make check`.
+- **Bằng chứng:**
+  - Thử phá: `import prometheus_client` trong `trading/domain/risk.py` → `Contracts: 10 kept, 2 broken`, `trading.domain.risk -> prometheus_client (l.3)`; đã hoàn lại.
+  - Lockfile chỉ thêm 16 package, `protobuf`, `fastapi`, `httpx`, `sqlalchemy` không đổi.
+  - `make check` exit 0: `Contracts: 12 kept, 0 broken`, `1539 passed, 37 deselected`, `coverage gate passed`; FE `102 passed` + `12 passed`.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 1.
+
+### 2026-12-23 · P5 / Lập plan
+- **Đã làm:** cập nhật `main`, tách nhánh, sửa sự thật P4; khảo sát log, request id, health, RAM; thử thật cụm quan sát bằng container tạm (đã xoá). Khánh chốt 4 câu (kho dữ liệu, dashboard, đường cảnh báo, RAM).
+- **File đã đổi:** `docs/plan-p5.md` (mới), `docs/plan-p4.md`, `docs/progress.md`. Không có code.
+- **Bằng chứng:** CI `main` run `51243589564` success. Log qua driver `fluentd`: 301/301 dòng tới Loki khi container crash, 3/3 lần. `TracingInterceptor`: replay 6/6 history P4 OK, `request_id` tới activity và child workflow. Loki rule → Alertmanager → `sendMessage` (máy nhận giả) có đúng `request_id` và `trace_id`. RAM 6 container ≈ 0,75–0,9 GB.
+- **Chưa kiểm:** link `127.0.0.1` có bấm được trong Telegram thật không (Task 5); RAM process Python sau khi thêm OTel (Task 2).
+- **Câu hỏi mở:** không; Khánh đã duyệt plan, gồm dependency mới và hai dòng spec §6, §8.
+- **Bước tiếp theo:** Task 0–4.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-23 · P4 / Task 11: đợt sửa thứ hai (`/code-review high`, C1–C16)
 - **Đã làm:** xác nhận và sửa cả 16 điểm (C12 đúng một phần). Kill switch giữ SL của vị thế chưa đóng được và đóng được mọi symbol; `unknown` có đường ra (sync theo bằng chứng, hoặc `make trading-resolve`); equity đầu ngày do sync ghi; `closed` chờ đủ closed-pnl; thông báo qua child `NotifyWorkflow`; mức rủi ro trong `.env` tới được container. Chi tiết: `notes/p4/task-11-final-review.md`, `notes/p4/rulings.md`.

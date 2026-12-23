@@ -304,3 +304,35 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
   output `make check` cũng có ở `ad9fa69` (chạy cùng test trên `git worktree` + `PYTHONPATH`), không do đợt sửa.
 - **Chưa đạt, cần Khánh:** key testnet hợp lệ (10003), bot token mới, đồng ý push để có CI; khi đó chạy
   `make trading-smoke` ×3 + `via=telegram`, thu lại history thật, đo RAM worker thật.
+
+## P5: số đo RAM (Task 2 và Task 4, 2026-12-23)
+
+- **Nâng `mem_limit` 160m → 192m** cho `learning`, `learning-worker`, `trading`, `trading-worker`, `telegram-bot`: có OpenTelemetry,
+  `learning` lên 131 MiB và `trading` 131 MiB sau smoke, tức trần 160m chỉ còn 1,2 lần số đo (quy tắc ≥ 1,3).
+- **Cả stack sau `smoke` + `engine-smoke`** (MiB): phần ứng dụng 808 → 855, cụm quan sát 687 (chưa có Alertmanager, trần 1440). Bảng đủ:
+  `docs/notes/p5/task-04-stack.md`. `trading-worker` và `telegram-bot` chưa đo thật; đo ở Task 7.
+- **Verifier chỉ chạy lệnh `make` có trong danh sách của nó** và không chờ được lệnh quá 3 phút: giao từng package, phần `trading`
+  (3 test chờ 60 giây thật) chạy ở phiên chính.
+
+## P5: nghiệm thu trên stack giả (Task 7, 2026-12-23)
+
+- **Đầu vào chọn VPS (P6):** cả stack sau smoke ≈ 2,0 GiB (ứng dụng 1130 + quan sát 909 MiB); thêm `telegram-bot` (ước khoảng 220, chưa
+  đo với tracing) ≈ 2,2 GiB. Rảnh 30 phút ≈ 1,9 GiB. Dưới mốc 3,5 GB của §8, chưa có lý do đổi cỡ máy. Bảng đủ:
+  `docs/notes/p5/task-07-acceptance.md`.
+- **Harness thêm:** `make obs-up`, `obs-smoke`, `obs-down`, `obs-logs`. Chốt an toàn nằm trong code (`hub_tools.obs_stack`): đọc cấu hình
+  đã resolve rồi mới bật worker.
+- **Auto mode:** một lệnh ghép bị từ chối vì có `rm -rf` (xoá file tạm ngoài repo). Cả lệnh bị chặn, kể cả phần vô hại: đừng gói bước
+  dọn dẹp chung với bước sửa file.
+- **Bài học:** nghiệm thu đầu-cuối tìm ra lỗi mà test cấu hình không thấy (Tempo OOM khi đọc). "Container healthy" không đủ: xem cả
+  `RestartCount` sau khi đã dùng nó.
+
+## P5: tổng kết harness (2026-12-23, Task 8)
+
+- **Hai lượt review bắt lỗi khác nhau:** `reviewer` (Opus) tìm lỗi chặn merge (alert bị mất) và các đường lộ bí mật; `/code-review high`
+  tìm lỗi Collector gán nhầm service và dòng log bị Docker cắt. Cả hai chủ yếu đọc code, nên mỗi mục sửa đều được tái hiện hoặc viết test
+  đỏ trước.
+- **Smoke xanh vẫn lọt 2 lỗi nghiêm trọng:** fixture làm sạch trạng thái (tạo lại Alertmanager) và lưu lượng thấp (không gộp lô log)
+  che mất chúng. Bài học: test cấu hình của công cụ ngoài phải đẩy đầu vào **đồng thời** và **cách nhau theo thời gian**.
+- **Plan yêu cầu sửa `.claude/` trong phiên tự động:** luật phiên tự động cấm, nên bước sửa skill `/new-service` phải làm ở phiên quản lý. Plan
+  phase sau nên để việc sửa `.claude/` ngoài task chạy tự động.
+- **Số đo P5:** 9 task, `make check` cuối 1747 test Python, FE 106 + 12; CI chưa chạy.

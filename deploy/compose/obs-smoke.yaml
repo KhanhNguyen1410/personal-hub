@@ -1,0 +1,71 @@
+# Laid over `compose.yaml` and `observability.yaml` by `make obs-up` (P5 Task 7), in a Compose
+# project of its own (`personal-hub-obs`): `trading-worker` runs against a fake exchange with fake
+# keys, so that it can be made to fail. Never load this file on the dev project.
+# `hub_tools.obs_stack` refuses to start unless the resolved configuration says exactly that.
+
+x-fake-exchange: &fake-exchange
+  HUB_TRADING_BYBIT_BASE_URL: http://bybit-fake:8080
+
+services:
+  # Exchange and Telegram Bot API in one, standard library only, run from `tests/`.
+  bybit-fake:
+    image: personal-hub-trading:dev
+    # Built by the trading services of the same file; there is nothing to pull.
+    pull_policy: never
+    profiles: ["trading-worker"]
+    command: ["python", "-I", "/tests/support/bybit_server.py", "/tests/fixtures/bybit"]
+    mem_limit: 128m
+    ports:
+      # Control of the fake (`/__mode`, `/__messages`) from the smoke test.
+      - "127.0.0.1:18099:8080"
+    volumes:
+      - ../../services/trading/tests:/tests:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/__calls', timeout=2)"
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  trading:
+    environment: *fake-exchange
+
+  trading-worker:
+    environment: *fake-exchange
+    # WATCH: chốt thứ hai: kể cả khi code bỏ qua base URL, tên host thật cũng không ra khỏi máy.
+    extra_hosts:
+      - "api.bybit.com=127.0.0.1"
+      - "api-testnet.bybit.com=127.0.0.1"
+    depends_on:
+      bybit-fake:
+        condition: service_healthy
+
+  # Own dev user and Grafana password, so the smoke does not depend on what `.env` says.
+  core:
+    environment:
+      HUB_DEV_USERNAME: obs-smoke
+      HUB_DEV_PASSWORD: obs-smoke-password
+
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: obs-smoke-grafana
+
+  alertmanager:
+    command:
+      - --config.file=/etc/alertmanager/${HUB_OBS_ALERTMANAGER_CONFIG:-alertmanager.smoke.yaml}
+      - --storage.path=/tmp/am
+      - --cluster.listen-address=
+
+# Fake files by default, so that not even a bare `docker compose` of this overlay reads real ones.
+secrets:
+  bybit_api_key:
+    file: ../../var/obs-smoke/bybit_api_key
+  bybit_api_secret:
+    file: ../../var/obs-smoke/bybit_api_secret
+  alertmanager_bot_token:
+    file: ${HUB_ALERT_SECRETS_DIR:-../../var/obs-smoke}/alertmanager_bot_token
+  alertmanager_chat_id:
+    file: ${HUB_ALERT_SECRETS_DIR:-../../var/obs-smoke}/alertmanager_chat_id

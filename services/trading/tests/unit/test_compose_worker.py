@@ -28,7 +28,7 @@ def test_trading_worker_runs_the_worker_module(services: dict[str, Any]) -> None
 
     assert worker["command"] == ["python", "-m", "trading.worker"]
     assert worker["profiles"] == ["trading-worker"]  # Task 5 ruling: needs the secret files
-    assert worker["mem_limit"] == "160m"
+    assert worker["mem_limit"] == "192m"
     assert worker["restart"] == "on-failure"
 
 

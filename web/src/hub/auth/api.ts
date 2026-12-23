@@ -1,4 +1,5 @@
 import { problemFrom } from "./problem";
+import { newRequestId, REQUEST_ID_HEADER } from "./requestId";
 import { getAccessToken, refresh } from "./session";
 
 let onSessionLost: () => void = () => {
@@ -13,6 +14,7 @@ export function setSessionLostHandler(handler: () => void): void {
 function send(path: string, init: RequestInit, token: string | null): Promise<Response> {
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  headers.set(REQUEST_ID_HEADER, newRequestId());
   return fetch(path, { ...init, headers, credentials: "same-origin" });
 }
 

@@ -1,0 +1,41 @@
+# `make obs-smoke` only: `alertmanager.yaml` with the Bot API of the fake server instead of
+# Telegram. A test keeps the two files equal apart from this block.
+global:
+  telegram_api_url: http://bybit-fake:8080
+
+route:
+  receiver: telegram
+  group_by: [alertname, service_name, service, activity]
+  group_wait: 10s
+  group_interval: 1m # "it is over" arrives within about a minute
+  repeat_interval: 4h
+  routes:
+    # WATCH: mỗi lần `sync` lỗi là một request_id mới, tức một alert mới trong nhóm; group_interval
+    # ngắn thì mỗi phút một tin. `activity` trong group_by để lỗi KHÁC loại vẫn được báo ngay.
+    - matchers: [alertname=~"ErrorWith.*"]
+      receiver: telegram-errors
+      group_interval: 30m
+
+inhibit_rules:
+  # A dead service explains its stale sync.
+  - source_matchers: [alertname="TargetDown"]
+    target_matchers: [alertname="SyncStale"]
+    equal: [service]
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - &telegram
+        bot_token_file: /run/secrets/alertmanager_bot_token
+        chat_id_file: /run/secrets/alertmanager_chat_id
+        parse_mode: HTML
+        send_resolved: true
+        timeout: 10s
+        message: '{{ template "hub.telegram" . }}'
+  # An error line does not "get resolved", it only gets old.
+  - name: telegram-errors
+    telegram_configs:
+      - <<: *telegram
+        send_resolved: false
+
+templates: [/etc/alertmanager/telegram.tmpl]

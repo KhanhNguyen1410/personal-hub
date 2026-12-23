@@ -1,0 +1,235 @@
+# Laid over `compose.yaml` by `make up profile="... observability"` (P5, ADR-017). It adds the
+# monitoring containers and tells the application containers to export. Without the profile this file
+# is not loaded and the stack is what it was.
+#
+# No `${VAR:?}` here: `make down` loads this file too and must work with variables missing.
+
+x-logging: &fluentd
+  driver: fluentd
+  options:
+    # WATCH: daemon của Docker nối tới địa chỉ này, không phải container, nên là cổng publish ra host.
+    fluentd-address: 127.0.0.1:24224
+    # Without the Collector a container still starts; Docker keeps the lines and sends them later.
+    fluentd-async: "true"
+    fluentd-sub-second-precision: "true"
+    tag: '{{index .ContainerLabels "com.docker.compose.service"}}'
+
+x-observed: &observed
+  HUB_OBS_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+  HUB_OBS_METRICS_PORT: "9464"
+
+x-observed-worker: &observed-worker
+  <<: *observed
+  HUB_OBS_TEMPORAL_METRICS_PORT: "9465"
+
+services:
+  # --- Application containers: logs to the Collector; Python processes also export traces and
+  # metrics. WATCH: không service nào ở phần này được `depends_on` cụm quan sát (G2).
+  postgres:
+    logging: *fluentd
+
+  core-migrate:
+    logging: *fluentd
+
+  core:
+    logging: *fluentd
+    environment:
+      <<: *observed
+      HUB_OBS_SERVICE_NAME: core
+
+  learning-migrate:
+    logging: *fluentd
+
+  learning:
+    logging: *fluentd
+    environment:
+      <<: *observed
+      HUB_OBS_SERVICE_NAME: learning
+
+  learning-worker:
+    logging: *fluentd
+    environment:
+      <<: *observed-worker
+      HUB_OBS_SERVICE_NAME: learning-worker
+
+  trading-migrate:
+    logging: *fluentd
+
+  trading:
+    logging: *fluentd
+    environment:
+      <<: *observed
+      HUB_OBS_SERVICE_NAME: trading
+
+  trading-worker:
+    logging: *fluentd
+    environment:
+      <<: *observed-worker
+      HUB_OBS_SERVICE_NAME: trading-worker
+
+  telegram-bot:
+    logging: *fluentd
+    environment:
+      <<: *observed
+      HUB_OBS_SERVICE_NAME: telegram-bot
+
+  web:
+    logging: *fluentd
+
+  landing:
+    logging: *fluentd
+
+  demo:
+    logging: *fluentd
+
+  gateway:
+    logging: *fluentd
+    command: ["--configFile=/etc/traefik/config/traefik.observability.yaml"]
+
+  temporal-schema:
+    logging: *fluentd
+
+  temporal:
+    logging: *fluentd
+
+  temporal-namespace:
+    logging: *fluentd
+
+  temporal-ui:
+    logging: *fluentd
+
+  # --- Monitoring. They keep Docker's default log driver: shipping their own logs through
+  # themselves would loop. Memory limits total 1536 MiB.
+
+  # Receives logs (fluentd protocol, from the Docker daemon) and traces (OTLP), forwards them.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    profiles: ["observability"]
+    mem_limit: 224m
+    restart: on-failure
+    command: ["--config=/etc/otelcol/hub/collector.yaml"]
+    ports:
+      # WATCH: ai nối được cổng này đều ghi được log giả, nên chỉ mở cho loopback.
+      - "127.0.0.1:24224:24224"
+    volumes:
+      # Whole directory (see `core` in compose.yaml).
+      - ../monitoring:/etc/otelcol/hub:ro
+
+  # No healthcheck for otel-collector, loki and tempo: their images have no shell. Prometheus
+  # watches them instead.
+  loki:
+    image: grafana/loki:3.7.11
+    profiles: ["observability"]
+    mem_limit: 288m
+    restart: on-failure
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    environment:
+      GOMEMLIMIT: 230MiB # như `tempo`
+    volumes:
+      - ../monitoring/loki:/etc/loki:ro
+      - loki_data:/loki
+
+  tempo:
+    image: grafana/tempo:3.1.2
+    profiles: ["observability"]
+    mem_limit: 256m
+    restart: on-failure
+    command: ["-config.file=/etc/tempo/hub/tempo.yaml"]
+    environment:
+      # WATCH: Go không tự biết trần của container: heap được lớn gấp đôi rồi mới dọn, nên đọc
+      # khoảng 50 trace là Tempo bị OOM kill (đo ở P5 Task 7). Đổi `mem_limit` thì đổi cả số này.
+      GOMEMLIMIT: 200MiB
+    volumes:
+      - ../monitoring:/etc/tempo/hub:ro
+      - tempo_data:/var/tempo
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: ["observability"]
+    mem_limit: 224m
+    restart: on-failure
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ../monitoring/prometheus:/etc/prometheus:ro
+      # Written by `make up` (hub_tools.monitoring_targets). Not under /etc/prometheus: that mount
+      # is read-only, so Docker could not create a mount point in it.
+      - ../../var/monitoring:/etc/prometheus-targets:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # The only holder of the alert bot's token (ADR-018), as files like the exchange key (ADR-016).
+  # `HUB_ALERT_SECRETS_DIR` (shell only, not `.env`) lets a test
+  # stack use files of its own. `make up` stops when a file is missing (hub_tools.alert_secrets).
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    profiles: ["observability"]
+    mem_limit: 96m
+    restart: on-failure
+    # WATCH: file secret giữ chủ và mode của host (0600), nên chạy bằng uid của bạn (xem trading-worker).
+    user: "${HUB_ALERTMANAGER_UID:-1000}"
+    secrets: [alertmanager_bot_token, alertmanager_chat_id]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yaml
+      # In memory: after a restart an alert that still fires is sent again, silences are gone.
+      - --storage.path=/tmp/am
+      # Single instance: no gossip port.
+      - --cluster.listen-address=
+    tmpfs: ["/tmp"]
+    volumes:
+      - ../monitoring/alertmanager:/etc/alertmanager:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  # No volume: data sources and dashboards are provisioned from git, so a new container is complete.
+  grafana:
+    image: grafana/grafana:13.4.1
+    profiles: ["observability"]
+    mem_limit: 448m
+    restart: on-failure
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${HUB_GRAFANA_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      # By default Grafana downloads ~50 MB of unpinned plugins at every start.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      # Each bundled data source is a process of its own; keep prometheus, loki and tempo.
+      GF_PLUGINS_DISABLE_PLUGINS: "cloudwatch,elasticsearch,grafana-azure-monitor-datasource,\
+        grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,jaeger,mssql,mysql,\
+        opentsdb,stackdriver,zipkin"
+    ports:
+      - "127.0.0.1:${HUB_GRAFANA_PORT:-13000}:3000"
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  loki_data:
+  tempo_data:
+  prometheus_data:
+
+secrets:
+  alertmanager_bot_token:
+    file: ${HUB_ALERT_SECRETS_DIR:-../../var/secrets}/alertmanager_bot_token
+  alertmanager_chat_id:
+    file: ${HUB_ALERT_SECRETS_DIR:-../../var/secrets}/alertmanager_chat_id

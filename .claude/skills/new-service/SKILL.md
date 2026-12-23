@@ -27,6 +27,11 @@ Nếu người dùng chỉ yêu cầu "liệt kê", chỉ in danh sách file t�
 8. `.env.example`: biến `HUB_<SVC>_*` (role DB đã có trong `HUB_DB_SERVICES`; thiếu thì thêm).
 9. `.github/workflows/ci.yml` (`make up profile=...`) và `tools/hub_tools/tests/unit/test_ci_workflow.py`.
 10. Docs: ADR nếu có quyết định mới, `docs/learn/`, `docs/progress.md`, `docs/notes/pX/task-NN-*.md`.
+11. Quan sát (P5): `deploy/compose/observability.yaml` thêm service và `<svc>-migrate` với `logging: *fluentd`; service có thêm env
+    `<<: *observed` (worker Temporal: `*observed-worker`) và `HUB_OBS_SERVICE_NAME`. `bootstrap.py`/`worker.py` gọi
+    `observe_process` / `observe_app` (`hub_common.observe`). Thêm profile vào `PROCESSES` ở
+    `tools/hub_tools/src/hub_tools/monitoring_targets.py`; thiếu thì Prometheus không kéo metric và không có cảnh báo `TargetDown`.
+    `.importlinter`: cấm `opentelemetry`, `prometheus_client` ở `domain/` và `application/`.
 
 ## C. Cố ý không có trong danh sách
 - `libs/hub_common/auth/*` và test của nó (commit Task 2 sửa để JWKS lạnh trả 503): sửa một lần cho lib dùng chung, service mới không phải đụng.
