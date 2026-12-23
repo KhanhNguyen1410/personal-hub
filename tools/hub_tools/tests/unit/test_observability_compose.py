@@ -160,3 +160,14 @@ def test_up_loads_the_overlay_only_for_its_profile() -> None:
     assert "$(if $(filter observability,$(profile)),-f $(OBSERVABILITY_FILE),)" in up
     assert "hub_tools.monitoring_targets $(profile)" in up
     assert up.index("hub_tools.alert_secrets $(profile)") < up.index("$(COMPOSE)")
+
+
+@pytest.mark.parametrize("name", ["tempo", "loki"])
+def test_go_store_collects_garbage_before_its_memory_limit(
+    monitoring: dict[str, Any], name: str
+) -> None:
+    # Without it Go lets the heap double past the limit: reading ~50 traces got Tempo OOM-killed.
+    store = monitoring[name]
+    soft = int(store["environment"]["GOMEMLIMIT"].removesuffix("MiB"))
+
+    assert soft <= int(store["mem_limit"].removesuffix("m")) * 0.8

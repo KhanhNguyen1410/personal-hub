@@ -515,8 +515,8 @@ Hai secret là Docker secret như ADR-016, nguồn `${HUB_ALERT_SECRETS_DIR:-../
 
 **Lệnh:** `make obs-up` · `make obs-smoke` (Telegram giả) · `make obs-smoke via=telegram` (Alertmanager dùng cấu hình thật và `var/secrets`) · `make obs-down`. `make smoke` phải `--ignore` file test này.
 
-- [ ] **Bước 1: Test đỏ:** `test_bybit_server.py` chạy contract tối thiểu: `BybitExchange` thật đọc được mọi câu trả lời chế độ `ok`; chế độ `fail` → `ExchangeUnavailable`; `order/create` bị từ chối và được đếm.
-- [ ] **Bước 2: Smoke, kịch bản chính** (spec §9 P5):
+- [x] **Bước 1: Test đỏ:** `test_bybit_server.py` chạy contract tối thiểu: `BybitExchange` thật đọc được mọi câu trả lời chế độ `ok`; chế độ `fail` → `ExchangeUnavailable`; `order/create` bị từ chối và được đếm.
+- [x] **Bước 2: Smoke, kịch bản chính** (spec §9 P5):
 ```python
 async def test_failing_worker_alerts_with_a_link_to_its_logs_and_trace(stack, via) -> None:
     # 1. sàn giả ở chế độ `ok`; chờ `up{service="trading-worker"} == 1` và một lần sync thành công
@@ -539,12 +539,12 @@ async def test_stored_logs_and_traces_hold_no_secret(stack) -> None:
 Fixture `stack` đưa về trạng thái sạch trước mỗi test: sàn giả `ok`, worker đang chạy, chờ kill-switch workflow cũ kết thúc và một snapshot mới, rồi gọi `kill-switch/release` nếu đang halted. Không làm bước này thì lần chạy sau chỉ **nhập** vào workflow cũ (`USE_EXISTING`) và `request_id` mới không tới worker. Release tự động chỉ được phép ở project `personal-hub-obs` (fixture kiểm tên project, sai thì fail).
 
 Thời hạn 120 s: activity thử 5 lần (chờ 1+2+4+8 s), rule chạy mỗi 15 s, `group_wait` 10 s.
-- [ ] **Bước 3:** code tới khi xanh; chạy `make obs-smoke` 3 lần liên tiếp. Phá thử: bỏ `ActivityContextInterceptor` khỏi `run_worker` → bước 4 FAIL (dán lỗi), rồi hoàn lại.
+- [x] **Bước 3:** code tới khi xanh; chạy `make obs-smoke` 3 lần liên tiếp. Phá thử: bỏ `ActivityContextInterceptor` khỏi `run_worker` → bước 4 FAIL (dán lỗi), rồi hoàn lại.
 - [ ] **Bước 4: Nghiệm thu với Khánh** (cần bot riêng): `make obs-smoke via=telegram`; Khánh bấm link trong tin trên máy tính, thấy log và trace. Ghi ảnh hoặc mô tả tin vào `progress.md`.
 - [ ] **Bước 5: `telegram-bot` với token mới** (cần token mới): `make up profile="web learning engine telegram observability"`, `make telegram-smoke`, duyệt trên điện thoại; log `telegram-bot` và `core` có cùng `request_id` cho lần bấm.
-- [ ] **Bước 6: Đo:** `docker stats --no-stream` toàn stack sau smoke và sau 30 phút chạy nền; container quan sát nào > 75% trần thì chia lại trong tổng 1536 MiB; `pg_stat_activity`. Cập nhật `harness.md` (đầu vào chọn VPS ở P6).
-- [ ] **Bước 7: CI:** sau `make e2e`: `make down`, `make obs-up`, `make obs-smoke`, và khi fail thì in 200 dòng log cuối của `trading-worker`, `alertmanager`, `loki`. `test_ci_workflow.py`: CI không bật profile `trading-worker` ngoài `obs-up`, và `obs-smoke.yaml` trỏ sàn tới host nội bộ, không phải `*.bybit.com`. Mục tiêu: cả job ≤ 25 phút (hiện 12–13 phút).
-- [ ] **Bước 8: Commit** `test: prove P5 acceptance from alert to log and trace`.
+- [x] **Bước 6: Đo:** `docker stats --no-stream` toàn stack sau smoke và sau 30 phút chạy nền; container quan sát nào > 75% trần thì chia lại trong tổng 1536 MiB; `pg_stat_activity`. Cập nhật `harness.md` (đầu vào chọn VPS ở P6).
+- [x] **Bước 7: CI:** sau `make e2e`: `make down`, `make obs-up`, `make obs-smoke`, và khi fail thì in 200 dòng log cuối của `trading-worker`, `alertmanager`, `loki`. `test_ci_workflow.py`: CI không bật profile `trading-worker` ngoài `obs-up`, và `obs-smoke.yaml` trỏ sàn tới host nội bộ, không phải `*.bybit.com`. Mục tiêu: cả job ≤ 25 phút (hiện 12–13 phút).
+- [x] **Bước 8: Commit** `test: prove P5 acceptance from alert to log and trace`.
 
 **Tiêu chí xong:** `make obs-smoke` xanh 3/3 và 1 lần `via=telegram`; stack dev và kill switch của nó không đổi (so nội dung dòng duy nhất của `trading.halt_state` và `trading.account_snapshot` trước và sau).
 

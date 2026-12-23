@@ -313,3 +313,15 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
   `docs/notes/p5/task-04-stack.md`. `trading-worker` và `telegram-bot` chưa đo thật; đo ở Task 7.
 - **Verifier chỉ chạy lệnh `make` có trong danh sách của nó** và không chờ được lệnh quá 3 phút: giao từng package, phần `trading`
   (3 test chờ 60 giây thật) chạy ở phiên chính.
+
+## P5: nghiệm thu trên stack giả (Task 7, 2026-12-23)
+
+- **Đầu vào chọn VPS (P6):** cả stack sau smoke ≈ 2,0 GiB (ứng dụng 1130 + quan sát 909 MiB); thêm `telegram-bot` (ước khoảng 220, chưa
+  đo với tracing) ≈ 2,2 GiB. Rảnh 30 phút ≈ 1,9 GiB. Dưới mốc 3,5 GB của §8, chưa có lý do đổi cỡ máy. Bảng đủ:
+  `docs/notes/p5/task-07-acceptance.md`.
+- **Harness thêm:** `make obs-up`, `obs-smoke`, `obs-down`, `obs-logs`. Chốt an toàn nằm trong code (`hub_tools.obs_stack`): đọc cấu hình
+  đã resolve rồi mới bật worker.
+- **Auto mode:** một lệnh ghép bị từ chối vì có `rm -rf` (xoá file tạm ngoài repo). Cả lệnh bị chặn, kể cả phần vô hại: đừng gói bước
+  dọn dẹp chung với bước sửa file.
+- **Bài học:** nghiệm thu đầu-cuối tìm ra lỗi mà test cấu hình không thấy (Tempo OOM khi đọc). "Container healthy" không đủ: xem cả
+  `RestartCount` sau khi đã dùng nó.

@@ -120,9 +120,11 @@ services:
   loki:
     image: grafana/loki:3.7.11
     profiles: ["observability"]
-    mem_limit: 384m
+    mem_limit: 288m
     restart: on-failure
     command: ["-config.file=/etc/loki/loki.yaml"]
+    environment:
+      GOMEMLIMIT: 230MiB # như `tempo`
     volumes:
       - ../monitoring/loki:/etc/loki:ro
       - loki_data:/loki
@@ -133,6 +135,10 @@ services:
     mem_limit: 256m
     restart: on-failure
     command: ["-config.file=/etc/tempo/hub/tempo.yaml"]
+    environment:
+      # WATCH: Go không tự biết trần của container: heap được lớn gấp đôi rồi mới dọn, nên đọc
+      # khoảng 50 trace là Tempo bị OOM kill (đo ở P5 Task 7). Đổi `mem_limit` thì đổi cả số này.
+      GOMEMLIMIT: 200MiB
     volumes:
       - ../monitoring:/etc/tempo/hub:ro
       - tempo_data:/var/tempo
@@ -140,7 +146,7 @@ services:
   prometheus:
     image: prom/prometheus:v3.17.0
     profiles: ["observability"]
-    mem_limit: 192m
+    mem_limit: 224m
     restart: on-failure
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
@@ -190,7 +196,7 @@ services:
   grafana:
     image: grafana/grafana:13.4.1
     profiles: ["observability"]
-    mem_limit: 384m
+    mem_limit: 448m
     restart: on-failure
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${HUB_GRAFANA_ADMIN_PASSWORD:-}

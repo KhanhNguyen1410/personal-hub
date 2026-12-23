@@ -48,6 +48,14 @@ CHECKS: Final = (
         args=("check-config", "/etc/alertmanager/alertmanager.yaml"),
     ),
     Check(
+        service="alertmanager",
+        file="alertmanager/alertmanager.smoke.yaml",
+        mount="alertmanager",
+        at="/etc/alertmanager",
+        entrypoint="amtool",
+        args=("check-config", "/etc/alertmanager/alertmanager.smoke.yaml"),
+    ),
+    Check(
         service="otel-collector",
         file="collector.yaml",
         args=("validate", "--config=/config/collector.yaml"),

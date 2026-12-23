@@ -8,9 +8,9 @@
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** P5 Task 5 bước 5 (gửi tin Telegram thật), chờ token. Task 0–6 đã code xong và commit trên máy, **chưa push**.
-- **Bước tiếp theo:** P5 Task 7 bước 1–3 (không cần token); kiểm cả dashboard `hub-trading-worker` bằng worker thật trên stack smoke (`docs/notes/p5/task-06-dashboards.md`).
-- **Cần từ Khánh:** lưu token và chat id của bot cảnh báo vào `var/secrets/` (`docs/runbooks/alerts.md`), cần cho Task 5 bước 5 và Task 7 bước 4; bot token mới cho `telegram-bot` (Task 7 bước 5). Thiếu hai file cảnh báo thì `make up` với `observability` dừng.
+- **Đang làm dở:** chờ Khánh: Task 5 bước 5 (tin Telegram thật) và Task 7 bước 4–5. Task 0–6 và Task 7 bước 1–3, 6–8 đã xong, commit trên máy, **chưa push**; phần CI mới **chưa chạy trên GitHub**.
+- **Bước tiếp theo:** P5 Task 8 bước 1–3.
+- **Cần từ Khánh:** lưu token và chat id của bot cảnh báo vào `var/secrets/` (`docs/runbooks/alerts.md`), cần cho Task 5 bước 5 và Task 7 bước 4 (`make obs-up`, `make obs-smoke via=telegram`); bot token mới cho `telegram-bot` (Task 7 bước 5). Thiếu hai file cảnh báo thì `make up` với `observability` dừng.
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
@@ -20,7 +20,7 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong (tin Telegram thật chờ token), còn Task 7–8 (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
+| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong trừ bước 4–5 (chờ token), còn Task 8 (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -44,6 +44,27 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P5 / Task 7: nghiệm thu trên stack giả (bước 1–3, 6–8)
+- **Đã làm:** máy Bybit + Telegram giả, stack `personal-hub-obs` (`make obs-up/obs-smoke/obs-down/obs-logs`, chốt "chỉ sàn giả" trong `hub_tools.obs_stack`), 4 kịch bản smoke, bước CI. Sửa lỗi Tempo bị OOM kill khi đọc trace; chia lại RAM cụm quan sát.
+- **Chờ Khánh:** bước 4 (`via=telegram`, bấm link trong tin) và bước 5 (`telegram-bot` token mới). **Chưa làm, chưa kiểm.**
+- **File đã đổi:** `deploy/compose/{obs-smoke,observability}.yaml`, `deploy/monitoring/alertmanager/alertmanager.smoke.yaml`, `services/trading/tests/{support,smoke,unit}/`, `tools/hub_tools/` (code + test), `Makefile`, `.github/workflows/ci.yml`, `docs/`.
+- **Lệnh để chạy / kiểm tra:** `make down && make obs-up && make obs-smoke && make obs-down`; `make check`.
+- **Bằng chứng:**
+  - RED: `No module named 'bybit_server'`; `cannot import name 'obs_stack'`; `KeyError: 'environment'` (GOMEMLIMIT); `cannot import name 'without_ids'`.
+  - `docker compose config` của stack smoke: `trading`, `trading-worker` → `http://bybit-fake:8080`; bốn secret ở `var/obs-smoke/`.
+  - `make obs-smoke` ×3 liên tiếp: `4 passed` (372 s, 364 s, 400 s); lần 4 sau khi đổi trần RAM: `4 passed` (438 s). `order/create` = 0.
+  - Phá thử (bỏ `ActivityContextInterceptor`): `an alert of ed0a5f08-…: nothing after 120 s`; hoàn lại: `1 passed`.
+  - Tempo trước khi sửa: `docker events` `oom` → `die 137`, `RestartCount` 4; sau `GOMEMLIMIT`: đọc 510 trace, 0 restart.
+  - DB dev trước/sau: `halt_state` giống hệt (`halted`, `93ce333e`), `account_snapshot` 0 dòng cả hai lần.
+  - `make check`: `1725 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`.
+- **CHƯA kiểm:** CI trên GitHub (chưa push); Telegram thật; số RAM rảnh 30 phút với trần mới; từng panel của `hub-trading-worker`; `make smoke` trên stack dev không chạy lại (chỉ thêm một `--ignore`, có test).
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 8 bước 1–3.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | không |
 
 ### 2026-12-23 · P5 / Task 6: ba dashboard; FE gửi và hiện mã yêu cầu
 - **Đã làm:** `hub-overview`, `hub-trading-worker`, `hub-request` provision từ git; FE gửi `X-Request-Id` mới cho mỗi lần gửi, `ProblemError.requestId`, `KillSwitchPanel` hiện "Mã yêu cầu".
