@@ -8,14 +8,13 @@
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong trừ bước 5; Task 8 xong bước 1–3 (chưa chạy `make e2e`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
+- **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong; Task 8 xong bước 1–3 (chưa chạy `make e2e`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
 - **Bước tiếp theo:** việc của Khánh ở danh sách ở cuối mục này.
 
 **Việc còn chờ Khánh, theo thứ tự nên làm:**
-1. Task 7 bước 5: đổi token cũ của `telegram-bot` trong `.env`, chạy bot, duyệt trên điện thoại.
-2. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
-3. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
-4. Trước P8: nghiệm thu P4 trên sàn thật (cần key testnet hợp lệ).
+1. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
+2. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
+3. Trước P8: nghiệm thu P4 trên sàn thật (cần key testnet hợp lệ).
 
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
@@ -26,7 +25,7 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong trừ bước 5 (chờ token `telegram-bot`), Task 8 đã review và sửa, chưa push, chưa đóng (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
+| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong, Task 8 đã review và sửa, chưa push, chưa đóng (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -56,7 +55,10 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 - **Bằng chứng:**
   - `make alert-test`: `alertmanager_notifications_total{integration="telegram"}` 0 → 1 sau khoảng 12 s, mọi `notifications_failed_total` = 0. Khánh xác nhận: tin tới, link `127.0.0.1` bấm được trên Telegram của máy tính, mở ra Grafana.
   - `make obs-smoke via=telegram`: `4 passed in 356.14s`. Khánh nhận tin lỗi; từ tin `activity_failed (kill_cancel_all)` bấm link, thấy đủ log và trace.
-- **CHƯA kiểm:** `telegram-bot` với token mới (Task 7 bước 5); CI; `make e2e`.
+  - Task 7 bước 5: `make telegram-smoke`, Khánh duyệt trên điện thoại → approval `100630c0-…` `approved`; log `telegram-bot` và `core` cùng `request_id` `a8ba1233-0ed3-4bf6-b521-da0030e14bda`. Token đầu sai: `telegram_polling_stopped` (`Unauthorized`) và có alert đúng như thiết kế.
+- **Đã thấy:** approval của `telegram-smoke` không gắn workflow thật (`manual.cli`), nên `core` ghi `approval_signal_failed` mức `error` và sinh một cảnh báo; không ảnh hưởng việc duyệt.
+- **Key Bybit testnet mới (Khánh cho phép kiểm):** `trading-worker` dừng ở bước kiểm lúc khởi động, vẫn `10003`; chưa có lệnh nào được gửi, kill switch dev vẫn bật. Đã tắt worker.
+- **CHƯA kiểm:** CI; `make e2e`.
 - **Bước tiếp theo:** danh sách "Việc còn chờ Khánh" ở đầu file.
 
 ### 2026-12-23 · P5 / Task 8: review toàn nhánh (bước 1, 2, phần tài liệu của bước 3)

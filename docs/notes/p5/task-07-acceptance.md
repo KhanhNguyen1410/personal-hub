@@ -11,7 +11,6 @@ make obs-down        # xoá cả dữ liệu của stack giả
 stack; Grafana của stack này: user `admin`, mật khẩu `obs-smoke-grafana`.
 
 ## Chưa làm, chờ Khánh
-- **Bước 5** (`telegram-bot` với token mới, duyệt trên điện thoại).
 - **CI (bước 7):** đã viết, **chưa chạy trên GitHub** vì chưa push. Rủi ro còn lại: runner khác uid (đã xử lý bằng `HUB_*_UID`), thời
   gian kéo image quan sát, máy CI chậm hơn làm quá hạn 120 giây.
 
