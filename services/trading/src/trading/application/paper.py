@@ -12,7 +12,13 @@ from decimal import Decimal
 from typing import Final
 
 from trading.application.ports import MarketFeed, PaperStore
-from trading.domain.errors import NO_POSITION_CODE, ExchangeRejected, ExchangeUnavailable
+from trading.domain.errors import (
+    NO_POSITION_CODE,
+    ExchangeError,
+    ExchangeRejected,
+    ExchangeUnavailable,
+    OrderOutcomeUnknown,
+)
 from trading.domain.market import (
     AccountBalance,
     Candle,
@@ -24,6 +30,7 @@ from trading.domain.market import (
     ensure_client_order_id,
 )
 from trading.domain.paper import (
+    MINUTE,
     PaperExit,
     PaperPosition,
     balance,
@@ -31,6 +38,7 @@ from trading.domain.paper import (
     close_fill,
     entry_fill,
     filled_order,
+    find_exit,
     to_position,
 )
 from trading.domain.sizing import RiskLimits
@@ -73,6 +81,7 @@ class PaperExchange:
 
     async def place_entry(self, order: EntryOrder) -> PlacedOrder:
         ensure_client_order_id(order.client_order_id)
+        await self._patiently(self.settle_due)
         quote = await self._patiently(lambda: self._quote(order.symbol))
         fill = entry_fill(order.side, quote.price, self.limits.slippage)
         return await self.store.open_position(order, fill=fill, at=quote.asked_at)
@@ -97,13 +106,49 @@ class PaperExchange:
         """Market orders fill at once, so nothing ever waits in the book."""
         return 0
 
+    # --- the stop and the target --------------------------------------------------------------
+    async def settle_due(self) -> None:
+        """Close every position whose stop or target a closed minute has touched.
+
+        Called before anything reads or changes the account, so nobody sees a position that is
+        already gone. A pair that fails does not keep the others from being settled.
+
+        Raises:
+            ExchangeUnavailable: a pair's candles could not be read in full; that pair is as it was.
+        """
+        failure: ExchangeError | None = None
+        for position in (await self.store.account()).positions:
+            try:
+                await self._settle(position)
+            except ExchangeError as err:
+                failure = failure or err
+        if failure is not None:
+            raise failure
+
+    async def _settle(self, position: PaperPosition) -> None:
+        candles = await self.market.candles_since(position.symbol, since=position.checked_until)
+        if not candles:
+            return
+        exit_ = find_exit(position, candles)
+        try:
+            if exit_ is None:
+                await self.store.mark_checked(position, until=candles[-1].open_at + MINUTE)
+            else:
+                # False: another process settled or closed it first, and booked it.
+                await self.store.close(position, book(position, exit_, self.limits.taker_fee))
+        except OrderOutcomeUnknown as err:
+            # Not an order: the next scan finds the same candle, or finds the position closed.
+            raise ExchangeUnavailable(err.message) from err
+
     # --- PositionReader -----------------------------------------------------------------------
     async def positions(self) -> list[Position]:
+        await self.settle_due()
         account = await self.store.account()
         prices = await self._prices(p.symbol for p in account.positions)
         return [to_position(p, prices[p.symbol]) for p in account.positions]
 
     async def equity(self) -> AccountBalance:
+        await self.settle_due()
         account = await self.store.account()
         return balance(account, await self._prices(p.symbol for p in account.positions))
 
@@ -112,6 +157,15 @@ class PaperExchange:
 
     # --- internals ----------------------------------------------------------------------------
     async def _held(self, symbol: str) -> PaperPosition | None:
+        """The pair's position, once settled."""
+        found = await self._position_of(symbol)
+        if found is None:
+            return None
+        # WATCH: chỉ thanh toán ĐÚNG cặp này: cặp khác mất nguồn giá không được chặn kill switch.
+        await self._settle(found)
+        return await self._position_of(symbol)
+
+    async def _position_of(self, symbol: str) -> PaperPosition | None:
         account = await self.store.account()
         return next((p for p in account.positions if p.symbol == symbol), None)
 

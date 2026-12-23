@@ -52,6 +52,14 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P4b / Task 3: quét SL/TP
+- **Đã làm:** `find_exit` (thuần), `PaperExchange.settle_due` chạy trước mọi lần đọc/đổi tài khoản, `mark_checked`; test đầu-cuối sync, kill switch, worker tắt 3 ngày, thiếu nến, đua nhau, đối chiếu backtest.
+- **File đã đổi:** `services/trading/src/trading/{domain,application,adapters/db}/paper.py`, `ports.py`, test. Không sửa `sync.py`, workflow, history.
+- **Lệnh để chạy / kiểm tra:** `make check`.
+- **Bằng chứng:** RED `cannot import name 'find_exit'`; `make check` (qua `verifier`): `1886 passed, 41 deselected`, `coverage gate passed`, `12 kept, 0 broken`. Cùng lần đó phần FE **đỏ 5/106** (`findBy*` quá hạn 1 giây lúc máy tải nặng; FE chưa đổi dòng nào trên nhánh); chạy lại riêng `make web-check`: `106 passed` + `12 passed`.
+- **Câu hỏi mở:** test FE nhạy với tải máy (ruling 9).
+- **Bước tiếp theo:** Task 4.
+
 ### 2026-12-23 · P4b / Task 2: tài khoản giả và `PaperExchange`
 - **Đã làm:** migration `0004` (`paper_account`, `paper_leverage`, `paper_orders`, `paper_positions`), `domain/paper.py`, `SqlPaperStore`, `PaperExchange`; contract test chạy cho `fake` và `paper` (Postgres thật), bỏ `bybit`.
 - **File đã đổi:** `services/trading/{migrations,src/trading/{domain,application,adapters/db}}`, test.

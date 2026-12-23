@@ -109,6 +109,18 @@ class SqlPaperStore:
             )
         return filled_order(order.client_order_id, order.qty, fill)
 
+    async def mark_checked(self, position: PaperPosition, *, until: datetime) -> None:
+        async with self._writing() as conn:
+            await conn.execute(
+                update(paper_positions)
+                .where(
+                    paper_positions.c.id == position.id,
+                    _OPEN,
+                    paper_positions.c.checked_until < until,
+                )
+                .values(checked_until=until)
+            )
+
     async def close(
         self, position: PaperPosition, closing: PaperClose, *, client_order_id: str | None = None
     ) -> bool:

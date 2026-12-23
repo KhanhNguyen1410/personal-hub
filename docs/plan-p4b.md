@@ -144,12 +144,12 @@ class PublicMarketData:  # implements MarketDataReader and CandleReader
 
 **Files:** Modify `domain/paper.py`, `application/paper.py`, `adapters/db/paper.py`; Test `tests/unit/test_paper_domain.py`, `tests/integration/test_paper_settlement.py`, `tests/workflow/` (chỉ thêm).
 
-- [ ] **Bước 1: Test đỏ của `find_exit`**, parametrize cả long và short: chạm SL; chạm TP; chạm cả hai → SL; nhảy qua SL → `open`; nhảy qua TP → TP; giá đúng bằng mức; chưa chạm → `None`; bỏ nến của phút vào lệnh; lấy nến chạm **đầu tiên**. Thêm property test (hypothesis): kết quả quét một lần bằng kết quả quét chia nhiều đoạn bất kỳ.
-- [ ] **Bước 2: Test đỏ của `settle_due`:** worker tắt 3 ngày (> 4000 nến) vẫn đóng đúng nến; thiếu nến → `ExchangeUnavailable`, không đổi vị thế và `checked_until`; hai lần settle song song chỉ đóng một lần; một cặp lỗi giá không làm cặp kia bị đóng sai.
-- [ ] **Bước 3: Code.** `PaperExchange.settle_due()` lấy nến từ `checked_until`, tìm điểm thoát, rồi trong transaction kiểm lại vị thế còn mở mới ghi. `positions`, `equity`, `place_entry`, `close_position` gọi nó trước. `closed_pnl` và `find_order` chỉ đọc DB.
-- [ ] **Bước 4: Test nối với phần có sẵn** (không sửa `sync.py`): vị thế chạm SL → `SyncAccount` ghi trade `closed` đúng PnL và gửi một thông báo; chạm SL ngay trong lúc TradeWorkflow đang kiểm SL → `unknown`, rồi sync tự ghi `closed`; kill switch bấm khi SL vừa chạm → không đóng hai lần.
-- [ ] **Bước 5: Đối chiếu backtest:** cùng một chuỗi nến, cùng tín hiệu, `find_exit` và `run_backtest` ra cùng giá thoát và PnL khi không có nhảy giá.
-- [ ] **Bước 6:** `make check`; `verifier`. **Commit** `feat(trading): close paper positions when a candle touches the stop or the target`.
+- [x] **Bước 1: Test đỏ của `find_exit`**, parametrize cả long và short: chạm SL; chạm TP; chạm cả hai → SL; nhảy qua SL → `open`; nhảy qua TP → TP; giá đúng bằng mức; chưa chạm → `None`; bỏ nến của phút vào lệnh; lấy nến chạm **đầu tiên**. Thêm property test (hypothesis): kết quả quét một lần bằng kết quả quét chia nhiều đoạn bất kỳ.
+- [x] **Bước 2: Test đỏ của `settle_due`:** worker tắt 3 ngày (> 4000 nến) vẫn đóng đúng nến; thiếu nến → `ExchangeUnavailable`, không đổi vị thế và `checked_until`; hai lần settle song song chỉ đóng một lần; một cặp lỗi giá không làm cặp kia bị đóng sai.
+- [x] **Bước 3: Code.** `PaperExchange.settle_due()` lấy nến từ `checked_until`, tìm điểm thoát, rồi trong transaction kiểm lại vị thế còn mở mới ghi. `positions`, `equity`, `place_entry`, `close_position` gọi nó trước. `closed_pnl` và `find_order` chỉ đọc DB.
+- [x] **Bước 4: Test nối với phần có sẵn** (không sửa `sync.py`): vị thế chạm SL → `SyncAccount` ghi trade `closed` đúng PnL và gửi một thông báo; chạm SL ngay trong lúc TradeWorkflow đang kiểm SL → `unknown`, rồi sync tự ghi `closed`; kill switch bấm khi SL vừa chạm → không đóng hai lần.
+- [x] **Bước 5: Đối chiếu backtest:** cùng một chuỗi nến, cùng tín hiệu, `find_exit` và `run_backtest` ra cùng giá thoát và PnL khi không có nhảy giá.
+- [x] **Bước 6:** `make check`; `verifier`. **Commit** `feat(trading): close paper positions when a candle touches the stop or the target`.
 
 ### Task 4: Nối vào worker, bỏ key, API nến
 

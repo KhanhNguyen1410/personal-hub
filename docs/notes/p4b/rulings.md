@@ -11,3 +11,5 @@ Chỗ plan không khớp code thật hoặc để ngỏ, và cách đã chọn k
 | 5 | 2 | `reject_next_order` của contract harness thành `async` | Làm thiếu ký quỹ trên Postgres thật là một câu SQL | Không đổi ý nghĩa 13 test cũ |
 | 6 | 2 | Đọc giá/vị thế trước khi đặt hoặc đóng được thử 3 lần | Giữ bài học final review S2 của P4: activity `NO_RETRY`, một lần chớp mạng không được biến trade thành `unknown` | Chậm thêm ~1 giây khi nguồn giá hỏng |
 | 7 | 2 | Dùng lại id của lệnh khác → `ExchangeRejected(duplicate_order_id)` | Chưa ghi gì nên không phải "không rõ kết quả" | Id đã duy nhất theo thiết kế, thực tế không gặp |
+| 8 | 3 | `close_position` chỉ thanh toán cặp đang đóng, không gọi `settle_due` cho cả tài khoản | Cặp kia mất giá không được chặn kill switch | Không có: cặp kia được thanh toán ở lần đọc kế tiếp |
+| 9 | 3 | Không tăng hạn chờ `findBy*` của test FE dù một lần `make check` đỏ 5 test vì quá hạn 1 giây; chạy lại thì xanh | Test có sẵn từ trước, nới hạn là nới test; không thuộc phạm vi P4b | Thỉnh thoảng phải chạy lại `make web-check` khi máy bận |

@@ -130,6 +130,10 @@ class PaperStore(Protocol):
         """
         ...
 
+    async def mark_checked(self, position: PaperPosition, *, until: datetime) -> None:
+        """Candles before `until` touched nothing; it never moves back."""
+        ...
+
     async def close(
         self, position: PaperPosition, closing: PaperClose, *, client_order_id: str | None = None
     ) -> bool:

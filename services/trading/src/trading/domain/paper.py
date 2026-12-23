@@ -1,14 +1,14 @@
 """The paper account's rules (ADR-019): fills, fees, margin. Pure; no I/O."""
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 
 from trading.domain.errors import ExchangeRejected
-from trading.domain.market import AccountBalance, EntryOrder, PlacedOrder, Position, Side
+from trading.domain.market import AccountBalance, Candle, EntryOrder, PlacedOrder, Position, Side
 
 ExitReason = Literal["stop_loss", "take_profit", "manual"]
 
@@ -80,7 +80,8 @@ def first_checked_minute(opened_at: datetime) -> datetime:
 
 
 def unrealized_pnl(position: PaperPosition, price: Decimal) -> Decimal:
-    return _direction(position.side) * (price - position.entry_price) * position.qty
+    moved = _direction(position.side) * (price - position.entry_price) * position.qty
+    return moved + 0  # a short that did not move would be `-0`
 
 
 def round_trip_fees(position: PaperPosition, exit_price: Decimal, taker_fee: Decimal) -> Decimal:
@@ -97,6 +98,34 @@ def book(position: PaperPosition, exit_: PaperExit, taker_fee: Decimal) -> Paper
         fees=round_trip_fees(position, exit_.price, taker_fee),
         pnl=net_pnl(position, exit_.price, taker_fee),
     )
+
+
+def find_exit(position: PaperPosition, candles: Iterable[Candle]) -> PaperExit | None:
+    """Where the first closed candle that touches the stop or the target closes the position.
+
+    Candles that opened before `checked_until` are ignored. Without a touch: None, and every
+    candle given has been looked at.
+    """
+    for candle in sorted(candles, key=lambda c: c.open_at):
+        if candle.open_at < position.checked_until:
+            continue
+        touched = _touch(position, candle)
+        if touched is not None:
+            price, reason = touched
+            return PaperExit(price=price, reason=reason, at=candle.open_at + MINUTE)
+    return None
+
+
+def _touch(position: PaperPosition, candle: Candle) -> tuple[Decimal, ExitReason] | None:
+    stop, target = position.stop_loss, position.take_profit
+    long = position.side is Side.BUY
+    # WATCH: chạm cả hai trong một nến thì tính SL (không biết thứ tự bên trong nến), như backtest.
+    if candle.low <= stop if long else candle.high >= stop:
+        # The market opened past the stop: nobody could have sold at the stop any more.
+        return (min if long else max)(stop, candle.open), "stop_loss"
+    if candle.high >= target if long else candle.low <= target:
+        return target, "take_profit"
+    return None
 
 
 def _margin(price: Decimal, qty: Decimal, leverage: int) -> Decimal:

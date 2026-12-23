@@ -19,3 +19,10 @@
 - "Đóng một lần" nằm ở `WHERE closed_at IS NULL` + đếm số dòng, không ở `if` trong Python.
 - Contract test (LSP): cùng 13 bài cho `FakeExchange` và `PaperExchange`. Adapter mới qua được bộ này thì workflow dùng được.
 - `async with` + `yield` giữa `try` là chỗ đặt ranh giới transaction. JAVA≈: `TransactionTemplate`.
+
+## Task 3: quét SL/TP bằng nến
+- **Thanh toán lười:** không có tiến trình riêng canh giá. Ai đọc tài khoản thì thanh toán trước, nên worker tắt 3 ngày rồi
+  bật lại vẫn đóng đúng phút.
+- Con trỏ `checked_until` là một offset (≈ consumer offset của Kafka): chỉ tăng sau khi xử lý xong, xử lý lại vô hại.
+- **Property test** (hypothesis): phát biểu "quét từng đoạn = quét một lần" rồi để máy tìm phản ví dụ. JAVA≈: jqwik.
+- Nến chỉ có open/high/low/close: chạm cả SL lẫn TP thì không biết cái nào trước, nên chọn kết quả xấu.
