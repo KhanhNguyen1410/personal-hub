@@ -114,7 +114,7 @@ down:
 # `up` first, so the container picks up new variables from .env. The script is the init script:
 # the whole deploy/compose/postgres directory is mounted there.
 db-provision:
-	$(COMPOSE) up -d --wait postgres
+	$(COMPOSE) up -d --wait --no-recreate postgres
 	$(COMPOSE) exec -T -w /docker-entrypoint-initdb.d postgres bash provision-db.sh
 
 db-reset:

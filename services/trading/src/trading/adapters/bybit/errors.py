@@ -27,11 +27,12 @@ DUPLICATE_LINK_ID: Final = 110072
 
 
 def error_for(code: int, message: str) -> ExchangeError:
+    if code in AUTH_CODES:
+        # WATCH: retMsg của 10004 chép lại chuỗi đã ký, gồm cả API key. Không giữ nó.
+        return ExchangeAuthFailed(f"bybit {code}: authentication refused", code=str(code))
     text = f"bybit {code}: {message}"
     if code in UNAVAILABLE_CODES:
         return ExchangeUnavailable(text, code=str(code))
-    if code in AUTH_CODES:
-        return ExchangeAuthFailed(text, code=str(code))
     return ExchangeRejected(message, code=str(code))
 
 

@@ -39,6 +39,8 @@ for svc in $HUB_DB_SERVICES; do
 \getenv password :password_var
 SELECT format('CREATE ROLE %I LOGIN', :'role')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
+-- A failed statement is logged in full by default, here with the password in clear.
+SET log_min_error_statement = panic;
 ALTER ROLE :"role" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'password';
 CREATE SCHEMA IF NOT EXISTS :"svc" AUTHORIZATION :"role";
 -- WATCH: schema tạo tay từ trước vẫn thuộc superuser; IF NOT EXISTS ở trên bỏ qua nó.
@@ -56,6 +58,8 @@ run_psql -v role=temporal <<'SQL'
 \getenv password HUB_DB_PASSWORD_TEMPORAL
 SELECT format('CREATE ROLE %I LOGIN', :'role')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
+-- A failed statement is logged in full by default, here with the password in clear.
+SET log_min_error_statement = panic;
 ALTER ROLE :"role" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'password';
 SELECT format('CREATE DATABASE %I OWNER %I', db, :'role')
 FROM unnest(ARRAY['temporal', 'temporal_visibility']) AS db

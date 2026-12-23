@@ -9,6 +9,7 @@ import respx
 from bybit_stub import BASE, TEST_KEY, TEST_SECRET, answer, listing, position_row
 from pydantic import SecretStr
 
+from trading.adapters.bybit.errors import check_body
 from trading.adapters.bybit.exchange import BybitExchange
 from trading.adapters.bybit.signing import sign
 from trading.domain.errors import (
@@ -197,3 +198,14 @@ async def test_public_calls_carry_no_key(exchange: BybitExchange) -> None:
     await exchange.last_price(SYMBOL)
 
     assert not [h for h in route.calls[0].request.headers if h.lower().startswith("x-bapi")]
+
+
+def test_an_auth_failure_does_not_repeat_what_the_exchange_echoes_back() -> None:
+    # 10004 answers with the string that was signed, which holds the API key.
+    echoed = "error sign! origin_string[1700000000000FAKEKEY1234567890FAKE5000]"
+
+    with pytest.raises(ExchangeAuthFailed) as caught:
+        check_body({"retCode": 10004, "retMsg": echoed})
+
+    assert "FAKEKEY" not in str(caught.value)
+    assert "10004" in str(caught.value)

@@ -18,8 +18,10 @@ from opentelemetry.instrumentation.sqlalchemy.engine import EngineTracer
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.sdk.trace.sampling import ALWAYS_ON
 from opentelemetry.trace import Span
 from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from hub_common.otel.settings import ObservabilitySettings
 
@@ -61,8 +63,11 @@ def _provider(service_name: str) -> TracerProvider:
     if isinstance(current, TracerProvider):
         return current
     # `shutdown_on_exit` would wait for a dead Collector at exit; the caller shuts down instead.
+    # ALWAYS_ON: the default follows the caller, so `traceparent: ...-00` would switch tracing off.
     provider = TracerProvider(
-        resource=Resource.create({SERVICE_NAME: service_name}), shutdown_on_exit=False
+        resource=Resource.create({SERVICE_NAME: service_name}),
+        sampler=ALWAYS_ON,
+        shutdown_on_exit=False,
     )
     trace.set_tracer_provider(provider)
     return provider
@@ -81,6 +86,38 @@ def instrument_app(app: FastAPI) -> None:
         excluded_urls=UNTRACED_URLS,
         exclude_spans=["receive", "send"],
     )
+    # Outside the instrumentation, which is itself outside every middleware added to the app.
+    build = app.build_middleware_stack
+    app.build_middleware_stack = lambda: _ReadableHeaders(build())  # type: ignore[method-assign]
+
+
+class _ReadableHeaders:
+    """Drops request headers the instrumentation cannot decode.
+
+    WATCH: OTel thử utf-8 rồi `unicode_escape`; byte `ff 5c 78` làm cả hai ném lỗi, và một header
+    của người chưa đăng nhập thành 500 kèm cảnh báo critical.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        # The name matters: FastAPI follows `.app` to find the instrumentation, and without it
+        # adds spans of its own.
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            headers = [(name, value) for name, value in scope["headers"] if _decodes(value)]
+            scope = {**scope, "headers": headers}
+        await self.app(scope, receive, send)
+
+
+def _decodes(value: bytes) -> bool:
+    for codec in ("utf-8", "unicode_escape"):
+        try:
+            value.decode(codec)
+        except UnicodeDecodeError:
+            continue
+        return True
+    return False
 
 
 def instrument_client(client: httpx.AsyncClient) -> None:

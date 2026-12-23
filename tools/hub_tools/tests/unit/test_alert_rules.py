@@ -97,3 +97,28 @@ def test_no_token_is_written_in_the_monitoring_files() -> None:
     texts = [p.read_text(encoding="utf-8") for p in MONITORING.rglob("*") if p.is_file()]
 
     assert [text for text in texts if re.search(r"\d{8,}:[\w-]{30,}", text)] == []
+
+
+def seconds(duration: str) -> int:
+    return int(duration[:-1]) * {"s": 1, "m": 60, "h": 3600}[duration[-1]]
+
+
+def test_an_error_stays_firing_until_its_group_is_next_sent(
+    rules: list[dict[str, Any]],
+) -> None:
+    # Alertmanager drops an alert that resolved between two messages of its group, and the errors
+    # receiver sends no "resolved": such an error would never be reported at all.
+    route = load(MONITORING / "alertmanager" / "alertmanager.yaml")["route"]["routes"][0]
+
+    window = re.compile(r"count_over_time\(.*?\[(\w+)\]", re.DOTALL)
+    windows = [found for rule in rules for found in window.findall(rule["expr"])]
+
+    assert len(windows) == 2
+    assert all(seconds(window) > seconds(route["group_interval"]) for window in windows)
+
+
+def test_links_reach_back_as_far_as_the_logs_are_kept(rules: list[dict[str, Any]]) -> None:
+    # A message is often opened hours later; "the last hour" would then show nothing.
+    urls = [rule["annotations"]["dashboard_url"] for rule in rules]
+
+    assert [url for url in urls if not url.endswith("from=now-7d")] == []

@@ -171,3 +171,23 @@ def test_go_store_collects_garbage_before_its_memory_limit(
     soft = int(store["environment"]["GOMEMLIMIT"].removesuffix("MiB"))
 
     assert soft <= int(store["mem_limit"].removesuffix("m")) * 0.8
+
+
+def test_provisioning_never_recreates_a_running_postgres() -> None:
+    # `db-provision` does not load the overlay: recreating would silently drop the log driver.
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    recipe = makefile.split("\ndb-provision:", 1)[1].split("\n\n", 1)[0]
+
+    assert "up -d --wait --no-recreate postgres" in recipe
+
+
+def test_postgres_logs_no_row_values_and_no_password_statement() -> None:
+    compose = load(ROOT / "deploy" / "compose" / "compose.yaml")
+    provision = (ROOT / "deploy" / "compose" / "postgres" / "provision-db.sh").read_text("utf-8")
+
+    assert "log_error_verbosity=terse" in compose["services"]["postgres"]["command"]
+    with_password = [part for part in provision.split("<<'SQL'") if " PASSWORD :'password'" in part]
+    assert with_password
+    for part in with_password:
+        statement = part.split(" PASSWORD :'password'")[0]
+        assert "SET log_min_error_statement = panic;" in statement

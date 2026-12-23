@@ -1,6 +1,7 @@
 """`ServiceTokenProvider` and `ServiceTokenAuth` against a fake `core` (httpx.MockTransport)."""
 
 import asyncio
+import traceback
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -296,3 +297,14 @@ def test_invalid_settings_never_print_the_value() -> None:
         ServiceClientSettings.model_validate({"client_secret": "s3cret-value"})
 
     assert "s3cret-value" not in str(caught.value)
+
+
+async def test_a_malformed_token_body_is_not_quoted_in_the_traceback(
+    http: httpx.AsyncClient, fake_core: FakeCore
+) -> None:
+    fake_core.token_body = {"access_token": "leaked-token-value", "expires_in": "soon"}
+
+    with pytest.raises(ServiceTokenUnavailable) as caught:
+        await provider(http, fake_core).token()
+
+    assert "soon" not in "".join(traceback.format_exception(caught.value))

@@ -1,6 +1,8 @@
 # Alerts made from error lines. `fake` is the tenant name of a Loki without authentication.
 # Only lines with `event`, which our own services always write: Temporal logs harmless errors at every
 # start. A dead Temporal is seen by `SyncStale`, a failing gateway by `GatewayErrors`.
+# WATCH: cửa sổ phải dài hơn `group_interval` (30m) của Alertmanager: alert đã hết trước lần gửi kế tiếp
+# bị bỏ, mà receiver này không gửi "resolved", nên lỗi đó không bao giờ được báo.
 # WATCH: `__error__=""` bỏ các dòng không phải JSON (postgres), nếu không cả rule báo lỗi.
 groups:
   - name: errors
@@ -11,13 +13,13 @@ groups:
         expr: >-
           sum by (service_name, event, activity, request_id, trace_id) (
             count_over_time({service_name=~".+"} | json | __error__=""
-              | level=~"error|critical" | event!="" | request_id!="" [5m])
+              | level=~"error|critical" | event!="" | request_id!="" [35m])
           ) > 0
         labels:
           severity: critical
         annotations:
           summary: "{{ $labels.event }}{{ if $labels.activity }} ({{ $labels.activity }}){{ end }}"
-          dashboard_url: "http://127.0.0.1:13000/d/hub-request?var-request_id={{ $labels.request_id }}&var-trace_id={{ $labels.trace_id }}&from=now-1h"
+          dashboard_url: "http://127.0.0.1:13000/d/hub-request?var-request_id={{ $labels.request_id }}&var-trace_id={{ $labels.trace_id }}&from=now-7d"
           runbook: docs/runbooks/alerts.md#errorwithrequestid
 
       # Crashes and errors outside a request: no id to follow, so the link opens the service.
@@ -25,11 +27,11 @@ groups:
         expr: >-
           sum by (service_name, event) (
             count_over_time({service_name=~".+"} | json | __error__=""
-              | level=~"error|critical" | event!="" | request_id="" [5m])
+              | level=~"error|critical" | event!="" | request_id="" [35m])
           ) > 0
         labels:
           severity: critical
         annotations:
           summary: "{{ $labels.event }}"
-          dashboard_url: 'http://127.0.0.1:13000/d/{{ if eq $labels.service_name "trading-worker" }}hub-trading-worker{{ else }}hub-overview{{ end }}?from=now-1h'
+          dashboard_url: 'http://127.0.0.1:13000/d/{{ if eq $labels.service_name "trading-worker" }}hub-trading-worker{{ else }}hub-overview{{ end }}?from=now-7d'
           runbook: docs/runbooks/alerts.md#errorwithoutrequestid

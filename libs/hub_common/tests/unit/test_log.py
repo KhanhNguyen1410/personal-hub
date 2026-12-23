@@ -159,3 +159,54 @@ def test_uvicorn_error_nobody_reported_is_kept(capsys: pytest.CaptureFixture[str
     logging.getLogger("uvicorn.error").error("Exception in ASGI application\n", exc_info=OSError())
 
     assert "Exception in ASGI application" in capsys.readouterr().out
+
+
+DOCKER_LINE_LIMIT = 16 * 1024
+
+
+def test_a_huge_traceback_stays_one_line_docker_does_not_split(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+
+    try:
+        raise RuntimeError("bắt đầu " + "đ" * 40_000 + " kết thúc")  # noqa: TRY301
+    except RuntimeError:
+        structlog.get_logger().exception("activity_failed", request_id="kept")
+
+    (line,) = capsys.readouterr().out.splitlines()
+    entry = json.loads(line)
+    assert len(line.encode()) < DOCKER_LINE_LIMIT
+    assert (entry["event"], entry["request_id"]) == ("activity_failed", "kept")
+    assert entry["exception"].startswith("Traceback")
+    assert entry["exception"].endswith("kết thúc")
+
+
+@pytest.mark.parametrize("level", [logging.ERROR, logging.CRITICAL])
+def test_a_library_error_has_an_event_that_can_label_an_alert(
+    capsys: pytest.CaptureFixture[str], level: int
+) -> None:
+    # `event` becomes an alert label and the text of the Telegram message.
+    configure_logging()
+
+    logging.getLogger("aiogram.dispatcher").log(level, "Failed to fetch updates - %s", "timeout 7")
+
+    entry = last_json_line(capsys.readouterr().out)
+    assert entry["event"] == "library_error:aiogram.dispatcher"
+    assert entry["message"] == "Failed to fetch updates - timeout 7"
+
+
+def test_the_row_values_postgres_quotes_are_not_logged(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging()
+    message = 'null value in column "name"\nDETAIL:  Failing row contains (7, $argon2id$abc).'
+
+    try:
+        raise RuntimeError(message)  # noqa: TRY301
+    except RuntimeError as err:
+        structlog.get_logger().exception("unhandled_error", error=str(err))
+
+    out = capsys.readouterr().out
+    assert "argon2id" not in out
+    assert "null value in column" in out

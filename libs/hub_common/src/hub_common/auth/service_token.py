@@ -11,7 +11,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, NoReturn
 
 import httpx
-from pydantic import BaseModel, Field, PositiveFloat, PositiveInt, SecretStr, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PositiveFloat,
+    PositiveInt,
+    SecretStr,
+    ValidationError,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from hub_common.auth.errors import ServiceTokenRejected, ServiceTokenUnavailable
@@ -56,6 +64,9 @@ class ServiceClientSettings(BaseSettings):
 
 
 class _TokenResponse(BaseModel):
+    # A half-valid body would otherwise put the token into the traceback.
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     access_token: str = Field(min_length=1)
     expires_in: PositiveInt
 

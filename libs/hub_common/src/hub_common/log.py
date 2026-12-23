@@ -28,6 +28,14 @@ ACCESS_PATH_INDEX: Final = 2  # record.args = (client, method, path, http versio
 QUIET_PATHS: Final = ("/health", "/metrics")
 TELEMETRY_LOGGERS: Final = "opentelemetry"
 REPORTED_MARK: Final = "_hub_reported"
+ALERTING_LEVELS: Final = ("error", "critical")
+LIBRARY_ERROR_EVENT: Final = "library_error"
+# Postgres quotes whole rows there: "Failing row contains (..., password_hash, ...)".
+ROW_VALUES_PATTERN: Final = re.compile(r"DETAIL:[^\n]*")
+# Docker splits a stdout line at 16 KiB; the pieces are not JSON, so no alert would see them.
+MAX_LINE_CHARS: Final = 16_000
+MIN_KEPT_CHARS: Final = 100
+CUT_MARK: Final = " ...[cut]... "
 
 
 def mark_reported(error: BaseException) -> None:
@@ -84,6 +92,44 @@ def add_trace_ids(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict
     return event_dict
 
 
+def name_library_errors(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:
+    """Give a library's error a fixed `event`; its free text moves to `message`.
+
+    `event` is an alert label and the text of the Telegram message, so it must not carry
+    whatever an exception said.
+    """
+    if event_dict["level"] in ALERTING_LEVELS:
+        event_dict["message"] = event_dict["event"]
+        event_dict["event"] = f"{LIBRARY_ERROR_EVENT}:{event_dict['_record'].name}"
+    return event_dict
+
+
+def drop_row_values(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:
+    for key, value in event_dict.items():
+        if isinstance(value, str):
+            event_dict[key] = ROW_VALUES_PATTERN.sub(f"DETAIL: {REDACTED}", value)
+    return event_dict
+
+
+def _fitting(render: Processor) -> Processor:
+    """Cut the middle of the longest values until the rendered line fits in one Docker record."""
+
+    def processor(logger: WrappedLogger, method: str, event_dict: EventDict) -> str:
+        line = str(render(logger, method, event_dict))
+        while len(line) > MAX_LINE_CHARS:
+            key = max(event_dict, key=lambda name: len(str(event_dict[name])))
+            text = str(event_dict[key])
+            # Head and tail: a traceback names the error at its end.
+            kept = len(text) // 4
+            if kept < MIN_KEPT_CHARS:
+                break
+            event_dict[key] = f"{text[:kept]}{CUT_MARK}{text[-kept:]}"
+            line = str(render(logger, method, event_dict))
+        return line
+
+    return processor
+
+
 def configure_logging(*, level: str = "INFO", json: bool = True) -> None:
     """Send every log line, ours and the libraries', to stdout as JSON.
 
@@ -105,7 +151,7 @@ def configure_logging(*, level: str = "INFO", json: bool = True) -> None:
         structlog.processors.TimeStamper(fmt="iso", utc=True),
     ]
     renderer: Processor = (
-        structlog.processors.JSONRenderer() if json else structlog.dev.ConsoleRenderer()
+        _fitting(structlog.processors.JSONRenderer()) if json else structlog.dev.ConsoleRenderer()
     )
     structlog.configure(
         processors=[*shared, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
@@ -116,10 +162,11 @@ def configure_logging(*, level: str = "INFO", json: bool = True) -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(
         structlog.stdlib.ProcessorFormatter(
-            foreign_pre_chain=shared,
+            foreign_pre_chain=[*shared, name_library_errors],
             processors=[
                 structlog.stdlib.ProcessorFormatter.remove_processors_meta,
                 structlog.processors.format_exc_info,
+                drop_row_values,
                 renderer,
             ],
         )

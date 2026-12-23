@@ -10,7 +10,7 @@ groups:
           severity: critical
         annotations:
           summary: "{{ $labels.service }} không trả lời (cổng {{ $labels.port }})"
-          dashboard_url: 'http://127.0.0.1:13000/d/{{ if eq $labels.service "trading-worker" }}hub-trading-worker{{ else }}hub-overview{{ end }}?from=now-1h'
+          dashboard_url: 'http://127.0.0.1:13000/d/{{ if eq $labels.service "trading-worker" }}hub-trading-worker{{ else }}hub-overview{{ end }}?from=now-7d'
           runbook: docs/runbooks/alerts.md#targetdown
 
       - alert: ObservabilityDown
@@ -20,7 +20,7 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $labels.service }} không trả lời; log, trace hoặc metric có thể thiếu"
-          dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-1h
+          dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-7d
           runbook: docs/runbooks/alerts.md#observabilitydown
 
       # The worker lives but nothing was synced: also catches a dead Temporal, which logs no error.
@@ -40,7 +40,7 @@ groups:
           severity: critical
         annotations:
           summary: "Đã {{ $value | humanizeDuration }} chưa đồng bộ được tài khoản"
-          dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-1h
+          dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-7d
           runbook: docs/runbooks/alerts.md#syncstale
 
       # Traefik's own `service` label arrives as `exported_service`: `service` is the scrape target.
@@ -56,5 +56,5 @@ groups:
           service: "{{ $labels.exported_service }}"
         annotations:
           summary: "{{ $value | humanizePercentage }} request tới {{ $labels.exported_service }} trả 5xx"
-          dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-1h
+          dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-7d
           runbook: docs/runbooks/alerts.md#gatewayerrors

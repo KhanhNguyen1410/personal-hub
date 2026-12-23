@@ -3,6 +3,8 @@
 import json
 import logging
 import socket
+import subprocess
+import sys
 import time
 from collections.abc import AsyncIterator, Sequence
 from uuid import uuid4
@@ -193,3 +195,36 @@ def test_no_endpoint_still_makes_real_spans() -> None:
 
     with trace.get_tracer("test").start_as_current_span("work") as span:
         assert span.get_span_context().is_valid
+
+
+@pytest.mark.usefixtures("spans")
+async def test_a_header_no_codec_reads_does_not_break_the_request(client: AsyncClient) -> None:
+    # The instrumentation decodes headers as UTF-8, then as `unicode_escape`; both fail on this.
+    response = await client.get("/things/7", headers={b"User-Agent": b"\xff\\x"})
+
+    assert response.status_code == 200
+    assert response.headers["X-Request-Id"]
+
+
+UNSAMPLED_PARENT = """
+from opentelemetry import trace
+from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags
+from hub_common.otel import ObservabilitySettings, configure_tracing
+
+configure_tracing(ObservabilitySettings(service_name="test"))
+parent = SpanContext(trace_id=1, span_id=2, is_remote=True, trace_flags=TraceFlags(0))
+context = trace.set_span_in_context(NonRecordingSpan(parent))
+print(trace.get_tracer("t").start_span("s", context=context).is_recording())
+"""
+
+
+def test_a_caller_cannot_switch_tracing_off() -> None:
+    finished = subprocess.run(
+        [sys.executable, "-c", UNSAMPLED_PARENT],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+
+    assert finished.stdout.strip() == "True"

@@ -18,7 +18,7 @@ tests:
           - exp_labels: {severity: critical, job: hub, service: trading, port: app}
             exp_annotations:
               summary: "trading không trả lời (cổng app)"
-              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-1h
+              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-7d
               runbook: docs/runbooks/alerts.md#targetdown
 
   - name: the trading worker links to its own dashboard
@@ -33,7 +33,7 @@ tests:
           - exp_labels: {severity: critical, job: hub, service: trading-worker, port: app}
             exp_annotations:
               summary: "trading-worker không trả lời (cổng app)"
-              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-1h
+              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-7d
               runbook: docs/runbooks/alerts.md#targetdown
 
   - name: a dead worker is TargetDown, not SyncStale
@@ -58,7 +58,7 @@ tests:
           - exp_labels: {severity: critical, service: trading-worker, port: app}
             exp_annotations:
               summary: "Đã 9m 0s chưa đồng bộ được tài khoản"
-              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-1h
+              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-7d
               runbook: docs/runbooks/alerts.md#syncstale
 
   - name: a worker that just started has not synced yet
@@ -75,7 +75,7 @@ tests:
           - exp_labels: {severity: critical, service: trading-worker, port: app}
             exp_annotations:
               summary: "Đã 10m 0s chưa đồng bộ được tài khoản"
-              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-1h
+              dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-7d
               runbook: docs/runbooks/alerts.md#syncstale
 
   - name: the API process exposes the same gauge but never syncs
@@ -99,7 +99,7 @@ tests:
           - exp_labels: {severity: warning, job: platform, service: loki}
             exp_annotations:
               summary: "loki không trả lời; log, trace hoặc metric có thể thiếu"
-              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-1h
+              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-7d
               runbook: docs/runbooks/alerts.md#observabilitydown
 
   - name: one service fails half of its requests, another fails a few
@@ -119,5 +119,5 @@ tests:
           - exp_labels: {severity: warning, service: trading@file, exported_service: trading@file}
             exp_annotations:
               summary: "50% request tới trading@file trả 5xx"
-              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-1h
+              dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-7d
               runbook: docs/runbooks/alerts.md#gatewayerrors

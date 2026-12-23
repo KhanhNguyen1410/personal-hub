@@ -27,7 +27,8 @@ services:
     image: postgres:19.0-alpine
     mem_limit: 512m
     # Ngân sách connection: xem docs/adr/004-shared-postgres.md.
-    command: ["postgres", "-c", "max_connections=150"]
+    # terse: no DETAIL line, which quotes whole rows (password hashes) into a log kept for days.
+    command: ["postgres", "-c", "max_connections=150", "-c", "log_error_verbosity=terse"]
     ports:
       - "127.0.0.1:${HUB_POSTGRES_PORT:?}:5432"
     environment:
