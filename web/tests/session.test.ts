@@ -216,3 +216,72 @@ describe("apiFetch", () => {
     await expect(apiFetch("/api/core/v1/me")).rejects.toMatchObject({ status: 502 });
   });
 });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+describe("request id", () => {
+  test("sends a fresh X-Request-Id on every attempt", async () => {
+    const seen: (string | null)[] = [];
+    const record = (request: Request) => seen.push(request.headers.get("X-Request-Id"));
+    server.use(
+      http.post("*/api/core/v1/auth/login", ({ request }) => {
+        record(request);
+        return ok("old");
+      }),
+      http.post("*/api/core/v1/auth/refresh", ({ request }) => {
+        record(request);
+        return ok("new");
+      }),
+      http.get("*/api/core/v1/me", ({ request }) => {
+        record(request);
+        return request.headers.get("Authorization") === "Bearer new"
+          ? HttpResponse.json({ username: "khanh" })
+          : new HttpResponse(null, { status: 401 });
+      }),
+    );
+
+    await login("khanh", "pw");
+    await apiFetch("/api/core/v1/me");
+
+    // login, the refused call, the refresh, the retry
+    expect(seen).toHaveLength(4);
+    for (const id of seen) expect(id).toMatch(UUID);
+    expect(new Set(seen).size).toBe(4);
+  });
+
+  test("keeps the request id of a problem response", async () => {
+    server.use(
+      http.get("*/api/core/v1/me", () =>
+        HttpResponse.json(
+          {
+            type: "urn:hub:problem:internal",
+            title: "t",
+            status: 500,
+            detail: "d",
+            request_id: "id-from-body",
+          },
+          { status: 500, headers: { "X-Request-Id": "id-from-header" } },
+        ),
+      ),
+    );
+
+    await expect(apiFetch("/api/core/v1/me")).rejects.toMatchObject({ requestId: "id-from-body" });
+  });
+
+  test("falls back to the response header for a non-JSON error", async () => {
+    server.use(
+      http.get(
+        "*/api/core/v1/me",
+        () =>
+          new HttpResponse("<html>", {
+            status: 502,
+            headers: { "X-Request-Id": "id-from-header" },
+          }),
+      ),
+    );
+
+    await expect(apiFetch("/api/core/v1/me")).rejects.toMatchObject({
+      requestId: "id-from-header",
+    });
+  });
+});

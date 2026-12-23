@@ -33,3 +33,9 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**. Quyết định
 - Ruling (T5): thêm `hub_tools.alert_secrets` (ngoài plan), `make up` dừng khi thiếu token — nếu không thì cảnh báo mất trong im lặng — giá nếu sai: chưa có token thì chưa bật được `observability`.
 - Ruling (T5): Alertmanager tắt cổng gossip — chỉ có một instance — giá nếu sai: không.
 - Ruling (T5): chạy thử bằng máy nhận giả và token giả để ngoài repo — Khánh sẽ bổ sung token sau — giá nếu sai: lỗi riêng của Telegram thật lộ ở bước 5.
+- Ruling (T6): panel log của `hub-request` thêm `line_format` để hiện tên service trước mỗi dòng, và không xuống dòng — log của mọi service trộn chung, traceback dài che hết dòng khác — giá nếu sai: phải bấm dòng để đọc đủ.
+- Ruling (T6): màu theo tên series (`palette-classic-by-name`), riêng panel từ chối đăng nhập dùng 5 màu đầu của bảng `dataviz` (đã chạy validator trên nền tối) — màu đi theo service, không đổi khi thiếu một series — giá nếu sai: hai service có thể trùng màu.
+- Ruling (T6): "Cảnh báo đang bắn" dùng panel `alertlist` của Grafana — đọc được rule của cả Prometheus và Loki (đã thấy trên stack thật), không thêm datasource — giá nếu sai: không thấy silence của Alertmanager.
+- Ruling (T6): panel "Thông báo không gửi được" gộp cả `hub_approval_signal_failures_total` — cũng là "không báo được cho bên chờ", và giữ panel có số 0 khi chưa lỗi — giá nếu sai: hai loại lỗi trên một trục.
+- Ruling (T6): ô số của worker hiện "Không có dữ liệu" màu chữ thường — mặc định Grafana tô "No data" xanh/đỏ, đọc như trạng thái — giá nếu sai: không.
+- Ruling (T6): FE hiện mã yêu cầu cho cả lỗi "Bật lại giao dịch", không chỉ kill switch — cùng một panel, cùng nhu cầu — giá nếu sai: không.

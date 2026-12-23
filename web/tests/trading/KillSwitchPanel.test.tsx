@@ -118,3 +118,31 @@ it("still offers the kill switch when the account cannot be loaded", async () =>
   expect(await screen.findByText("Không tải được tài khoản.")).toBeInTheDocument();
   expect(screen.getByRole("button", KILL)).toBeEnabled();
 });
+
+it("shows the request id when the kill switch fails", async () => {
+  serveAccount();
+  let sent: string | null = null;
+  server.use(
+    http.post(KILL_URL, ({ request }) => {
+      sent = request.headers.get("X-Request-Id");
+      return HttpResponse.json(
+        {
+          type: "urn:hub:problem:kill-switch-not-started",
+          title: "t",
+          status: 503,
+          detail: "d",
+          request_id: sent,
+        },
+        { status: 503 },
+      );
+    }),
+  );
+  renderAt(PATH);
+
+  await userEvent.click(await screen.findByRole("button", KILL));
+  await userEvent.click(screen.getByRole("button", CONFIRM));
+
+  expect(await screen.findByText(/Mã yêu cầu:/)).toBeInTheDocument();
+  expect(sent).toBeTruthy();
+  expect(screen.getByText(String(sent))).toBeInTheDocument();
+});

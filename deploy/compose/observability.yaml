@@ -209,6 +209,7 @@ services:
       - "127.0.0.1:${HUB_GRAFANA_PORT:-13000}:3000"
     volumes:
       - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
       interval: 5s

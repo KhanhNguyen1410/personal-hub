@@ -1,4 +1,5 @@
 import { problemFrom } from "./problem";
+import { newRequestId, REQUEST_ID_HEADER } from "./requestId";
 
 const AUTH = "/api/core/v1/auth";
 const LOCK_NAME = "hub-refresh";
@@ -41,7 +42,7 @@ export function getAccessToken(): string | null {
 }
 
 async function postAuth(path: string, body?: unknown, token?: string): Promise<Response> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { [REQUEST_ID_HEADER]: newRequestId() };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   return fetch(`${AUTH}/${path}`, {

@@ -496,10 +496,10 @@ Hai secret là Docker secret như ADR-016, nguồn `${HUB_ALERT_SECRETS_DIR:-../
 - Dùng skill `dataviz` trước khi chọn loại biểu đồ và màu. Tên panel tiếng Việt.
 - **FE:** `newRequestId(): string` (`crypto.randomUUID()`); `apiFetch` và `postAuth` gửi `X-Request-Id`, **mỗi lần gửi một id mới** (kể cả lần thử lại sau 401). `ProblemError.requestId: string | null`, lấy từ body, không có thì từ header. `KillSwitchPanel` hiện "Mã yêu cầu: …" dưới thông báo lỗi.
 
-- [ ] **Bước 1: Test đỏ:** dashboard: JSON hợp lệ, `uid` đúng ba tên trên, mọi panel dùng datasource uid đã provision, mọi tên metric `hub_*` có trong `hub_common`/service; link trong rule (Task 5) trỏ tới `uid` có thật và biến có thật. FE: `sends a fresh X-Request-Id on every attempt`, `keeps the request id of a problem response`, `falls back to the response header for a non-JSON error`, `shows the request id when the kill switch fails`.
-- [ ] **Bước 2:** code tới khi xanh; `make web-check`.
-- [ ] **Bước 3: Chạy thật:** mở ba dashboard trên stack thật, chụp ảnh vào `docs/notes/p5/`; không panel nào "No data" ngoài panel lỗi. Từ một dòng log bấm sang trace, và từ span bấm về log.
-- [ ] **Bước 4: Commit** `feat(monitoring): add dashboards and show request ids in the Hub`.
+- [x] **Bước 1: Test đỏ:** dashboard: JSON hợp lệ, `uid` đúng ba tên trên, mọi panel dùng datasource uid đã provision, mọi tên metric `hub_*` có trong `hub_common`/service; link trong rule (Task 5) trỏ tới `uid` có thật và biến có thật. FE: `sends a fresh X-Request-Id on every attempt`, `keeps the request id of a problem response`, `falls back to the response header for a non-JSON error`, `shows the request id when the kill switch fails`.
+- [x] **Bước 2:** code tới khi xanh; `make web-check`.
+- [x] **Bước 3: Chạy thật:** mở ba dashboard trên stack thật, chụp ảnh vào `docs/notes/p5/`; không panel nào "No data" ngoài panel lỗi. Từ một dòng log bấm sang trace, và từ span bấm về log.
+- [x] **Bước 4: Commit** `feat(monitoring): add dashboards and show request ids in the Hub`.
 
 ---
 

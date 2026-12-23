@@ -17,6 +17,16 @@ function slugOf(error: Error): string {
   return error instanceof ProblemError ? error.slug : "";
 }
 
+/** What to search for in Grafana (dashboard "Một request") to see why it failed. */
+function RequestId({ error }: { error: Error }) {
+  if (!(error instanceof ProblemError) || !error.requestId) return null;
+  return (
+    <p>
+      Mã yêu cầu: <code>{error.requestId}</code>
+    </p>
+  );
+}
+
 export function KillSwitchPanel({
   halted,
   haltedAt,
@@ -75,12 +85,18 @@ export function KillSwitchPanel({
       )}
       {kill.isSuccess && <p role="status">Đã chặn lệnh mới, đã khởi động việc đóng vị thế.</p>}
       {kill.isError && (
-        <p role="alert">
-          {slugOf(kill.error) === "kill-switch-not-started" ? NOT_STARTED : KILL_FAILED}
-        </p>
+        <>
+          <p role="alert">
+            {slugOf(kill.error) === "kill-switch-not-started" ? NOT_STARTED : KILL_FAILED}
+          </p>
+          <RequestId error={kill.error} />
+        </>
       )}
       {release.isError && (
-        <p role="alert">{RELEASE_REFUSED[slugOf(release.error)] ?? "Không bật lại được."}</p>
+        <>
+          <p role="alert">{RELEASE_REFUSED[slugOf(release.error)] ?? "Không bật lại được."}</p>
+          <RequestId error={release.error} />
+        </>
       )}
     </div>
   );

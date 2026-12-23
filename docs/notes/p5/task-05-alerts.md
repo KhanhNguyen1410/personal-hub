@@ -16,6 +16,6 @@ Còn phải kiểm khi có token: tin tới máy, link `127.0.0.1` bấm đượ
 - Thiếu file secret, Compose chỉ cảnh báo, Docker tạo **thư mục của root** trùng tên file và Alertmanager vẫn "healthy". `hub_tools.alert_secrets`
   chặn việc này trong `make up`; gọi thẳng `docker compose up` thì không được chặn.
 - Chỉ dòng log có trường `event` mới thành cảnh báo. Service mới không dùng `hub_common.log` thì lỗi của nó không được báo.
-- Rule chưa trỏ được tới dashboard: ba dashboard có ở Task 6. Tới lúc đó link trong tin mở ra trang "not found" của Grafana.
+- Dashboard mà link trỏ tới có từ Task 6 (`task-06-dashboards.md`).
 - Link ghi cứng cổng 13000. Đổi `HUB_GRAFANA_PORT` thì sửa cả hai file rule.
 - Đổi rule thì khởi động lại `loki` hoặc `prometheus`. RAM của Alertmanager đo được 28 MiB (trần 96).

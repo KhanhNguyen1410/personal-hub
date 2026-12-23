@@ -8,8 +8,8 @@
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** P5 Task 5 bước 5 (gửi tin Telegram thật), chờ token. Task 0–5 đã code xong và commit trên máy, **chưa push**.
-- **Bước tiếp theo:** P5 Task 6 (dashboard, FE), không cần token. Task 7 bước 1–3 cũng không cần.
+- **Đang làm dở:** P5 Task 5 bước 5 (gửi tin Telegram thật), chờ token. Task 0–6 đã code xong và commit trên máy, **chưa push**.
+- **Bước tiếp theo:** P5 Task 7 bước 1–3 (không cần token); kiểm cả dashboard `hub-trading-worker` bằng worker thật trên stack smoke (`docs/notes/p5/task-06-dashboards.md`).
 - **Cần từ Khánh:** lưu token và chat id của bot cảnh báo vào `var/secrets/` (`docs/runbooks/alerts.md`), cần cho Task 5 bước 5 và Task 7 bước 4; bot token mới cho `telegram-bot` (Task 7 bước 5). Thiếu hai file cảnh báo thì `make up` với `observability` dừng.
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
@@ -20,7 +20,7 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Đang làm: Task 0–5 xong (tin Telegram thật chờ token), còn Task 6–8 (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
+| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong (tin Telegram thật chờ token), còn Task 7–8 (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -44,6 +44,25 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P5 / Task 6: ba dashboard; FE gửi và hiện mã yêu cầu
+- **Đã làm:** `hub-overview`, `hub-trading-worker`, `hub-request` provision từ git; FE gửi `X-Request-Id` mới cho mỗi lần gửi, `ProblemError.requestId`, `KillSwitchPanel` hiện "Mã yêu cầu".
+- **File đã đổi:** `deploy/monitoring/grafana/{dashboards,provisioning/dashboards}/`, `deploy/compose/observability.yaml`, `web/src/hub/auth/`, `web/src/modules/trading/KillSwitchPanel.tsx`, test hai bên.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make up profile="web learning engine trading observability"` rồi `make grafana`.
+- **Bằng chứng:**
+  - RED: 5 test dashboard fail (chưa có file; `'hub-request' in {}`); FE `4 failed | 18 passed` (header `null`, không có `requestId`, không có "Mã yêu cầu").
+  - `make check`: `1685 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`. `make smoke`: `30 passed`.
+  - Stack thật: ảnh `docs/notes/p5/hub-{overview,trading-worker,request}.png`; "Tổng quan" và "Một request" không panel nào "No data".
+  - Bấm bằng Playwright: dòng log → "Xem trace" mở đúng trace; span → "Related logs" mở Loki theo `trace_id` (3 dòng).
+  - Lỗi cố ý (dừng `postgres`, đăng nhập → 500): `ErrorWithRequestId` hiện "Firing" trên "Tổng quan"; Alertmanager đã dừng, không gửi gì.
+  - SPA đã build: `POST /api/core/v1/auth/login` gửi `X-Request-Id`, response trả đúng id đó.
+- **CHƯA kiểm:** `hub-trading-worker` với worker thật (mọi panel trống, đúng vì không bật profile; 4 truy vấn thử bằng `learning-worker`), để Task 7. Dòng "Mã yêu cầu" mới kiểm bằng vitest, chưa bấm kill switch thật (cố ý).
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 7 bước 1–3.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | không |
 
 ### 2026-12-23 · Harness: chạy task tự động (`make autopilot`)
 - **Đã làm:** `hub_tools.autopilot`: mỗi task trong `docs/autopilot/p5/` là một phiên `claude -p` mới; hết hạn mức thì chờ tới giờ reset rồi mở lại đúng phiên; chỉ sang task sau khi có commit mới, tree sạch và `make check` xanh. Theo yêu cầu của Khánh.

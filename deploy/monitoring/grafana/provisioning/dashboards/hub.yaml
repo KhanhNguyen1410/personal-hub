@@ -1,0 +1,9 @@
+# The three dashboards of the Hub, from git. A change made in the UI cannot be saved.
+apiVersion: 1
+
+providers:
+  - name: hub
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards
