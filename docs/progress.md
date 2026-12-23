@@ -8,9 +8,9 @@
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** khảo sát và lập `docs/plan-p5.md`.
+- **Đang làm dở:** `docs/plan-p5.md` đã viết, chờ Khánh duyệt; chưa có code P5.
 - **Bước tiếp theo:** Khánh duyệt plan P5 rồi mới code.
-- **Cần từ Khánh:** bot token Telegram mới, trước khi nghiệm thu P5.
+- **Cần từ Khánh:** bot Telegram riêng cho cảnh báo (trước bước chạy thật của Task 5); bot token mới cho `telegram-bot` (trước khi nghiệm thu P5).
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
@@ -20,7 +20,7 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Đang lập plan (nhánh `p5-observability`) | – |
+| P5 Quan sát | 🟡 Plan chờ duyệt (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -44,6 +44,18 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P5 / Lập plan
+- **Đã làm:** cập nhật `main`, tách nhánh, sửa sự thật P4; khảo sát log, request id, health, RAM; thử thật cụm quan sát bằng container tạm (đã xoá). Khánh chốt 4 câu (kho dữ liệu, dashboard, đường cảnh báo, RAM).
+- **File đã đổi:** `docs/plan-p5.md` (mới), `docs/plan-p4.md`, `docs/progress.md`. Không có code.
+- **Bằng chứng:** CI `main` run `51243589564` success. Log qua driver `fluentd`: 301/301 dòng tới Loki khi container crash, 3/3 lần. `TracingInterceptor`: replay 6/6 history P4 OK, `request_id` tới activity và child workflow. Loki rule → Alertmanager → `sendMessage` (máy nhận giả) có đúng `request_id` và `trace_id`. RAM 6 container ≈ 0,75–0,9 GB.
+- **Chưa kiểm:** link `127.0.0.1` có bấm được trong Telegram thật không (Task 5); RAM process Python sau khi thêm OTel (Task 2).
+- **Câu hỏi mở:** Khánh duyệt plan, gồm dependency mới và hai dòng spec §6, §8.
+- **Bước tiếp theo:** duyệt xong thì Task 0.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-23 · P4 / Task 11: đợt sửa thứ hai (`/code-review high`, C1–C16)
 - **Đã làm:** xác nhận và sửa cả 16 điểm (C12 đúng một phần). Kill switch giữ SL của vị thế chưa đóng được và đóng được mọi symbol; `unknown` có đường ra (sync theo bằng chứng, hoặc `make trading-resolve`); equity đầu ngày do sync ghi; `closed` chờ đủ closed-pnl; thông báo qua child `NotifyWorkflow`; mức rủi ro trong `.env` tới được container. Chi tiết: `notes/p4/task-11-final-review.md`, `notes/p4/rulings.md`.
