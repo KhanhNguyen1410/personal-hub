@@ -6,6 +6,7 @@ one watching: this is the check that catches it at `make test`.
 
 from collections import Counter
 from decimal import Decimal
+from pathlib import Path
 from typing import Final
 
 from pydantic import SecretStr
@@ -51,15 +52,19 @@ REQUIRED: Final = {
 }
 
 
-def credentials() -> BybitCredentials:
-    # Built from keywords, never from /run/secrets; the values are placeholders.
+def credentials(secrets_dir: Path) -> BybitCredentials:
+    # Built from keywords, never from /run/secrets; the values are placeholders. The empty
+    # `secrets_dir` keeps pydantic-settings from warning that /run/secrets does not exist here.
     return BybitCredentials(
+        _secrets_dir=secrets_dir,
         bybit_api_key=SecretStr("k"),
         bybit_api_secret=SecretStr("s"),
     )
 
 
-async def test_worker_registers_every_activity_the_workflows_call_exactly_once() -> None:
+async def test_worker_registers_every_activity_the_workflows_call_exactly_once(
+    tmp_path: Path,
+) -> None:
     database = DatabaseSettings(
         host="localhost", name="hub", user="trading_svc", password=SecretStr("x")
     )
@@ -70,7 +75,7 @@ async def test_worker_registers_every_activity_the_workflows_call_exactly_once()
     )
 
     async with build_worker_dependencies(
-        TradingSettings(), database, service, credentials()
+        TradingSettings(), database, service, credentials(tmp_path)
     ) as deps:
         names = Counter(activity._Definition.must_from_callable(a).name for a in deps.activities)
         assert callable(deps.preflight)

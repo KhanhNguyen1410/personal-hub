@@ -46,10 +46,12 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 - **File đã đổi:** `services/trading/{src,tests}/**`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `docs/{adr,runbooks,notes/p4,learn}`.
 - **Lệnh để chạy / kiểm tra:** `make check`; `make trading-record-fixtures`.
 - **Bằng chứng:**
-  - RED: `ImportError: cannot import name 'BybitCredentials' from 'trading.secrets'` (`test_bybit_errors.py`, `test_bybit_exchange.py`), trước khi viết adapter.
+  - RED: `ImportError: cannot import name 'BybitCredentials' from 'trading.secrets'` (`test_bybit_errors.py`, `test_bybit_exchange.py`), trước khi viết adapter. Test history, recorder và contract viết sau code nên **không có RED**.
   - Fixture public ghi thật từ testnet: `tickers_`, `kline_`, `instruments_` × BTCUSDT, ETHUSDT. Nến: `2880 candles` từ `api.bybit.com`.
   - Testnet, lời gọi private đầu tiên (`position/list`): `ExchangeAuthFailed: bybit 10003: API key is invalid.` Không lệnh nào được gửi.
   - `make check` (exit 0): `All checks passed!`, `no issues found in 416 source files`, `Contracts: 11 kept, 0 broken.`, `1387 passed, 34 deselected`, `coverage gate passed`, FE `91 passed` + `12 passed`.
+  - Verifier (controller chạy) tại `74dd54f`: `make check` PASS, `1387 passed`, mypy 416 files, import `11 kept`, coverage gate passed.
+  - Plan Task 8b Bước 1 và 4 chưa tick: chờ key Bybit testnet hợp lệ của Khánh (10003 API key is invalid).
 - **Câu hỏi mở:** key trong `var/secrets/` thuộc môi trường nào? (nghi là Demo Trading; chưa thử ngoài testnet).
 - **Bước tiếp theo:** key testnet → ghi fixture private → vòng thật → Task 9.
 
