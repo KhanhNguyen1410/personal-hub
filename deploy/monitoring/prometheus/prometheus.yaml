@@ -1,5 +1,13 @@
 global:
   scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [/etc/prometheus/rules/*.yaml]
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
 
 scrape_configs:
   # The monitoring stack itself and the gateway.
@@ -11,6 +19,8 @@ scrape_configs:
         labels: {service: loki}
       - targets: [tempo:3200]
         labels: {service: tempo}
+      - targets: [alertmanager:9093]
+        labels: {service: alertmanager}
       - targets: [otel-collector:8888]
         labels: {service: otel-collector}
       - targets: [grafana:3000]

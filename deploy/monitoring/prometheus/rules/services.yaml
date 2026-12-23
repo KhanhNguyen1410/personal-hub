@@ -1,0 +1,60 @@
+# Alerts about processes. Tests: ../tests/services.test.yaml (`promtool test rules`).
+groups:
+  - name: services
+    interval: 15s
+    rules:
+      - alert: TargetDown
+        expr: up{job="hub"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} không trả lời (cổng {{ $labels.port }})"
+          dashboard_url: 'http://127.0.0.1:13000/d/{{ if eq $labels.service "trading-worker" }}hub-trading-worker{{ else }}hub-overview{{ end }}?from=now-1h'
+          runbook: docs/runbooks/alerts.md#targetdown
+
+      - alert: ObservabilityDown
+        expr: up{job="platform"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} không trả lời; log, trace hoặc metric có thể thiếu"
+          dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-1h
+          runbook: docs/runbooks/alerts.md#observabilitydown
+
+      # The worker lives but nothing was synced: also catches a dead Temporal, which logs no error.
+      # WATCH: gauge bằng 0 cho tới lần sync đầu của process, nên lúc đó tính tuổi từ lúc process
+      # khởi động; nếu không, mỗi lần restart worker là một báo động giả.
+      - alert: SyncStale
+        expr: >-
+          (
+            time() - (
+              hub_trading_last_sync_timestamp_seconds{service="trading-worker", port="app"} > 0
+              or process_start_time_seconds{service="trading-worker", port="app"}
+            ) > 300
+          )
+          and on (service) up{service="trading-worker", port="app"} == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Đã {{ $value | humanizeDuration }} chưa đồng bộ được tài khoản"
+          dashboard_url: http://127.0.0.1:13000/d/hub-trading-worker?from=now-1h
+          runbook: docs/runbooks/alerts.md#syncstale
+
+      # Traefik's own `service` label arrives as `exported_service`: `service` is the scrape target.
+      - alert: GatewayErrors
+        expr: >-
+          (
+            sum by (exported_service) (increase(traefik_service_requests_total{code=~"5.."}[5m]))
+            / sum by (exported_service) (increase(traefik_service_requests_total[5m]))
+          ) > 0.05
+          and sum by (exported_service) (increase(traefik_service_requests_total{code=~"5.."}[5m])) > 5
+        labels:
+          severity: warning
+          service: "{{ $labels.exported_service }}"
+        annotations:
+          summary: "{{ $value | humanizePercentage }} request tới {{ $labels.exported_service }} trả 5xx"
+          dashboard_url: http://127.0.0.1:13000/d/hub-overview?from=now-1h
+          runbook: docs/runbooks/alerts.md#gatewayerrors

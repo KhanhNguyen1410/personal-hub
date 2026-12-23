@@ -11,8 +11,6 @@ ROOT: Final = Path(__file__).parents[4]
 COMPOSE_DIR: Final = ROOT / "deploy" / "compose"
 TRAEFIK_DIR: Final = ROOT / "deploy" / "traefik"
 BUDGET_MIB: Final = 1536
-# Its container comes with the alert rules (P5 Task 5); its share of the budget is taken now.
-ALERTMANAGER_MIB: Final = 96
 WORKERS: Final = {"learning-worker", "trading-worker"}
 PYTHON_PROCESSES: Final = {"core", "learning", "trading", "telegram-bot"} | WORKERS
 
@@ -42,14 +40,13 @@ def monitoring(application: dict[str, Any], overlay: dict[str, Any]) -> dict[str
 
 def test_observability_memory_limits_total_1536_mib(monitoring: dict[str, Any]) -> None:
     limits = {name: int(s["mem_limit"].removesuffix("m")) for name, s in monitoring.items()}
-    limits.setdefault("alertmanager", ALERTMANAGER_MIB)
 
-    assert limits["alertmanager"] == ALERTMANAGER_MIB
     assert sum(limits.values()) == BUDGET_MIB
 
 
 def test_monitoring_containers_start_only_with_their_profile(monitoring: dict[str, Any]) -> None:
-    assert {"otel-collector", "loki", "tempo", "prometheus", "grafana"} <= set(monitoring)
+    expected = {"otel-collector", "loki", "tempo", "prometheus", "grafana", "alertmanager"}
+    assert expected <= set(monitoring)
     assert all(s["profiles"] == ["observability"] for s in monitoring.values())
 
 
@@ -162,3 +159,4 @@ def test_up_loads_the_overlay_only_for_its_profile() -> None:
 
     assert "$(if $(filter observability,$(profile)),-f $(OBSERVABILITY_FILE),)" in up
     assert "hub_tools.monitoring_targets $(profile)" in up
+    assert up.index("hub_tools.alert_secrets $(profile)") < up.index("$(COMPOSE)")

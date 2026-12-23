@@ -27,3 +27,9 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**. Quyết định
 - Ruling (T4): target của Prometheus mount ở `/etc/prometheus-targets` thay vì `/etc/prometheus/targets` — `/etc/prometheus` là mount chỉ đọc, Docker không tạo được điểm mount bên trong — giá nếu sai: không.
 - Ruling (T4): smoke test của learning bật lại container bằng `compose start` thay cho `up` — `up` với một file tạo lại container thiếu overlay — giá nếu sai: container bị xoá giữa test thì `start` không tạo lại.
 - Ruling (T4): `deploy/monitoring/loki/rules/README.md` giữ thư mục rule trong git — Loki thoát lúc khởi động nếu thiếu — giá nếu sai: không.
+- Ruling (T5): alert từ log chỉ tính dòng có trường `event` (plan không có điều kiện này) — Temporal ghi `error` ở mỗi lần khởi động, 41/41 dòng lỗi đo được là nhiễu — giá nếu sai: lỗi riêng của Temporal hay Traefik chỉ thấy qua `SyncStale`, `GatewayErrors`.
+- Ruling (T5): `SyncStale` tính tuổi từ lúc process khởi động khi chưa sync lần nào — gauge bằng 0 làm báo giả mỗi lần restart worker — giá nếu sai: worker restart liên tục dưới 5 phút một lần thì không bắn (`TargetDown`, `process_crashed` bắt).
+- Ruling (T5): `GatewayErrors` cần hơn 5 request **lỗi**, không phải hơn 5 request — một lỗi lẻ trong 6 request không đáng một tin — giá nếu sai: lượng truy cập rất thấp thì chỉ có `ErrorWithRequestId`.
+- Ruling (T5): thêm `hub_tools.alert_secrets` (ngoài plan), `make up` dừng khi thiếu token — nếu không thì cảnh báo mất trong im lặng — giá nếu sai: chưa có token thì chưa bật được `observability`.
+- Ruling (T5): Alertmanager tắt cổng gossip — chỉ có một instance — giá nếu sai: không.
+- Ruling (T5): chạy thử bằng máy nhận giả và token giả để ngoài repo — Khánh sẽ bổ sung token sau — giá nếu sai: lỗi riêng của Telegram thật lộ ở bước 5.

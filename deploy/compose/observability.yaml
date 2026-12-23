@@ -99,7 +99,7 @@ services:
     logging: *fluentd
 
   # --- Monitoring. They keep Docker's default log driver: shipping their own logs through
-  # themselves would loop. Memory limits total 1536 MiB with Alertmanager (96m, P5 Task 5).
+  # themselves would loop. Memory limits total 1536 MiB.
 
   # Receives logs (fluentd protocol, from the Docker daemon) and traces (OTLP), forwards them.
   otel-collector:
@@ -159,6 +159,33 @@ services:
       retries: 10
       start_period: 10s
 
+  # The only holder of the alert bot's token (ADR-018), as files like the exchange key (ADR-016).
+  # `HUB_ALERT_SECRETS_DIR` (shell only, not `.env`) lets a test
+  # stack use files of its own. `make up` stops when a file is missing (hub_tools.alert_secrets).
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    profiles: ["observability"]
+    mem_limit: 96m
+    restart: on-failure
+    # WATCH: file secret giữ chủ và mode của host (0600), nên chạy bằng uid của bạn (xem trading-worker).
+    user: "${HUB_ALERTMANAGER_UID:-1000}"
+    secrets: [alertmanager_bot_token, alertmanager_chat_id]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yaml
+      # In memory: after a restart an alert that still fires is sent again, silences are gone.
+      - --storage.path=/tmp/am
+      # Single instance: no gossip port.
+      - --cluster.listen-address=
+    tmpfs: ["/tmp"]
+    volumes:
+      - ../monitoring/alertmanager:/etc/alertmanager:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
   # No volume: data sources and dashboards are provisioned from git, so a new container is complete.
   grafana:
     image: grafana/grafana:13.4.1
@@ -193,3 +220,9 @@ volumes:
   loki_data:
   tempo_data:
   prometheus_data:
+
+secrets:
+  alertmanager_bot_token:
+    file: ${HUB_ALERT_SECRETS_DIR:-../../var/secrets}/alertmanager_bot_token
+  alertmanager_chat_id:
+    file: ${HUB_ALERT_SECRETS_DIR:-../../var/secrets}/alertmanager_chat_id

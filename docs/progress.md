@@ -8,9 +8,9 @@
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** không. P5 Task 0–4 đã xong và commit trên máy, **chưa push**.
-- **Bước tiếp theo:** P5 Task 5 (luật cảnh báo, Alertmanager → Telegram, runbook).
-- **Cần từ Khánh:** bot Telegram riêng cho cảnh báo (trước bước chạy thật của Task 5); bot token mới cho `telegram-bot` (trước khi nghiệm thu P5).
+- **Đang làm dở:** P5 Task 5 bước 5 (gửi tin Telegram thật), chờ token. Task 0–5 đã code xong và commit trên máy, **chưa push**.
+- **Bước tiếp theo:** P5 Task 6 (dashboard, FE), không cần token. Task 7 bước 1–3 cũng không cần.
+- **Cần từ Khánh:** lưu token và chat id của bot cảnh báo vào `var/secrets/` (`docs/runbooks/alerts.md`), cần cho Task 5 bước 5 và Task 7 bước 4; bot token mới cho `telegram-bot` (Task 7 bước 5). Thiếu hai file cảnh báo thì `make up` với `observability` dừng.
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
@@ -20,7 +20,7 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Đang làm: Task 0–4 xong, còn Task 5–8 (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
+| P5 Quan sát | 🟡 Đang làm: Task 0–5 xong (tin Telegram thật chờ token), còn Task 6–8 (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -44,6 +44,19 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P5 / Task 5: luật cảnh báo, Alertmanager → Telegram, runbook (chờ token cho tin thật)
+- **Đã làm:** 6 alert (2 từ log ở Loki, 4 ở Prometheus), Alertmanager với bot riêng, mẫu tin, `docs/runbooks/alerts.md`, `make alert-test`, `hub_tools.alert_secrets` chặn `make up` khi thiếu token.
+- **File đã đổi:** `deploy/monitoring/{loki/rules/fake,prometheus,alertmanager}/`, `deploy/compose/observability.yaml`, `Makefile`, `.env.example`, `tools/hub_tools/` (code + test).
+- **Lệnh để chạy / kiểm tra:** các phần của `make check` chạy song song; `make alert-test` (cần token).
+- **Bằng chứng:**
+  - RED: 18 failed, 3 errors (chưa có file rule, Alertmanager); ca nhiễu của Temporal: `Left contains one more item: {'service_name': 'temporal'}`; `No module named 'hub_tools.alert_secrets'`.
+  - Mọi rule có test bắn và không bắn (`promtool test rules`; Loki thật cho rule log). Mẫu tin: 7 alert → 5 mục + "2 lỗi khác", HTML bị escape.
+  - Chạy thật với **máy nhận Telegram giả**: crash → 22 s, dừng worker → `TargetDown` ~85 s, bật lại → "Đã hết" 38 s, `make alert-test` 10 s; 12/12 target `up`; token không có trong `docker inspect`.
+  - Đủ bộ: `1663 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `102` + `12`.
+- **CHƯA làm:** bước 5, gửi tin qua Telegram thật và kiểm link bấm được. Chờ Khánh lưu token.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 6 (không cần token); bước 5 khi có token.
 
 ### 2026-12-23 · P5 / Task 4: cụm quan sát trong Compose
 - **Đã làm:** file chồng `observability.yaml` (Collector, Loki, Tempo, Prometheus, Grafana; log mọi container qua driver fluentd), cấu hình từng công cụ, `traefik.observability.yaml`, `hub_tools.monitoring_targets`, mật khẩu Grafana sinh ngẫu nhiên, `make grafana`. Alertmanager và secret để Task 5.

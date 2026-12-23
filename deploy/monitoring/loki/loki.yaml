@@ -36,7 +36,7 @@ compactor:
   retention_enabled: true
   delete_request_store: filesystem
 
-# Alert rules over logs. The rule files and Alertmanager come with P5 Task 5.
+# Alert rules over logs: rules/fake/errors.yaml.
 ruler:
   storage:
     type: local

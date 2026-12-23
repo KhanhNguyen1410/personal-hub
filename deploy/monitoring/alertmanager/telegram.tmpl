@@ -1,0 +1,16 @@
+{{- /* parse_mode HTML: values are escaped by Alertmanager. Never put an exception text in here. */ -}}
+{{ define "hub.telegram" -}}
+{{ if eq .Status "resolved" }}✅ Đã hết{{ else if eq .CommonLabels.severity "warning" }}⚠️{{ else }}🚨{{ end }} <b>{{ .CommonLabels.alertname }}</b>{{ with or .CommonLabels.service .CommonLabels.service_name }} · {{ . }}{{ end }}
+{{ range $i, $alert := .Alerts }}{{ if lt $i 5 }}
+{{ $alert.Annotations.summary }}
+{{- with $alert.Labels.request_id }}
+<code>{{ . }}</code>
+{{- end }}
+{{- with $alert.Annotations.dashboard_url }}
+<a href="{{ . }}">Mở log và trace</a>
+{{- end }}
+{{ end }}{{ end }}
+{{- if gt (len .Alerts) 5 }}
+… và {{ len (slice .Alerts 5) }} lỗi khác
+{{- end }}
+{{- end }}

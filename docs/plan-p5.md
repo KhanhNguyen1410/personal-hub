@@ -475,12 +475,12 @@ templates: [/etc/alertmanager/telegram.tmpl]
 
 Hai secret là Docker secret như ADR-016, nguồn `${HUB_ALERT_SECRETS_DIR:-../../var/secrets}/…`, chỉ `alertmanager` khai; container chạy `user: "${HUB_ALERTMANAGER_UID:-1000}"` để đọc file 0600.
 
-- [ ] **Bước 1: Test đỏ:** `promtool test rules` cho từng alert Prometheus (có và không bắn; `SyncStale` không bắn khi worker chết); `amtool check-config`; `amtool config routes test` (`ErrorWithRequestId` → `telegram-errors`, `TargetDown` → `telegram`); test render template bằng `amtool template render` với 7 alert → 5 mục + "2 lỗi khác", và `summary` chứa `<b>` thì bị escape.
-- [ ] **Bước 2:** test đọc YAML: mọi alert có đủ 3 annotation, và mục runbook tương ứng tồn tại trong `alerts.md`; chỉ `alertmanager` khai hai secret.
-- [ ] **Bước 3:** code tới khi xanh. `docs/runbooks/alerts.md`: mỗi alert gồm nghĩa · xem gì trước · cách xử lý; cách tạo bot và lưu token; cách tắt tạm (`amtool silence add`).
-- [ ] **Bước 4: `make alert-test`** gửi một alert `ManualTest` qua API của Alertmanager (chạy trong container).
+- [x] **Bước 1: Test đỏ:** `promtool test rules` cho từng alert Prometheus (có và không bắn; `SyncStale` không bắn khi worker chết); `amtool check-config`; `amtool config routes test` (`ErrorWithRequestId` → `telegram-errors`, `TargetDown` → `telegram`); test render template bằng `amtool template render` với 7 alert → 5 mục + "2 lỗi khác", và `summary` chứa `<b>` thì bị escape.
+- [x] **Bước 2:** test đọc YAML: mọi alert có đủ 3 annotation, và mục runbook tương ứng tồn tại trong `alerts.md`; chỉ `alertmanager` khai hai secret.
+- [x] **Bước 3:** code tới khi xanh. `docs/runbooks/alerts.md`: mỗi alert gồm nghĩa · xem gì trước · cách xử lý; cách tạo bot và lưu token; cách tắt tạm (`amtool silence add`).
+- [x] **Bước 4: `make alert-test`** gửi một alert `ManualTest` qua API của Alertmanager (chạy trong container).
 - [ ] **Bước 5: Chạy thật** (chờ bot của Khánh): `make alert-test` → tin tới Telegram. **Kiểm link `127.0.0.1` bấm được** trên Telegram Desktop; nếu Telegram bỏ link thì đổi mẫu sang in URL dạng chữ và ghi vào notes. `alertmanager_notifications_failed_total{integration="telegram"}` = 0.
-- [ ] **Bước 6: Commit** `feat(monitoring): alert on failures through a dedicated Telegram bot`.
+- [x] **Bước 6: Commit** `feat(monitoring): alert on failures through a dedicated Telegram bot`.
 
 **Tiêu chí xong:** mọi rule có test bắn và không bắn; tin thật đã tới (hoặc ghi rõ đang chờ bot).
 
