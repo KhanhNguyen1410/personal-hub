@@ -1,6 +1,7 @@
 # ADR-016: API key sàn là Docker secret (file), chỉ `trading-worker` giữ
 
 - Trạng thái: chấp nhận (2026-12-22, P4 Task 5)
+- Được thay một phần bởi [ADR-019](019-paper-trading.md) (2026-12-23): không còn key sàn nào; quyết định này áp dụng lại khi có Live.
 
 ## Bối cảnh
 

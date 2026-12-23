@@ -66,9 +66,9 @@ Theo `CLAUDE.md`. Ghi `docs/notes/p4b/task-NN-<tên>.md`, `docs/notes/p4b/ruling
 
 ### Task 0: Spec, ADR, thử nguồn giá
 
-- [ ] **Bước 1: Nhánh.** PR #15 đã merge chưa (`gh pr view 15`)? Chưa thì dừng và hỏi. Rồi `git fetch origin && git switch p4b-paper-trading && git merge origin/main`.
-- [ ] **Bước 2: Thử nguồn giá thật** (chỉ đọc, không key) bằng `curl -s --max-time 10`, `category=linear&symbol=BTCUSDT`: `/v5/market/tickers`, `/v5/market/kline?interval=1&limit=5`, `/v5/market/instruments-info`. Cần `retCode` 0. Bị chặn vùng (403) hoặc lỗi: **dừng và hỏi Khánh**, không tự đổi sang sàn khác.
-- [ ] **Bước 3: Sửa spec** lên v1.10, đúng các chỗ sau, không hơn:
+- [x] **Bước 1: Nhánh.** PR #15 đã merge chưa (`gh pr view 15`)? Chưa thì dừng và hỏi. Rồi `git fetch origin && git switch p4b-paper-trading && git merge origin/main`.
+- [x] **Bước 2: Thử nguồn giá thật** (chỉ đọc, không key) bằng `curl -s --max-time 10`, `category=linear&symbol=BTCUSDT`: `/v5/market/tickers`, `/v5/market/kline?interval=1&limit=5`, `/v5/market/instruments-info`. Cần `retCode` 0. Bị chặn vùng (403) hoặc lỗi: **dừng và hỏi Khánh**, không tự đổi sang sàn khác.
+- [x] **Bước 3: Sửa spec** lên v1.10, đúng các chỗ sau, không hơn:
 
 | Chỗ | Sửa thành |
 |---|---|
@@ -83,8 +83,8 @@ Theo `CLAUDE.md`. Ghi `docs/notes/p4b/task-NN-<tên>.md`, `docs/notes/p4b/ruling
 | §10.5 | `(Bybit testnet, Telegram)` → `(giá công khai Bybit, Telegram)` |
 | §10.6 dòng L | `FakeExchange` và `PaperExchange` chung một bộ contract test |
 
-- [ ] **Bước 4: ADR-019** `docs/adr/019-paper-trading.md`: bối cảnh (key testnet bị `10003`, mục tiêu là học luồng), quyết định, luật mô phỏng, phần không mô phỏng, đường quay lại Live (viết adapter mới sau cùng port; code Bybit cũ còn trong git tại `89d2de6`). ADR-013 và ADR-016 thêm dòng "được thay một phần bởi ADR-019".
-- [ ] **Bước 5: Commit** `docs: move trading to paper on public prices`.
+- [x] **Bước 4: ADR-019** `docs/adr/019-paper-trading.md`: bối cảnh (key testnet bị `10003`, mục tiêu là học luồng), quyết định, luật mô phỏng, phần không mô phỏng, đường quay lại Live (viết adapter mới sau cùng port; code Bybit cũ còn trong git tại `89d2de6`). ADR-013 và ADR-016 thêm dòng "được thay một phần bởi ADR-019".
+- [x] **Bước 5: Commit** `docs: move trading to paper on public prices`.
 
 ### Task 1: Nguồn giá công khai
 

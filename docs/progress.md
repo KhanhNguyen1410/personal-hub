@@ -5,6 +5,7 @@
 
 ## Trạng thái hiện tại
 
+- **Phase (nhánh này):** P4b Trading giả lập, nhánh `p4b-paper-trading` (tách từ `p5-observability` `4724e96`, PR #15 chưa merge). Chạy một mạch Task 0–6; chỉ commit trên máy.
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
@@ -26,6 +27,7 @@
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
 | P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong, Task 8 đã review và sửa, chưa push, chưa đóng (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
+| P4b Paper trading | 🟡 Đang làm (nhánh `p4b-paper-trading`) | [plan-p4b.md](plan-p4b.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -49,6 +51,14 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P4b / Task 0: spec v1.11, ADR-019, thử nguồn giá
+- **Đã làm:** spec chuyển sang paper (đúng bảng của plan), ADR-019 với luật mô phỏng, ADR-013/016 ghi "được thay một phần". Bỏ phần chờ merge PR #15 theo quyết định của Khánh.
+- **File đã đổi:** `docs/spec.md`, `docs/adr/{013,016,019}*.md`, `docs/{notes,learn}/p4b*`.
+- **Lệnh để chạy / kiểm tra:** `curl -s --max-time 10 "https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT"` (và `kline`, `instruments-info`).
+- **Bằng chứng:** cả ba `"retCode":0,"retMsg":"OK"`; `lastPrice` `46820.70`; `tickSize` `0.10`, `qtyStep` `0.001`; không key.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 1.
 
 ### 2026-12-23 · P5 / Task 5 bước 5 và Task 7 bước 4: cảnh báo qua Telegram thật
 - **Đã làm:** Khánh tạo bot cảnh báo và tự lưu hai file bí mật; gửi tin thử từ stack dev, rồi nghiệm thu trên stack giả (sàn giả, key giả, bot thật).

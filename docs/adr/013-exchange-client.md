@@ -1,6 +1,7 @@
 # ADR-013: Client Bybit tự viết trên httpx, ba port nhỏ, hai adapter dùng chung contract test
 
 - Trạng thái: chấp nhận (2026-12-22, P4 Task 5); đổi sàn ở Task 8b
+- Được thay một phần bởi [ADR-019](019-paper-trading.md) (2026-12-23): port, phân loại lỗi và `parsing` giữ nguyên; phần đặt lệnh, chữ ký bị xoá.
 
 ## Lịch sử chọn sàn
 
