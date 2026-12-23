@@ -22,6 +22,8 @@ Cả 16 điểm đều đúng (C12 đúng một phần: `10429` chỉ có trong 
 - **TradeWorkflow:** vẫn báo động khi Postgres chết (C10); lệnh bị sàn huỷ sau khi nhận → `failed` (C11).
 - **Còn lại:** giới hạn từ `.env` tới được container (C5, C16), mã lỗi 429 (C12), từ chối đè dòng đang chờ duyệt (C9),
   recorder từ chối tài khoản đang có vị thế hoặc lệnh mở (C14).
+- **Sau re-review:** `unknown` đòi lệnh vào của ta đã khớp (I1); `resolve-trade` đòi lý do và closed-pnl đủ (M1, M3);
+  `NotifyWorkflow` kết thúc Failed khi mất thông báo (M2).
 
 ## Cần lưu ý
 - Ba patch id mới: `ops-notify-in-child`, `trade-alert-when-journal-fails`, `trade-recheck-invisible-entry`. 6 history cũ

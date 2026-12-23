@@ -166,3 +166,9 @@ def test_env_example_documents_every_trading_setting_with_its_default(
     for name in names:
         monkeypatch.setenv(name, documented[name])
     assert TradingSettings() == defaults
+
+
+def test_makefile_resolve_target_can_pass_the_without_pnl_flag() -> None:
+    text = MAKEFILE.read_text(encoding="utf-8")
+
+    assert re.search(r"resolve-trade .*\$\(if \$\(without_pnl\),--without-pnl,\)", text)

@@ -128,7 +128,7 @@ async def inspect(settings: TradingSettings) -> dict[str, object]:
 
 
 async def resolve_trade(
-    settings: TradingSettings, trade_id: uuid.UUID, *, reason: str
+    settings: TradingSettings, trade_id: uuid.UUID, *, reason: str, without_pnl: bool = False
 ) -> Decimal | None:
     """End an `unknown` trade the exchange holds nothing of; the booked PnL, if there is one."""
     client = BybitClient(settings, BybitCredentials())
@@ -139,7 +139,7 @@ async def resolve_trade(
             journal=SqlTradeJournal(engine),
             clock=lambda: datetime.now(UTC),
         )
-        return await resolve(trade_id, reason=reason)
+        return await resolve(trade_id, reason=reason, without_pnl=without_pnl)
     finally:
         await engine.dispose()
         await client.aclose()
@@ -221,6 +221,14 @@ def summary(report: BacktestReport) -> str:
     )
 
 
+def _reason(text: str) -> str:
+    # `make trading-resolve` without `reason` passes "": refuse before anything is contacted.
+    if not text.strip():
+        message = "a reason is required, it must not be blank"
+        raise argparse.ArgumentTypeError(message)
+    return text.strip()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="trading-cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -241,7 +249,14 @@ def build_parser() -> argparse.ArgumentParser:
         "resolve-trade", help="close an `unknown` trade the exchange has no order or position of"
     )
     rt.add_argument("--trade-id", required=True, type=uuid.UUID)
-    rt.add_argument("--reason", required=True, help="what you checked; kept in the journal")
+    rt.add_argument(
+        "--reason", required=True, type=_reason, help="what you checked; kept in the journal"
+    )
+    rt.add_argument(
+        "--without-pnl",
+        action="store_true",
+        help="a filled trade whose close the exchange never published: leave its PnL empty",
+    )
     fs = sub.add_parser(
         "force-signal", help="start a trade from a hand-made signal (still approved)"
     )
@@ -269,7 +284,9 @@ def _inspect(settings: TradingSettings, _: argparse.Namespace) -> None:
 
 def _resolve_trade(settings: TradingSettings, args: argparse.Namespace) -> None:
     try:
-        pnl = asyncio.run(resolve_trade(settings, args.trade_id, reason=args.reason))
+        pnl = asyncio.run(
+            resolve_trade(settings, args.trade_id, reason=args.reason, without_pnl=args.without_pnl)
+        )
     except ResolveRefused as err:
         message = f"refused: {err}"
         raise SystemExit(message) from err

@@ -29,7 +29,14 @@ from trading.application.sync import PLACING_ORPHAN_AFTER, SyncAccount, SyncRepo
 from trading.bootstrap import approval_orphan_after
 from trading.domain.errors import OrderOutcomeUnknown
 from trading.domain.journal import TradeStatus
-from trading.domain.market import ClosedPnl, EntryOrder, PlacedOrder, Side, Signal
+from trading.domain.market import (
+    ClosedPnl,
+    EntryOrder,
+    OrderStatus,
+    PlacedOrder,
+    Side,
+    Signal,
+)
 from trading.domain.trade import close_client_order_id, entry_client_order_id
 from trading.settings import MAX_APPROVAL_TTL_SECONDS, TradingSettings
 
@@ -569,10 +576,25 @@ def close_record(qty: Decimal, pnl: str = "-20", entry_price: str = "100250") ->
     )
 
 
+def entry_filled(
+    world: World, trade_id: uuid.UUID, qty: Decimal = QTY, status: OrderStatus = "filled"
+) -> None:
+    """The exchange knows this trade's own entry order; `qty` of it filled."""
+    link = str(world.journal.fields(trade_id)["client_order_id"])
+    world.exchange._orders[link] = PlacedOrder(
+        client_order_id=link,
+        exchange_order_id="own-entry",
+        status=status,
+        filled_qty=qty,
+        avg_price=PRICE,
+    )
+
+
 async def test_unknown_trade_is_closed_once_flat_with_its_whole_qty_in_closed_pnl(
     world: World,
 ) -> None:
     trade_id = unknown_trade(world)
+    entry_filled(world, trade_id)
     world.exchange.book_pnl(close_record(QTY))
 
     report = await world.run()
@@ -582,8 +604,77 @@ async def test_unknown_trade_is_closed_once_flat_with_its_whole_qty_in_closed_pn
     assert [n.severity for n in report.notes] == ["info"]
 
 
+async def test_a_manual_close_does_not_close_an_unknown_trade_that_never_filled(
+    world: World,
+) -> None:
+    # Same pair, later, larger: someone else's PnL must not end this trade (re-review I1).
+    trade_id = unknown_trade(world)
+    world.exchange.book_pnl(close_record(QTY * 3, pnl="777"))
+
+    report = await world.run()
+
+    assert (world.status(trade_id), report.closed) == (S.UNKNOWN, 0)
+    assert "realized_pnl" not in world.journal.fields(trade_id)
+    assert [n.severity for n in report.notes] == ["critical"]
+
+
+@pytest.mark.parametrize("status", ["cancelled", "rejected"])
+async def test_a_manual_close_does_not_close_an_unknown_trade_whose_entry_died_unfilled(
+    world: World, status: OrderStatus
+) -> None:
+    trade_id = unknown_trade(world)
+    entry_filled(world, trade_id, qty=Decimal(0), status=status)
+    world.exchange.book_pnl(close_record(QTY))
+
+    await world.run()
+
+    assert world.status(trade_id) is S.UNKNOWN
+
+
+async def test_a_manual_position_with_a_stop_does_not_open_an_unknown_trade(world: World) -> None:
+    trade_id = unknown_trade(world)
+    await world.exchange.place_entry(entry(uuid.uuid4()))  # an order that is not ours
+
+    report = await world.run()
+
+    assert world.status(trade_id) is S.UNKNOWN
+    assert [n.severity for n in report.notes] == ["critical"]
+
+
+async def test_an_unknown_trade_that_filled_in_part_is_closed_by_its_filled_qty(
+    world: World,
+) -> None:
+    trade_id = unknown_trade(world)
+    entry_filled(world, trade_id, qty=QTY / 5, status="cancelled")
+    world.exchange.book_pnl(close_record(QTY / 5, pnl="-4"))
+
+    await world.run()
+
+    assert world.status(trade_id) is S.CLOSED
+
+
+@pytest.mark.parametrize("flat", [True, False])
+async def test_a_failing_entry_lookup_leaves_only_that_trade_for_later(
+    world: World, *, flat: bool
+) -> None:
+    trade_id = unknown_trade(world)
+    if flat:
+        world.exchange.book_pnl(close_record(QTY))
+    else:
+        await land(world, trade_id)
+    other = open_trade(world, symbol="ETHUSDT")
+    world.exchange.book_pnl(replace(close_record(QTY), symbol="ETHUSDT"))
+    world.probe.fail_find = True
+
+    report = await world.run()
+
+    assert world.status(trade_id) is S.UNKNOWN
+    assert (world.status(other), report.closed) == (S.CLOSED, 1)
+
+
 async def test_unknown_trade_stays_unknown_when_closed_pnl_covers_only_part(world: World) -> None:
     trade_id = unknown_trade(world)
+    entry_filled(world, trade_id)
     world.exchange.book_pnl(close_record(QTY / 2))
 
     report = await world.run()
@@ -594,7 +685,7 @@ async def test_unknown_trade_stays_unknown_when_closed_pnl_covers_only_part(worl
 
 async def test_unknown_trade_with_a_protected_position_becomes_open(world: World) -> None:
     trade_id = unknown_trade(world)
-    await world.exchange.place_entry(entry(trade_id))
+    await land(world, trade_id)
 
     report = await world.run()
 
@@ -605,7 +696,7 @@ async def test_unknown_trade_with_a_protected_position_becomes_open(world: World
 
 async def test_unknown_trade_reopened_under_another_stop_warns(world: World) -> None:
     trade_id = unknown_trade(world)
-    await world.exchange.place_entry(replace(entry(trade_id), stop_loss=Decimal(98000)))
+    await land(world, trade_id, stop_loss=Decimal(98000))
 
     report = await world.run()
 
@@ -617,7 +708,7 @@ async def test_unknown_trade_reopened_under_another_stop_warns(world: World) -> 
 async def test_unknown_trade_whose_position_has_no_stop_stays_unknown(world: World) -> None:
     trade_id = unknown_trade(world)
     world.exchange.drop_stop_loss_on_next_fill()
-    await world.exchange.place_entry(entry(trade_id))
+    await land(world, trade_id)
 
     await world.run()
 
@@ -626,7 +717,7 @@ async def test_unknown_trade_whose_position_has_no_stop_stays_unknown(world: Wor
 
 async def test_unknown_trade_is_not_opened_by_a_position_on_the_other_side(world: World) -> None:
     trade_id = unknown_trade(world)
-    await world.exchange.place_entry(replace(entry(trade_id), side=Side.SELL))
+    await land(world, trade_id, side=Side.SELL)
 
     await world.run()
 
@@ -635,6 +726,7 @@ async def test_unknown_trade_is_not_opened_by_a_position_on_the_other_side(world
 
 async def test_unknown_trade_stays_unknown_when_the_close_history_errors(world: World) -> None:
     trade_id = unknown_trade(world)
+    entry_filled(world, trade_id)
     world.exchange.book_pnl(close_record(QTY))
     world.probe.fail_pnl = {SYMBOL}
 

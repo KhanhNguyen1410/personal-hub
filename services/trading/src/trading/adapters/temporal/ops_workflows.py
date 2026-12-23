@@ -122,17 +122,23 @@ class NotifyWorkflow:
 
     @workflow.run
     async def run(self, notes: list[NotificationRequest]) -> int:
-        """How many notes core accepted."""
-        sent = 0
+        """How many notes core accepted.
+
+        Tries every note, then ends Failed if any was lost, so the loss shows in Temporal. The
+        parent does not wait for this child and is not affected.
+        """
+        lost = 0
         for note in notes:
             try:
                 await _notify(note.event, note.title, note.severity)
             except ActivityError:
                 # One note core refuses (4xx) must not drop the ones after it.
                 workflow.logger.error("notification not delivered: %s", note.title)
-                continue
-            sent += 1
-        return sent
+                lost += 1
+        if lost:
+            message = f"{lost} of {len(notes)} notifications not delivered"
+            raise ApplicationError(message, type="NotificationsLost")
+        return len(notes)
 
 
 @workflow.defn

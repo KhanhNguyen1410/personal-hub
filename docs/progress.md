@@ -50,6 +50,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - RED C8: `assert None == Decimal('96500')` (SL bị huỷ); C6: `ValueError: clOrdId must be 1-32 letters or digits`; C2: `assert UNKNOWN is OPEN`; C4: `'SqlRiskStateStore' object has no attribute 'record_day_start'`; C13: `assert (1, CLOSED) == (0, OPEN)`; C1/C3/C10: `WorkflowFailureError`.
   - Replay 6 history cũ xanh, không thu lại.
   - `make check` exit 0: `1521 passed, 37 deselected, 1 warning`, `coverage gate passed`; FE `102 passed` + `12 passed`.
+  - Re-review (I1, M1–M3): RED `assert (CLOSED, 1) == (UNKNOWN, 0)` khi chỉ có giao dịch tay; `DID NOT RAISE ResolveRefused`. Sau sửa: `make check` exit 0, `1539 passed, 37 deselected, 1 warning`, `coverage gate passed`; FE `102 passed` + `12 passed`; replay 6 history cũ xanh.
 - **Chưa kiểm được:** hành vi `cancel-all` mới và việc sàn tự gỡ SL/TP chỉ dựa vào tài liệu Bybit (key còn 10003); ba nhánh `patched` mới chưa có history.
 - **Câu hỏi mở:** duyệt đoạn spec §6? đồng ý push + PR nháp?
 - **Bước tiếp theo:** key + token → vòng thật → hỏi merge.

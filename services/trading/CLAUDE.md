@@ -41,7 +41,7 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 - Mọi trạng thái sống có đường thoát: `awaiting_approval` quá `approval_orphan_after` bị sync chuyển `cancelled_stale`. Patch id `kill-close-skip-reconcile-when-not-sent` không được đổi tên.
 - `cancel_all` KHÔNG huỷ SL/TP/trailing stop của vị thế (`POSITION_STOPS`); chỉ lệnh vào và lệnh điều kiện. Vị thế kill switch chưa đóng được phải còn SL.
 - `closed` là trạng thái cuối: chỉ ghi khi closed-pnl phủ đủ qty của lệnh (hoặc qty đã khớp của lệnh vào đã xong), `closing.py`.
-- `unknown` chỉ rời đi theo bằng chứng của sàn (có SL → `open`; hết vị thế + đủ closed-pnl → `closed`) hoặc `resolve-trade`; `resolve-trade` từ chối khi sàn còn vị thế hay lệnh vào chưa xong.
+- `unknown` chỉ rời đi theo bằng chứng của sàn (có SL → `open`; hết vị thế + đủ closed-pnl → `closed`), và chỉ khi `find_order` cho thấy lệnh vào CỦA TA đã khớp (giao dịch tay cùng cặp không phải bằng chứng), hoặc `resolve-trade`; `resolve-trade` từ chối khi sàn còn vị thế hay lệnh vào chưa xong, và khi lệnh đã khớp mà closed-pnl chưa đủ (trừ `--without-pnl`, ghi vào event).
 - Equity đầu ngày do lần sync đầu sau 0 giờ VN ghi, không ghi đè trong ngày; risk gate chỉ là dự phòng.
 - Sync và kill switch không chờ core: thông báo đi qua child `NotifyWorkflow` (ABANDON). Patch id không được đổi tên: `ops-notify-in-child`, `trade-alert-when-journal-fails`, `trade-recheck-invisible-entry`.
 - Thêm setting vào `TradingSettings` thì thêm vào `x-trading-settings` (compose) và `.env.example`; host của sàn cố ý không truyền vào container.

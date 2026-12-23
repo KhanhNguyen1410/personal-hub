@@ -73,6 +73,9 @@ Quyết định có ảnh hưởng tiền đánh dấu 💰. Khánh có thể ph
 - 💰 Ruling (C5): mọi mức chỉnh được đi từ `.env` vào `trading` và `trading-worker`; môi trường và host của sàn thì không, để `.env` không vượt được khoá testnet. Phí và trượt giá bị chặn trong [0, 1) — giá nếu sai: phải sửa compose để đổi host.
 - Ruling (C12): thêm `429` (có trong bảng lỗi REST) và `10429` (tài liệu chỉ ghi cho WebSocket) vào nhóm thử lại — giá nếu sai: không.
 - Ruling (C15): `entry_price` được sửa theo sàn lúc đóng (hoặc lúc `unknown` → `open`); khi đang mở nhật ký có thể còn giá của tín hiệu — giá nếu sai: giá vào hiển thị lệch nhẹ khi lệnh đang mở.
+- 💰 Ruling (re-review I1, controller): `unknown` chỉ tự chuyển khi `find_order` cho thấy lệnh vào của ta khớp > 0; qty cần phủ là qty đã khớp — giao dịch tay cùng cặp không được đóng hay mở lại lệnh của bot — giá nếu sai: lệnh nằm ở `unknown` tới khi người dùng `resolve-trade`.
+- 💰 Ruling (re-review M3): `resolve-trade` từ chối mọi lệnh đã khớp (kể cả `unknown`, không chỉ `open`) khi closed-pnl chưa đủ; `--without-pnl` cho qua và được ghi vào event — giá nếu sai: người vận hành phải chạy lại lệnh.
+- Ruling (re-review M2): `NotifyWorkflow` gửi hết rồi mới kết thúc Failed nếu mất thông báo; không cần `patched` (chỉ đổi lệnh kết thúc, workflow đang chạy chưa ghi lệnh đó) — giá nếu sai: một run Failed trong Temporal.
 
 ## Đề xuất spec §6 (chờ Khánh duyệt, chưa áp dụng)
 

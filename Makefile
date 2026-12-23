@@ -43,7 +43,7 @@ help:
 	@echo "temporal-history  save a finished workflow's history (wf=<id> out=<file.json>)"
 	@echo "trading-signal  hand-made signal, still approved (symbol=BTCUSDT side=buy)"
 	@echo "trading-inspect  equity and positions as JSON (worker)"
-	@echo "trading-resolve  close an unknown trade the exchange holds nothing of (id=<trade id> reason=\"...\")"
+	@echo "trading-resolve  close an unknown trade the exchange holds nothing of (id=<trade id> reason=\"...\" [without_pnl=1])"
 	@echo "trading-scan  start a scan now (worker)"
 	@echo "trading-smoke  P4 acceptance on Bybit testnet (via=telegram to approve on the phone)"
 	@echo "e2e-seed-trading  write the fixed journal rows the trading e2e test reads"
@@ -186,7 +186,7 @@ trading-inspect:
 
 # Refuses while the exchange still has a position or an unfinished entry order (see the runbook).
 trading-resolve:
-	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli resolve-trade --trade-id "$(id)" --reason "$(reason)"
+	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli resolve-trade --trade-id "$(id)" --reason "$(reason)" $(if $(without_pnl),--without-pnl,)
 
 trading-scan:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli scan-now

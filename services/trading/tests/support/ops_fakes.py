@@ -59,8 +59,13 @@ class Notifier:
         return [n.severity for n in self.sent]
 
 
-async def finish[R](env: WorkflowEnvironment, handle: WorkflowHandle[Any, R]) -> R:
-    """The workflow's result, once the child that delivers its notifications is done too."""
+async def finish[R](
+    env: WorkflowEnvironment, handle: WorkflowHandle[Any, R], *, notes_lost: bool = False
+) -> R:
+    """The workflow's result, once the child that delivers its notifications is done too.
+
+    `notes_lost`: the child must have ended Failed (otherwise it must have completed).
+    """
     result = await handle.result()
     parent = await env.client.get_workflow_handle(handle.id).describe()
     child = env.client.get_workflow_handle(notify_workflow_id(parent.id, parent.run_id))
@@ -70,13 +75,14 @@ async def finish[R](env: WorkflowEnvironment, handle: WorkflowHandle[Any, R]) ->
         await asyncio.sleep(NOTIFY_POLL_SECONDS)  # usually enough: core answers at once
         if (await child.describe()).status == WorkflowExecutionStatus.RUNNING:
             await env.sleep(NOTIFY_STEP_SECONDS)
-    await child.result()
+    expected = WorkflowExecutionStatus.FAILED if notes_lost else WorkflowExecutionStatus.COMPLETED
     assert ended.close_time is not None
     assert parent.close_time is not None
     # WATCH: lỗi của time-skipping server: child ABANDON xong SAU khi cha đã đóng thì khoá đồng hồ
     # "notify parent" không được trả, và mọi test sau chạy theo giờ thật. Trả hộ đúng một lần.
     if ended.close_time >= parent.close_time:
         await env.client.test_service.unlock_time_skipping(UnlockTimeSkippingRequest())
+    assert ended.status == expected
     return result
 
 

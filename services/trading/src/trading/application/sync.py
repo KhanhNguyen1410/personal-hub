@@ -14,7 +14,7 @@ from typing import Final, Literal, Protocol
 import structlog
 
 from hub_common.temporal.time import business_date
-from trading.application.closing import close_evidence
+from trading.application.closing import close_evidence, own_fill
 from trading.application.ports import (
     AccountExchange,
     KillSwitchStarter,
@@ -188,6 +188,15 @@ class SyncAccount:
             return note or _remind(trade, now), note is not None
         # WATCH: vị thế không SL, hoặc ngược chiều, KHÔNG phải bằng chứng: giữ `unknown`.
         if position.stop_loss is None or position.side is not trade.side:
+            return _remind(trade, now), False
+        # WATCH: cùng cặp, cùng chiều, có SL vẫn có thể là vị thế người tự mở: lệnh vào của ta phải
+        # đã khớp thì mới nhận vị thế đó.
+        try:
+            entry = await own_fill(self.exchange, trade)
+        except ExchangeError as err:
+            log.warning("sync_entry_lookup_failed", symbol=trade.symbol, error=type(err).__name__)
+            entry = None
+        if entry is None:
             return _remind(trade, now), False
         return await self._reopen(trade, position, now), False
 

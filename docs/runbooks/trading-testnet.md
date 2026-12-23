@@ -50,11 +50,12 @@ Tài khoản trước khi chạy lại. Chi tiết: `docs/notes/p4/task-10-accep
 
 ## Gỡ một lệnh `unknown`
 
-Sync tự gỡ khi sàn có bằng chứng: còn vị thế có SL → `open`; hết vị thế và đủ closed-pnl → `closed`. Còn lại nó nhắc mỗi giờ.
+Sync tự gỡ khi sàn có bằng chứng: lệnh vào của bot đã khớp, và còn vị thế có SL → `open`, hoặc hết vị thế và đủ closed-pnl →
+`closed`. Còn lại nó nhắc mỗi giờ; giao dịch tay trên cùng cặp không được tính là bằng chứng.
 Kill switch không nhả được khi còn lệnh `unknown`.
 
 1. Xem sàn: `make trading-inspect` và trang Orders trên testnet.bybit.com.
-2. Còn vị thế: đặt SL cho nó trên sàn (sync chuyển sang `open` trong 1 phút), hoặc đóng nó trên sàn.
+2. Còn vị thế: đặt SL cho nó trên sàn (là lệnh của bot thì sync chuyển sang `open` trong 1 phút), hoặc đóng nó trên sàn.
 3. Không còn vị thế, không còn lệnh vào đang chờ mà vẫn `unknown` (ví dụ lệnh chưa từng khớp):
    ```
    make trading-resolve id=<trade id> reason="không có lệnh trên sàn"
@@ -62,7 +63,11 @@ Kill switch không nhả được khi còn lệnh `unknown`.
    `id` là mã 32 ký tự trong thông báo (`client_order_id` của lệnh vào). Lệnh bị từ chối nếu sàn còn vị thế hoặc lệnh vào
    chưa xong. PnL chỉ được ghi khi sàn có đủ closed-pnl; `pnl unknown` nghĩa là để trống.
 
-Lệnh này cũng dùng cho lệnh `open` bị nhắc "sàn chưa đủ closed-pnl".
+`reason` là bắt buộc, không được để trống.
+
+Lệnh này cũng dùng cho lệnh `open` bị nhắc "sàn chưa đủ closed-pnl". Lệnh đã khớp mà sàn chưa đăng đủ closed-pnl thì bị từ
+chối ("try again later"): đợi vài phút, sync thường tự ghi. Chỉ khi chắc sàn sẽ không bao giờ đăng đủ thì thêm `without_pnl=1`:
+lệnh đóng với PnL trống vĩnh viễn, và event trong nhật ký ghi lại lựa chọn đó.
 
 ## Xoay key, hoặc nghi lộ key
 

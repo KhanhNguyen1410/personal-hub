@@ -101,13 +101,14 @@ async def test_sync_ends_at_once_while_core_is_down_and_the_note_arrives_later(
     assert [n.title for n in notifier.sent] == ["Kiểm tra tay"]
 
 
-async def test_a_note_core_refuses_does_not_drop_the_notes_after_it(
+async def test_a_lost_note_fails_only_the_child_and_the_notes_after_it_still_go(
     time_skipping_env: WorkflowEnvironment, env: tuple[FakeSync, Notifier]
 ) -> None:
     sync, notifier = env
     sync.report = SyncReportDTO(closed=0, notes=[note("bad"), note("Kiểm tra tay", "critical")])
     notifier.refused = {"bad"}
 
-    await finish(time_skipping_env, await start_sync(time_skipping_env))
+    result = await finish(time_skipping_env, await start_sync(time_skipping_env), notes_lost=True)
 
+    assert result.closed == 0  # the sync itself completed
     assert [n.title for n in notifier.sent] == ["Kiểm tra tay"]
