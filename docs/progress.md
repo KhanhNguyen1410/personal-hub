@@ -5,10 +5,11 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P3 Engine + Telegram đã xong và merge (PR #12, merge commit `ed3e55e`). P4 chưa có plan.
-- **Đang làm dở:** không có
-- **Bước tiếp theo:** lập plan P4 Trading (Opus). Khánh: đổi bot token (`/revoke` ở BotFather) rồi sửa `HUB_TELEGRAM_BOT_TOKEN` trong `.env`.
-- **Đang bị chặn bởi:** không có
+- **Phase:** P4 Trading: code Task 0–11 xong, review cuối (B1, S1–S8) và `/code-review high` (C1–C16) đã xử lý; nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
+- **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI. Spec §6 đã cập nhật (Khánh duyệt 23/12/2026).
+- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật, đo RAM worker; hỏi merge.
+- **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới; đồng ý push.
+- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -16,7 +17,8 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4–P8 | ⚪ Chưa bắt đầu | – |
+| P4 Trading | 🟡 Code Task 0–11 xong, review cuối đã xử lý; chạy thật (5, 8b, 9, 10) chờ key, CI chờ push, merge chờ Khánh (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -39,6 +41,280 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P4 / Task 11: đợt sửa thứ hai (`/code-review high`, C1–C16)
+- **Đã làm:** xác nhận và sửa cả 16 điểm (C12 đúng một phần). Kill switch giữ SL của vị thế chưa đóng được và đóng được mọi symbol; `unknown` có đường ra (sync theo bằng chứng, hoặc `make trading-resolve`); equity đầu ngày do sync ghi; `closed` chờ đủ closed-pnl; thông báo qua child `NotifyWorkflow`; mức rủi ro trong `.env` tới được container. Chi tiết: `notes/p4/task-11-final-review.md`, `notes/p4/rulings.md`.
+- **File đã đổi:** `services/trading/src/trading/**` (mới: `application/{closing,resolve}.py`), `services/trading/tests/**`, `deploy/compose/compose.yaml`, `.env.example`, `Makefile`, `docs/**`. Không có migration.
+- **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest services/trading/tests/workflow/test_replay.py`.
+- **Bằng chứng:**
+  - RED C8: `assert None == Decimal('96500')` (SL bị huỷ); C6: `ValueError: clOrdId must be 1-32 letters or digits`; C2: `assert UNKNOWN is OPEN`; C4: `'SqlRiskStateStore' object has no attribute 'record_day_start'`; C13: `assert (1, CLOSED) == (0, OPEN)`; C1/C3/C10: `WorkflowFailureError`.
+  - Replay 6 history cũ xanh, không thu lại.
+  - `make check` exit 0: `1521 passed, 37 deselected, 1 warning`, `coverage gate passed`; FE `102 passed` + `12 passed`.
+  - Re-review (I1, M1–M3): RED `assert (CLOSED, 1) == (UNKNOWN, 0)` khi chỉ có giao dịch tay; `DID NOT RAISE ResolveRefused`. Sau sửa: `make check` exit 0, `1539 passed, 37 deselected, 1 warning`, `coverage gate passed`; FE `102 passed` + `12 passed`; replay 6 history cũ xanh.
+- **Chưa kiểm được:** hành vi `cancel-all` mới và việc sàn tự gỡ SL/TP chỉ dựa vào tài liệu Bybit (key còn 10003); ba nhánh `patched` mới chưa có history.
+- **Câu hỏi mở:** đồng ý push + PR nháp?
+- **Bước tiếp theo:** key + token → vòng thật → hỏi merge.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
+
+### 2026-12-23 · P4 / Task 11: review cuối và đóng phase (phần không cần key)
+- **Đã làm:** sửa B1 (lệnh đóng khẩn cấp chết không khớp bị báo "không còn vị thế"), S1 (qty lần 2 ≤ qty đã duyệt), S2 (đọc vị thế trước khi đóng thử 3 lần), S3 (kill switch không tra cứu lỗi chắc chắn chưa gửi, `workflow.patched`), S4 (2xx thiếu `retCode` → không rõ), S5 (sync dọn `awaiting_approval` mồ côi), S6 (`void invalidateQueries`), S7 (smoke không tự release), S8 (test flaky) và 10 gợi ý rẻ. Tài liệu: `learn/p4.md` mục Task 11, `notes/p4/rulings.md`, `notes/p4/task-11-final-review.md`, ADR-014 (mới), cập nhật ADR-013/015, `learn/harness.md`, runbook, plan (environment `testnet`, bảng nghiệm thu).
+- **File đã đổi:** `services/trading/src/trading/{adapters/temporal/{workflows,ops_workflows,activities,ops_activities,cli}.py,adapters/bybit/{client,exchange,history,recorder}.py,application/{trade,sync}.py,domain/{journal,risk}.py,adapters/db/trades.py,bootstrap.py,settings.py,worker.py}`, `services/trading/tests/**`, `web/src/modules/trading/{api.ts,JournalPage.tsx}`, `web/tests/trading/*`, `libs/hub_common/src/hub_common/log.py`, `docs/**`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest services/trading/tests/workflow/test_replay.py`.
+- **Bằng chứng:**
+  - RED B1: `AssertionError: assert 'không còn vị thế' not in 'Lệnh 5b0c7a...g còn vị thế'`; sync: `assert 'đã đóng khẩn cấp' not in 'Vị thế BTCU...'`.
+  - RED S1: `TypeError: RecheckAndSize.__call__() got an unexpected keyword argument 'approved_qty'`; workflow: `AttributeError: 'RecheckRequest' object has no attribute 'approved_qty'`.
+  - RED S2 `assert (1, 0) == (3, 0)`; S3 `assert 30 == 0` (30 lần tra cứu); S4 6 case `2xx-no-retcode`/`2xx-not-object` FAILED; S5 `TypeError: … unexpected keyword argument 'approval_orphan_after'`; S6 `Unable to find an element with the text: Đã chặn lệnh mới…`; S7 `ImportError: cannot import name 'require_not_halted'`.
+  - Replay 6 history xanh, không thu lại.
+  - `make check` exit 0: `1453 passed, 37 deselected, 1 warning` (protobuf FutureWarning có sẵn), `coverage gate passed`; FE `102 passed` + `12 passed`.
+- **Câu hỏi mở:** đồng ý push + PR nháp?
+- **Bước tiếp theo:** key + token → vòng thật → hỏi merge.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | `rulings.md`: minor chạm đường tiền sửa trong task, không dồn | Không |
+
+### 2026-12-23 · P4 / Task 10: nghiệm thu trên Bybit testnet (phần không cần key)
+- **Đã làm:** smoke vòng thật (`make trading-smoke [via=telegram]`), replay 6 history + quét bí mật, e2e trang Giao dịch + seed, CI thêm API `trading`, đo RAM/connection, trần RAM `trading` 128 → 160 MiB. **Chưa đạt:** smoke testnet 3/3, Telegram, history thật, CI trên GitHub.
+- **File đã đổi:** `services/trading/tests/{smoke,workflow,support}/**`, `web/e2e/**`, `Makefile`, `.github/workflows/ci.yml`, `deploy/{compose/compose.yaml,registry.e2e.yaml}`, `tools/hub_tools/tests/unit/test_ci_workflow.py`, `docs/**`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make smoke`; `make engine-smoke`; `make e2e-up e2e-seed-trading e2e`; `make trading-smoke`.
+- **Bằng chứng:**
+  - RED: 5 test `test_ci_workflow` fail; `ModuleNotFoundError: No module named 'history_secrets'`; replay + quét fail khi chưa có history.
+  - Đổi thứ tự activity: `[TMPRL1100] Nondeterminism error: Activity type of scheduled event 'mark_open' does not match activity type of activity command 'send_notification'` (đã hoàn lại).
+  - `make smoke` `30 passed`; `make engine-smoke` `4 passed in 85.83s`; `make e2e` `15 passed (50.1s)`.
+  - `make trading-smoke` (mong đợi fail): `ExchangeAuthFailed: bybit 10003: API key is invalid.`, `1 passed, 2 errors` (test G2 xanh).
+  - `make check` exit 0: `427 source files` mypy, `11 kept`, `1427 passed`, `coverage gate passed`, FE `101` + `12 passed`.
+  - `docker stats`: `trading` 111.7 MiB, worker thế thân 109.6 MiB; `pg_stat_activity` 36 / 150 (ADR-004).
+- **Câu hỏi mở:** đồng ý push + PR nháp?
+- **Bước tiếp theo:** key + token → vòng thật → Task 11.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet 5.6 (subagent) | 1 | 0 | – | `make trading-smoke`, `make e2e-seed-trading`, quét history | Không |
+
+### 2026-12-23 · P4 / Task 9: trang Giao dịch trên Hub và `/kill` trên Telegram
+- **Đã làm:** module FE `trading` (nhật ký, tài khoản, kill switch); bot `/kill` (nút xác nhận, nonce 60 s một lần) gọi `POST /v1/kill-switch`. **Chưa làm:** `/kill` từ Telegram thật; đóng vị thế rồi bật lại từ Hub.
+- **File đã đổi:** `web/src/modules/trading/**`, `web/tests/trading/**`, `web/src/styles.css`, `services/telegram_bot/**`, `deploy/compose/compose.yaml`, `.env.example`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make up profile="web learning engine trading trading-worker"`, `make seed-dev-user seed-service-clients`.
+- **Bằng chứng:**
+  - RED FE: `FAIL tests/trading/KillSwitchPanel.test.tsx > asks for confirmation before activating the kill switch` (10/10 fail).
+  - RED bot: `ImportError: cannot import name 'KillResult' from 'telegram_bot.application.ports'`; `No module named 'telegram_bot.adapters.trading_api'`.
+  - Hub thật: `GET /trades` 200 `items: []` (Task 8 chưa đặt lệnh nào); `GET /account` 200 `environment: testnet`, `snapshot_at: null`.
+  - Hub thật: `POST /kill-switch` 202 `halted: true, halt_id 93ce333e-…`; Hub hiện "Đang dừng giao dịch".
+  - Hub thật: `POST /kill-switch/release` 409 `no_snapshot_after_halt`; Hub hiện lý do.
+  - `trading-worker` thoát lúc khởi động: `ExchangeAuthFailed: bybit 10003: API key is invalid.`
+  - `make check`: `no issues found in 422 source files`, `11 kept, 0 broken`, `1408 passed, 34 deselected`, `coverage gate passed`, FE `101 passed` + `12 passed`.
+  - Plan Task 9 Bước 3 chưa tick: chờ key Bybit testnet hợp lệ / bot token mới của Khánh.
+- **Câu hỏi mở:** `.env` máy này thiếu `HUB_SERVICE_SECRET_TRADING_WORKER` (đã sinh bằng `python -m hub_tools.env_file`); ai clone cũ phải chạy lại `make setup`.
+- **Bước tiếp theo:** key + token → `/kill` thật, đóng và bật lại → Task 10.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet 5.6 (subagent) | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 8b: quay lại Bybit testnet (thay adapter OKX)
+- **Đã làm:** `adapters/bybit/` (client, signing, errors, parsing, exchange, history, recorder), xoá `adapters/okx/`; `BybitCredentials`, settings `bybit_*`, compose/Makefile/`.env.example`; `NO_POSITION_CODE` chuyển vào `domain/errors.py`; nến BTCUSDT + golden tải lại; ADR-013/016, runbook `trading-testnet.md`. **Chưa làm:** fixture private, `trading-inspect`, vòng thật.
+- **File đã đổi:** `services/trading/{src,tests}/**`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `docs/{adr,runbooks,notes/p4,learn}`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make trading-record-fixtures`.
+- **Bằng chứng:**
+  - RED: `ImportError: cannot import name 'BybitCredentials' from 'trading.secrets'` (`test_bybit_errors.py`, `test_bybit_exchange.py`), trước khi viết adapter. Test history, recorder và contract viết sau code nên **không có RED**.
+  - Fixture public ghi thật từ testnet: `tickers_`, `kline_`, `instruments_` × BTCUSDT, ETHUSDT. Nến: `2880 candles` từ `api.bybit.com`.
+  - Testnet, lời gọi private đầu tiên (`position/list`): `ExchangeAuthFailed: bybit 10003: API key is invalid.` Không lệnh nào được gửi.
+  - `make check` (exit 0): `All checks passed!`, `no issues found in 416 source files`, `Contracts: 11 kept, 0 broken.`, `1387 passed, 34 deselected`, `coverage gate passed`, FE `91 passed` + `12 passed`.
+  - Verifier (controller chạy) tại `74dd54f`: `make check` PASS, `1387 passed`, mypy 416 files, import `11 kept`, coverage gate passed.
+  - Plan Task 8b Bước 1 và 4 chưa tick: chờ key Bybit testnet hợp lệ của Khánh (10003 API key is invalid).
+- **Câu hỏi mở:** key trong `var/secrets/` thuộc môi trường nào? (nghi là Demo Trading; chưa thử ngoài testnet).
+- **Bước tiếp theo:** key testnet → ghi fixture private → vòng thật → Task 9.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet (subagent) | 2 (lần đầu dừng giữa chừng) | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 8: scan, sync, `KillSwitchWorkflow`, worker, CLI
+- **Đã làm:** `ScanWorkflow` (child `TradeWorkflow` ABANDON + REJECT_DUPLICATE theo nến), `SyncWorkflow` (snapshot dấu giờ trước khi đọc sàn, ghi `closed` theo pnl, nhắc `unknown` mỗi giờ, quét `placing` mồ côi quá 15 phút, halted + còn vị thế → vòng kill mới + critical), `KillSwitchWorkflow` (cancel → ≤3 vòng quét/đóng/settle → cancel lần cuối; id đóng có run id), Schedule `trading.scan`/`trading.sync`, `TemporalKillSwitchStarter` (nối lười), `trading.worker`, CLI `force-signal`/`scan-now`, compose `trading-worker`, Makefile, `.env.example`. Sửa vòng Opus M1–M12 (Ruling trong `.superpowers/sdd/plan-p4/task-8-report.md`).
+- **File đã đổi:** `services/trading/src/trading/{application/{scan,sync,kill_switch,ports}.py,adapters/temporal/{ops_workflows,ops_activities,schedules,starter,cli,workflows,activities}.py,adapters/db/trades.py,domain/{journal,trade,strategies}.py,bootstrap.py,worker.py}`, `services/trading/tests/**`, `deploy/compose/compose.yaml`, `Makefile`, `.env.example`, `tools/hub_tools/.../env_file.py`, `docs/{learn/p4.md,notes/p4/task-08-scan-sync-kill-worker.md}`, `services/trading/CLAUDE.md`
+- **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest services/trading/tests/workflow`.
+- **Bằng chứng:**
+  - RED (trước khi code): `ModuleNotFoundError: No module named 'trading.application.scan'` (và `.sync`, `ops_workflows`, `worker`, `schedules`); `FAILED test_orphan_threshold…` (10 phút < 1,5 × 435 s); `FAILED test_trade_workflow.py::…reconcile…auth…` (tra cứu retry 15 lần cho lỗi auth/rejected); `FAILED test_compose_worker.py::…`; `FAILED test_scan.py::test_scan_twice_for_same_candle_starts_no_duplicate` (id workflow dùng chung giữa test).
+  - GREEN: `make check` → `All checks passed!`, `Success: no issues found in 415 source files`, `Contracts: 11 kept, 0 broken.`, `1377 passed, 34 deselected in 302.87s`, `coverage gate passed`, FE `Tests 91 passed` + `12 passed`.
+  - Bẫy đã gặp: test dùng chung env time-skipping của session làm file sau treo (trade chờ duyệt còn timer, hoặc activity chờ workflow khác) → hai test có env riêng (có `# WATCH:`).
+  - Step 3 (chạy thật): **chưa chạy, chờ key OKX của Khánh** (hiện Khánh đã có key Bybit testnet; adapter đổi ở Task 8b). Worker không khởi động được khi thiếu file `var/secrets/*`. Không halt thử trên DB local vì release cần snapshot sạch từ sàn. `docker compose config` cần `.env` nên chưa chạy; test `test_compose_worker.py` đã đọc compose bằng YAML.
+- **Vòng sửa 1 (review):** kill chồng `_verify` → trade `open` (không `unknown`/critical giả), sync ghi `closed`; kill scan lỗi → chưa sạch + critical, không chết im. `make check`: `1382 passed`, coverage gate passed.
+- **Câu hỏi mở:** không có (M6 đã chốt: sync tự mở vòng kill mới khi halted + còn vị thế).
+- **Bước tiếp theo:** Task 8b (Bybit testnet), rồi chạy Step 3 của Task 8 với key testnet.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet (subagent) + Opus review | 2 (bước 1 test; sửa M1–M12 + code) | 1 | sai quy ước (sync/kill ghi đè `placing` còn trẻ; id đóng trùng giữa hai run; test dùng chung env time-skipping) | thêm `# WATCH:` và mục trong `docs/learn/p4.md`, `services/trading/CLAUDE.md` | không |
+
+---
+
+### 2026-12-22 · P4 / Task 7 (sửa vòng 1): ngân sách tra lệnh đủ 2 phút, lỗi trước `placing` an toàn
+- **Đã làm:** policy `RECONCILE` (1 s ×2, trần 10 s, không giới hạn lần; dừng theo `schedule_to_close` 2 phút) cho `reconcile_entry`/`reconcile_close`; không thấy lệnh → báo động `critical` TRƯỚC, rồi `mark_order_lost` (`ResolveLostEntry`) đọc trạng thái DB (`TradeJournal.status_of`): `awaiting_approval` → `cancelled_stale(order_not_sent)` (chặn luôn `place_entry` zombie), `placing` → `unknown`; ghi lỗi thì báo động thêm và workflow vẫn kết thúc. Minor: `PlaceEntry` nhận lệnh chết không khớp → tự ghi `failed`; `RecordOutcome` retry sau commit là no-op. `FakeTrading` áp bảng chuyển trạng thái thật; chế độ `crashed`; `FakeExchange.answer_next_place_with_status`.
+- **File đã đổi:** `services/trading/src/trading/{application/{trade,ports}.py,adapters/{db/trades.py,temporal/{workflows,activities}.py},bootstrap.py}`, `services/trading/tests/{support/{trade_fakes,memory_trading,fake_exchange}.py,unit/test_trade_use_cases.py,integration/test_trades_repository.py,workflow/{test_trade_workflow,test_trade_end_to_end}.py}`, `.claude/skills/temporal-testing/SKILL.md`, `docs/{adr/015-trade-lifecycle.md,learn/p4.md,notes/p4/task-07-trade-workflow.md}`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/workflow services/trading/tests/unit/test_trade_use_cases.py`; `make check`.
+- **Bằng chứng:**
+  - RED: `FAILED test_trade_workflow.py::test_order_visible_only_after_100_seconds_still_opens`; `FAILED ...::test_order_not_found_after_reconcile_budget_marks_unknown_and_alerts` (dừng sau 5 lần); `FAILED ...::test_failure_before_placing_closes_the_trade_unsent_and_alerts` (`WorkflowFailureError`: `mark_unknown` trên `awaiting_approval` → `InvalidTransition`); `FAILED ...::test_place_timeout_never_sends_a_second_order[crashed]`; `ImportError: cannot import name 'ResolveLostEntry'`.
+  - Đầu-cuối Postgres mới: `after_accept=False` → `unknown` + báo động, sàn 0 lệnh; giữ khoá `halt_state` để `place_entry` kẹt quá timeout → `cancelled_stale(order_not_sent)`, sàn 0 lệnh.
+  - `make check` exit 0: `All checks passed!`, `no issues found in 391 source files`, `Contracts: 11 kept, 0 broken.`, `1230 passed, 34 deselected`, `coverage gate passed`.
+- **Câu hỏi mở:** chờ Khánh: verify không thấy vị thế → có gọi đóng khẩn cấp không (Minor 2); đọc lại SL vài lần trước khi coi là thiếu (Minor 3); `approval_id`.
+- **Bước tiếp theo:** Task 8.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 1 | khác (đọc ngân sách 2 phút theo chữ, fake không áp bảng trạng thái) | skill `temporal-testing`: ngân sách theo thời gian, fake áp `can_transition` | Không |
+
+### 2026-12-22 · P4 / Task 7: `TradeWorkflow` (duyệt → kiểm lại → đặt một lần → đối soát)
+- **Đã làm:** `TradeWorkflow` (`adapters/temporal/workflows.py`) theo thứ tự hợp đồng; `TradeActivities` + DTO chuỗi (`activities.py`); use case `application/trade.py` (`PrepareTrade`, `RecheckAndSize`, `SetLeverage`, `PlaceEntry`, `ReconcileOrder`, `VerifyStopLoss`, `CloseNow`, `RecordOutcome`); `domain/trade.py` (`clOrdId` #14, tiêu đề duyệt #13, `order_landed`); `TradeJournal.record_event`; port `RiskContextReader`; `bootstrap.trade_activities`; migration `0003_seed_halt_state` (nợ Task 6) + test; fixture `postgres` dùng chung ở `tests/conftest.py`; skill `temporal-testing` thêm mục "activity không retry và đối soát"; ADR-015.
+- **File đã đổi:** `services/trading/{migrations/versions/0003_seed_halt_state.py,src/trading/{domain/{trade,errors}.py,application/{trade,ports}.py,adapters/{db/trades.py,temporal/{workflows,activities}.py},bootstrap.py},tests/{conftest.py,integration/{conftest,test_migrations,test_trades_repository}.py,unit/{test_trade_lifecycle,test_trade_use_cases}.py,workflow/{conftest,test_trade_workflow,test_trade_end_to_end}.py,support/{trade_fakes,memory_trading,trading_db}.py},CLAUDE.md}`, `.claude/skills/temporal-testing/SKILL.md`, `docs/{adr/015-trade-lifecycle.md,learn/p4.md,notes/p4/task-07-trade-workflow.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/workflow`; `make test s=trading`; `make check`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'trading.domain.trade'`; `... 'trading.application.trade'`; `... 'trading.adapters.temporal.workflows'`; `ImportError: cannot import name 'trade_activities' from 'trading.bootstrap'`; `AttributeError: 'SqlTradeJournal' object has no attribute 'record_event'`; `FAILED test_migrations.py::test_upgrade_seeds_the_halt_row_unhalted - assert [] == [(1, False)]`.
+  - `tests/workflow`: 30 passed (~35 s); "không gửi lại" parametrize qua 6 chế độ `place_entry` + 2 nhánh sau verify, luôn `place_entry == 1`. Đầu-cuối (Postgres + FakeExchange): `open`, event `signal, risk, approval, recheck, order, order, stop_loss_verified`; `OrderOutcomeUnknown(after_accept)` → đúng 1 lệnh; kill switch lúc chờ duyệt → `rejected_by_risk(halted)`, sàn không có lệnh.
+  - Lần đầu test "worker chết" treo: workflow task kẹt ở sticky queue của worker đã dừng → worker đầu dùng `max_cached_workflows=0` (ghi vào skill).
+  - `make check` exit 0: `All checks passed!`, `no issues found in 391 source files`, `Contracts: 11 kept, 0 broken.`, `1215 passed, 34 deselected`, `coverage gate passed`; `application/trade.py` 98.7 %, `workflows.py` 98.7 %, `domain/trade.py` 100 %.
+- **Câu hỏi mở:** (1) Kill switch bật sau khi lệnh đã `placing` vẫn có thể để lệnh vào sàn: Task 8 `KillSwitchWorkflow` phải đóng theo symbol cả lệnh `placing`. (2) `approval_id` chưa ghi vào trade (P3 `request_approval` chỉ trả outcome). (3) Ngân sách tra lệnh thực tế ~15 s (`HTTP_CALL` 5 lần) dù `schedule_to_close` 2 phút.
+- **Bước tiếp theo:** Task 8.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | skill `temporal-testing` (sticky queue, đồng hồ chỉ nhảy khi chờ `result()`) | Không |
+
+### 2026-12-22 · P4 / Task 6 (sửa vòng 2): luật release kill switch do Khánh chốt
+- **Đã làm:** `RiskStateStore.release` giờ khoá dòng `halt_state` (`FOR UPDATE`), kiểm trong cùng giao dịch: snapshot `taken_at > halted_at`, không còn vị thế, không có lệnh `placing/open/unknown`; thiếu điều kiện nào ném `NoSnapshotAfterHalt` / `PositionsStillOpen` / `TradesStillLive` (409, slug và mã riêng). `ReleaseKillSwitch` chỉ còn gọi store. Sửa Minor #2 (check-then-act). Vòng 1: `open_signal` retry không còn trả UUID của dòng đã `rejected_by_risk`.
+- **Bằng chứng:** RED: `ImportError: cannot import name 'NoSnapshotAfterHalt' from 'trading.domain.errors'`; sau sửa `make check` exit 0 (xem báo cáo). Test: `test_release_rule.py` (mỗi điều kiện một test, snapshot cũ/cùng thời điểm, chờ khoá dòng, halt đua release 10 vòng) + 2 test API mới.
+
+### 2026-12-22 · P4 / Task 6: nhật ký, trạng thái risk, API trading, kill switch phía API
+- **Đã làm:** migration `0002_journal` (`trades` + unique index một phần `uq_trades_live_symbol`, `trade_events`, `risk_days`, `halt_state`, `account_snapshot`; mọi cột tiền `numeric`); `domain/journal.py` (`TradeStatus`, `can_transition` theo #12, record đọc ra, `plain`); 5 port mới; `SqlTradeJournal/Reader`, `SqlRiskStateStore`, `SqlSnapshotStore`; use case `ActivateKillSwitch` (ghi halt trước, rồi khởi động workflow; lỗi → `KillSwitchNotStarted` → 503), `ReleaseKillSwitch`, `GetAccount`; router `/v1/trades`, `/v1/account`, `/v1/kill-switch[/release]`; `UnavailableKillSwitchStarter` (Task 8 thay); `risk_limits(settings)` ở bootstrap (có `taker_fee`, `slippage`); smoke chuyển sang `/v1/account` và `/v1/trades`.
+- **File đã đổi:** `services/trading/{migrations/versions/0002_journal.py,src/trading/{domain/{journal,errors}.py,application/{ports,paging,queries,kill_switch}.py,adapters/db/*,adapters/http/{trades,account,kill_switch,paging,problems,status}.py,adapters/temporal/starter.py,bootstrap.py},tests/{unit/test_journal.py,integration/{conftest,test_migrations,test_trades_repository,test_one_live_trade_per_symbol,test_risk_state,test_trades_api,test_account_api,test_kill_switch_api}.py,support/{fake_starter,trading_api,builders}.py,smoke/test_trading_through_gateway.py},CLAUDE.md}`, `docs/{learn/p4.md,notes/p4/task-06-journal-api.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `make test s=trading`; `make check`; `make up profile="web trading"` + `make smoke`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'trading.domain.journal'` (unit); `ModuleNotFoundError: No module named 'trading.adapters.db'` (integration conftest).
+  - RED thứ hai (xanh sau sửa): `assert '1E+4' == '10000'` ở `test_account_api_shows_snapshot_and_day_loss`: asyncpg trả `Decimal('1E+4')`; thêm `plain()`.
+  - `make test s=trading`: `344 passed, 3 deselected`. Đồng thời 20 vòng `gather(open_signal×2)`: luôn đúng 1 `awaiting_approval` + 1 `rejected_by_risk(position_open)`.
+  - `make check` exit 0: `All checks passed!`, `no issues found in 377 source files`, `Contracts: 11 kept, 0 broken.`, `1124 passed, 34 deselected`, `coverage gate passed`.
+  - Chạy thật (`make build`-ed image, `make up profile="web trading"`): `make smoke` → `30 passed`; qua gateway: `POST /kill-switch 503 kill-switch-not-started` → `GET /account` có `halted=true` → `release 200 {halted:false}` → `release 409 not-halted`.
+- **Câu hỏi mở:** (1) `release` dựa vào snapshot cuối của sync: chưa có snapshot hoặc snapshot cũ thì có thể release khi còn vị thế; Task 8 phải ghi snapshot mỗi phút. (2) Task 8 phải thay `UnavailableKillSwitchStarter`.
+- **Bước tiếp theo:** Task 7.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 5: port Exchange, FakeExchange, contract test, adapter OKX, bí mật (chưa có key OKX)
+- **Đã làm:** ba port + `Exchange` (`application/ports.py`); `EntryOrder`, `PlacedOrder`, `Position`, `AccountBalance`, `ClosedPnl`, `ensure_client_order_id`; cây lỗi `ExchangeUnavailable/Rejected/AuthFailed`, `OrderOutcomeUnknown`, `PositionModeUnsupported`; `okx/{signing,client,errors,parsing,exchange,recorder}.py`; `OkxCredentials` (chỉ đọc file secret); `FakeExchange`; replay `respx` có trạng thái; contract test chạy cho Fake và OKX; CLI `record-fixtures`, `inspect`; compose `secrets:` + service `trading-worker` (profile riêng); `redact_secrets` cho log; chặn DNS tới `*.okx.com` trong pytest. Sửa nợ Task 4b: `download_candles(http, CandleQuery)` (hết noqa 5 tham số), `_data` bọc lỗi httpx thành `HistoryError from err`, đổi tên test `..._reports_demo` và comment Makefile, thêm test `after` đầu tiên và ETH `ctVal=0.1`. ADR-013, ADR-016, runbook.
+- **Chưa làm (chờ key OKX của Khánh):** Bước 1 phần private (ghi thật), Bước 4 (`inspect`, `docker inspect`). Fixture private là `"_source": "docs"` (19 file); public đã ghi thật bằng `record-fixtures --public-only` (6 file, `"_source": "recorded"`).
+- **File đã đổi:** `services/trading/src/trading/{application/ports.py,secrets.py,domain/{market,errors}.py,adapters/okx/*,adapters/temporal/cli.py}`, `services/trading/tests/{conftest.py,contract/*,support/{fake_exchange,okx_replay,okx_fixtures,contract_harness}.py,unit/test_{signing,okx_errors,okx_exchange,okx_recorder,secrets_never_leak,fake_exchange,compose_secrets,history}.py,fixtures/okx/*}`, `libs/hub_common/{src/hub_common/log.py,tests/unit/test_log.py}`, `deploy/compose/compose.yaml`, `.env.example`, `Makefile`, `docs/{adr/013,adr/016,runbooks/trading-okx-demo.md,learn/p4.md,notes/p4/task-05-exchange-okx.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/contract services/trading/tests/unit`; `make check`; `uv run python -m trading.adapters.temporal.cli record-fixtures --out services/trading/tests/fixtures/okx --public-only`; `docker compose --env-file .env.example -f deploy/compose/compose.yaml --profile trading-worker config --quiet`.
+- **Bằng chứng:**
+  - RED: `ImportError: cannot import name 'EntryOrder' from 'trading.domain.market'` (unit); `ModuleNotFoundError: No module named 'trading.application.ports'` (contract); `FAILED libs/hub_common/tests/unit/test_log.py::test_log_redacts_secret_looking_fields[api_key]` (+5 tham số khác).
+  - RED thật của test chặn mạng: lần đầu `test_httpx_to_okx_is_blocked_even_without_a_mock` → `DID NOT RAISE ConnectError` và log `HTTP Request: GET https://openapi.okx.com/api/v5/public/time "HTTP/1.1 200 OK"`: `getaddrinfo` nhận host dạng `bytes`; sửa rồi xanh.
+  - Ghi public: `record-fixtures --public-only` in 6 đường dẫn `candles_/instruments_/ticker_{BTC,ETH}-USDT-SWAP.json`; BTC `ctVal 0.01`, ETH `ctVal 0.1` (từ sàn).
+  - `make check` exit 0: `All checks passed!`, `no issues found in 354 source files`, `Contracts: 11 kept, 0 broken.`, `1052 passed, 34 deselected`, `coverage gate passed`.
+  - `docker compose ... --profile trading-worker config --quiet` không lỗi; `test_compose_secrets.py` xanh (chỉ `trading-worker` giữ 3 secret, không env nào chứa key).
+- **Câu hỏi mở:** Khánh tạo key OKX Demo + One-way (net) rồi chạy `record-fixtures` để thay fixture `docs` bằng `recorded` và đọc diff (giả định chưa kiểm: `close-position` hiện lệnh dưới `clOrdId`; mã lỗi 51020/51603/51023; quyền đọc file secret với uid 1000).
+- **Bước tiếp theo:** Task 6 (không phụ thuộc key); Task 5 Bước 1 private và Bước 4 khi có key.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 4c: size lệnh tính cả phí và trượt giá
+- **Đã làm:** `per_unit_risk(entry, stop_loss, limits)` trong `domain/sizing.py` = `|entry − SL| + (fee + slippage) × (entry + SL)`; `position_size` và `OrderPlan.risk_amount` dùng chung hàm này. `RiskLimits` thêm `taker_fee`, `slippage` (CLI lấy từ `taker_fee`, `backtest_slippage`). Builder `limits()` mặc định 0.0005 / 0.0002 (đúng settings). 1% mỗi lệnh giờ là trần lỗ thật gồm chi phí.
+- **File đã đổi:** `services/trading/src/trading/{domain/sizing.py,domain/risk.py,adapters/temporal/cli.py}`, `services/trading/tests/{support/builders.py,unit/test_sizing.py,unit/test_sizing_costs.py,unit/test_risk_gate.py,unit/test_backtest_engine.py,fixtures/golden/*breakout_retest.json}`, `docs/{learn/p4.md,notes/p4/task-04c-sizing-costs.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `make backtest-golden`; `uv run pytest services/trading/tests/unit/test_backtest_golden.py` (2 lần); `make check`.
+- **Bằng chứng:**
+  - RED: `AssertionError: assert Decimal('100.00') == Decimal('87.773')` (test_size_includes_fees_and_slippage_in_risk); `ImportError: cannot import name 'per_unit_risk'` (test_sizing_costs.py); golden `FAILED ...test_backtest_matches_golden_file[breakout_retest]`.
+  - Golden sinh lại, chạy 2 lần: `4 passed` mỗi lần. rsi_trend không đổi (6 lệnh, net −178.76, PF 0.2809, DD 1.92%: size bị trần margin chặn); breakout_retest 110 lệnh, win 0.2818, PF 0.5571 (trước 0.5551), DD 8.73% (trước 8.79%), net −866.76 (trước −873.18).
+  - `make check` exit 0: `All checks passed!`, `no issues found in 331 source files`, `Contracts: 11 kept, 0 broken.`, `924 passed, 34 deselected`, `coverage gate passed`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 4: backtest, dữ liệu lịch sử, golden test
+- **Đã làm:** `domain/backtest.py` (engine dùng chung `Strategy` + `evaluate_risk`, vào ở open nến kế ± trượt giá, SL ưu tiên khi cùng nến, phí hai chiều, ngày VN, đóng ở close cuối, `build_report`, `report_to_json`); `adapters/bybit/history.py` (kline public phân trang ngược, bỏ nến chưa đóng, instruments-info); `candles_csv.py`, `instrument_json.py`; CLI `download-candles`, `backtest`; make `trading-candles`, `backtest`, `backtest-golden`. Dữ liệu thật BTCUSDT 15m 11/2026 (2 880 nến) + golden hai chiến lược.
+- **File đã đổi:** `services/trading/src/trading/{domain/backtest.py,adapters/candles_csv.py,adapters/instrument_json.py,adapters/bybit/{__init__,history}.py,adapters/temporal/{__init__,cli}.py}`, `services/trading/tests/{unit/test_backtest_*.py,unit/test_candles_csv.py,unit/test_history.py,fixtures/**}`, `Makefile`, `docs/{learn/p4.md,notes/p4/task-04-backtest.md,plan-p4.md}`
+- **Lệnh để chạy / kiểm tra:** `make trading-candles ...`; `make backtest strategy=rsi_trend file=...`; `make backtest-golden`; `uv run pytest services/trading/tests/unit/test_backtest_golden.py` (chạy 2 lần); `make check`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'trading.domain.backtest'` (engine, metrics), `No module named 'trading.adapters.candles_csv'`, `No module named 'trading.adapters.bybit'`.
+  - Tải thật: `2880 candles -> .../BTCUSDT_15m_2026-11.csv`; golden test chạy 2 lần: `4 passed` mỗi lần.
+  - Ghi nhận (không là tiêu chí): rsi_trend 5 lệnh, win 0.20, PF 0.3486, DD 1.40%, net −130.05; breakout_retest 110 lệnh, win 0.2909, PF 0.5144, DD 9.77%, net −977.14 (vốn 10 000, phí+trượt giá có tính).
+  - `make check` exit 0: `All checks passed!`, `no issues found in 330 source files`, `Contracts: 11 kept, 0 broken.`, `918 passed, 34 deselected`, `coverage gate passed`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 5
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 3: risk gate, sizing, kiểm lại trước khi đặt
+- **Đã làm:** `domain/sizing.py` (`RiskLimits`, `position_size`, `round_stop` ra xa entry, `round_target` về phía entry, mọi phép chia `ROUND_FLOOR`), `domain/risk.py` (`RejectReason`, `RiskContext`, `OrderPlan`, `Rejected`, `evaluate_risk` theo thứ tự halted → lỗ ngày → số lệnh → vị thế → SL sai phía → sizing, `recheck_before_order` kiểm SL trước drift), `SizeBelowMinimum` trong cây lỗi. `TradingSettings`: phân số trong (0, 1], `max_leverage` 1..10, `max_trades_per_day` ≥ 1, TTL duyệt 30..86400.
+- **File đã đổi:** `services/trading/src/trading/{domain/risk.py,domain/sizing.py,domain/errors.py,settings.py}`, `services/trading/tests/{unit/test_risk_gate.py,unit/test_sizing.py,unit/test_recheck.py,unit/test_settings.py,support/builders.py}`, `docs/{learn/p4.md,notes/p4/task-03-risk-gate.md,plan-p4.md}`, `services/trading/CLAUDE.md`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/unit`; `make check`.
+- **Bằng chứng:**
+  - RED domain: `E   ModuleNotFoundError: No module named 'trading.domain.risk'` (3 file test). RED settings: `E   Failed: DID NOT RAISE ValidationError`, 19 FAILED (16 phân số + leverage 11, TTL 29, TTL 86401).
+  - GREEN: `risk.py 58 stmt 18 branch 100%`, `sizing.py 23 stmt 2 branch 100%` (coverage nhánh).
+  - Property test: `500 passing, 0 failing, and 0 invalid test cases` (`Stopped because settings.max_examples=500`).
+  - `make check` exit 0: `All checks passed!`, mypy `no issues found in 318 source files`, `Contracts: 11 kept, 0 broken.`, `873 passed, 34 deselected`, `coverage gate passed`, web `91 passed` + `12 passed`.
+  - Sửa sau review (commit `fix(trading): tighten risk gate input checks`): `INVALID_STOP` thêm entry ≤ 0, SL làm tròn ≤ 0, TP không ở phía lời; qty ≤ 0 → `SIZE_BELOW_MINIMUM`; test thứ tự kiểm dạng bậc thang; drift đúng 0.3% qua. RED: `decimal.DivisionByZero` (entry 0), `OrderPlan(... stop_loss=Decimal('0.0') ...)` (SL làm tròn về 0 vẫn ra lệnh), `Failed: DID NOT RAISE SizeBelowMinimum` (qty 0). GREEN: 49 test của 3 file qua, `risk.py` 70 stmt 24 nhánh 100%, `sizing.py` 100%, property `500 passing`; `make check` exit 0, `889 passed, 34 deselected`. Lần risk gate thứ 2 (Task 7) phải truyền `replace(signal, entry=last_price)`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 4
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 2: chỉ báo và hai chiến lược
+- **Đã làm:** `domain/market.py` (Side, Candle, Signal, InstrumentRules), `indicators.py` (RSI/EMA/ATR Wilder trên Decimal), `strategies.py` (`RsiTrend`, `BreakoutRetest`, `STRATEGIES`); builders nến; test AST chặn float trong `domain/`.
+- **File đã đổi:** xem commit; `docs/notes/p4/task-02-domain-strategies.md`, `docs/learn/p4.md`.
+- **Lệnh để chạy / kiểm tra:** `uv run pytest services/trading/tests/unit`; `make check`.
+- **Bằng chứng:** RED: `ModuleNotFoundError: No module named 'trading.domain.market'`. GREEN: `services/trading` 43 passed (unit 35); coverage domain 97% (indicators 97%, strategies 96%, market 100%); `make check` exit 0. RSI chuỗi 15 giá cổ điển = 70.46 (tay: 100*3.34/4.74), không phải 70.53.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 3
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 1: khung service `trading`
+- **Đã làm:** package `trading` (settings `HUB_TRADING_*` Decimal, testnet-only; `create_app`; manifest 2 mục menu; `GET /v1/status` có auth; cây `TradingError`), migration 0001 rỗng, compose `trading-migrate` + `trading` (profile `trading`, 128m), route Traefik `/api/trading/v1` + `strip-trading`, registry `trading` (order 30), import-linter, scope trading cho `seed-dev-user`, `.env.example`, `services/trading/CLAUDE.md`.
+- **File đã đổi:** xem commit; `docs/notes/p4/task-01-trading-skeleton.md`, `docs/learn/p4.md`.
+- **Lệnh để chạy / kiểm tra:** `make up profile="web learning trading"`; restart core; `make seed-dev-user`; `make smoke`; `make check`.
+- **Bằng chứng:** RED: `ModuleNotFoundError: No module named 'trading.bootstrap'` (và `trading_api`). GREEN: `uv run pytest services/trading` → `13 passed, 3 deselected`; `make smoke` → `30 passed, 787 deselected`; trading smoke 3 passed; `make imports` → `11 kept, 0 broken`; RAM trading 88 MiB/128 MiB; Hub registry: trading `available`, menu `/hub/trading/journal`, `/hub/trading/account`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Task 0: harness P4 và rút phần DB chung
+- **Commit sửa:** `build: declare alembic where migrations helpers import it` (khai báo alembic ở hub_common và hub_tools).
+- **Đã làm:** `hub_common.db.migrations.run_migrations` (env.py của core, learning còn 3 dòng); `hub_tools.testing.service_db` (`service_database`, `migrated_service_database`) cho conftest của core, learning; deny `var/secrets` (Read/Edit/Write + 9 lệnh Bash đọc, không có `Bash(*var/secrets*)` chung để `test -f` vẫn chạy); `.importlinter` một ngoại lệ; `make format` sửa định dạng code trong `plan-p4.md`.
+- **File đã đổi:** xem commit; ghi chú `docs/notes/p4/task-00-harness.md`, `docs/learn/p4.md`, `docs/learn/harness.md`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest tools/hub_tools/tests/unit/test_harness.py libs/hub_common/tests/integration/test_migrations_env.py`
+- **Bằng chứng:** RED: `FAILED test_harness.py::test_harness_denies_reading_exchange_secrets` (thiếu luật); `ModuleNotFoundError: No module named 'hub_common.db.migrations'`. GREEN: `make test` → `773 passed, 31 deselected`; `make check` exit 0; số test core + learning không đổi (439 trước và sau).
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 1
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet | 1 | 0 | – | – | Không |
+
+### 2026-12-22 · P4 / Lập plan
+- **Đã làm:** `docs/plan-p4.md` (12 task, Review Focus, Nghiệm thu, 19 quyết định). Khánh chốt theo đề xuất: chỉ báo và backtest bằng Python thuần `Decimal` (không pandas/polars, backtest tự viết); adapter Bybit tự viết trên `httpx` (không pybit); BTCUSDT + ETHUSDT 15m, `rsi_trend` + `breakout_retest`, risk 1%/lệnh, 3%/ngày, 5 lệnh/ngày, ≤ 3x, ký quỹ ≤ 20%, duyệt 10 phút, lệch giá 0.3%; API key là Docker secret file chỉ cho `trading-worker`. Cách A: Schedule scan 15 phút → `TradeWorkflow` → Schedule sync 60 s.
+- **Kiểm version (22/12):** `pybit` 5.18.0 (sync, `requests` + `pycryptodome`), `pandas` 3.1.2 (có cp315), `polars` 2.2.0 (abi3). Không thêm dependency nào.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Khánh duyệt plan, rồi Task 0
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-22 · P3 / đóng phase: merge
 - **CI / merge:** Khánh đồng ý. CI chạy lại trên `f52778a`: `check pass 8m12s`; `gh pr ready 12`, `gh pr merge 12 --merge` → `ed3e55e`. Xoá nhánh `p3-engine` (local và remote).
@@ -476,6 +752,19 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 | Sonnet | 1 | 0 | – | – | Không |
 
 ## Nhật ký
+
+### 2026-12-22 · P4 / Task 4b: Chuyển Task 1 và 4 sang OKX
+- **Đã làm:** settings `okx_*` (chỉ `demo`), symbols `*-USDT-SWAP`, `taker_fee` 0.0005; `adapters/okx/history.py` (history-candles, `confirm`, `after`, contract→coin); tải lại nến tháng 11 từ OKX; sinh lại hai golden, chạy 2 lần giống nhau.
+- **File đã đổi:** `settings.py`, `adapters/okx/history.py`, `cli.py`, `bootstrap.py`, `Makefile`, `.env.example`, fixtures candles/golden, test_history/settings/golden/auth/smoke, `CLAUDE.md`, learn/notes.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make backtest-golden` (2 lần, `diff -r` giống nhau); `grep -ri bybit services/trading/src`
+- **Bằng chứng:** RED: `FAILED test_history.py::test_download_pages_backwards_without_gap_or_duplicate` (+4 history, 2 settings) trước khi code; `make check` exit 0; `2880 candles -> .../BTC-USDT-SWAP_15m_2026-11.csv`; instrument `qty_step 0.0001, tick 0.1, max_lev 100`.
+  Golden mới (chỉ ghi nhận): rsi_trend 6 lệnh, equity 9821.24, win 0.1667, PF 0.281, DD 1.9%; breakout_retest 110 lệnh, equity 9126.82, win 0.2818, PF 0.555, DD 8.8%.
+- **Câu hỏi mở:** phí taker 0.05% chưa xác nhận từ trang OKX (trang `/fees` không liệt kê số).
+- **Bước tiếp theo:** Task 5 (cần 3 file key OKX Demo).
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet 5.5 | 1 | 0 | | | không |
 
 ### 2026-12-19 · Harness / Nới quyền để bớt hỏi
 - **Đã làm:** theo lựa chọn của Khánh, cho chạy không hỏi: push nhánh `p*`, `gh pr` (kể cả merge khi CI xanh), `uv add`, `npm install`, Docker Compose của dự án, sửa file trong repo. Vẫn hỏi: push `main`, xoá nhánh trên remote, `--admin`, xoá volume, `db-reset`, sửa `.env`, `var/`, `.claude/settings*.json`. Force push vẫn bị chặn.

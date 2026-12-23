@@ -3,4 +3,5 @@ services:
   - {name: core, url: "http://core:8000", title: "Tổng quan", icon: dashboard, order: 0}
   - {name: learning, url: "http://learning:8000", title: "Học tập", icon: book, order: 10}
   - {name: progress, url: "http://web:80", title: "Tiến độ", icon: chart, order: 20}
+  - {name: trading, url: "http://trading:8000", title: "Giao dịch", icon: chart-candle, order: 30}
   - {name: demo, url: "http://demo:8000", title: "Demo", icon: flask, order: 90}

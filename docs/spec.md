@@ -1,6 +1,6 @@
-# Personal Hub — Spec v1.7
+# Personal Hub — Spec v1.9
 
-> Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**. Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
+> Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**, sửa v1.9 (22/12/2026: quay lại Bybit testnet). Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
 > File này là nguồn sự thật cho mọi plan và session Claude Code. Nếu code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
 
 ---
@@ -242,7 +242,7 @@ Hết hạn → workflow timeout → mặc định **từ chối**
 
 | Lớp | Lựa chọn |
 |---|---|
-| BE | Python mới nhất mà `temporalio`, `asyncpg`, `pybit`, `argon2-cffi` có wheel (dự kiến 3.15, dự phòng 3.14) |
+| BE | Python mới nhất mà `temporalio`, `asyncpg`, `argon2-cffi` có wheel (dự kiến 3.15, dự phòng 3.14) |
 | Package | `uv` workspace |
 | API | FastAPI, Pydantic v2 |
 | Auth | `joserfc` hoặc `PyJWT[crypto]`, `argon2-cffi`, `pyotp` (chốt ở P1) |
@@ -252,7 +252,7 @@ Hết hạn → workflow timeout → mặc định **từ chối**
 | FE | React (mới nhất, dự kiến 19.x), TypeScript, Vite, TanStack Query, TanStack Router |
 | Landing | Build tĩnh riêng (Astro hoặc Vite SSG) + **3D: three.js qua React Three Fiber + drei** (chốt ở P1) |
 | Telegram | `aiogram` hoặc `python-telegram-bot` (chốt ở P3) |
-| Trading | `pybit`, pandas/polars, công cụ backtest (chốt ở P4) |
+| Trading | Bybit API v5 (testnet ở P4, mainnet từ P8) qua `httpx` tự viết, ký HMAC-SHA256 bằng stdlib, không thêm dependency (ADR-013); chỉ báo và backtest tự viết bằng `Decimal` (ADR-014); key sàn là Docker secret chỉ `trading-worker` đọc (ADR-016). Chốt ở P4 (23/12/2026). |
 | Test | pytest, pytest-asyncio, testcontainers, hypothesis, Temporal `WorkflowEnvironment`, Vitest, Testing Library, Playwright |
 | Chất lượng | ruff, mypy/pyright, pre-commit, coverage gate |
 | Đóng gói | Docker, Compose (có profiles), GHCR |
@@ -565,6 +565,8 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 ---
 
 ## 14. Nhật ký thay đổi
+- v1.9: quay lại **Bybit testnet** (hoàn tác phần đổi sàn của v1.8): Khánh đã tạo được key testnet (22/12/2026). Adapter vẫn tự viết trên `httpx`, không pybit (ADR-013).
+- v1.8: đổi sàn từ Bybit sang **OKX Demo Trading** (§4, §4.1, §6, §8, §9, §10, §12.3): Bybit chặn tài khoản của Khánh vì quy định khu vực (22/12/2026). OKX Demo dùng API thật, tiền ảo. Không dùng pybit; adapter tự viết trên `httpx` (ADR-013).
 - v1.7: plugin dùng bản đồng bộ từ tài khoản thay vì cài ở cấp project (§11.6), vì cài trong project báo `plugin-not-installed`.
 - v1.6: bỏ bài tập `exercises/`; Claude viết toàn bộ code; thêm file lưu ý theo task ở `docs/notes/pX/` (§9, §10, §13).
 - v1.5: thêm §10.7 phong cách Python senior (typing hiện đại, Protocol, dataclass ở domain / Pydantic ở ranh giới, async đúng cách, structlog, danh sách anti-pattern kiểu Java, ruff rules bổ sung).

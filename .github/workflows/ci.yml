@@ -40,7 +40,9 @@ jobs:
       # `web` profile: the landing router catches every unrouted path, so smoke needs it running.
       # `learning` profile: the second service the smoke tests call through the gateway.
       # `engine` profile: Temporal and the learning worker (P3). Never `telegram`: CI has no bot token.
-      - run: make up profile="web learning engine"
+      # `trading` profile: the journal API and its migration only (P4). Never `trading-worker`: it
+      # needs the exchange key files, and CI never calls the exchange.
+      - run: make up profile="web learning engine trading"
       - run: make seed-dev-user
       - run: make seed-service-clients
       # LEARN: chạy lại script trên DB đã có dữ liệu, đúng đường mà máy dev dùng khi thêm service.
@@ -51,6 +53,8 @@ jobs:
       # E2E on the real stack. `e2e-up` restarts core with registry.e2e.yaml (adds the fake demo).
       - run: make e2e-up
       - run: make seed-dev-user
+      # The journal the browser tests read: fixed rows, no exchange involved.
+      - run: make e2e-seed-trading
       - run: npx playwright install --with-deps chromium
       - run: make e2e
       - name: upload Playwright traces

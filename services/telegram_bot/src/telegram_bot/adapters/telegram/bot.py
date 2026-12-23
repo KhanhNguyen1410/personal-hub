@@ -1,4 +1,4 @@
-"""aiogram side: the button and `/start` handlers, and long polling run beside the web app."""
+"""aiogram side: the buttons, `/start` and `/kill`, and long polling run beside the web app."""
 
 import asyncio
 import contextlib
@@ -7,15 +7,18 @@ import structlog
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.exceptions import AiogramError
 from aiogram.filters import Command
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from hub_common.web.health import ReadinessError
 from telegram_bot.application.decide import BUSY, HandleDecisionCallback
+from telegram_bot.application.kill import PROMPT, ConfirmKill, RequestKill
 from telegram_bot.domain.callbacks import PREFIX
+from telegram_bot.domain.kill import KILL_PREFIX
 
 log = structlog.get_logger()
 
 ALIVE = "Đang hoạt động"
+KILL_LABEL = "Xác nhận kill switch"
 
 
 def build_router(handle: HandleDecisionCallback, owner_chat_id: int) -> Router:
@@ -38,6 +41,36 @@ def build_router(handle: HandleDecisionCallback, owner_chat_id: int) -> Router:
             log.warning("telegram_foreign_chat", chat_id=message.chat.id)
             return
         await message.answer(ALIVE)
+
+    return router
+
+
+def build_kill_router(request: RequestKill, confirm: ConfirmKill) -> Router:
+    """`/kill` sends a confirmation button; only the press stops trading."""
+    router = Router()
+
+    @router.message(Command("kill"))
+    async def on_kill(message: Message) -> None:
+        data = request(chat_id=message.chat.id)
+        if data is None:
+            return
+        button = InlineKeyboardButton(text=KILL_LABEL, callback_data=data)
+        await message.answer(PROMPT, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
+
+    @router.callback_query(F.data.startswith(KILL_PREFIX))
+    async def on_confirm(query: CallbackQuery) -> None:
+        chat_id = query.message.chat.id if query.message else query.from_user.id
+        reply = await confirm(chat_id=chat_id, data=query.data or "")
+        if reply is None:
+            return
+        # WATCH: trading có thể trả lời chậm tới mức Telegram từ chối `answer`; kết quả của kill
+        # switch vẫn phải đến được tin nhắn.
+        try:
+            await query.answer(reply.text, show_alert=True)
+        except AiogramError as err:
+            log.warning("telegram_answer_failed", error=str(err))
+        if reply.final and isinstance(query.message, Message):
+            await _close(query.message, reply.text)
 
     return router
 

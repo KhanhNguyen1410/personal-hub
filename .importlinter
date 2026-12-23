@@ -5,6 +5,7 @@ root_packages =
     core
     learning
     telegram_bot
+    trading
 include_external_packages = True
 
 [importlinter:contract:tools-stay-out-of-production]
@@ -13,6 +14,9 @@ type = independence
 modules =
     hub_common
     hub_tools
+# WATCH: ngoại lệ duy nhất: fixture DB dùng chung trả `DatabaseSettings` cho test của service.
+ignore_imports =
+    hub_tools.testing.service_db -> hub_common.db
 
 [importlinter:contract:core-layers]
 name = core depends inward only
@@ -66,6 +70,32 @@ forbidden_modules =
     jwt
     argon2
 
+[importlinter:contract:trading-layers]
+name = trading depends inward only
+type = layers
+layers =
+    bootstrap
+    adapters
+    application
+    domain
+containers =
+    trading
+
+[importlinter:contract:trading-domain-is-pure]
+name = trading.domain imports no framework
+type = forbidden
+source_modules =
+    trading.domain
+forbidden_modules =
+    fastapi
+    starlette
+    sqlalchemy
+    httpx
+    pydantic
+    structlog
+    jwt
+    argon2
+
 [importlinter:contract:telegram-bot-layers]
 name = telegram_bot depends inward only
 type = layers
@@ -98,6 +128,7 @@ source_modules =
     core
     learning
     telegram_bot
+    trading
     hub_common.web
     hub_common.db
     hub_common.auth
@@ -112,5 +143,6 @@ modules =
     core
     learning
     telegram_bot
+    trading
 
 # WATCH: import-linter báo lỗi nếu module không tồn tại; thêm module mới vào danh sách khi tạo.

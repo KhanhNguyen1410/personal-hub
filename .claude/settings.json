@@ -92,7 +92,19 @@
       "Bash(git clean *)",
       "Bash(*inventories/prod*)",
       "Read(./var/keys/**)",
-      "Read(./var/certs/*.key)"
+      "Read(./var/certs/*.key)",
+      "Read(./var/secrets/**)",
+      "Edit(./var/secrets/**)",
+      "Write(./var/secrets/**)",
+      "Bash(cat *var/secrets*)",
+      "Bash(head *var/secrets*)",
+      "Bash(tail *var/secrets*)",
+      "Bash(less *var/secrets*)",
+      "Bash(more *var/secrets*)",
+      "Bash(grep *var/secrets*)",
+      "Bash(strings *var/secrets*)",
+      "Bash(xxd *var/secrets*)",
+      "Bash(od *var/secrets*)"
     ]
   },
   "hooks": {

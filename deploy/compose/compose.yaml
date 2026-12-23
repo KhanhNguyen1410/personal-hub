@@ -2,6 +2,26 @@
 # `up` sẽ tạo lại container của project kia.
 name: personal-hub-dev
 
+# Adjustable HUB_TRADING_* settings, for both `trading` and `trading-worker`.
+# WATCH: khoá không có giá trị = Compose lấy từ `.env`; `.env` không đặt thì container cũng
+# không có biến đó và mặc định trong code được dùng. Thêm setting mới thì thêm vào đây.
+# Host của sàn (HUB_TRADING_BYBIT_BASE_URL) cố ý KHÔNG đi qua: P4 chỉ testnet.
+x-trading-settings: &trading-settings-env
+  HUB_TRADING_LOG_LEVEL:
+  HUB_TRADING_SYMBOLS:
+  HUB_TRADING_RISK_PER_TRADE:
+  HUB_TRADING_MAX_DAILY_LOSS:
+  HUB_TRADING_MAX_TRADES_PER_DAY:
+  HUB_TRADING_MAX_LEVERAGE:
+  HUB_TRADING_MAX_MARGIN_FRACTION:
+  HUB_TRADING_APPROVAL_TTL_SECONDS:
+  HUB_TRADING_MAX_PRICE_DRIFT:
+  HUB_TRADING_TAKER_FEE:
+  HUB_TRADING_BACKTEST_SLIPPAGE:
+  HUB_TRADING_RECV_WINDOW_MS:
+  HUB_TRADING_REQUEST_TIMEOUT_SECONDS:
+  HUB_TRADING_READINESS_TIMEOUT_SECONDS:
+
 services:
   postgres:
     image: postgres:19.0-alpine
@@ -89,6 +109,7 @@ services:
       # `make seed-service-clients` reads these inside the container and stores only an argon2
       # hash. Empty when .env lacks them: the CLI then refuses with a clear error (`make setup`).
       HUB_SERVICE_SECRET_LEARNING_WORKER: ${HUB_SERVICE_SECRET_LEARNING_WORKER:-}
+      HUB_SERVICE_SECRET_TRADING_WORKER: ${HUB_SERVICE_SECRET_TRADING_WORKER:-}
       HUB_SERVICE_SECRET_TELEGRAM_BOT: ${HUB_SERVICE_SECRET_TELEGRAM_BOT:-}
     volumes:
       # WATCH: read-only. The signing keys are created on the host by `make dev-keys`.
@@ -192,6 +213,91 @@ services:
       temporal-namespace:
         condition: service_completed_successfully
 
+  # `trading` (P4): API of the journal and kill switch. `make up profile="web trading"` starts it.
+  # Like `learning` it does not wait for `core`. The worker that holds the exchange key comes later.
+  trading-migrate:
+    build: &trading-build
+      context: ../..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        SERVICE: trading
+    image: personal-hub-trading:dev
+    profiles: ["trading"]
+    command: ["alembic", "-c", "services/trading/alembic.ini", "upgrade", "head"]
+    restart: "no"
+    mem_limit: 128m
+    environment: &trading-db-env
+      HUB_DB_HOST: postgres
+      HUB_DB_PORT: "5432"
+      HUB_DB_NAME: ${HUB_DB_NAME:?}
+      HUB_DB_USER: trading_svc
+      HUB_DB_PASSWORD: ${HUB_DB_PASSWORD_TRADING:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  trading:
+    build: *trading-build
+    image: personal-hub-trading:dev
+    command: ["uvicorn", "trading.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    profiles: ["trading"]
+    # Measured 112 MiB after the smoke tests (P4 Task 10): 128m left 13 % headroom.
+    mem_limit: 160m
+    environment:
+      <<: [*trading-db-env, *trading-settings-env]
+      HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
+      HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
+      # The API starts the kill-switch workflow; it connects on first use, so it boots without Temporal.
+      HUB_TEMPORAL_ADDRESS: temporal:7233
+      HUB_TEMPORAL_NAMESPACE: hub
+    depends_on:
+      postgres:
+        condition: service_healthy
+      trading-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # `trading-worker` (P4, ADR-016): the only holder of the Bybit testnet key. Own profile on purpose:
+  # `profile="web trading"` (CI smoke, dev) must start without the two secret files; a missing
+  # file makes `up` fail. Run with `make up profile="web learning engine trading trading-worker"`.
+  trading-worker:
+    build: *trading-build
+    image: personal-hub-trading:dev
+    command: ["python", "-m", "trading.worker"]
+    profiles: ["trading-worker"]
+    mem_limit: 160m
+    # Exits when Temporal, core or the exchange cannot be reached at start; Compose starts it again.
+    restart: on-failure
+    # WATCH: Compose mounts the secret files with the host's owner and mode (0600, owner = you).
+    # The image user (10001) could not read them, so run as your own uid (default 1000, WSL).
+    user: "${HUB_TRADING_WORKER_UID:-1000}:${HUB_TRADING_WORKER_GID:-1000}"
+    secrets: [bybit_api_key, bybit_api_secret]
+    environment:
+      <<: [*trading-db-env, *trading-settings-env]
+      HUB_TRADING_BYBIT_ENVIRONMENT: testnet
+      HUB_TRADING_CORE_URL: http://core:8000
+      HUB_TEMPORAL_ADDRESS: temporal:7233
+      HUB_TEMPORAL_NAMESPACE: hub
+      HUB_SERVICE_CLIENT_TOKEN_URL: http://core:8000/v1/auth/token
+      HUB_SERVICE_CLIENT_CLIENT_ID: trading-worker
+      HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_TRADING_WORKER:-}
+    depends_on:
+      # `required: false`: the profile `trading-worker` alone is a valid project (like learning-worker).
+      trading-migrate:
+        condition: service_completed_successfully
+        required: false
+      temporal-namespace:
+        condition: service_completed_successfully
+
   # `telegram-bot` (profile `telegram`, ADR-011): the only holder of the bot token. Web side
   # (POST /v1/messages, health) and long polling in one process. No published port; it needs
   # outbound HTTPS to api.telegram.org only.
@@ -212,6 +318,8 @@ services:
       HUB_TELEGRAM_BOT_TOKEN: ${HUB_TELEGRAM_BOT_TOKEN:-}
       HUB_TELEGRAM_CHAT_ID: ${HUB_TELEGRAM_CHAT_ID:-}
       HUB_TELEGRAM_CORE_URL: http://core:8000
+      # `/kill`. No depends_on: without trading the bot says it could not reach it.
+      HUB_TELEGRAM_TRADING_URL: http://trading:8000
       HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
       HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
       HUB_SERVICE_CLIENT_TOKEN_URL: http://core:8000/v1/auth/token
@@ -392,6 +500,14 @@ services:
       timeout: 3s
       retries: 10
       start_period: 5s
+
+# ADR-016: files, not environment variables, so `docker inspect` never shows them. Only
+# `trading-worker` lists them. Keep them out of git: `var/` is ignored.
+secrets:
+  bybit_api_key:
+    file: ../../var/secrets/bybit_api_key
+  bybit_api_secret:
+    file: ../../var/secrets/bybit_api_secret
 
 networks:
   default:

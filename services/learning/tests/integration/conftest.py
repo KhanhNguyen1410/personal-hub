@@ -5,8 +5,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
 from learning_api import DEFAULT_SCOPES, ISSUER, JWKS_URL, LearningApi
 from sqlalchemy import text
@@ -16,13 +14,8 @@ from testcontainers.core.container import DockerContainer
 from hub_common.auth import AuthSettings
 from hub_common.db import DatabaseSettings, create_database_engine
 from hub_common.testing.tokens import TokenFactory
-from hub_tools.testing.postgres import (
-    DATABASE_NAME,
-    PASSWORDS,
-    POSTGRES_PORT,
-    PostgresStartError,
-    start_postgres,
-)
+from hub_tools.testing.postgres import PostgresStartError, start_postgres
+from hub_tools.testing.service_db import migrated_service_database, service_database
 from learning.bootstrap import create_app
 from learning.settings import LearningSettings
 
@@ -42,27 +35,16 @@ def postgres() -> Iterator[DockerContainer]:
 @pytest.fixture
 def learning_database(postgres: DockerContainer) -> DatabaseSettings:
     """Settings that log in as `learning_svc` to the server above."""
-    return DatabaseSettings.model_validate(
-        {
-            "host": postgres.get_container_host_ip(),
-            "port": postgres.get_exposed_port(POSTGRES_PORT),
-            "name": DATABASE_NAME,
-            "user": "learning_svc",
-            "password": PASSWORDS["learning"],
-        }
-    )
+    return service_database("learning", postgres)
 
 
-ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
+MIGRATIONS_DIR = Path(__file__).parents[2] / "migrations"
 
 
 @pytest.fixture
-def migrated_database(learning_database: DatabaseSettings) -> DatabaseSettings:
+def migrated_database(postgres: DockerContainer) -> DatabaseSettings:
     """Schema at head. The container is shared, so tables are wiped per test."""
-    config = Config(str(ALEMBIC_INI))
-    config.attributes["database"] = learning_database
-    command.upgrade(config, "head")
-    return learning_database
+    return migrated_service_database("learning", postgres, MIGRATIONS_DIR)
 
 
 @pytest.fixture

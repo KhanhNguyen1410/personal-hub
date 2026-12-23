@@ -1,10 +1,12 @@
 """Composition root: the web app (POST /v1/messages, health) and long polling in one process."""
 
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Final
 
 import httpx
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, Router
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 from fastapi import FastAPI
@@ -23,11 +25,18 @@ from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_han
 from hub_common.web.health import health_router
 from telegram_bot.adapters.core_api import CoreApprovalApi
 from telegram_bot.adapters.http.messages import build_messages_router
-from telegram_bot.adapters.telegram.bot import Polling, build_router
+from telegram_bot.adapters.telegram.bot import Polling, build_kill_router, build_router
 from telegram_bot.adapters.telegram.messenger import AiogramMessenger
+from telegram_bot.adapters.trading_api import TradingKillApi
 from telegram_bot.application.decide import HandleDecisionCallback
+from telegram_bot.application.kill import ConfirmKill, RequestKill
 from telegram_bot.domain.errors import TelegramUnavailable
+from telegram_bot.domain.kill import KillNonces
 from telegram_bot.settings import TelegramSettings
+
+# WATCH: phải dài hơn thời gian `trading` chờ Temporal khi khởi động kill workflow (10 s), nếu
+# không bot bỏ cuộc trước khi nhận được câu trả lời 503 "đã chặn, chưa đóng".
+KILL_TIMEOUT_SECONDS: Final = 15
 
 PROBLEMS: dict[type[Exception], ProblemSpec] = {
     TelegramUnavailable: ProblemSpec(
@@ -57,15 +66,13 @@ def create_app(
     configure_logging(level=settings.log_level)
     timeout = settings.request_timeout_seconds
     http = httpx.AsyncClient(timeout=timeout)
-    core = httpx.AsyncClient(
-        base_url=settings.core_url,
-        auth=ServiceTokenAuth(ServiceTokenProvider(http, service_client)),
-        timeout=timeout,
-    )
+    token = ServiceTokenAuth(ServiceTokenProvider(http, service_client))
+    core, trading = _service_clients(settings, token)
     bot = _bot(settings)
     dispatcher = Dispatcher()
     handle = HandleDecisionCallback(api=CoreApprovalApi(core), owner_chat_id=settings.chat_id)
     dispatcher.include_router(build_router(handle, settings.chat_id))
+    dispatcher.include_router(_kill_router(trading, settings.chat_id))
     polling = Polling(dispatcher, bot, timeout_seconds=settings.polling_timeout_seconds)
 
     @asynccontextmanager
@@ -75,6 +82,7 @@ def create_app(
         await polling.stop()
         await bot.session.close()
         await core.aclose()
+        await trading.aclose()
         await http.aclose()
 
     app = FastAPI(lifespan=lifespan, title="hub telegram-bot")
@@ -89,6 +97,27 @@ def create_app(
     messenger = AiogramMessenger(bot, settings.chat_id, timeout_seconds=int(timeout))
     app.include_router(build_messages_router(messenger))
     return app
+
+
+def _service_clients(
+    settings: TelegramSettings, token: ServiceTokenAuth
+) -> tuple[httpx.AsyncClient, httpx.AsyncClient]:
+    """`core` and `trading`, both as `client:telegram-bot`."""
+    core = httpx.AsyncClient(
+        base_url=settings.core_url, auth=token, timeout=settings.request_timeout_seconds
+    )
+    trading = httpx.AsyncClient(
+        base_url=settings.trading_url, auth=token, timeout=KILL_TIMEOUT_SECONDS
+    )
+    return core, trading
+
+
+def _kill_router(trading: httpx.AsyncClient, owner_chat_id: int) -> Router:
+    nonces = KillNonces(time.monotonic)
+    return build_kill_router(
+        RequestKill(nonces=nonces, owner_chat_id=owner_chat_id),
+        ConfirmKill(api=TradingKillApi(trading), nonces=nonces, owner_chat_id=owner_chat_id),
+    )
 
 
 def _bot(settings: TelegramSettings) -> Bot:

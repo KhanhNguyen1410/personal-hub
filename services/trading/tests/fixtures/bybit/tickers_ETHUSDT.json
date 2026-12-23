@@ -1,0 +1,46 @@
+{
+  "_source": "recorded",
+  "retCode": 0,
+  "retMsg": "OK",
+  "result": {
+    "category": "linear",
+    "list": [
+      {
+        "symbol": "ETHUSDT",
+        "lastPrice": "1542.39",
+        "indexPrice": "1550.09",
+        "markPrice": "1546.18",
+        "prevPrice24h": "1487.61",
+        "price24hPcnt": "0.036824",
+        "highPrice24h": "7230.81",
+        "lowPrice24h": "1045.05",
+        "prevPrice1h": "1566.92",
+        "openInterest": "130067.25",
+        "openInterestValue": "201107380.61",
+        "singleOpenInterest": "65033.63",
+        "singleOpenInterestValue": "100553698.03",
+        "turnover24h": "15163395.8846",
+        "volume24h": "7159.1100",
+        "fundingRate": "0.000025",
+        "nextFundingTime": "1797984000000",
+        "predictedDeliveryPrice": "",
+        "basisRate": "",
+        "deliveryFeeRate": "",
+        "deliveryTime": "0",
+        "ask1Size": "0.06",
+        "bid1Price": "1542.39",
+        "ask1Price": "1551.34",
+        "bid1Size": "0.02",
+        "basis": "",
+        "preOpenPrice": "",
+        "preQty": "",
+        "curPreListingPhase": "",
+        "fundingIntervalHour": "2",
+        "basisRateYear": "",
+        "fundingCap": "0.00333"
+      }
+    ]
+  },
+  "retExtInfo": {},
+  "time": 1797983824795
+}

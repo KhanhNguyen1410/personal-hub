@@ -4,8 +4,6 @@ from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from core_api import Api
 from core_app import build_api
 from sqlalchemy import text
@@ -13,13 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.core.container import DockerContainer
 
 from hub_common.db import DatabaseSettings, create_database_engine
-from hub_tools.testing.postgres import (
-    DATABASE_NAME,
-    PASSWORDS,
-    POSTGRES_PORT,
-    PostgresStartError,
-    start_postgres,
-)
+from hub_tools.testing.postgres import PostgresStartError, start_postgres
+from hub_tools.testing.service_db import migrated_service_database, service_database
 
 
 @pytest.fixture(scope="session")
@@ -37,27 +30,16 @@ def postgres() -> Iterator[DockerContainer]:
 @pytest.fixture
 def core_database(postgres: DockerContainer) -> DatabaseSettings:
     """Settings that log in as `core_svc` to the server above."""
-    return DatabaseSettings.model_validate(
-        {
-            "host": postgres.get_container_host_ip(),
-            "port": postgres.get_exposed_port(POSTGRES_PORT),
-            "name": DATABASE_NAME,
-            "user": "core_svc",
-            "password": PASSWORDS["core"],
-        }
-    )
+    return service_database("core", postgres)
 
 
-ALEMBIC_INI = Path(__file__).parents[2] / "alembic.ini"
+MIGRATIONS_DIR = Path(__file__).parents[2] / "migrations"
 
 
 @pytest.fixture
-def migrated_database(core_database: DatabaseSettings) -> DatabaseSettings:
+def migrated_database(postgres: DockerContainer) -> DatabaseSettings:
     """Schema at head with empty tables. The container is shared, so rows are wiped per test."""
-    config = Config(str(ALEMBIC_INI))
-    config.attributes["database"] = core_database
-    command.upgrade(config, "head")
-    return core_database
+    return migrated_service_database("core", postgres, MIGRATIONS_DIR)
 
 
 @pytest.fixture

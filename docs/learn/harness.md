@@ -259,3 +259,48 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
 - **Chạy liên tục nhiều task trong một phiên** (Task 3–10, theo yêu cầu của Khánh): ledger `.superpowers/sdd/plan-p3/`
   giữ được chỗ dừng qua một lần nén context; mọi lệch plan nằm ở dòng `Ruling:`.
 - **Còn chặn ngoài tầm Claude:** smoke Telegram thật (cần bot token trong `.env`), push/CI/merge (cần Khánh đồng ý).
+
+## P4: chặn đọc bí mật sàn, rút phần DB chung (Task 0)
+
+- **Luật deny mới** (`.claude/settings.json`): `Read`/`Edit`/`Write(./var/secrets/**)` và `Bash(cat|head|tail|less|more|grep|strings|xxd|od *var/secrets*)`.
+  Lý do (Review Focus 5): API key Bybit nằm ở `var/secrets/`; nếu Claude đọc thì key đi vào transcript.
+  **Không** có `Bash(*var/secrets*)` chung vì nó chặn luôn `test -f var/secrets/bybit_api_key`, đúng lệnh dùng để kiểm file tồn tại.
+  Danh sách lệnh đọc không kín (`python -c`, `cp`...): lớp chắn thật là key chỉ mount vào `trading-worker`, kiểu `SecretStr`.
+- **Rule of three:** `trading` là service DB thứ 3 nên `env.py` của alembic về `hub_common.db.migrations.run_migrations`
+  (mỗi service còn 3 dòng) và fixture "DB đã migrate" về `hub_tools.testing.service_db`.
+- **WATCH:** `hub_tools` và `hub_common` độc lập theo import-linter; `service_db` cần `DatabaseSettings` nên có một
+  `ignore_imports` đúng một dòng trong `.importlinter`.
+- `ruff format` kiểm cả code trong `docs/plan-*.md`: plan P4 phải chạy `make format` sau khi commit plan.
+
+## P4: nghiệm thu (2026-12-23, Task 10)
+
+- **Số đo RAM** (`docker stats --no-stream` sau `make smoke`, MiB, trần trong ngoặc): `trading` 111.7 (128 → nâng 160),
+  `trading-worker` 109.6 (160; **bản thế thân**, xem dưới), `core` 110.7 (256), `learning` 111.7 (160),
+  `learning-worker` 95 (160), `postgres` 130.5 (512), `temporal` 101.9 (384), `temporal-ui` 10.9 (128),
+  `gateway` 66.5 (96), `web` 22, `landing` 21.6. Cộng ≈ 890 MiB; thêm `telegram-bot` 118 (số P3) ≈ 1.0 GB.
+- **Đầu vào đề xuất VPS (§8):** P4 thêm ≈ 220 MiB (dự trù 240). Với P5 (quan sát ~1–1.2 GB) tổng ≈ 2.0–2.2 GB,
+  dưới mốc 3.5 GB; chưa có lý do đổi cỡ máy trong §8.
+- **Bản thế thân:** worker thật thoát ở preflight (key testnet 10003) nên đo một process cùng image, import cả
+  `trading.worker`, chạy `Worker` trên queue rỗng, một connection DB. Thiếu client sàn và tải thật: đo lại.
+- **Connection:** 36 / 150 (ADR-004).
+- **Harness thêm:** `make trading-smoke`, `make e2e-seed-trading`, quét bí mật trong history (payload base64).
+- **Bài học:** (1) `make smoke` chạy mọi test marker `smoke`, nên test đặt lệnh thật phải `--ignore` và có test giữ
+  dòng đó. (2) E2E bấm nút nguy hiểm để lại trạng thái; smoke không được giả định DB sạch. (3) `compose logs` trả
+  stderr của container qua stderr của nó, `capture_output` chỉ lấy stdout thì mất traceback.
+- **Auto mode:** một lệnh đọc `.env` (chỉ lấy tên biến) bị chặn đúng theo luật deny; không cần tới nó.
+
+## P4: tổng kết harness (2026-12-23, Task 11)
+
+- **Review cuối một lần, sửa một đợt:** reviewer (Opus) trên `main...HEAD` vừa là bước 1 của Task 11 vừa là review cuối
+  nhánh; nó cũng phân loại các minor dồn lại từ Task 4–10 (sửa trước merge / ghi lại / bỏ). Một đợt sửa (Opus) làm hết
+  B1, S1–S8, gợi ý rẻ và tài liệu. Tìm được 1 lỗi chặn merge (B1) mà review từng task không thấy: lỗi nằm ở chỗ nối hai
+  task (Task 8b đổi nghĩa "lệnh đóng trả về" của Task 7).
+- **Minor "để sau" tích lại thành lỗi tiền:** 4/8 mục "nên sửa" là minor đã ghi ở review task trước (T8b đọc trước khi
+  đóng, T8 #5 tra cứu tuần tự, T9 onSettled, T10 auto-release). Bài học: minor chạm đường tiền thì sửa trong task, không
+  dồn; đã ghi vào `rulings.md`.
+- **Đổi workflow đang chạy:** có một `KillSwitchWorkflow` Running ở Temporal dev nên S3 bọc `workflow.patched`. Thêm
+  trường có mặc định vào payload (S1) và đổi timeout không cần patch; 6 history cũ vẫn replay xanh, không phải thu lại.
+- **Kiểm "có sẵn từ trước" bằng worktree:** cảnh báo `temporalio_sdk_core … activity_failure_include_heartbeat` trong
+  output `make check` cũng có ở `ad9fa69` (chạy cùng test trên `git worktree` + `PYTHONPATH`), không do đợt sửa.
+- **Chưa đạt, cần Khánh:** key testnet hợp lệ (10003), bot token mới, đồng ý push để có CI; khi đó chạy
+  `make trading-smoke` ×3 + `via=telegram`, thu lại history thật, đo RAM worker thật.
