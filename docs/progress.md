@@ -6,8 +6,8 @@
 ## Trạng thái hiện tại
 
 - **Phase:** P4 Trading: code Task 0–11 xong, review cuối (B1, S1–S8) và `/code-review high` (C1–C16) đã xử lý; nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
-- **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI. Spec §6 chờ Khánh duyệt ghi chú phiên bản.
-- **Bước tiếp theo:** Khánh duyệt đoạn spec §6 (mục "Đề xuất spec §6" trong `docs/notes/p4/rulings.md`), tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật, đo RAM worker; hỏi merge.
+- **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI. Spec §6 đã cập nhật (Khánh duyệt 23/12/2026).
+- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật, đo RAM worker; hỏi merge.
 - **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới; đồng ý push.
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
@@ -52,7 +52,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - `make check` exit 0: `1521 passed, 37 deselected, 1 warning`, `coverage gate passed`; FE `102 passed` + `12 passed`.
   - Re-review (I1, M1–M3): RED `assert (CLOSED, 1) == (UNKNOWN, 0)` khi chỉ có giao dịch tay; `DID NOT RAISE ResolveRefused`. Sau sửa: `make check` exit 0, `1539 passed, 37 deselected, 1 warning`, `coverage gate passed`; FE `102 passed` + `12 passed`; replay 6 history cũ xanh.
 - **Chưa kiểm được:** hành vi `cancel-all` mới và việc sàn tự gỡ SL/TP chỉ dựa vào tài liệu Bybit (key còn 10003); ba nhánh `patched` mới chưa có history.
-- **Câu hỏi mở:** duyệt đoạn spec §6? đồng ý push + PR nháp?
+- **Câu hỏi mở:** đồng ý push + PR nháp?
 - **Bước tiếp theo:** key + token → vòng thật → hỏi merge.
 
 | Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
@@ -69,7 +69,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - RED S2 `assert (1, 0) == (3, 0)`; S3 `assert 30 == 0` (30 lần tra cứu); S4 6 case `2xx-no-retcode`/`2xx-not-object` FAILED; S5 `TypeError: … unexpected keyword argument 'approval_orphan_after'`; S6 `Unable to find an element with the text: Đã chặn lệnh mới…`; S7 `ImportError: cannot import name 'require_not_halted'`.
   - Replay 6 history xanh, không thu lại.
   - `make check` exit 0: `1453 passed, 37 deselected, 1 warning` (protobuf FutureWarning có sẵn), `coverage gate passed`; FE `102 passed` + `12 passed`.
-- **Câu hỏi mở:** duyệt đoạn spec §6? đồng ý push + PR nháp?
+- **Câu hỏi mở:** đồng ý push + PR nháp?
 - **Bước tiếp theo:** key + token → vòng thật → hỏi merge.
 
 | Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |

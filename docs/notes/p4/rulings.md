@@ -77,9 +77,9 @@ Quyết định có ảnh hưởng tiền đánh dấu 💰. Khánh có thể ph
 - 💰 Ruling (re-review M3): `resolve-trade` từ chối mọi lệnh đã khớp (kể cả `unknown`, không chỉ `open`) khi closed-pnl chưa đủ; `--without-pnl` cho qua và được ghi vào event — giá nếu sai: người vận hành phải chạy lại lệnh.
 - Ruling (re-review M2): `NotifyWorkflow` gửi hết rồi mới kết thúc Failed nếu mất thông báo; không cần `patched` (chỉ đổi lệnh kết thúc, workflow đang chạy chưa ghi lệnh đó) — giá nếu sai: một run Failed trong Temporal.
 
-## Đề xuất spec §6 (chờ Khánh duyệt, chưa áp dụng)
+## Spec §6 (Khánh duyệt 23/12/2026, đã áp dụng)
 
-Thay dòng Trading ở `docs/spec.md` §6 bằng:
+Dòng Trading ở `docs/spec.md` §6 đã thay bằng:
 
 | Trading | Bybit API v5 (testnet ở P4, mainnet từ P8) qua `httpx` tự viết, ký HMAC-SHA256 bằng stdlib, không thêm dependency (ADR-013); chỉ báo và backtest tự viết bằng `Decimal` (ADR-014); key sàn là Docker secret chỉ `trading-worker` đọc (ADR-016). Chốt ở P4 (23/12/2026). |
 

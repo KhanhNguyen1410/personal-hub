@@ -665,7 +665,7 @@ async def test_trading_api_keeps_serving_when_worker_and_temporal_are_down(gatew
 
 - [x] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; đường đi của key (secret file → `BybitCredentials` → header) và mọi chỗ có thể in nó; mọi `execute_activity` gọi sàn và `RetryPolicy` của nó; làm tròn qty/SL/TP; bảng chuyển trạng thái; scope của 3 client và dev user; float lọt vào domain.
 - [x] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do. Chạy `/code-review high` (điều phối chạy sau đợt sửa).
-- [ ] **Bước 3:** `/phase-close`: `docs/learn/p4.md` (sơ đồ luồng tín hiệu → lệnh → đóng; kill switch; 5–10 đoạn `file:dòng`; khái niệm mới: `Decimal` context và làm tròn, HMAC, `NO_RETRY` + đối soát, child workflow `ABANDON`, unique index một phần; lỗi thường gặp; thứ tự đọc), `docs/notes/p4/rulings.md`, ADR 013–016 "chấp nhận", spec §6 ghi chú phiên bản đã chốt (hỏi Khánh trước khi sửa spec), `learn/harness.md` mục P4. *(23/12: xong trừ spec §6, chờ Khánh duyệt đoạn ghi chú.)*
+- [x] **Bước 3:** `/phase-close`: `docs/learn/p4.md` (sơ đồ luồng tín hiệu → lệnh → đóng; kill switch; 5–10 đoạn `file:dòng`; khái niệm mới: `Decimal` context và làm tròn, HMAC, `NO_RETRY` + đối soát, child workflow `ABANDON`, unique index một phần; lỗi thường gặp; thứ tự đọc), `docs/notes/p4/rulings.md`, ADR 013–016 "chấp nhận", spec §6 ghi chú phiên bản đã chốt (hỏi Khánh trước khi sửa spec), `learn/harness.md` mục P4. *(23/12: xong; spec §6 cập nhật sau khi Khánh duyệt.)*
 - [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
 
 **Tiêu chí xong:** bảng Nghiệm thu P4 tick hết; CI xanh; Khánh đồng ý merge.

@@ -252,7 +252,7 @@ Hết hạn → workflow timeout → mặc định **từ chối**
 | FE | React (mới nhất, dự kiến 19.x), TypeScript, Vite, TanStack Query, TanStack Router |
 | Landing | Build tĩnh riêng (Astro hoặc Vite SSG) + **3D: three.js qua React Three Fiber + drei** (chốt ở P1) |
 | Telegram | `aiogram` hoặc `python-telegram-bot` (chốt ở P3) |
-| Trading | Bybit API v5 qua `httpx` tự viết (ADR-013); chỉ báo và backtest tự viết bằng `Decimal` (ADR-014) |
+| Trading | Bybit API v5 (testnet ở P4, mainnet từ P8) qua `httpx` tự viết, ký HMAC-SHA256 bằng stdlib, không thêm dependency (ADR-013); chỉ báo và backtest tự viết bằng `Decimal` (ADR-014); key sàn là Docker secret chỉ `trading-worker` đọc (ADR-016). Chốt ở P4 (23/12/2026). |
 | Test | pytest, pytest-asyncio, testcontainers, hypothesis, Temporal `WorkflowEnvironment`, Vitest, Testing Library, Playwright |
 | Chất lượng | ruff, mypy/pyright, pre-commit, coverage gate |
 | Đóng gói | Docker, Compose (có profiles), GHCR |
