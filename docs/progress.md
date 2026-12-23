@@ -45,6 +45,19 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P5 / Task 2: trace
+- **Đã làm:** `hub_common.otel` (settings, provider, instrument từng app/engine/client), `hub_common.observe` gom phần khởi động; log có `trace_id`, `span_id`; span `hub.request_id`; span tay cho Bybit; nâng `mem_limit` 5 process Python 160m → 192m.
+- **File đã đổi:** `libs/hub_common/src/hub_common/{otel/,observe,log}.py`, `web/{request_id,http_client}.py`, `temporal/interceptors.py`, `services/*/bootstrap.py`, hai `worker.py`, `trading/adapters/bybit/client.py`, `compose.yaml`, `.env.example`, test kèm theo.
+- **Lệnh để chạy / kiểm tra:** các phần của `make check` chạy song song; `make smoke`; `make engine-smoke`; `verifier`.
+- **Bằng chứng:**
+  - RED: `No module named 'hub_common.otel'`; test Bybit `not enough values to unpack (expected 1, got 0)` (chưa có span).
+  - Test: HTTP → workflow → activity chung một `trace_id`; span không có query, header, giá trị bind, key; Collector đóng cổng: 20 request < 1 s; Collector im lặng: tắt < 3 s.
+  - Chạy thật, không đặt `HUB_OBS_*`: `make smoke` `30 passed`, `make engine-smoke` `4 passed`; log `trading` có `"trace_id": "3dadc24b…"`.
+  - Đủ bộ: `1589 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `102` + `12`. `verifier`: lint, types, imports, web-check và 5/6 package xanh; package `trading` của nó chưa trả kết quả cuối, kết quả lấy từ bộ đủ.
+  - RAM trước → sau (MiB, sau smoke): `core` 117 → 125, `learning` 117 → 131, `trading` 104 → 125. Bảng đủ: `notes/p5/task-02-tracing.md`.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 3.
+
 ### 2026-12-23 · P5 / Task 1: log đủ dùng, `request_id` xuyên HTTP và Temporal
 - **Đã làm:** `hub_common.correlation` (contextvar + structlog + baggage), `internal_client`, `ActivityContextInterceptor`, `TracingInterceptor` ở `connect()`; uvicorn qua JSON, bỏ dòng `/health` và `/metrics`, `process_crashed` một dòng; settings có bí mật không in giá trị nhập; mỗi update Telegram một id. Ngoài plan: `hide_parameters` cho SQLAlchemy, lỗi 500 chỉ ghi một lần (xem `notes/p5/rulings.md`).
 - **File đã đổi:** `libs/hub_common/src/hub_common/{correlation,log}.py`, `web/{http_client,request_id,problems}.py`, `temporal/{client,worker,interceptors}.py`, `testing/{temporal,tracing}.py`, `auth/service_token.py`, `db/{settings,engine}.py`, `services/*/bootstrap.py`, hai `worker.py`, `telegram_bot/{settings.py,adapters/telegram/bot.py}`, `hub_tools/activity_retry_lint.py`, test kèm theo.

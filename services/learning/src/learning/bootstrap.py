@@ -17,6 +17,8 @@ from hub_common.auth import (
 )
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
+from hub_common.observe import observe_app, observe_process
+from hub_common.otel import ObservabilitySettings, instrument_engine
 from hub_common.temporal.approval import ApprovalActivities
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
@@ -63,7 +65,7 @@ def create_app(
     settings = settings or LearningSettings()
     database = database or DatabaseSettings()
     auth = auth or AuthSettings()
-    configure_logging(level=settings.log_level)
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
     storage = LocalStorage(settings.files_dir)  # fails now, not at the first upload
     engine = create_database_engine(database)
     # LEARN: JWKSClient chỉ gọi core khi cần khoá, không gọi trong đường xử lý request, nên core
@@ -76,6 +78,7 @@ def create_app(
         yield
         await http_client.aclose()
         await engine.dispose()
+        stop_observing()
 
     app = FastAPI(lifespan=lifespan, title="hub learning")
     app.state.engine = engine
@@ -123,6 +126,7 @@ def create_app(
             )
         )
     )
+    observe_app(app, engine)
     return app
 
 
@@ -137,6 +141,7 @@ async def build_worker_dependencies(
     The worker reaches core with its own service token (`learning-worker`), never a user's.
     """
     engine = create_database_engine(database)
+    instrument_engine(engine)
     timeout = settings.request_timeout_seconds
     token_http = internal_client(timeout=timeout)
     core = internal_client(

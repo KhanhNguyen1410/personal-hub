@@ -11,6 +11,8 @@ import structlog
 from hub_common.auth import ServiceClientSettings
 from hub_common.db import DatabaseSettings
 from hub_common.log import configure_logging
+from hub_common.observe import observe_process
+from hub_common.otel import ObservabilitySettings
 from hub_common.temporal import TemporalSettings, connect
 from hub_common.temporal.worker import run_worker
 from learning.adapters.temporal.schedule import ensure_morning_schedule
@@ -21,10 +23,7 @@ from learning.settings import LearningSettings
 log = structlog.get_logger()
 
 
-async def main() -> None:
-    configure_logging()  # before the settings: a bad one must be one JSON line too
-    settings = LearningSettings()
-    configure_logging(level=settings.log_level)
+async def serve(settings: LearningSettings) -> None:
     client = await connect(TemporalSettings())
     await ensure_morning_schedule(client)
     async with build_worker_dependencies(
@@ -35,6 +34,16 @@ async def main() -> None:
             client, task_queue=TASK_QUEUE, workflows=[MorningPlanWorkflow], activities=activities
         )
     log.info("learning_worker_stopped")
+
+
+async def main() -> None:
+    configure_logging()  # before the settings: a bad one must be one JSON line too
+    settings = LearningSettings()
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
+    try:
+        await serve(settings)
+    finally:
+        stop_observing()
 
 
 if __name__ == "__main__":

@@ -229,7 +229,7 @@ def instrument_engine(engine: AsyncEngine) -> None: ...
 - `BybitClient.send`: span tay `bybit {method} {path}` chỉ với attribute `http.request.method`, `url.path`, `http.response.status_code`, và `bybit.ret_code`; không query, header, body.
 - `log.py`: processor thêm `trace_id` (32 hex) và `span_id` khi span hiện tại hợp lệ.
 
-- [ ] **Bước 1: Test đỏ** (`InMemorySpanExporter`, provider tiêm qua fixture, trả lại sau test)
+- [x] **Bước 1: Test đỏ** (`InMemorySpanExporter`, provider tiêm qua fixture, trả lại sau test)
 ```python
 async def test_server_span_carries_the_request_id() -> None: ...
 async def test_one_trace_spans_http_workflow_and_activity() -> None:     # FastAPI → start_workflow → activity: cùng trace_id
@@ -240,9 +240,9 @@ async def test_bybit_span_holds_no_key_signature_or_query() -> None:      # qué
 async def test_bybit_client_sends_no_traceparent_or_request_id() -> None: ...
 async def test_unreachable_collector_neither_slows_nor_fails_a_request() -> None:   # endpoint cổng đóng; 20 request < 1 s; shutdown() < 3 s
 ```
-- [ ] **Bước 2:** code tới khi xanh; gọi `configure_tracing` ở `create_app` (shutdown trong lifespan) và ở `worker.main` (trước `connect`, shutdown trong `finally`).
-- [ ] **Bước 3: Đo** `docker stats` của 6 process Python trước và sau, ghi vào `docs/notes/p5/`. Quy tắc trần ≥ 1,3 × số đo: vượt thì nâng `mem_limit` service đó và ghi vào `learn/harness.md`.
-- [ ] **Bước 4: Commit** `feat(common): trace requests, workflows and activities`.
+- [x] **Bước 2:** code tới khi xanh; gọi `configure_tracing` ở `create_app` (shutdown trong lifespan) và ở `worker.main` (trước `connect`, shutdown trong `finally`).
+- [x] **Bước 3: Đo** `docker stats` của 6 process Python trước và sau, ghi vào `docs/notes/p5/`. Quy tắc trần ≥ 1,3 × số đo: vượt thì nâng `mem_limit` service đó và ghi vào `learn/harness.md`.
+- [x] **Bước 4: Commit** `feat(common): trace requests, workflows and activities`.
 
 **Tiêu chí xong:** test bí mật và test Collector chết xanh; `make engine-smoke` xanh khi không đặt `HUB_OBS_*`.
 

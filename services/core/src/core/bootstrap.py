@@ -54,6 +54,8 @@ from core.settings import CoreSettings
 from hub_common.auth import StaticKeySource, install_auth
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
+from hub_common.observe import observe_app, observe_process
+from hub_common.otel import ObservabilitySettings
 from hub_common.temporal import TemporalSettings
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
@@ -121,7 +123,7 @@ def create_app(  # noqa: PLR0913 - test seams, all optional; production passes n
     configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = settings or CoreSettings()
     database = database or DatabaseSettings()
-    configure_logging(level=settings.log_level)
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
     # LEARN: engine tạo ngay (nó chỉ kết nối khi dùng lần đầu) để test không cần chạy lifespan;
     # lifespan chỉ lo phần dọn dẹp.
     engine = create_database_engine(database)
@@ -134,6 +136,7 @@ def create_app(  # noqa: PLR0913 - test seams, all optional; production passes n
         yield
         await http_client.aclose()
         await engine.dispose()
+        stop_observing()
 
     app = FastAPI(lifespan=lifespan, title="hub core")
     app.state.engine = engine
@@ -171,15 +174,19 @@ def create_app(  # noqa: PLR0913 - test seams, all optional; production passes n
             )
         )
     )
-    entries = load_registry(settings.registry_file) if settings.registry_file else ()
-    fetcher = manifest_fetcher or HttpManifestFetcher(http_client)
-    registry = GetRegistry(entries=entries, fetcher=fetcher)
-    app.include_router(build_registry_router(registry=registry))
+    _wire_registry(app, settings, manifest_fetcher or HttpManifestFetcher(http_client))
+    observe_app(app, engine)
     return app
 
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def _wire_registry(app: FastAPI, settings: CoreSettings, fetcher: ManifestFetcher) -> None:
+    entries = load_registry(settings.registry_file) if settings.registry_file else ()
+    registry = GetRegistry(entries=entries, fetcher=fetcher)
+    app.include_router(build_registry_router(registry=registry))
 
 
 def _relay(

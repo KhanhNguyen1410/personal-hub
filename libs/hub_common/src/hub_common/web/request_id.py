@@ -6,6 +6,7 @@ from uuid import uuid4
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from hub_common.correlation import request_context, request_id_var, valid_request_id
+from hub_common.otel import tag_request_id
 
 __all__ = ["REQUEST_ID_HEADER", "RequestIdMiddleware", "accept_or_create", "request_id_var"]
 
@@ -47,5 +48,6 @@ class RequestIdMiddleware:
                     headers.append((name, request_id.encode()))
             await send(message)
 
+        tag_request_id(request_id)
         with request_context(request_id):
             await self.app(scope, receive, send_with_header)

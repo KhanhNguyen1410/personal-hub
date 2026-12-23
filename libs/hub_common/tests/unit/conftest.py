@@ -11,7 +11,10 @@ from pydantic import BaseModel
 
 from hub_common.correlation import request_id_from_baggage
 from hub_common.testing.tokens import DEFAULT_ISSUER, TokenFactory
+from hub_common.testing.tracing import spans
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
+
+__all__ = ["spans"]
 
 
 class ThingNotFoundError(Exception):

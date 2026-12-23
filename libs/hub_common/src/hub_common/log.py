@@ -7,6 +7,7 @@ from types import TracebackType
 from typing import Final, override
 
 import structlog
+from opentelemetry import trace
 from structlog.typing import EventDict, Processor, WrappedLogger
 
 from hub_common.correlation import install_propagation
@@ -25,6 +26,7 @@ UVICORN_LOGGERS: Final = ("uvicorn", "uvicorn.error", "uvicorn.access")
 ACCESS_LOGGER: Final = "uvicorn.access"
 ACCESS_PATH_INDEX: Final = 2  # record.args = (client, method, path, http version, status)
 QUIET_PATHS: Final = ("/health", "/metrics")
+TELEMETRY_LOGGERS: Final = "opentelemetry"
 REPORTED_MARK: Final = "_hub_reported"
 
 
@@ -42,6 +44,10 @@ class _NoiseFilter(logging.Filter):
             args = record.args
             path = args[ACCESS_PATH_INDEX] if isinstance(args, tuple) else ""
             return not str(path).startswith(QUIET_PATHS)
+        if record.name.startswith(TELEMETRY_LOGGERS):
+            # Export is best effort, and a dead Collector has an alert of its own.
+            record.levelno = min(record.levelno, logging.WARNING)
+            record.levelname = logging.getLevelName(record.levelno)
         # WATCH: uvicorn ghi lại lỗi 500 mà handler của ta đã ghi, nhưng ở ngoài request nên không
         # có request_id: một lỗi thành hai cảnh báo, một cái không tra được.
         error = record.exc_info[1] if isinstance(record.exc_info, tuple) else None
@@ -69,6 +75,15 @@ def redact_secrets(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDic
     return event_dict
 
 
+def add_trace_ids(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:
+    """Name the current span, so that a log line leads to its trace."""
+    span = trace.get_current_span().get_span_context()
+    if span.is_valid:
+        event_dict["trace_id"] = trace.format_trace_id(span.trace_id)
+        event_dict["span_id"] = trace.format_span_id(span.span_id)
+    return event_dict
+
+
 def configure_logging(*, level: str = "INFO", json: bool = True) -> None:
     """Send every log line, ours and the libraries', to stdout as JSON.
 
@@ -84,6 +99,7 @@ def configure_logging(*, level: str = "INFO", json: bool = True) -> None:
     # ProcessorFormatter nối hai bên để log của uvicorn/sqlalchemy cũng ra cùng định dạng.
     shared: list[Processor] = [
         structlog.contextvars.merge_contextvars,
+        add_trace_ids,
         redact_secrets,
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso", utc=True),

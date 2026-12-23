@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from testcontainers.core.container import DockerContainer
 
 from hub_common.db import DatabaseSettings, create_database_engine
+from hub_common.testing.tracing import spans
 from hub_tools.testing.postgres import (
     DATABASE_NAME,
     INIT_SCRIPT,
@@ -18,6 +19,8 @@ from hub_tools.testing.postgres import (
     PostgresStartError,
     start_postgres,
 )
+
+__all__ = ["spans"]
 
 
 def engine_for(container: DockerContainer, service: str, password: str) -> AsyncEngine:

@@ -21,6 +21,8 @@ from hub_common.auth import (
     install_auth,
 )
 from hub_common.log import configure_logging
+from hub_common.observe import observe_app, observe_process
+from hub_common.otel import ObservabilitySettings
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
 from hub_common.web.http_client import internal_client
@@ -70,7 +72,7 @@ def create_app(
     settings = settings or TelegramSettings()
     auth = auth or AuthSettings()
     service_client = service_client or ServiceClientSettings()
-    configure_logging(level=settings.log_level)
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
     timeout = settings.request_timeout_seconds
     http = internal_client(timeout=timeout)
     token = ServiceTokenAuth(ServiceTokenProvider(http, service_client))
@@ -88,6 +90,7 @@ def create_app(
         await core.aclose()
         await trading.aclose()
         await http.aclose()
+        stop_observing()
 
     app = FastAPI(lifespan=lifespan, title="hub telegram-bot")
     app.add_middleware(RequestIdMiddleware)
@@ -100,6 +103,7 @@ def create_app(
     )
     messenger = AiogramMessenger(bot, settings.chat_id, timeout_seconds=int(timeout))
     app.include_router(build_messages_router(messenger))
+    observe_app(app)
     return app
 
 

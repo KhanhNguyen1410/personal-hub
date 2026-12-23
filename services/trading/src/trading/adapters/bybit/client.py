@@ -9,10 +9,12 @@ from typing import Any, Final
 from urllib.parse import urlencode
 
 import httpx
+from opentelemetry import trace
+from opentelemetry.trace import Span, Status, StatusCode
 
 from trading.adapters.bybit.errors import check_body, error_for
 from trading.adapters.bybit.signing import sign
-from trading.domain.errors import ExchangeAuthFailed, ExchangeUnavailable
+from trading.domain.errors import ExchangeAuthFailed, ExchangeError, ExchangeUnavailable
 from trading.secrets import BybitCredentials
 from trading.settings import TradingSettings
 
@@ -22,6 +24,8 @@ CLIENT_ERROR_FLOOR: Final = 400
 BUSY_STATUSES: Final = frozenset({403, 429})
 UNAUTHORIZED: Final = 401
 MS_PER_SECOND: Final = 1000
+
+tracer = trace.get_tracer(__name__)
 
 Params = dict[str, str]
 Body = dict[str, Any]
@@ -84,6 +88,22 @@ class BybitClient:
 
     async def send(self, call: Call) -> dict[str, Any]:
         """One request; returns the parsed body without judging Bybit's `retCode`."""
+        # WATCH: span viết tay, không dùng instrumentation của httpx: nó ghi cả query và gửi
+        # `traceparent` ra sàn. `record_exception` tắt vì traceback kéo theo lỗi gốc của httpx.
+        with tracer.start_as_current_span(
+            f"bybit {call.method} {call.path}",
+            kind=trace.SpanKind.CLIENT,
+            attributes={"http.request.method": call.method, "url.path": call.path},
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            try:
+                return await self._send(call, span)
+            except ExchangeError as err:
+                span.set_status(Status(StatusCode.ERROR, f"{type(err).__name__}: {err}"))
+                raise
+
+    async def _send(self, call: Call, span: Span) -> dict[str, Any]:
         method, path = call.method, call.path
         query = urlencode(call.params) if call.params else ""
         # WATCH: chữ ký tính trên đúng chuỗi query / thân này, nên gửi chính các byte này, không để
@@ -100,7 +120,9 @@ class BybitClient:
         except httpx.HTTPError as err:
             msg = f"{method} {path}: {type(err).__name__}"
             raise ExchangeUnavailable(msg) from err
+        span.set_attribute("http.response.status_code", response.status_code)
         parsed = self._parse(method, path, response)
+        span.set_attribute("bybit.ret_code", parsed["retCode"])
         if self.tap is not None:
             self.tap(method, path, parsed)
         return parsed

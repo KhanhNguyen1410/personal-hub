@@ -9,6 +9,7 @@ from temporalio.exceptions import CancelledError as TemporalCancelledError
 from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor
 
 from hub_common.correlation import request_context, request_id_from_baggage
+from hub_common.otel import tag_request_id
 
 LAST_ATTEMPT_EVENT: Final = "activity_failed"  # level error
 RETRY_EVENT: Final = "activity_attempt_failed"  # level warning
@@ -39,6 +40,7 @@ class _ActivityContext(ActivityInboundInterceptor):
         info = activity.info()
         # A Schedule has no request behind it: its run id (a UUID) groups the whole run instead.
         request_id = request_id_from_baggage() or info.workflow_run_id or info.activity_id
+        tag_request_id(request_id)  # on `RunActivity:...`, opened by TracingInterceptor
         with (
             request_context(request_id),
             structlog.contextvars.bound_contextvars(

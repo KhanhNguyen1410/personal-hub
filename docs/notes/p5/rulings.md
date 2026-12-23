@@ -10,3 +10,9 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**. Quyết định
 - Ruling (T1): sửa `activity_retry_lint` để bỏ qua `super().execute_activity` — interceptor không phải lời gọi activity từ workflow — giá nếu sai: một workflow gọi qua `super()` không bị bắt.
 - Ruling (T1): CLI `request-approval` của `core` cũng dùng `internal_client` — nó gọi `telegram-bot` — giá nếu sai: không.
 - Ruling (T0–T4): chạy đúng các phần của `make check` nhưng chia test thành nhiều tiến trình song song rồi gộp coverage — cùng test, cùng ngưỡng, 1,5 phút thay vì 6 — giá nếu sai: lỗi chỉ hiện khi chạy tuần tự; `make check` nguyên bản chạy lại ở Task 4.
+- Ruling (T2): gom log + trace (và metric ở Task 3) vào `hub_common.observe` (`observe_process`, `observe_app`) — 4 service lặp cùng 6 dòng và `create_app` vượt 30 câu lệnh — giá nếu sai: thêm một lớp gọi.
+- Ruling (T2): `instrument_engine` dùng thẳng `EngineTracer` — `SQLAlchemyInstrumentor.instrument` vá toàn cục và chỉ nhận engine đầu tiên — giá nếu sai: nâng bản `0.67b2` có thể phải sửa dòng này.
+- Ruling (T2): hook ghi đè `http.url`, `http.target`, `http.user_agent` — plan cấm query và header trên span mà instrumentation mặc định ghi cả hai — giá nếu sai: khó tra lỗi do query.
+- Ruling (T2): log của `opentelemetry.*` tối đa là `warning` — export là best-effort, Collector chết đã có `ObservabilityDown` — giá nếu sai: lỗi cấu hình OTel chỉ hiện ở mức warning.
+- Ruling (T2): nâng `mem_limit` 5 process Python từ 160m lên 192m — số đo 125–131 MiB, quy tắc ≥ 1,3 lần — giá nếu sai: trần rộng hơn cần thiết khoảng 30 MiB mỗi container.
+- Ruling (T2): RAM `trading-worker` và `telegram-bot` chỉ đo RSS lúc import — không được dùng key Bybit thật, và không muốn bot nhận tin bằng token sắp đổi — giá nếu sai: số thật chỉ có ở Task 7.

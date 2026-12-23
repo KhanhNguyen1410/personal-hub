@@ -23,6 +23,8 @@ from hub_common.auth import (
 )
 from hub_common.db import DatabaseSettings, create_database_engine, database_check
 from hub_common.log import configure_logging
+from hub_common.observe import observe_app, observe_process
+from hub_common.otel import ObservabilitySettings, instrument_engine
 from hub_common.temporal import TemporalSettings, TemporalUnavailable, connect
 from hub_common.temporal.approval import ApprovalActivities
 from hub_common.temporal.retry import OUTAGE_BUDGET
@@ -216,6 +218,7 @@ async def build_worker_dependencies(
     an activity argument or result. It reaches core with its own service token (`trading-worker`).
     """
     engine = create_database_engine(database)
+    instrument_engine(engine)
     timeout = settings.request_timeout_seconds
     token_http = internal_client(timeout=timeout)
     core = internal_client(
@@ -288,7 +291,7 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
     settings = settings or TradingSettings()
     database = database or DatabaseSettings()
     auth = auth or AuthSettings()
-    configure_logging(level=settings.log_level)
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
     engine = create_database_engine(database)
     # LEARN: JWKSClient chỉ gọi core khi cần khoá, nên core chết thì trading vẫn phục vụ
     # nhờ khoá đã cache.
@@ -300,6 +303,7 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
         yield
         await http_client.aclose()
         await engine.dispose()
+        stop_observing()
 
     app = FastAPI(lifespan=lifespan, title="hub trading")
     app.state.engine = engine
@@ -337,4 +341,5 @@ def create_app(  # noqa: PLR0913 - one wiring point; the first four mirror `lear
             ReleaseKillSwitch(risk_state=risk_state, clock=_now),
         )
     )
+    observe_app(app, engine)
     return app

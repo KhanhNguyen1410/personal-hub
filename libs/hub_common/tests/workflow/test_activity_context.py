@@ -12,6 +12,10 @@ from uuid import UUID, uuid4
 
 import pytest
 import structlog
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
 from structlog.testing import capture_logs
 from temporal_context import (
     ChildWorkflow,
@@ -33,11 +37,13 @@ from temporalio.worker import ExecuteActivityInput, Worker
 
 from hub_common.correlation import request_context, request_id_var
 from hub_common.log import configure_logging
+from hub_common.otel import instrument_app
 from hub_common.temporal.interceptors import (
     LAST_ATTEMPT_EVENT,
     RETRY_EVENT,
     ActivityContextInterceptor,
 )
+from hub_common.web import RequestIdMiddleware
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -205,3 +211,43 @@ class _Terminal:
 
 def _input() -> ExecuteActivityInput:
     return ExecuteActivityInput(fn=always_fails, args=["flaky"], executor=None, headers={})
+
+
+async def test_one_trace_spans_http_workflow_and_activity(
+    local_temporal_env: WorkflowEnvironment, spans: InMemorySpanExporter
+) -> None:
+    client, probe, request_id = local_temporal_env.client, ContextProbe(), str(uuid4())
+    app = FastAPI()
+    app.add_middleware(RequestIdMiddleware)
+
+    @app.post("/start")
+    async def start() -> None:
+        await client.execute_workflow(
+            ParentWorkflow.run, id=f"test.traced.{uuid4()}", task_queue=TASK_QUEUE
+        )
+
+    instrument_app(app)
+    transport = ASGITransport(app=app)
+    async with (
+        running_worker(client, probe),
+        AsyncClient(transport=transport, base_url="http://test") as http,
+    ):
+        await http.post("/start", headers={"X-Request-Id": request_id})
+
+    finished = {span.name: span for span in spans.get_finished_spans()}
+    server, activity_span = finished["POST /start"], finished["RunActivity:record_id"]
+    assert {span.context.trace_id for span in finished.values()} == {server.context.trace_id}
+    assert "RunWorkflow:ParentWorkflow" in finished
+    assert activity_span.attributes is not None
+    assert activity_span.attributes["hub.request_id"] == request_id
+
+
+async def test_failed_activity_span_has_error_status(
+    local_temporal_env: WorkflowEnvironment,
+    spans: InMemorySpanExporter,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    await failures_of(local_temporal_env, capsys, "flaky", attempts=1)
+
+    (failed,) = [s for s in spans.get_finished_spans() if s.name == "RunActivity:always_fails"]
+    assert failed.status.status_code is StatusCode.ERROR

@@ -14,6 +14,8 @@ from temporalio.client import Client
 from hub_common.auth import ServiceClientSettings
 from hub_common.db import DatabaseSettings
 from hub_common.log import configure_logging
+from hub_common.observe import observe_process
+from hub_common.otel import ObservabilitySettings
 from hub_common.temporal import TemporalSettings, connect
 from hub_common.temporal.worker import run_worker
 from trading.adapters.temporal.ops_workflows import (
@@ -52,11 +54,7 @@ async def prepare_worker(
     await ensure_trading_schedules(client, settings)
 
 
-async def main() -> None:
-    configure_logging()  # before the settings: a bad one must be one JSON line too
-    settings = TradingSettings()
-    configure_logging(level=settings.log_level)
-    quiet_http_logs()
+async def serve(settings: TradingSettings) -> None:
     client = await connect(TemporalSettings())
     async with build_worker_dependencies(
         settings, DatabaseSettings(), ServiceClientSettings(), BybitCredentials()
@@ -67,6 +65,17 @@ async def main() -> None:
             client, task_queue=TASK_QUEUE, workflows=WORKFLOWS, activities=deps.activities
         )
     log.info("trading_worker_stopped")
+
+
+async def main() -> None:
+    configure_logging()  # before the settings: a bad one must be one JSON line too
+    settings = TradingSettings()
+    stop_observing = observe_process(ObservabilitySettings(), log_level=settings.log_level)
+    quiet_http_logs()
+    try:
+        await serve(settings)
+    finally:
+        stop_observing()
 
 
 if __name__ == "__main__":
