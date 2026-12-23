@@ -11,10 +11,12 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from temporalio.client import WorkflowHistory
+from temporalio.contrib.opentelemetry import TracingInterceptor
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Replayer
 
 from hub_common.temporal.client import DATA_CONVERTER
+from hub_common.testing.tracing import in_memory_spans
 
 
 # LEARN: lần đầu SDK tải binary test server (~30 MB) về thư mục cache, nên cần mạng một lần.
@@ -23,7 +25,10 @@ from hub_common.temporal.client import DATA_CONVERTER
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def time_skipping_env() -> AsyncIterator[WorkflowEnvironment]:
     """A local Temporal test server whose clock jumps ahead whenever workflows only wait."""
-    env = await WorkflowEnvironment.start_time_skipping(data_converter=DATA_CONVERTER)
+    in_memory_spans()  # as in production: without a real span, no header crosses a workflow
+    env = await WorkflowEnvironment.start_time_skipping(
+        data_converter=DATA_CONVERTER, interceptors=[TracingInterceptor()]
+    )
     try:
         yield env
     finally:
@@ -35,7 +40,10 @@ async def time_skipping_env() -> AsyncIterator[WorkflowEnvironment]:
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def local_temporal_env() -> AsyncIterator[WorkflowEnvironment]:
     """A Temporal dev server with a real clock: Schedules work, time does not jump."""
-    env = await WorkflowEnvironment.start_local(data_converter=DATA_CONVERTER)
+    in_memory_spans()  # as in production: without a real span, no header crosses a workflow
+    env = await WorkflowEnvironment.start_local(
+        data_converter=DATA_CONVERTER, interceptors=[TracingInterceptor()]
+    )
     try:
         yield env
     finally:
@@ -51,7 +59,12 @@ async def replay_directory(path: Path, workflows: Sequence[type]) -> int:
     files = await asyncio.to_thread(lambda: sorted(path.glob("*.json")))
     if not files:
         pytest.fail(f"no workflow history to replay in {path}")
-    replayer = Replayer(workflows=workflows, data_converter=DATA_CONVERTER)
+    replayer = Replayer(
+        workflows=workflows,
+        data_converter=DATA_CONVERTER,
+        # The production client has it, so replay must prove it adds no command.
+        interceptors=[TracingInterceptor()],
+    )
     for file in files:
         text = await asyncio.to_thread(file.read_text, encoding="utf-8")
         history = WorkflowHistory.from_json(file.stem, text)

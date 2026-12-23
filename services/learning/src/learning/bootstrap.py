@@ -4,7 +4,6 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-import httpx
 from fastapi import FastAPI
 
 from hub_common.auth import (
@@ -21,6 +20,7 @@ from hub_common.log import configure_logging
 from hub_common.temporal.approval import ApprovalActivities
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
+from hub_common.web.http_client import internal_client
 from learning.adapters.db.documents import SqlDocumentRepository
 from learning.adapters.db.notes import SqlNoteRepository
 from learning.adapters.db.tasks import SqlTaskRepository
@@ -59,6 +59,7 @@ def create_app(
     Returns:
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
     """
+    configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = settings or LearningSettings()
     database = database or DatabaseSettings()
     auth = auth or AuthSettings()
@@ -67,7 +68,7 @@ def create_app(
     engine = create_database_engine(database)
     # LEARN: JWKSClient chỉ gọi core khi cần khoá, không gọi trong đường xử lý request, nên core
     # chết thì learning vẫn phục vụ nhờ khoá đã cache (G2).
-    http_client = httpx.AsyncClient()
+    http_client = internal_client()
     key_source = keys or JWKSClient(http_client, auth.jwks_url)
 
     @asynccontextmanager
@@ -137,8 +138,8 @@ async def build_worker_dependencies(
     """
     engine = create_database_engine(database)
     timeout = settings.request_timeout_seconds
-    token_http = httpx.AsyncClient(timeout=timeout)
-    core = httpx.AsyncClient(
+    token_http = internal_client(timeout=timeout)
+    core = internal_client(
         base_url=settings.core_url,
         auth=ServiceTokenAuth(ServiceTokenProvider(token_http, service_client)),
         timeout=timeout,

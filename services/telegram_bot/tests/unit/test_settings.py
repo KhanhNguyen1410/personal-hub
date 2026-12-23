@@ -15,3 +15,10 @@ def test_token_is_hidden_in_repr() -> None:
     settings = TelegramSettings.model_validate({"bot_token": "123:secret", "chat_id": 1})
 
     assert "123:secret" not in repr(settings)
+
+
+def test_invalid_settings_never_print_the_value() -> None:
+    with pytest.raises(ValidationError) as caught:
+        TelegramSettings.model_validate({"bot_token": "123:secret"})
+
+    assert "123:secret" not in str(caught.value)

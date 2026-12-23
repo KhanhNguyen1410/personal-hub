@@ -57,6 +57,7 @@ from hub_common.log import configure_logging
 from hub_common.temporal import TemporalSettings
 from hub_common.web import ProblemSpec, RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
+from hub_common.web.http_client import internal_client
 
 DUMMY_PASSWORD_BYTES = 16
 
@@ -117,6 +118,7 @@ def create_app(  # noqa: PLR0913 - test seams, all optional; production passes n
         The app. Its engine is in `app.state.engine` and is disposed on shutdown.
     """
     # WATCH: BaseSettings() đọc env; thiếu biến bắt buộc thì ValidationError ngay ở đây.
+    configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = settings or CoreSettings()
     database = database or DatabaseSettings()
     configure_logging(level=settings.log_level)
@@ -125,7 +127,7 @@ def create_app(  # noqa: PLR0913 - test seams, all optional; production passes n
     engine = create_database_engine(database)
 
     # LEARN: một AsyncClient dùng chung (connection pool); đóng khi tắt service.
-    http_client = httpx.AsyncClient()
+    http_client = internal_client()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

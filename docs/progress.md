@@ -45,6 +45,18 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P5 / Task 1: log đủ dùng, `request_id` xuyên HTTP và Temporal
+- **Đã làm:** `hub_common.correlation` (contextvar + structlog + baggage), `internal_client`, `ActivityContextInterceptor`, `TracingInterceptor` ở `connect()`; uvicorn qua JSON, bỏ dòng `/health` và `/metrics`, `process_crashed` một dòng; settings có bí mật không in giá trị nhập; mỗi update Telegram một id. Ngoài plan: `hide_parameters` cho SQLAlchemy, lỗi 500 chỉ ghi một lần (xem `notes/p5/rulings.md`).
+- **File đã đổi:** `libs/hub_common/src/hub_common/{correlation,log}.py`, `web/{http_client,request_id,problems}.py`, `temporal/{client,worker,interceptors}.py`, `testing/{temporal,tracing}.py`, `auth/service_token.py`, `db/{settings,engine}.py`, `services/*/bootstrap.py`, hai `worker.py`, `telegram_bot/{settings.py,adapters/telegram/bot.py}`, `hub_tools/activity_retry_lint.py`, test kèm theo.
+- **Lệnh để chạy / kiểm tra:** các phần của `make check` chạy song song; `make smoke`; `make engine-smoke`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'hub_common.correlation'`; `'s3cret-value' is contained here: input_value={'password': 's3cret-value'}`; `'123:secret' is contained here`; traceback 7 dòng thay vì một dòng JSON.
+  - Chạy thật: `learning-worker` ghi `"activity": "send_notification", "request_id": "01a2a17c-856d-…"` bằng đúng `workflow_run_id`; `curl` với `X-Request-Id: bb5a2046-…` → dòng `GET /v1/trades` của `trading` và access log của gateway cùng id; 0 dòng `/health`; container thiếu biến → một dòng `process_crashed`, không có mật khẩu.
+  - lint, types (440 file), imports `12 kept, 0 broken`, `1572 passed`, `coverage gate passed`; FE `102 passed` + `12 passed`. `make smoke` `30 passed`, `make engine-smoke` `4 passed`.
+  - Không file `*workflows.py` hay history nào đổi; mọi history cũ replay xanh với `TracingInterceptor`.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 2.
+
 ### 2026-12-23 · P5 / Task 0: dependency, ADR, spec
 - **Đã làm:** thêm bộ OTel `1.46.2`/`0.67b2`, `prometheus-client 0.27.0`, extra `temporalio[opentelemetry]`; `.importlinter` cấm `opentelemetry` và `prometheus_client` ở `domain` và `application`; ADR-017, ADR-018; spec v1.10 (§6, §8, §14).
 - **File đã đổi:** `libs/hub_common/pyproject.toml`, `uv.lock`, `.importlinter`, `docs/{spec,adr/017*,adr/018*,learn/p5,notes/p5/*}`.

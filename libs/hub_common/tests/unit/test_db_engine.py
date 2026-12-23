@@ -92,3 +92,12 @@ async def test_connecting_gives_up_after_configured_timeout(silent_server_port: 
         with pytest.raises(TimeoutError):
             await engine.connect().start()
     await engine.dispose()
+
+
+def test_database_errors_do_not_print_bound_values() -> None:
+    """SQLAlchemy adds `[parameters: ...]` to its errors, and those reach the log store."""
+    engine = create_database_engine(
+        DatabaseSettings.model_validate({"host": "h", "name": "n", "user": "u", "password": "p"})
+    )
+
+    assert engine.sync_engine.hide_parameters

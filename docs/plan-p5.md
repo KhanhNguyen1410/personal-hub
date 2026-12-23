@@ -166,7 +166,7 @@ RETRY_EVENT: Final = "activity_attempt_failed"  # level warning
 - `internal_client` dùng cho: client gọi `core` của hai worker, client gọi `core`/`trading`/token của bot, client gọi `telegram-bot` và manifest của `core`, JWKS. **Không** dùng cho `BybitClient`.
 - `telegram-bot`: outer middleware của `Dispatcher` mở `request_context(str(uuid4()))` cho mỗi update, để `/kill` có id đi tới worker.
 
-- [ ] **Bước 1: Test đỏ, `correlation` và HTTP**
+- [x] **Bước 1: Test đỏ, `correlation` và HTTP**
 ```python
 def test_request_context_restores_the_previous_id() -> None: ...            # lồng nhau, có exception
 def test_baggage_with_a_malformed_id_is_ignored() -> None: ...              # "x\nFAKE" → None
@@ -175,7 +175,7 @@ async def test_internal_client_sends_no_header_outside_a_request() -> None: ...
 async def test_client_baggage_header_cannot_change_the_request_id(client) -> None:
     # GET với baggage: request_id=<uuid lạ> → response X-Request-Id khác uuid lạ
 ```
-- [ ] **Bước 2: Test đỏ, Temporal** (`local_temporal_env`, vì cần `retry_policy` và Schedule thật; theo skill `/temporal-testing`)
+- [x] **Bước 2: Test đỏ, Temporal** (`local_temporal_env`, vì cần `retry_policy` và Schedule thật; theo skill `/temporal-testing`)
 ```python
 async def test_activity_and_child_workflow_log_the_id_of_the_starting_request() -> None: ...
 async def test_scheduled_run_uses_its_run_id_as_request_id() -> None: ...
@@ -185,7 +185,7 @@ async def test_outage_tolerant_activity_reports_an_error_once_at_the_fifth_attem
 async def test_interceptor_reraises_the_original_exception_type() -> None: ...
 ```
 Thêm `interceptors=[TracingInterceptor()]` vào `Replayer` trong `replay_directory` → mọi history của `learning` và `trading` vẫn replay xanh.
-- [ ] **Bước 3: Test đỏ, log**
+- [x] **Bước 3: Test đỏ, log**
 ```python
 def test_uvicorn_access_line_is_json_and_health_is_dropped(capsys) -> None: ...
 def test_uncaught_exception_is_one_json_line_named_process_crashed() -> None:   # subprocess thật; đúng 1 dòng
@@ -193,9 +193,9 @@ def test_uncaught_exception_is_one_json_line_named_process_crashed() -> None:   
 def test_invalid_settings_never_print_the_value(settings) -> None: ...           # đặt ở package sở hữu từng lớp
 async def test_every_telegram_update_gets_its_own_request_id() -> None: ...
 ```
-- [ ] **Bước 4:** code tới khi xanh. `learning`, `trading`, `core`, `telegram_bot` chuyển client nội bộ sang `internal_client`.
-- [ ] **Bước 5: Chạy thật:** `make up profile="web learning engine trading"`, seed, `make morning-plan ttl=30`; `docker compose … logs learning-worker` có dòng JSON với `request_id` = run id; `curl` một request có `X-Request-Id` và thấy id đó ở dòng `uvicorn.access` của service. `make smoke`, `make engine-smoke` xanh.
-- [ ] **Bước 6: Commit** `feat(common): carry the request id through internal calls and workflows`.
+- [x] **Bước 4:** code tới khi xanh. `learning`, `trading`, `core`, `telegram_bot` chuyển client nội bộ sang `internal_client`.
+- [x] **Bước 5: Chạy thật:** `make up profile="web learning engine trading"`, seed, `make morning-plan ttl=30`; `docker compose … logs learning-worker` có dòng JSON với `request_id` = run id; `curl` một request có `X-Request-Id` và thấy id đó ở dòng `uvicorn.access` của service. `make smoke`, `make engine-smoke` xanh.
+- [x] **Bước 6: Commit** `feat(common): carry the request id through internal calls and workflows`.
 
 **Tiêu chí xong:** không đổi file history nào; `git diff` không chạm `*workflows.py`.
 

@@ -22,6 +22,7 @@ log = structlog.get_logger()
 
 
 async def main() -> None:
+    configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = LearningSettings()
     configure_logging(level=settings.log_level)
     client = await connect(TemporalSettings())

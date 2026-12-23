@@ -29,6 +29,9 @@ def create_database_engine(settings: DatabaseSettings) -> AsyncEngine:
         # LEARN: ping trước khi cho mượn, để Postgres restart thì request không nhận socket chết.
         pool_pre_ping=True,
         pool_timeout=settings.pool_timeout_seconds,
+        # WATCH: mặc định SQLAlchemy in giá trị bind (`[parameters: ...]`) vào lỗi, tức là vào log:
+        # hash mật khẩu, hash refresh token.
+        hide_parameters=True,
         connect_args={
             "timeout": settings.connect_timeout_seconds,
             "command_timeout": settings.statement_timeout_ms / MILLISECONDS_PER_SECOND

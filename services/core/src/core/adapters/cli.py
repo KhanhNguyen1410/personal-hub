@@ -34,6 +34,7 @@ from core.domain.approvals import NewApproval
 from core.domain.errors import CoreError
 from core.settings import CoreSettings
 from hub_common.db import DatabaseSettings, create_database_engine
+from hub_common.web.http_client import internal_client
 
 SMOKE_TTL_SECONDS = 120
 # What `request-approval` asks Telegram to show; the workflow id does not exist, so the wake-up
@@ -204,7 +205,7 @@ async def _run_request_approval(args: argparse.Namespace) -> None:
     settings = CoreSettings()
     engine = create_database_engine(DatabaseSettings())
     try:
-        async with httpx.AsyncClient() as http:
+        async with internal_client() as http:
             channels = alert_channels(settings, engine, http)
             if len(channels) == 1:
                 print("telegram: off (HUB_CORE_TELEGRAM_URL empty), Hub only")  # noqa: T201

@@ -289,3 +289,10 @@ def test_empty_client_secret_is_refused() -> None:
         ServiceClientSettings.model_validate(
             {"token_url": "http://core/v1/auth/token", "client_id": "x", "client_secret": ""}
         )
+
+
+def test_invalid_settings_never_print_the_value() -> None:
+    with pytest.raises(ValidationError) as caught:
+        ServiceClientSettings.model_validate({"client_secret": "s3cret-value"})
+
+    assert "s3cret-value" not in str(caught.value)

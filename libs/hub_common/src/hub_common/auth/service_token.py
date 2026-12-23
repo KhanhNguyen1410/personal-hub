@@ -41,7 +41,10 @@ class ServiceClientSettings(BaseSettings):
         refresh_margin: Fetch a new token when less than this fraction of its lifetime is left.
     """
 
-    model_config = SettingsConfigDict(env_prefix="HUB_SERVICE_CLIENT_", frozen=True)
+    # WATCH: pydantic in `input_value=` (gồm cả bí mật đã đọc được) khi thiếu hoặc sai một biến.
+    model_config = SettingsConfigDict(
+        env_prefix="HUB_SERVICE_CLIENT_", frozen=True, hide_input_in_errors=True
+    )
 
     token_url: str
     client_id: str

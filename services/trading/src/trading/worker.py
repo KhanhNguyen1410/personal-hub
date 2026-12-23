@@ -53,6 +53,7 @@ async def prepare_worker(
 
 
 async def main() -> None:
+    configure_logging()  # before the settings: a bad one must be one JSON line too
     settings = TradingSettings()
     configure_logging(level=settings.log_level)
     quiet_http_logs()

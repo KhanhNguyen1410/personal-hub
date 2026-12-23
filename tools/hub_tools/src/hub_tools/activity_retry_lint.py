@@ -20,12 +20,19 @@ ACTIVITY_CALL_PREFIXES: Final = (
 )
 
 
+def _is_super(node: ast.expr) -> bool:
+    """`super().execute_activity(input)`: a worker interceptor handing the call on."""
+    return (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "super"
+    )
+
+
 def _unprotected_call_name(node: ast.AST) -> str | None:
     """The method name of an activity call without `retry_policy=`, else None."""
     if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
         return None
     name = node.func.attr
-    if not name.startswith(ACTIVITY_CALL_PREFIXES):
+    if not name.startswith(ACTIVITY_CALL_PREFIXES) or _is_super(node.func.value):
         return None
     if any(keyword.arg == "retry_policy" for keyword in node.keywords):
         return None

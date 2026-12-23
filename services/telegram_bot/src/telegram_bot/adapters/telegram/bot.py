@@ -2,13 +2,23 @@
 
 import asyncio
 import contextlib
+from collections.abc import Awaitable, Callable
+from typing import Any
+from uuid import uuid4
 
 import structlog
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.exceptions import AiogramError
 from aiogram.filters import Command
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    TelegramObject,
+)
 
+from hub_common.correlation import request_context
 from hub_common.web.health import ReadinessError
 from telegram_bot.application.decide import BUSY, HandleDecisionCallback
 from telegram_bot.application.kill import PROMPT, ConfirmKill, RequestKill
@@ -19,6 +29,24 @@ log = structlog.get_logger()
 
 ALIVE = "Đang hoạt động"
 KILL_LABEL = "Xác nhận kill switch"
+
+
+async def _with_request_id(
+    handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+    event: TelegramObject,
+    data: dict[str, Any],
+) -> Any:
+    """No HTTP request brought this update, so it starts an id of its own (`/kill` passes it on)."""
+    with request_context(str(uuid4())):
+        return await handler(event, data)
+
+
+def new_dispatcher() -> Dispatcher:
+    """A dispatcher that gives every update its own request id."""
+    dispatcher = Dispatcher()
+    # LEARN: outer middleware chạy trước cả filter, nên log "chat lạ" cũng có id.
+    dispatcher.update.outer_middleware(_with_request_id)
+    return dispatcher
 
 
 def build_router(handle: HandleDecisionCallback, owner_chat_id: int) -> Router:

@@ -9,6 +9,8 @@ from typing import Any, Final
 from temporalio.client import Client
 from temporalio.worker import Worker
 
+from hub_common.temporal.interceptors import ActivityContextInterceptor
+
 # LEARN: `docker stop` gửi SIGTERM, Ctrl+C gửi SIGINT; cả hai đều là "dừng êm".
 STOP_SIGNALS: Final = (signal.SIGTERM, signal.SIGINT)
 # WATCH: phải nhỏ hơn stop_grace_period của Compose (mặc định 10 s) thì mới kịp xong trước SIGKILL.
@@ -37,6 +39,7 @@ async def run_worker(
             workflows=workflows,
             activities=activities,
             graceful_shutdown_timeout=GRACEFUL_SHUTDOWN,
+            interceptors=[ActivityContextInterceptor()],
         )
         # JAVA≈: giống WorkerFactory.start() rồi shutdown() trong @PreDestroy; `async with` gọi
         # worker.shutdown() khi thoát khối, kể cả khi có lỗi.
