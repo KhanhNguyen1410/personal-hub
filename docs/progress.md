@@ -8,9 +8,18 @@
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
 - **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
-- **Đang làm dở:** chờ Khánh: Task 5 bước 5 (tin Telegram thật) và Task 7 bước 4–5. Task 0–6 và Task 7 bước 1–3, 6–8 đã xong, commit trên máy, **chưa push**; phần CI mới **chưa chạy trên GitHub**.
-- **Bước tiếp theo:** P5 Task 8 bước 1–3.
-- **Cần từ Khánh:** lưu token và chat id của bot cảnh báo vào `var/secrets/` (`docs/runbooks/alerts.md`), cần cho Task 5 bước 5 và Task 7 bước 4 (`make obs-up`, `make obs-smoke via=telegram`); bot token mới cho `telegram-bot` (Task 7 bước 5). Thiếu hai file cảnh báo thì `make up` với `observability` dừng.
+- **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong trừ bước 4–5; Task 8 xong bước 1–2 và phần tài liệu của bước 3 (còn skill `/new-service`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
+- **Bước tiếp theo:** việc của Khánh ở danh sách ở cuối mục này.
+
+**Việc còn chờ Khánh, theo thứ tự nên làm:**
+1. Tạo bot cảnh báo, lưu token và chat id vào `var/secrets/` (`docs/runbooks/alerts.md`); đổi token cũ của `telegram-bot` trong `.env`.
+2. Task 5 bước 5: `make up` với `observability` rồi `make alert-test`; `make down`. Task 7 bước 4: `make obs-up && make obs-smoke via=telegram`, bấm link trong tin; `make obs-down`.
+3. Task 7 bước 5: chạy `telegram-bot` với token mới, duyệt trên điện thoại.
+4. Thêm mục "Quan sát" vào skill `/new-service` (nội dung ở `docs/notes/p5/task-08-review.md`).
+5. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
+6. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
+7. Trước P8: nghiệm thu P4 trên sàn thật (cần key testnet hợp lệ).
+
 - **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
@@ -20,7 +29,7 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong trừ bước 4–5 (chờ token), còn Task 8 (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
+| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong trừ bước 4–5 (chờ token), Task 8 đã review và sửa, chưa push, chưa đóng (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -44,6 +53,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P5 / Task 8: review toàn nhánh (bước 1, 2, phần tài liệu của bước 3)
+- **Đã làm:** `reviewer` (Opus) và `/code-review high` trên `main...HEAD`; sửa 1 lỗi chặn merge (lỗi đơn lẻ không bao giờ được báo) và các mục nên sửa, mỗi mục test đỏ trước (`docs/notes/p5/task-08-review.md`). Mục không sửa ở `rulings.md`.
+- **Chưa làm:** bước 4 (push, merge); skill `/new-service` (phiên tự động không được sửa `.claude/`); `make e2e` và `/phase-close` đầy đủ (e2e đụng kill switch của DB dev).
+- **Lệnh để chạy / kiểm tra:** `make check`; `make down && make obs-up && make obs-smoke && make obs-down`.
+- **Bằng chứng:**
+  - RED: `19 failed, 131 passed`; Collector thật gán nhầm 396/600 dòng; Alertmanager thật không gửi alert B sống 5 s; probe Docker cắt dòng 40 000 ký tự thành 3 record.
+  - `make check`: `1747 passed`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`.
+  - `make obs-smoke`: `4 passed` (342 s); Loki có 13 `service_name`, không tên rỗng; ruler `health ok`; Postgres `terse`.
+  - `make smoke` trên stack dev: `30 passed`. Cả hai stack đã down.
+- **CHƯA kiểm:** CI; Telegram thật; RAM Loki/Tempo khi link 7 ngày quét đủ dữ liệu; Grafana đo một lần ngay sau smoke là 369/448 MiB (82%).
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** danh sách "Việc còn chờ Khánh" ở đầu file.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Sonnet (review: Opus) | 1 | 0 | – | – | không |
 
 ### 2026-12-23 · P5 / Task 7: nghiệm thu trên stack giả (bước 1–3, 6–8)
 - **Đã làm:** máy Bybit + Telegram giả, stack `personal-hub-obs` (`make obs-up/obs-smoke/obs-down/obs-logs`, chốt "chỉ sàn giả" trong `hub_tools.obs_stack`), 4 kịch bản smoke, bước CI. Sửa lỗi Tempo bị OOM kill khi đọc trace; chia lại RAM cụm quan sát.

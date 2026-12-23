@@ -31,7 +31,8 @@ Silence nằm trong RAM: khởi động lại `alertmanager` là mất.
 
 ## ErrorWithRequestId
 
-- **Nghĩa:** một dòng log `error`/`critical` có `request_id`. Tin tiếp theo của cùng service và activity tới sau ít nhất 30 phút.
+- **Nghĩa:** một dòng log `error`/`critical` có `request_id`. Tin tiếp theo của cùng service và activity tới sau ít nhất 30 phút; alert giữ 35 phút,
+  nên tin có thể nhắc cả lỗi đã báo, và chỉ liệt kê 5 lỗi (không theo thời gian).
 - **Xem trước:** link trong tin: log mọi service của request đó, rồi trace; tìm dòng `error` đầu tiên theo thời gian.
 - **Xử lý:** theo `event`. `activity_failed`: Temporal đã hết lượt thử, xem workflow trên Temporal UI (`make engine-ui`). Lệnh `unknown`
   của trading: `docs/runbooks/trading-testnet.md`, mục "Gỡ một lệnh `unknown`".
@@ -41,6 +42,7 @@ Silence nằm trong RAM: khởi động lại `alertmanager` là mất.
 - **Nghĩa:** lỗi ngoài mọi request: thường là `process_crashed` lúc khởi động. Chỉ tính log của service mình
   (có trường `event`); lỗi của Temporal và Traefik không báo ở đây.
 - **Xem trước:** Explore → Loki → `{service_name="<service>"} | json | event!="" | level=~"error|critical"`.
+- **`library_error:<logger>`:** lỗi do thư viện ghi; nội dung ở trường `message` của dòng log.
 - **Xử lý:** `process_crashed` thường là thiếu biến môi trường, sai key, hoặc Temporal/core chưa lên; dòng log có traceback.
 
 ## TargetDown

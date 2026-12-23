@@ -325,3 +325,14 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
   dọn dẹp chung với bước sửa file.
 - **Bài học:** nghiệm thu đầu-cuối tìm ra lỗi mà test cấu hình không thấy (Tempo OOM khi đọc). "Container healthy" không đủ: xem cả
   `RestartCount` sau khi đã dùng nó.
+
+## P5: tổng kết harness (2026-12-23, Task 8)
+
+- **Hai lượt review bắt lỗi khác nhau:** `reviewer` (Opus) tìm lỗi chặn merge (alert bị mất) và các đường lộ bí mật; `/code-review high`
+  tìm lỗi Collector gán nhầm service và dòng log bị Docker cắt. Cả hai chủ yếu đọc code, nên mỗi mục sửa đều được tái hiện hoặc viết test
+  đỏ trước.
+- **Smoke xanh vẫn lọt 2 lỗi nghiêm trọng:** fixture làm sạch trạng thái (tạo lại Alertmanager) và lưu lượng thấp (không gộp lô log)
+  che mất chúng. Bài học: test cấu hình của công cụ ngoài phải đẩy đầu vào **đồng thời** và **cách nhau theo thời gian**.
+- **Plan yêu cầu sửa `.claude/` trong phiên tự động:** luật phiên tự động cấm, nên bước sửa skill `/new-service` còn lại cho Khánh. Plan
+  phase sau nên để việc sửa `.claude/` ngoài task chạy tự động.
+- **Số đo P5:** 9 task, `make check` cuối 1747 test Python, FE 106 + 12; CI chưa chạy.

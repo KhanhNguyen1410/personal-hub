@@ -554,8 +554,8 @@ Thời hạn 120 s: activity thử 5 lần (chờ 1+2+4+8 s), rule chạy mỗi 
 
 **Model:** Sonnet viết tài liệu; **Opus** qua `reviewer`.
 
-- [ ] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; mọi nơi ghi attribute lên span; label có cardinality cao; cổng publish; hai secret mới; interceptor có thể đổi command của workflow không.
-- [ ] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do. Chạy `/code-review high`.
+- [x] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; mọi nơi ghi attribute lên span; label có cardinality cao; cổng publish; hai secret mới; interceptor có thể đổi command của workflow không.
+- [x] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do. Chạy `/code-review high`.
 - [ ] **Bước 3:** `/phase-close`: `docs/learn/p5.md` (sơ đồ log/trace/metric/cảnh báo; 5–10 đoạn `file:dòng`; contextvars, baggage, histogram, cardinality, sampling; lỗi thường gặp; thứ tự đọc), `docs/notes/p5/rulings.md`, `harness.md` mục P5, `CLAUDE.md` (dòng `make obs-*`; file vẫn ≤ 80 dòng), skill `/new-service` thêm bước khai log, metric, target.
 - [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
 
@@ -566,15 +566,15 @@ Thời hạn 120 s: activity thử 5 lần (chờ 1+2+4+8 s), rule chạy mỗi 
 ## Nghiệm thu P5 (đối chiếu spec §9, §3.4, §8, §12.1)
 
 - [ ] Cố ý làm `trading-worker` lỗi → nhận cảnh báo Telegram thật → từ link mở được log và trace cùng `X-Request-Id` (Task 7).
-- [ ] `X-Request-Id` và `traceparent` đi gateway → service → workflow → activity → log (Task 1, 2, 7).
-- [ ] Worker chết, worker crash lúc khởi động, sync đứng: mỗi trường hợp một cảnh báo (Task 5, 7).
-- [ ] Metric 401, 403, backoff, refresh dùng lại (Task 3).
-- [ ] Ba dashboard dựng lại được từ git (Task 6).
-- [ ] Cụm quan sát tắt thì ứng dụng vẫn chạy (Task 2, 4).
-- [ ] Không có bí mật trong log và trace đã lưu (Task 1, 2, 7).
-- [ ] Tổng `mem_limit` cụm quan sát = 1,5 GB, có số đo thật (Task 4, 7).
-- [ ] Replay mọi history cũ xanh, không sửa workflow (Task 1).
-- [ ] Không lệnh nào gửi tới Bybit trong P5 (Task 7 đếm trên máy giả).
+- [x] `X-Request-Id` và `traceparent` đi gateway → service → workflow → activity → log (Task 1, 2, 7).
+- [x] Worker chết, worker crash lúc khởi động, sync đứng: mỗi trường hợp một cảnh báo (Task 5, 7).
+- [x] Metric 401, 403, backoff, refresh dùng lại (Task 3).
+- [x] Ba dashboard dựng lại được từ git (Task 6).
+- [x] Cụm quan sát tắt thì ứng dụng vẫn chạy (Task 2, 4).
+- [x] Không có bí mật trong log và trace đã lưu (Task 1, 2, 7).
+- [x] Tổng `mem_limit` cụm quan sát = 1,5 GB, có số đo thật (Task 4, 7).
+- [x] Replay mọi history cũ xanh, không sửa workflow (Task 1).
+- [x] Không lệnh nào gửi tới Bybit trong P5 (Task 7 đếm trên máy giả).
 - [ ] Review `reviewer` (Opus) đã xử lý; CI xanh; `docs/learn/p5.md` và `docs/notes/p5/` đủ (Task 8).
 
 ## Quyết định đã chốt cho P5

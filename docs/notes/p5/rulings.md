@@ -50,3 +50,24 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**. Quyết định
 - Ruling (T7): `GOMEMLIMIT` cho Tempo (200MiB) và Loki (230MiB), ngoài danh sách file của plan — Tempo bị OOM kill khi đọc khoảng 50 trace, tức mở trace từ cảnh báo có thể làm mất Tempo — giá nếu sai: GC chạy nhiều hơn một chút.
 - Ruling (T7): chia lại RAM cụm quan sát: Grafana 384 → 448, Prometheus 192 → 224, Loki 384 → 288, tổng giữ 1536 — sau smoke Grafana 84% và Prometheus 79% trần — giá nếu sai: Loki thiếu RAM khi truy vấn rộng.
 - Ruling (T7): `timeout-minutes` của CI 25 → 35 — job ước khoảng 22 phút, trần bằng đúng mục tiêu thì chập chờn — giá nếu sai: job treo tốn thêm 10 phút.
+- Ruling (T8): cửa sổ của hai rule log 5m → 35m (plan và quyết định #12 không nói cửa sổ) — alert hết hạn trước lần gửi kế của nhóm thì không bao giờ được báo, đã tái hiện trên Alertmanager thật — giá nếu sai: nhóm có hơn 5 alert thì tin chỉ liệt kê 5 cái xếp theo label (không theo thời gian), lỗi mới có thể nằm trong "… và N lỗi khác".
+- Ruling (T8): không thêm `event` vào `group_by` (reviewer đề nghị) — quyết định #12 đã chốt gộp theo alert + service + activity — giá nếu sai: ở API (không có `activity`), lỗi loại khác của cùng service chờ tới 30 phút.
+- Ruling (T8): log `error` của thư viện có `event` = `library_error:<logger>`, nội dung ở `message` — `event` là label của alert và chữ trong tin Telegram — giá nếu sai: tin không nói lỗi gì, phải bấm link.
+- Ruling (T8): link trong tin đổi `now-1h` → `now-7d` (bằng retention) — mở tin sau một giờ thì dashboard trống — giá nếu sai: Loki và Tempo quét rộng hơn khi mở link; chưa đo RAM với đủ 7 ngày dữ liệu.
+- Ruling (T8): mã lỗi xác thực của Bybit không giữ `retMsg` — 10004 chép lại chuỗi đã ký, gồm API key — giá nếu sai: không biết sàn nói gì thêm ngoài mã.
+- Ruling (T8): dòng `DETAIL:` của Postgres bị che ở log (process), span (Collector) và log của chính Postgres (`terse`) — nó chép cả dòng dữ liệu — giá nếu sai: gỡ lỗi ràng buộc phải tự tìm dòng.
+- Ruling (T8): sửa luôn các gợi ý rẻ (sampler `ALWAYS_ON`, `hide_input_in_errors` cho token, link, `db-provision --no-recreate`) — mỗi cái vài dòng và đụng ràng buộc hoặc bí mật — giá nếu sai: diff rộng hơn yêu cầu.
+
+### Phát hiện review không sửa (T8)
+
+| Phát hiện | Lý do không sửa | Giá nếu sai |
+|---|---|---|
+| `autopilot.py`: tên job gõ sai bị bỏ qua im lặng | Phiên tự động không được sửa file này | Tưởng một task đã chạy |
+| `autopilot.py`: `rejected` với `resetsAt` cũ lặp mãi | Như trên | Mỗi phút một phiên, tới khi có người dừng |
+| `e2e-up` tạo lại container không nạp overlay | Chỉ dùng cho E2E trên stack dev và CI; chạy `make up` lại là đủ | Vài container không gửi log tới lần `up` sau |
+| `UNTRACED_URLS` so cả header `Host` | `Host` lạ chỉ làm chính request đó mất trace | Một request của kẻ gửi không có trace |
+| `Host` và `X-Request-Id` thô còn trên span và access log của gateway | Không đổi được id nội bộ, không vào tin Telegram | Chuỗi do người lạ chọn nằm 7 ngày trong kho |
+| Token bot cảnh báo trong log Alertmanager | Đã thử lỗi kết nối: URL hiện là `<redacted>`, không thấy token; lỗi HTTP từ Telegram thật chưa thử | Token trong `docker logs` (không vào Loki) |
+| `GRACEFUL_SHUTDOWN` 10 s bằng grace của Compose | Có từ trước P5, đổi hành vi tắt worker cần đo riêng | Worker đang bận bị SIGKILL, mất span cuối |
+| Activity bị huỷ do hết giờ không ghi `error` | Cần thiết kế riêng; `sync_account` đã có `SyncStale` | `scan_market` hết giờ thì không có tin |
+| Chưa thử Collector treo (`docker pause`) | Export đã chạy ở thread nền với hàng đợi có giới hạn | Request chậm hoặc worker tắt chậm khi Collector treo |

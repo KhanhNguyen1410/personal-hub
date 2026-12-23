@@ -24,6 +24,7 @@ Chỉ chạy qua `make`, không gọi thẳng `ruff`, `mypy`. Cần chạy một
 | `make test [s=<package>]` | toàn bộ test, hoặc một package |
 | `make test-unit` | test không cần Docker |
 | `make web-check` / `web-dev` | lint + tsc + vitest cho FE / dev server |
+| `make obs-up/obs-smoke/obs-down` | nghiệm thu quan sát trên stack giả (`make down` trước) |
 
 `make help` là danh sách đúng nhất. `imports`, `check` có từ P0 Task 3; `up`, `down`, `smoke`, `db-*` từ Task 5.
 
