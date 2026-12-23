@@ -9,24 +9,13 @@ import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Final
+from typing import Any
 
 import httpx
 import respx
 from bybit_fixtures import load_fixture
 from bybit_stub import BASE, answer, listing, order_row, position_row
-
-from trading.domain.market import EntryOrder, Side
-
-SYMBOL: Final = "BTCUSDT"
-ENTRY: Final = EntryOrder(
-    symbol=SYMBOL,
-    side=Side.BUY,
-    qty=Decimal("0.01"),
-    stop_loss=Decimal(96500),
-    take_profit=Decimal(99400),
-    client_order_id="hubtest0001",
-)
+from contract_harness import SYMBOL
 
 
 def forming_candle_at() -> datetime:

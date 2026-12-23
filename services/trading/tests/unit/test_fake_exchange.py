@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 from builders import START, candle
-from bybit_replay import ENTRY, SYMBOL
+from contract_harness import ENTRY, SYMBOL
 from fake_exchange import FakeExchange
 
 from trading.domain.errors import ExchangeRejected, ExchangeUnavailable, OrderOutcomeUnknown

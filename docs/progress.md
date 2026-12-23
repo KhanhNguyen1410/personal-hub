@@ -52,6 +52,14 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P4b / Task 2: tài khoản giả và `PaperExchange`
+- **Đã làm:** migration `0004` (`paper_account`, `paper_leverage`, `paper_orders`, `paper_positions`), `domain/paper.py`, `SqlPaperStore`, `PaperExchange`; contract test chạy cho `fake` và `paper` (Postgres thật), bỏ `bybit`.
+- **File đã đổi:** `services/trading/{migrations,src/trading/{domain,application,adapters/db}}`, test.
+- **Lệnh để chạy / kiểm tra:** `make check`.
+- **Bằng chứng:** RED `No module named 'trading.adapters.db.paper'`, `unexpected keyword argument 'read_pause_seconds'`; `verifier` chạy `make check`: `1845 passed, 41 deselected`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`.
+- **Câu hỏi mở:** không (ruling 5–7).
+- **Bước tiếp theo:** Task 3.
+
 ### 2026-12-23 · P4b / Task 1: nguồn giá công khai
 - **Đã làm:** `PublicMarketData` (`GET /v5/market/*`, không key), `CandleInterval`, port `CandleReader`/`MarketFeed`, `market_base_url`, fixture nến 1 phút, `FakeExchange.seed_minutes`/`market_down`.
 - **File đã đổi:** `services/trading/src/trading/{adapters/bybit,application/ports.py,domain/market.py,settings.py}`, test, `.env.example`.

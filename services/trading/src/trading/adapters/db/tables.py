@@ -1,7 +1,7 @@
 """Tables of schema `trading`. SQLAlchemy Core, no ORM: repositories map rows by hand.
 
 WATCH: money columns are `numeric` (unbounded), never `float8`: a float column rounds a price in
-silence. The migration `0002_journal.py` is the source of the schema; keep both in step.
+silence. The migrations are the source of the schema; keep both in step.
 """
 
 import uuid
@@ -18,6 +18,7 @@ from sqlalchemy import (
     MetaData,
     Numeric,
     SmallInteger,
+    String,
     Table,
     Text,
     UniqueConstraint,
@@ -114,3 +115,74 @@ account_snapshot = Table(
     Column("positions", JSONB, nullable=False),
     CheckConstraint("id = 1", name="ck_account_snapshot_singleton"),
 )
+
+# --- Paper account (migration 0004, ADR-019) ---------------------------------------------------
+paper_account = Table(
+    "paper_account",
+    metadata,
+    Column("id", SmallInteger, primary_key=True),
+    Column("cash", Numeric, nullable=False),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("id = 1", name="ck_paper_account_singleton"),
+)
+
+paper_leverage = Table(
+    "paper_leverage",
+    metadata,
+    Column("symbol", Text, primary_key=True),
+    Column("leverage", Integer, nullable=False),
+    CheckConstraint("leverage >= 1", name="ck_paper_leverage_positive"),
+)
+
+paper_orders = Table(
+    "paper_orders",
+    metadata,
+    Column("client_order_id", String(32), primary_key=True),
+    Column("symbol", Text, nullable=False),
+    Column("side", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("qty", Numeric, nullable=False),
+    Column("price", Numeric, nullable=False),
+    Column("filled_at", DateTime(timezone=True), nullable=False),
+    CheckConstraint("side IN ('buy', 'sell')", name="ck_paper_orders_side"),
+    CheckConstraint("kind IN ('entry', 'close')", name="ck_paper_orders_kind"),
+)
+
+# Closing updates the row, it never deletes it: the closed ones are the account's history.
+paper_positions = Table(
+    "paper_positions",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("symbol", Text, nullable=False),
+    Column("side", Text, nullable=False),
+    Column("qty", Numeric, nullable=False),
+    Column("entry_price", Numeric, nullable=False),
+    Column("stop_loss", Numeric, nullable=False),
+    Column("take_profit", Numeric, nullable=False),
+    Column("leverage", Integer, nullable=False),
+    Column("opened_at", DateTime(timezone=True), nullable=False),
+    # Candles that opened before this were already checked for the stop and the target.
+    Column("checked_until", DateTime(timezone=True), nullable=False),
+    Column("closed_at", DateTime(timezone=True)),
+    Column("exit_price", Numeric),
+    Column("exit_reason", Text),
+    Column("fees", Numeric),
+    Column("pnl", Numeric),
+    CheckConstraint("side IN ('buy', 'sell')", name="ck_paper_positions_side"),
+    CheckConstraint("qty > 0", name="ck_paper_positions_qty"),
+    CheckConstraint(
+        "exit_reason IN ('stop_loss', 'take_profit', 'manual')",
+        name="ck_paper_positions_exit_reason",
+    ),
+    CheckConstraint(
+        "num_nonnulls(closed_at, exit_price, exit_reason, fees, pnl) IN (0, 5)",
+        name="ck_paper_positions_closed_together",
+    ),
+)
+Index(
+    "uq_paper_positions_open_symbol",
+    paper_positions.c.symbol,
+    unique=True,
+    postgresql_where=text("closed_at IS NULL"),
+)
+Index("ix_paper_positions_symbol_closed_at", paper_positions.c.symbol, paper_positions.c.closed_at)

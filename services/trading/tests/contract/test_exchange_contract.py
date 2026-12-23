@@ -1,8 +1,7 @@
-"""One behaviour contract, two adapters (LSP): `FakeExchange` and `BybitExchange`."""
+"""One behaviour contract, two adapters (LSP): `FakeExchange` and `PaperExchange`."""
 
 import pytest
-from bybit_replay import SYMBOL
-from contract_harness import Harness
+from contract_harness import SYMBOL, Harness
 
 from trading.domain.errors import ExchangeRejected
 from trading.domain.market import Side
@@ -84,7 +83,7 @@ async def test_close_without_a_position_is_rejected(harness: Harness) -> None:
 
 
 async def test_rejected_order_raises_exchange_rejected_with_code(harness: Harness) -> None:
-    expected = harness.reject_next_order()
+    expected = await harness.reject_next_order()
 
     with pytest.raises(ExchangeRejected) as caught:
         await harness.exchange.place_entry(harness.entry)

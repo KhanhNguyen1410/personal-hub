@@ -31,6 +31,7 @@ from trading.domain.market import (
     Position,
     Signal,
 )
+from trading.domain.paper import PaperAccount, PaperClose, PaperPosition
 from trading.domain.risk import Rejected, RiskContext
 
 
@@ -106,6 +107,40 @@ class AccountExchange(PositionReader, OrderPlacer, Protocol):
 
 class Exchange(MarketDataReader, OrderPlacer, PositionReader, Protocol):
     """All three; the adapters implement this, use cases ask only for the part they use."""
+
+
+class PaperStore(Protocol):
+    """The paper account's money, orders and positions. Every write is one atomic step.
+
+    Every method raises `ExchangeUnavailable` when the store failed and nothing was written; the
+    writes raise `OrderOutcomeUnknown` when it failed while committing.
+    """
+
+    async def account(self) -> PaperAccount:
+        """Cash and open positions, read together; the first use creates the account."""
+        ...
+
+    async def set_leverage(self, symbol: str, leverage: int) -> None: ...
+
+    async def open_position(self, order: EntryOrder, *, fill: Decimal, at: datetime) -> PlacedOrder:
+        """Record the entry and its position, or answer the earlier order with the same id.
+
+        Raises:
+            ExchangeRejected: `check_entry` refuses it, or the id belongs to another order.
+        """
+        ...
+
+    async def close(
+        self, position: PaperPosition, closing: PaperClose, *, client_order_id: str | None = None
+    ) -> bool:
+        """Close it and book the PnL into the cash; False, and no change, if it was closed."""
+        ...
+
+    async def find_order(self, symbol: str, client_order_id: str) -> PlacedOrder | None: ...
+
+    async def closed_pnl(self, symbol: str, *, since: datetime) -> list[ClosedPnl]:
+        """Positions closed at or after `since`, oldest first."""
+        ...
 
 
 class TradeJournal(Protocol):

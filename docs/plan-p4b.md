@@ -135,10 +135,10 @@ class PublicMarketData:  # implements MarketDataReader and CandleReader
 
 **Interfaces (Produces):** `domain/paper.py` thuần, không I/O: `PaperPosition`, `PaperExit`, `entry_fill(...)`, `find_exit(position, candles) -> PaperExit | None`, `net_pnl(...)`, `balance(...)`. `application/paper.py`: `PaperExchange` implement `Exchange`, nhận `MarketDataReader & CandleReader`, `PaperStore`, `RiskLimits` (phí, trượt giá), `clock`.
 
-- [ ] **Bước 1: Contract test.** Thay tham số `"bybit"` bằng `"paper"` (Postgres thật, giá từ `FakeExchange`), giữ `"fake"`. 13 test cũ phải chạy cho cả hai. `reject_next_order` của paper: làm thiếu ký quỹ, mã `110007`.
-- [ ] **Bước 2: Test đỏ của store:** hai `place_entry` cùng cặp chạy song song → đúng một thành công; gọi lại cùng `client_order_id` → trả lệnh cũ, không mở thêm; hai lần đóng song song → `cash` chỉ đổi một lần, lần kia `ExchangeRejected(code=NO_POSITION_CODE)`; `closed_pnl(since=...)` lấy cả mốc bằng `since`.
-- [ ] **Bước 3: Code.** Mỗi thao tác ghi là một transaction, khoá dòng `paper_account` bằng `SELECT ... FOR UPDATE` trước. **Gọi mạng lấy giá trước khi mở transaction**, không giữ khoá trong lúc chờ mạng. Lỗi DB trước khi ghi → `ExchangeUnavailable`; lỗi khi commit → `OrderOutcomeUnknown` (workflow tự tra lại bằng `find_order`). `cancel_all` trả 0 vì lệnh thị trường khớp ngay. Không có vị thế mở thì `positions()` không gọi mạng.
-- [ ] **Bước 4:** `make check`; `verifier`. **Commit** `feat(trading): keep a paper account behind the Exchange port`.
+- [x] **Bước 1: Contract test.** Thay tham số `"bybit"` bằng `"paper"` (Postgres thật, giá từ `FakeExchange`), giữ `"fake"`. 13 test cũ phải chạy cho cả hai. `reject_next_order` của paper: làm thiếu ký quỹ, mã `110007`.
+- [x] **Bước 2: Test đỏ của store:** hai `place_entry` cùng cặp chạy song song → đúng một thành công; gọi lại cùng `client_order_id` → trả lệnh cũ, không mở thêm; hai lần đóng song song → `cash` chỉ đổi một lần, lần kia `ExchangeRejected(code=NO_POSITION_CODE)`; `closed_pnl(since=...)` lấy cả mốc bằng `since`.
+- [x] **Bước 3: Code.** Mỗi thao tác ghi là một transaction, khoá dòng `paper_account` bằng `SELECT ... FOR UPDATE` trước. **Gọi mạng lấy giá trước khi mở transaction**, không giữ khoá trong lúc chờ mạng. Lỗi DB trước khi ghi → `ExchangeUnavailable`; lỗi khi commit → `OrderOutcomeUnknown` (workflow tự tra lại bằng `find_order`). `cancel_all` trả 0 vì lệnh thị trường khớp ngay. Không có vị thế mở thì `positions()` không gọi mạng.
+- [x] **Bước 4:** `make check`; `verifier`. **Commit** `feat(trading): keep a paper account behind the Exchange port`.
 
 ### Task 3: Quét SL/TP
 
