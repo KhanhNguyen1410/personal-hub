@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures trading-resolve trading-smoke e2e-seed-trading grafana alert-test
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures trading-resolve trading-smoke e2e-seed-trading grafana alert-test autopilot
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -58,6 +58,7 @@ help:
 	@echo "backtest-golden  regenerate the golden backtest reports (review the diff!)"
 	@echo "grafana    where Grafana is and how to log in"
 	@echo "alert-test  send a test alert to Telegram (docs/runbooks/alerts.md)"
+	@echo "autopilot  run approved tasks unattended (p=p5 [jobs=\"task-06 task-07\"], docs/runbooks/autopilot.md)"
 	@echo "engine-ui  where the Temporal UI is (local port, or the SSH tunnel in production)"
 
 setup:
@@ -188,6 +189,10 @@ grafana:
 # Inside the container: Alertmanager publishes no port.
 alert-test:
 	$(COMPOSE_ALL) exec -T alertmanager amtool alert add alertname=ManualTest service=hub severity=warning --annotation=summary="Test alert from make alert-test" --annotation=dashboard_url=http://127.0.0.1:13000/d/hub-overview --alertmanager.url=http://127.0.0.1:9093
+
+# One fresh Claude session per file in docs/autopilot/<p>/; waits out usage limits, never pushes.
+autopilot:
+	uv run python -m hub_tools.autopilot docs/autopilot/$(p) $(jobs)
 
 # Public Bybit mainnet klines, no key. Writes <out> and <out>.instrument.json.
 trading-candles:

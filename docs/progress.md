@@ -45,6 +45,14 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · Harness: chạy task tự động (`make autopilot`)
+- **Đã làm:** `hub_tools.autopilot`: mỗi task trong `docs/autopilot/p5/` là một phiên `claude -p` mới; hết hạn mức thì chờ tới giờ reset rồi mở lại đúng phiên; chỉ sang task sau khi có commit mới, tree sạch và `make check` xanh. Theo yêu cầu của Khánh.
+- **Lệnh để chạy / kiểm tra:** `make autopilot p=p5`, `var/autopilot/autopilot.log`, `docs/runbooks/autopilot.md`.
+- **Bằng chứng:** 17 test của runner; chạy thử ở repo tạm: lệnh push lọt luật thì gặp địa chỉ không tồn tại, `gh` bị từ chối, `STOPPED` dừng cả chuỗi, resume nhớ nội dung phiên cũ. Đủ bộ `1680 passed`, `coverage gate passed`.
+- **CHƯA kiểm:** hết hạn mức thật; mới kiểm bằng test với dữ liệu giả.
+- **Phạm vi được duyệt (Khánh, 23/12/2026):** Task 6; Task 7 bước 1–3, 6, 7, 8; Task 8 bước 1–3. Chỉ commit trên máy.
+- **Bước tiếp theo:** runner làm Task 6 → 7 → 8.
+
 ### 2026-12-23 · P5 / Task 5: luật cảnh báo, Alertmanager → Telegram, runbook (chờ token cho tin thật)
 - **Đã làm:** 6 alert (2 từ log ở Loki, 4 ở Prometheus), Alertmanager với bot riêng, mẫu tin, `docs/runbooks/alerts.md`, `make alert-test`, `hub_tools.alert_secrets` chặn `make up` khi thiếu token.
 - **File đã đổi:** `deploy/monitoring/{loki/rules/fake,prometheus,alertmanager}/`, `deploy/compose/observability.yaml`, `Makefile`, `.env.example`, `tools/hub_tools/` (code + test).
