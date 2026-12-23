@@ -5,11 +5,11 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P4 Trading: code Task 0–10 đã viết; nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
-- **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI.
-- **Bước tiếp theo:** Khánh tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật. Sau đó Task 11.
+- **Phase:** P4 Trading: code Task 0–11 xong, review cuối đã xử lý (B1, S1–S8); nghiệm thu với sàn **chưa đạt** (nhánh `p4-trading`).
+- **Đang làm dở:** các bước chạy thật của Task 8b, 9, 10: testnet từ chối key (`10003 API key is invalid`), bot token chưa đổi; chưa push nên chưa có CI. Spec §6 chờ Khánh duyệt ghi chú phiên bản.
+- **Bước tiếp theo:** Khánh duyệt đoạn spec §6 (trong `.superpowers/sdd/plan-p4/final-fix-report.md`), tạo key trên testnet.bybit.com theo `docs/runbooks/trading-testnet.md`, đổi bot token, đồng ý push; rồi `make trading-smoke` ×3, `via=telegram` ×1, thu lại history thật, đo RAM worker; hỏi merge.
 - **Đang bị chặn bởi:** key Bybit testnet hợp lệ; bot token mới; đồng ý push.
-- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. Nhật ký dev có 2 dòng `e2e_seed`.
+- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -17,7 +17,7 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | 🟡 Đang làm: Task 0–4c, 6, 7 xong; 5, 8b, 9, 10 chờ key (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
+| P4 Trading | 🟡 Code Task 0–11 xong, review cuối đã xử lý; chạy thật (5, 8b, 9, 10) chờ key, CI chờ push, merge chờ Khánh (nhánh `p4-trading`) | [plan-p4.md](plan-p4.md) |
 | P5–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -41,6 +41,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-23 · P4 / Task 11: review cuối và đóng phase (phần không cần key)
+- **Đã làm:** sửa B1 (lệnh đóng khẩn cấp chết không khớp bị báo "không còn vị thế"), S1 (qty lần 2 ≤ qty đã duyệt), S2 (đọc vị thế trước khi đóng thử 3 lần), S3 (kill switch không tra cứu lỗi chắc chắn chưa gửi, `workflow.patched`), S4 (2xx thiếu `retCode` → không rõ), S5 (sync dọn `awaiting_approval` mồ côi), S6 (`void invalidateQueries`), S7 (smoke không tự release), S8 (test flaky) và 10 gợi ý rẻ. Tài liệu: `learn/p4.md` mục Task 11, `notes/p4/rulings.md`, `notes/p4/task-11-final-review.md`, ADR-014 (mới), cập nhật ADR-013/015, `learn/harness.md`, runbook, plan (environment `testnet`, bảng nghiệm thu).
+- **File đã đổi:** `services/trading/src/trading/{adapters/temporal/{workflows,ops_workflows,activities,ops_activities,cli}.py,adapters/bybit/{client,exchange,history,recorder}.py,application/{trade,sync}.py,domain/{journal,risk}.py,adapters/db/trades.py,bootstrap.py,settings.py,worker.py}`, `services/trading/tests/**`, `web/src/modules/trading/{api.ts,JournalPage.tsx}`, `web/tests/trading/*`, `libs/hub_common/src/hub_common/log.py`, `docs/**`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `uv run pytest services/trading/tests/workflow/test_replay.py`.
+- **Bằng chứng:**
+  - RED B1: `AssertionError: assert 'không còn vị thế' not in 'Lệnh 5b0c7a...g còn vị thế'`; sync: `assert 'đã đóng khẩn cấp' not in 'Vị thế BTCU...'`.
+  - RED S1: `TypeError: RecheckAndSize.__call__() got an unexpected keyword argument 'approved_qty'`; workflow: `AttributeError: 'RecheckRequest' object has no attribute 'approved_qty'`.
+  - RED S2 `assert (1, 0) == (3, 0)`; S3 `assert 30 == 0` (30 lần tra cứu); S4 6 case `2xx-no-retcode`/`2xx-not-object` FAILED; S5 `TypeError: … unexpected keyword argument 'approval_orphan_after'`; S6 `Unable to find an element with the text: Đã chặn lệnh mới…`; S7 `ImportError: cannot import name 'require_not_halted'`.
+  - Replay 6 history xanh, không thu lại.
+  - `make check` exit 0: `1453 passed, 37 deselected, 1 warning` (protobuf FutureWarning có sẵn), `coverage gate passed`; FE `102 passed` + `12 passed`.
+- **Câu hỏi mở:** duyệt đoạn spec §6? đồng ý push + PR nháp?
+- **Bước tiếp theo:** key + token → vòng thật → hỏi merge.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | `rulings.md`: minor chạm đường tiền sửa trong task, không dồn | Không |
 
 ### 2026-12-23 · P4 / Task 10: nghiệm thu trên Bybit testnet (phần không cần key)
 - **Đã làm:** smoke vòng thật (`make trading-smoke [via=telegram]`), replay 6 history + quét bí mật, e2e trang Giao dịch + seed, CI thêm API `trading`, đo RAM/connection, trần RAM `trading` 128 → 160 MiB. **Chưa đạt:** smoke testnet 3/3, Telegram, history thật, CI trên GitHub.

@@ -288,3 +288,19 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
   dòng đó. (2) E2E bấm nút nguy hiểm để lại trạng thái; smoke không được giả định DB sạch. (3) `compose logs` trả
   stderr của container qua stderr của nó, `capture_output` chỉ lấy stdout thì mất traceback.
 - **Auto mode:** một lệnh đọc `.env` (chỉ lấy tên biến) bị chặn đúng theo luật deny; không cần tới nó.
+
+## P4: tổng kết harness (2026-12-23, Task 11)
+
+- **Review cuối một lần, sửa một đợt:** reviewer (Opus) trên `main...HEAD` vừa là bước 1 của Task 11 vừa là review cuối
+  nhánh; nó cũng phân loại các minor dồn lại từ Task 4–10 (sửa trước merge / ghi lại / bỏ). Một đợt sửa (Opus) làm hết
+  B1, S1–S8, gợi ý rẻ và tài liệu. Tìm được 1 lỗi chặn merge (B1) mà review từng task không thấy: lỗi nằm ở chỗ nối hai
+  task (Task 8b đổi nghĩa "lệnh đóng trả về" của Task 7).
+- **Minor "để sau" tích lại thành lỗi tiền:** 4/8 mục "nên sửa" là minor đã ghi ở review task trước (T8b đọc trước khi
+  đóng, T8 #5 tra cứu tuần tự, T9 onSettled, T10 auto-release). Bài học: minor chạm đường tiền thì sửa trong task, không
+  dồn; đã ghi vào `rulings.md`.
+- **Đổi workflow đang chạy:** có một `KillSwitchWorkflow` Running ở Temporal dev nên S3 bọc `workflow.patched`. Thêm
+  trường có mặc định vào payload (S1) và đổi timeout không cần patch; 6 history cũ vẫn replay xanh, không phải thu lại.
+- **Kiểm "có sẵn từ trước" bằng worktree:** cảnh báo `temporalio_sdk_core … activity_failure_include_heartbeat` trong
+  output `make check` cũng có ở `ad9fa69` (chạy cùng test trên `git worktree` + `PYTHONPATH`), không do đợt sửa.
+- **Chưa đạt, cần Khánh:** key testnet hợp lệ (10003), bot token mới, đồng ý push để có CI; khi đó chạy
+  `make trading-smoke` ×3 + `via=telegram`, thu lại history thật, đo RAM worker thật.

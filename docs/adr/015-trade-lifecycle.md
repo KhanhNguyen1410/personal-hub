@@ -24,8 +24,14 @@ có thể bật trong lúc chờ duyệt.
   Risk gate 2 cũng xét `halted` trước mọi điều kiện khác.
 - **Không làm được thì không giao dịch:** sàn không đọc được lúc kiểm lại, core không trả lời duyệt → kết thúc lệnh không đặt
   (`cancelled_stale`, `declined`), để cặp tiền không bị giữ chỗ ở `awaiting_approval`.
-- **Thiếu SL sau khi khớp:** đóng ngay bằng `close-position` (`autoCxl`), `clOrdId = "x"+hex[:31]`, cũng `NO_RETRY` + tra cứu; lệnh để
-  `unknown` cho người xem.
+- **Risk gate 2 không bao giờ tăng qty:** `RecheckRequest` mang `approved_qty` (qty trong lời duyệt); qty gửi đi =
+  min(qty size lại theo giá mới, qty đã duyệt), `risk_amount` tính lại theo qty đó (final review S1, controller ruling).
+- **Thiếu SL sau khi khớp:** đóng ngay bằng lệnh reduce-only `qty="0"` (Bybit, ADR-013), `clOrdId = "x"+hex[:31]`, cũng
+  `NO_RETRY` + tra cứu; lệnh để `unknown` cho người xem. Kết quả đóng có bốn loại: đã đóng · không còn vị thế (`no_position`)
+  · **lệnh đóng chết không khớp, vị thế còn** (cancelled/rejected, filled 0) · không rõ. Hai loại cuối luôn báo `critical`,
+  kể cả khi đang halted (final review B1).
+- **Không trạng thái sống nào kẹt mãi:** sync chuyển `awaiting_approval` quá `TTL + 3 × OUTAGE_BUDGET + 15 phút` (lâu hơn mọi
+  lúc workflow còn có thể ghi) sang `cancelled_stale` (`approval_abandoned`) và báo (final review S5).
 - **Payload Temporal chỉ có chuỗi cho số** (`SignalDTO`, `OrderPlanDTO`); không bao giờ có key sàn.
 
 ## Hệ quả
@@ -33,3 +39,4 @@ có thể bật trong lúc chờ duyệt.
 - Lệnh `unknown` giữ chỗ cặp tiền tới khi sync/người giải quyết: chấp nhận mất cơ hội để không mở vị thế mù.
 - Kill switch bật sau khi lệnh đã `placing` vẫn có thể để lệnh vào sàn; `KillSwitchWorkflow` (Task 8) phải đóng theo symbol.
 - History ngắn (vài chục event), replay dễ; theo dõi vị thế dài hạn không nằm trong workflow.
+- `place_entry`/`emergency_close` có `start_to_close` 60 s (đủ cho ~5 lời gọi sàn 10 s); đổi timeout không đổi chuỗi command.

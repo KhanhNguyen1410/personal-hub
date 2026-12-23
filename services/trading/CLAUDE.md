@@ -36,3 +36,5 @@ Có: `/manifest`, health, nhật ký lệnh + risk state + snapshot (Postgres), 
 - Chỉ TradeWorkflow ghi lệnh `placing` còn trẻ; sync và kill switch chỉ ghi lệnh cũ hơn `PLACING_ORPHAN_AFTER` (15 phút), bằng `transition` có kiểm tra. Ngưỡng lớn hơn tổng timeout của `placing` (có test).
 - `clOrdId` đóng của kill switch có run id của workflow (`kill_close_client_order_id`); không bao giờ dùng lại id giữa hai run. Kill switch chỉ huỷ và đóng, không có activity đặt lệnh vào.
 - Sync lưu snapshot MỖI lần chạy, dấu giờ lấy trước khi đọc sàn; halted + còn vị thế thì khởi động vòng kill mới (nếu không có vòng nào đang chạy) và báo critical.
+- Risk gate lần 2 không bao giờ tăng qty: gửi min(qty mới, `approved_qty`). Lệnh đóng "chết, filled 0" là vị thế CÒN (critical), chỉ `no_position` là hết.
+- Mọi trạng thái sống có đường thoát: `awaiting_approval` quá `approval_orphan_after` bị sync chuyển `cancelled_stale`. Patch id `kill-close-skip-reconcile-when-not-sent` không được đổi tên.

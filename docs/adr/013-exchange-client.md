@@ -26,7 +26,10 @@ P4 cần nói chuyện với một sàn (Bybit testnet, API v5) để đặt l�
 - **`order/create` là bất đồng bộ:** trả lời chỉ là "đã nhận", nên tra `order/realtime` rồi `order/history`; tra lỗi thì vẫn
   trả `PlacedOrder(status="new")`.
 - **Đóng vị thế:** `qty="0"` + `reduceOnly` + `closeOnTrigger` (tài liệu v5) sau khi đọc vị thế để biết chiều. Không có vị thế
-  thì không gửi gì, ném `ExchangeRejected(code=NO_POSITION_CODE)`. `reduceOnly` bảo đảm không bao giờ mở vị thế mới.
+  thì không gửi gì, ném `ExchangeRejected(code=NO_POSITION_CODE)`. `reduceOnly` bảo đảm không bao giờ mở vị thế mới. Lần đọc
+  trước khi gửi được thử tối đa 3 lần (chưa gửi gì nên thử lại vô hại; final review S2).
+- **2xx không phải phong bì Bybit** (thiếu `retCode`) là `ExchangeUnavailable`, nên lệnh thành `OrderOutcomeUnknown`, không
+  phải `failed` (final review S4). Số JSON đọc bằng `parse_float=Decimal`.
 - **`cancel_all`:** `order/cancel-all` (USDT linear, gồm cả TP/SL), rồi liệt kê lại; còn lệnh hoặc `success != "1"` thì ném lỗi.
 - **Fixture:** chỉ ghi thật từ testnet (`record-fixtures`); không lưu nếu thấy key/secret hoặc chuỗi giống chữ ký.
 

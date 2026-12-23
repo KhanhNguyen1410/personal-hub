@@ -109,7 +109,7 @@ docs/runbooks/trading-okx-demo.md
 - `Trade`: `{id, symbol, side: "buy"|"sell", strategy, status, candle_open_at, entry_price, stop_loss, take_profit, qty, leverage, client_order_id, exchange_order_id, approval_id, reject_reason, realized_pnl, fees, opened_at, closed_at, created_at}`. Số là chuỗi `Decimal`; trường chưa có là `null`.
 - `status`: `rejected_by_risk` · `awaiting_approval` · `declined` (từ chối/hết hạn duyệt) · `cancelled_stale` · `placing` · `open` · `closed` · `failed` (sàn từ chối, chưa có vị thế) · `unknown` (không đối soát được, cần người xem).
 - `events`: `[{at, kind, detail: object}]` — nhật ký từng bước (signal, risk, approval, recheck, order, stop_loss_verified, closed, alert).
-- `Account`: `{environment: "demo", snapshot_at, equity, available, positions: [{symbol, side, size, entry_price, mark_price, stop_loss, take_profit, unrealized_pnl}], risk: {halted, halted_at, day, day_start_equity, day_loss_pct, trades_today, limits: {...}}}`. Chưa có snapshot thì `snapshot_at: null`, `positions: []`.
+- `Account`: `{environment: "testnet", snapshot_at, equity, available, positions: [{symbol, side, size, entry_price, mark_price, stop_loss, take_profit, unrealized_pnl}], risk: {halted, halted_at, day, day_start_equity, day_loss_pct, trades_today, limits: {...}}}`. Chưa có snapshot thì `snapshot_at: null`, `positions: []`.
 
 `telegram-bot`: lệnh `/kill` (chỉ `chat_id` chủ) → tin nhắn có nút "Xác nhận kill switch" (`callback_data = "kill:<nonce>"`, nonce sống 60 s) → bot gọi `POST /v1/kill-switch` của `trading` bằng service token scope `trading:kill`.
 
@@ -663,9 +663,9 @@ async def test_trading_api_keeps_serving_when_worker_and_temporal_are_down(gatew
 
 **Model:** Sonnet viết tài liệu; **Opus** qua `reviewer` (điểm dừng §11.7a "cuối P4").
 
-- [ ] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; đường đi của key (secret file → `OkxCredentials` → header) và mọi chỗ có thể in nó; mọi `execute_activity` gọi sàn và `RetryPolicy` của nó; làm tròn qty/SL/TP; bảng chuyển trạng thái; scope của 3 client và dev user; float lọt vào domain.
-- [ ] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do. Chạy `/code-review high`.
-- [ ] **Bước 3:** `/phase-close`: `docs/learn/p4.md` (sơ đồ luồng tín hiệu → lệnh → đóng; kill switch; 5–10 đoạn `file:dòng`; khái niệm mới: `Decimal` context và làm tròn, HMAC, `NO_RETRY` + đối soát, child workflow `ABANDON`, unique index một phần; lỗi thường gặp; thứ tự đọc), `docs/notes/p4/rulings.md`, ADR 013–016 "chấp nhận", spec §6 ghi chú phiên bản đã chốt (hỏi Khánh trước khi sửa spec), `learn/harness.md` mục P4.
+- [x] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; đường đi của key (secret file → `BybitCredentials` → header) và mọi chỗ có thể in nó; mọi `execute_activity` gọi sàn và `RetryPolicy` của nó; làm tròn qty/SL/TP; bảng chuyển trạng thái; scope của 3 client và dev user; float lọt vào domain.
+- [x] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do. Chạy `/code-review high` (điều phối chạy sau đợt sửa).
+- [ ] **Bước 3:** `/phase-close`: `docs/learn/p4.md` (sơ đồ luồng tín hiệu → lệnh → đóng; kill switch; 5–10 đoạn `file:dòng`; khái niệm mới: `Decimal` context và làm tròn, HMAC, `NO_RETRY` + đối soát, child workflow `ABANDON`, unique index một phần; lỗi thường gặp; thứ tự đọc), `docs/notes/p4/rulings.md`, ADR 013–016 "chấp nhận", spec §6 ghi chú phiên bản đã chốt (hỏi Khánh trước khi sửa spec), `learn/harness.md` mục P4. *(23/12: xong trừ spec §6, chờ Khánh duyệt đoạn ghi chú.)*
 - [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
 
 **Tiêu chí xong:** bảng Nghiệm thu P4 tick hết; CI xanh; Khánh đồng ý merge.
@@ -674,19 +674,19 @@ async def test_trading_api_keeps_serving_when_worker_and_temporal_are_down(gatew
 
 ## Nghiệm thu P4 (đối chiếu spec §9, §4.1, §10.6)
 
-- [ ] Toàn bộ luồng end-to-end với `FakeExchange` trong test (Task 7 `test_trade_end_to_end.py`).
-- [ ] Golden test backtest (Task 4).
-- [ ] Vượt giới hạn bị chặn, mỗi giới hạn một test (Task 3; workflow Task 7).
-- [ ] Timeout đặt lệnh thì đối soát, không gửi lại (Task 5 phân loại lỗi, Task 7, Task 8 kill switch).
-- [ ] Kill switch đóng hết vị thế, chặn lệnh mới tới khi bật lại tay; từ Hub và Telegram (Task 6, 8, 9; thật trên OKX Demo ở Task 10).
-- [ ] OKX adapter test bằng dữ liệu ghi sẵn; CI không gọi sàn thật (Task 5).
-- [ ] `FakeExchange` và `OkxExchange` chạy chung contract test (Task 5).
-- [ ] Chạy thật trên OKX Demo: dữ liệu realtime → tín hiệu → duyệt qua Telegram → lệnh có SL → đóng → nhật ký trên Hub; `make trading-smoke` chạy lại được (Task 10).
-- [ ] Mỗi lệnh có SL trên sàn; thiếu thì đóng ngay (Task 7).
-- [ ] Key chỉ ở `trading-worker`; không có trong git, log, env, history, fixture (Task 0, 5, 10).
-- [ ] Replay history thật trong CI (Task 10).
-- [ ] ADR 013–016; RAM và connection đo lại (Task 10, 11).
-- [ ] Review `reviewer` (Opus) đã xử lý; CI xanh; `docs/learn/p4.md` và `docs/notes/p4/` đủ.
+- [x] Toàn bộ luồng end-to-end với `FakeExchange` trong test (Task 7 `test_trade_end_to_end.py`).
+- [x] Golden test backtest (Task 4).
+- [x] Vượt giới hạn bị chặn, mỗi giới hạn một test (Task 3; workflow Task 7).
+- [x] Timeout đặt lệnh thì đối soát, không gửi lại (Task 5 phân loại lỗi, Task 7, Task 8 kill switch).
+- [ ] Kill switch đóng hết vị thế, chặn lệnh mới tới khi bật lại tay; từ Hub và Telegram (Task 6, 8, 9; thật trên Bybit testnet ở Task 10). *Test xanh; chạy thật chờ key testnet hợp lệ + bot token.*
+- [ ] Bybit adapter test bằng dữ liệu ghi sẵn; CI không gọi sàn thật (Task 5, 8b). *Public ghi thật, chặn mạng trong pytest có test; phản hồi private còn viết tay từ tài liệu, chờ key.*
+- [x] `FakeExchange` và `BybitExchange` chạy chung contract test (Task 5, 8b).
+- [ ] Chạy thật trên Bybit testnet: dữ liệu realtime → tín hiệu → duyệt qua Telegram → lệnh có SL → đóng → nhật ký trên Hub; `make trading-smoke` chạy lại được (Task 10). *Chờ key (10003).*
+- [x] Mỗi lệnh có SL trên sàn; thiếu thì đóng ngay (Task 7; final review B1).
+- [ ] Key chỉ ở `trading-worker`; không có trong git, log, env, history, fixture (Task 0, 5, 10). *Đã test và quét history môi trường test; quét history thật chờ key.*
+- [ ] Replay history thật trong CI (Task 10). *6 history từ môi trường test replay xanh; history thật + CI chờ key và push.*
+- [ ] ADR 013–016; RAM và connection đo lại (Task 10, 11). *ADR xong (014 viết ở Task 11); RAM worker mới là bản thế thân.*
+- [ ] Review `reviewer` (Opus) đã xử lý; CI xanh; `docs/learn/p4.md` và `docs/notes/p4/` đủ. *Review đã xử lý, tài liệu đủ; CI chờ push.*
 
 ## Quyết định đã chốt cho P4
 

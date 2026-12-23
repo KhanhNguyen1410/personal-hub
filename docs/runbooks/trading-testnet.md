@@ -41,6 +41,11 @@ make trading-smoke                  # via=telegram: thêm profile telegram, bấ
 Đặt lệnh thật trên testnet, bật rồi nhả kill switch. Test dừng giữa chừng thì xem `make trading-inspect` và trang
 Tài khoản trước khi chạy lại. Chi tiết: `docs/notes/p4/task-10-acceptance.md`.
 
+- Smoke **không** tự nhả một kill switch đang bật: thấy halted là dừng ngay. Xem sàn, đợi snapshot sạch, rồi "Bật lại giao
+  dịch" trên Hub trước khi chạy lại.
+- Một lượt đủ (3 smoke Hub + 1 Telegram + seed e2e) dùng đúng 5 lệnh = `HUB_TRADING_MAX_TRADES_PER_DAY`; chạy lại cùng ngày
+  (giờ VN) sẽ bị `daily_trade_limit`. Đợi qua 0 giờ VN hoặc tăng tạm giới hạn trên testnet.
+
 ## Xoay key, hoặc nghi lộ key
 
 1. Xoá key trên testnet.bybit.com (API Management → Delete), tạo key mới, ghi đè hai file, `chmod 600`.
