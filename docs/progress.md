@@ -57,6 +57,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - Chứng chỉ: xin được từ máy chủ ACME giả (Pebble) bằng đúng cấu hình staging.
   - Stack dev, migration 0007: `make smoke` 30 passed (65.64s); `make e2e` 19 passed (1.2m), gồm 3 test 2FA. Lần e2e đầu 2 test duyệt đỏ vì chưa bật Temporal; CI luôn bật trước.
   - `make check` trên `4eccabb`: exit 0; 2461 passed, 49 deselected (17 phút 52), coverage gate passed, imports 12 kept 0 broken, `ansible-check` passed, web 137, landing 12.
+- **CI của PR #17, lượt 1 đỏ** (run `51605088509`): `images-trial` qua cả 6 image; `check` đỏ 1/19 e2e vì `net::ERR_NETWORK_CHANGED`: test trước `stop`/`start` container `demo`, Chrome huỷ request đang tải. Sửa: `pause`/`unpause`. Chạy lại ở máy với code cuối: e2e 19 passed, smoke 30 passed.
 - **Lưu ý hạ tầng dev:** stack đã `make down`, migration 0007 đã chạy trên DB dev, kill switch vẫn bật.
 - **CHƯA kiểm:** Let's Encrypt thật, máy ảo, VPS, systemd, Tailscale, GHCR, Telegram; `make obs-smoke`, `make paper-smoke` (CI chạy).
 - **Bước tiếp theo:** CI của PR; rồi các điểm nghẽn dưới đây.

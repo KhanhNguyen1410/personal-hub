@@ -89,8 +89,17 @@ function compose(...args: string[]): void {
   execFileSync("docker", [...COMPOSE, ...args], { cwd: "..", stdio: "pipe" });
 }
 
-export const stopDemo = () => compose("stop", "demo");
-export const startDemo = () => compose("start", "demo");
+/**
+ * Paused, not stopped: nothing answers either way, but stopping and starting takes a network card of
+ * the machine away and brings one back. Chrome then cancels whatever it is loading, also in the next
+ * test (ERR_NETWORK_CHANGED, seen on GitHub).
+ */
+export const pauseDemo = () => compose("pause", "demo");
+
+/** Also fine when the test failed before it paused anything. */
+export function resumeDemo(): void {
+  if (hasContainer("demo", "paused")) compose("unpause", "demo");
+}
 
 const APPROVAL_TTL_SECONDS = 300;
 
@@ -122,16 +131,17 @@ export function requestApproval(title: string): string {
   return id;
 }
 
-/** Whether a service of any profile has a running container. */
-export function isRunning(service: string): boolean {
+/** Whether a service of any profile has a container in this state. */
+function hasContainer(service: string, status: "running" | "paused"): boolean {
   const out = execFileSync(
     "docker",
-    [...COMPOSE, "--profile", "*", "ps", "--quiet", "--status", "running", service],
+    [...COMPOSE, "--profile", "*", "ps", "--quiet", "--status", status, service],
     { cwd: "..", encoding: "utf-8" },
   );
   return out.trim() !== "";
 }
 
+export const isRunning = (service: string) => hasContainer(service, "running");
 export const stopService = (service: string) => compose("--profile", "*", "stop", service);
 export const startService = (service: string) =>
   compose("--profile", "*", "up", "--detach", "--wait", "--no-deps", service);
