@@ -17,6 +17,8 @@
 | Trang biểu đồ đang mở (5 giây một lần, có cache 3 giây) | 12 |
 | **Giới hạn trong tài liệu Bybit** | 600 mỗi **5 giây** mỗi IP (= 7 200 mỗi phút) |
 
+- Đo lại ngày 24/12 với giá thật, worker và script nhẹ hơn: 8–10 request mỗi phút, không bị từ chối. Bybit không trả header `X-Bapi-Limit*`
+  cho endpoint công khai nên không đọc được hạn mức còn lại.
 - Tài liệu: https://bybit-exchange.github.io/docs/v5/rate-limit. Vượt giới hạn IP thì trả HTTP 403; `10006` là giới hạn theo giây của API.
   Tài liệu không ghi số riêng cho `/v5/market/*`.
 - Nguyên nhân phía ngoài **chưa chứng minh được**: khả năng nhất là IP mạng nhà dùng chung với nhiều người (CGNAT, VPN) hoặc giới hạn tạm

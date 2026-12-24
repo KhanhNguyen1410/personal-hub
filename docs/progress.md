@@ -5,10 +5,10 @@
 
 ## Trạng thái hiện tại
 
-- **Phase (nhánh này):** P4b Trading giả lập, nhánh `p4b-paper-trading` (tách từ `p5-observability` `4724e96`, PR #15 chưa merge). Chạy một mạch Task 0–6; chỉ commit trên máy.
+- **Phase (nhánh này):** P4b Trading giả lập, nhánh `p4b-paper-trading`, đã merge `origin/main` (gồm P5, PR #15). Task 0–5 xong; Task 6 xong phần không cần Khánh. Chỉ commit trên máy, chưa push.
 - **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
 - **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
-- **Tạm hoãn (Khánh quyết 23/12/2026):** nghiệm thu P4 trên sàn thật, vì key Bybit testnet bị từ chối (`10003 API key is invalid`). **Phải xong trước P8, không chặn P5.** Danh sách ở mục "Nghiệm thu P4" của `plan-p4.md`: `make trading-smoke` ×3, `via=telegram` ×1, fixture private và history thật, kill switch thật, đo RAM worker thật.
+- **Nghiệm thu P4 trên sàn thật:** không làm nữa, được thay bằng P4b (ADR-019).
 - **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong; Task 8 xong bước 1–3 (chưa chạy `make e2e`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
 - **Bước tiếp theo:** việc của Khánh ở danh sách ở cuối mục này.
 
@@ -25,9 +25,9 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
+| P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên sàn được thay bằng P4b (ADR-019) | [plan-p4.md](plan-p4.md) |
 | P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong, Task 8 đã review và sửa, chưa push, chưa đóng (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
-| P4b Paper trading | 🟡 Đang làm (nhánh `p4b-paper-trading`) | [plan-p4b.md](plan-p4b.md) |
+| P4b Paper trading | 🟡 Code xong, chưa push; chờ Khánh chạy thật (Task 6 bước 1, 2, 3, 6) (nhánh `p4b-paper-trading`) | [plan-p4b.md](plan-p4b.md) |
 | P6–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -52,16 +52,23 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
-### 2026-12-23 · P4b / Task 6: TẠM DỪNG giữa chừng theo yêu cầu của Khánh (chưa xong, chưa commit)
-- **Đang ở:** Bước 7 (sửa sau review). Task 0–5 đã commit (`a805570` … `0a05398`). Mọi thay đổi của Task 6 còn nằm trong worktree, chưa commit.
-- **Đã viết:** `make paper-smoke` (target, CI, test canh, `test_paper_round_trip.py`); bài e2e mở trang biểu đồ; sửa sau review: kill switch không cần giá để biết vị thế nào đang mở (`held_symbols`), mất giá trước khi ghi lệnh → `failed` thay vì `unknown`, giờ vào lệnh lấy giờ muộn hơn của hai đồng hồ (`quote`), hỏi giá các cặp song song, biểu đồ không sập khi sàn trả lượt nến cũ hơn, điểm đóng đúng nến, biểu đồ chỉ đọc trade của cặp đang xem; runbook và ADR-019 bổ sung.
-- **File dở:** `services/trading/src/trading/application/paper.py` dòng 91 dài 101 ký tự (`make lint` đang ĐỎ vì đúng lỗi này).
-- **Đã xanh:** `make obs-up` rc 0; `make paper-smoke`: `4 passed in 771.19s (0:12:51)`, **trên image dựng TRƯỚC các sửa đổi sau review**. Sau sửa: toàn bộ test trading `805 passed, 1 failed` (`test_a_dead_database_is_unavailable`, đã sửa sau đó); `test_paper_store.py` + `contract/`: `42 passed`; `make types` xanh trước lần sửa cuối của `paper.py`; vitest `tests/trading`: `28 passed`.
-- **Giá thật (không stack), trước các sửa đổi sau review:** lần 1 đủ vòng: long BTC chạm SL (PnL -13.604…), short ETH chạm TP (PnL +1.509…). Lần 2 chạy hơn 12 phút: cặp lệnh đầu đóng, rồi mở short BTC và long ETH; dừng lúc 15:30 vì script tạm không bắt lỗi khi Bybit trả `10006 Too many visits`, nên không có bảng tổng kết. Log ở `var/p4b-shots/` (gitignore).
-- **Chưa chạy:** `make check`, `obs-smoke` và `paper-smoke` trên code sau sửa (`test_observability.py` đã đổi từ `kill_scan` sang `kill_close`, chưa chạy lần nào); replay trên commit cuối; `make e2e` (chỉ CI, mới lint + tsc).
-- **Bước tiếp theo:** (1) sửa dòng dài, chạy lint/types/imports và test trading; (2) viết `task-06-*.md`, rulings 14 trở đi, `learn/p4b.md`, đổi các mục "tạm hoãn, trước P8" của `plan-p4.md` thành thay bằng ADR-019, xem lại `timeout-minutes: 35` của CI (thêm `paper-smoke` khoảng 8–13 phút); (3) commit Task 6; (4) merge `origin/main` (PR #15 đã merge, `0dcb02d`); (5) trên commit cuối: `make check`, `make obs-up`, `obs-smoke`, `paper-smoke`, `obs-down`, một lần kiểm giá thật ngắn, replay 6/6.
-- **Review chưa sửa, cần ghi vào notes:** `FakeExchange.candles_since` lỏng hơn port ở hai đầu; quét bù không lưu tiến độ từng trang; danh sách cặp ghi cứng ở FE; khoá cache nến gồm `limit`; CLI tự lắp `PaperExchange`.
-- **Chờ Khánh:** sàn thiếu vĩnh viễn một nến thì chỉ gỡ được bằng SQL tay (đã ghi runbook), có muốn thêm lệnh vận hành không; Task 6 bước 1, 2, phần duyệt của bước 3, bước 6; xoá hai file key và key testnet; push, PR.
+### 2026-12-24 · P4b / Task 6: paper-smoke, review, đóng phần không cần Khánh
+- **Đã làm:** `make paper-smoke` + bước CI; bài e2e mở trang biểu đồ; sửa sau hai bản review; chịu lỗi `10006` của Bybit; merge `origin/main` (PR #15). Chi tiết, số đo 10006 và phát hiện để lại: `docs/notes/p4b/task-06-close-out.md`, rulings 14–19.
+- **File đã đổi:** `services/trading`, `web/src/modules/trading`, `web/e2e/trading.spec.ts`, `obs_stack.py`, `Makefile`, `ci.yml`, docs.
+- **Bằng chứng, đều chạy trên `d137bc3`** (commit code cuối; sau nó chỉ có tài liệu):
+
+| Lệnh | rc | Kết quả |
+|---|---|---|
+| `make check` | 0 | `1806 passed, 42 deselected`; `coverage gate passed`; `12 kept, 0 broken`; FE `122 passed` + `12 passed` |
+| `uv run pytest <replay test>` | 0 | `15 passed`, gồm replay 6/6 history; workflow và history không đổi so với `main` |
+| `make obs-up`, `make obs-smoke` | 0 | `4 passed in 362.43s (0:06:02)` |
+| `make paper-smoke` | 0 | `4 passed in 742.65s (0:12:22)` |
+| Kiểm giá Bybit thật, 6 phút, Postgres và Temporal tạm | 0 | long BTC vào 47123.12, short ETH vào 1531.43; quét tới nến 00:38; 8–10 request mỗi phút (phút đầu 21), không lần nào bị từ chối |
+
+- **Giới hạn của lần kiểm giá thật cuối:** giá đi ngang nên **không** vị thế nào chạm SL/TP trong 6 phút. Chạm SL (long BTC, PnL -13.604…) và chạm TP (short ETH, PnL +1.509…) với giá thật đã thấy ngày 23/12 trên code **trước** các sửa đổi sau review; trên commit cuối phần này do `paper-smoke` chứng minh bằng máy giả.
+- **Chưa chạy:** `make e2e` (cần stack dev; mới qua lint và tsc, chạy lần đầu trên CI). CI chưa chạy vì chưa push.
+- **Chờ Khánh:** Task 6 bước 1, 2, phần duyệt Telegram của bước 3, bước 6; quyết định có thêm lệnh vận hành khi sàn thiếu vĩnh viễn một nến không; tự xoá `bybit_api_key`, `bybit_api_secret` trong `var/secrets/` và key trên testnet.bybit.com; push, PR, merge.
+- **Bước tiếp theo:** các việc chờ Khánh ở trên.
 
 ### 2026-12-23 · P4b / Task 5: trang biểu đồ
 - **Đã làm:** trang "Biểu đồ" (nến công khai, giá vào/SL/TP của vị thế giả, điểm mở và đóng), nhãn "Giả lập" trên cả ba trang, long/short có chữ và màu; menu "Biểu đồ" đứng đầu.
