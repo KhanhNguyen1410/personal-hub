@@ -12,3 +12,7 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T1): đổi thiết bị cũng huỷ phiên đang dùng và thay luôn mã khôi phục — đơn giản và chắc hơn việc giữ riêng một phiên — giá nếu sai: phải đăng nhập lại một lần.
 - Ruling (T1): thêm `login_mfa_failed` vào metric và một biểu đồ Grafana có sẵn — sai mã sau khi đúng mật khẩu là dấu hiệu lộ mật khẩu — giá nếu sai: một chuỗi metric thừa.
 - Ruling (T1): mỗi lần đúng mật khẩu mà sai mã gửi một thông báo, không gộp — backoff theo IP đã giãn chúng ra — giá nếu sai: gõ nhầm mã cũng có tin Telegram, và nhiều IP cùng đoán thì nhiều tin.
+- Ruling (T2): dùng thẳng `docker build/push` và trivy qua `docker run`, không thêm action của bên thứ ba — job có quyền ghi package thì càng ít code lạ càng tốt — giá nếu sai: không có cache giữa các lần build, mỗi image chậm thêm vài phút.
+- Ruling (T2): quyền ghi package cho cả `images` và `release` — plan ghi "job này" nhưng `release` cũng phải đăng image, và plan đặt tên test là "publishing jobs" — giá nếu sai: không.
+- Ruling (T2): `staging` không dời khi `main` đã có commit mới hơn — chạy lại run cũ không được kéo staging lùi — giá nếu sai: hai lần merge sát nhau thì bản đầu không lên staging, chỉ bản sau lên; bản sau hỏng thì staging giữ bản cũ.
+- Ruling (T2): quét cả ở PR — biết trước khi merge — giá nếu sai: PR không liên quan có thể đỏ vì một lỗi mới công bố; job này không bắt buộc trong ruleset nên không chặn merge.

@@ -1,0 +1,48 @@
+name: build-image
+description: Build one image and stop on a critical vulnerability that has a fix. Never pushes.
+
+inputs:
+  tag:
+    description: Tag of the local image
+    required: true
+  dockerfile:
+    description: Path from the repository root, which is the build context
+    required: true
+  service:
+    description: SERVICE build argument (Python services)
+    default: ""
+  data_dir:
+    description: DATA_DIR build argument (Python services)
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: build
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        DOCKERFILE: ${{ inputs.dockerfile }}
+        SERVICE: ${{ inputs.service }}
+        DATA_DIR: ${{ inputs.data_dir }}
+      run: |
+        args=()
+        if [ -n "$SERVICE" ]; then args+=(--build-arg "SERVICE=$SERVICE"); fi
+        if [ -n "$DATA_DIR" ]; then args+=(--build-arg "DATA_DIR=$DATA_DIR"); fi
+        docker build --pull --provenance=false --file "$DOCKERFILE" --tag "$TAG" "${args[@]}" \
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+          --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+    # The scanner reads an exported file. It gets neither the Docker socket nor the repository, so a
+    # compromised scanner could not change what is published.
+    - name: scan
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+      run: |
+        scan="$(mktemp -d)"
+        docker save "$TAG" --output "$scan/image.tar"
+        docker run --rm -v "$scan:/scan:ro" -v "$PWD/.trivyignore.yaml:/ignore.yaml:ro" "$TRIVY" \
+          image --input /scan/image.tar --scanners vuln --severity CRITICAL --ignore-unfixed \
+          --ignorefile /ignore.yaml --exit-code 1 --no-progress
+        rm -r "$scan"

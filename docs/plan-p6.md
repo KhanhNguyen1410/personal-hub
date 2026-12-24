@@ -80,12 +80,12 @@
 - Kiểm: `make check`; `npx playwright test --list`.
 
 ## Task 2: Build và đăng image
-- [ ] Job `images` trong `ci.yml`, chạy sau `check`, chỉ khi push vào `main`: 6 image (`core`, `learning`, `trading`, `telegram-bot`, `web`, `landing`), tag theo SHA, ghi lại digest. Quyền ghi package chỉ cấp cho job này.
-- [ ] PR chỉ build để kiểm, không đăng. Các action ghim theo commit SHA. Job trên `main` không bị lần push sau huỷ giữa chừng.
-- [ ] `trivy` quét image: lỗi CRITICAL đã có bản vá thì dừng; ngoại lệ phải ghi lý do và ngày hết hạn trong file.
-- [ ] Job `release` đăng image phát hành và cập nhật con trỏ `staging` ở bước cuối cùng.
-- [ ] Test `test_ci_workflow.py` canh các điều trên. Việc đăng thật chỉ kiểm được sau khi merge (Task 9).
-- [ ] Commit `ci: publish images and a release manifest from main`.
+- [x] Job `images` trong `ci.yml`, chạy sau `check`, chỉ khi push vào `main`: 6 image (`core`, `learning`, `trading`, `telegram-bot`, `web`, `landing`), tag theo SHA, ghi lại digest. Quyền ghi package chỉ cấp cho job này.
+- [x] PR chỉ build để kiểm, không đăng. Các action ghim theo commit SHA. Job trên `main` không bị lần push sau huỷ giữa chừng.
+- [x] `trivy` quét image: lỗi CRITICAL đã có bản vá thì dừng; ngoại lệ phải ghi lý do và ngày hết hạn trong file.
+- [x] Job `release` đăng image phát hành và cập nhật con trỏ `staging` ở bước cuối cùng.
+- [x] Test `test_ci_workflow.py` canh các điều trên. Việc đăng thật chỉ kiểm được sau khi merge (Task 9).
+- [x] Commit `ci: publish images and a release manifest from main`.
 
 **Chi tiết**
 - Create: `.github/actions/build-image/action.yml` (nếu lặp), `deploy/release/Dockerfile` (`FROM scratch`, chép `deploy/` và `manifest.json`), `tools/hub_tools/src/hub_tools/release_manifest.py`, `.trivyignore.yaml`.

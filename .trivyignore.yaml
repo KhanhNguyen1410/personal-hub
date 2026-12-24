@@ -1,0 +1,6 @@
+# Known vulnerabilities the image scan lets through. Each needs a reason and an end date, and
+# `test_trivy_ignores.py` fails once the date has passed:
+#   - id: CVE-2026-12345
+#     statement: why it cannot be exploited here
+#     expired_at: 2027-01-31
+vulnerabilities: []

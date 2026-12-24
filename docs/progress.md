@@ -48,6 +48,19 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-24 · P6 / Task 2: build và đăng image
+- **Đã làm:** job `images-trial` (PR: build, quét, không đăng), `images` và `release` (chỉ `main`); trivy 0.77.0 ghim digest; mọi action ghim SHA; run trên `main` không bị huỷ; `release_manifest.py`; `deploy/release/Dockerfile`; `.trivyignore.yaml` (rỗng).
+- **File đã đổi:** `.github/`, `deploy/release/`, `.trivyignore.yaml`, `.gitignore`, `tools/hub_tools/`, `docs/`. Không đụng `deploy/compose`, `deploy/traefik`.
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`; `make lint types imports`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'hub_tools.release_manifest'`; `test_a_failing_command_inside_a_pipe_fails_the_step` `KeyError: 'defaults'`.
+  - `make test s=hub_tools`: `291 passed in 50.92s`; lint sạch; types 498 file sạch; imports 12 kept 0 broken.
+  - actionlint: không báo lỗi. Chạy đúng các script trong YAML trên máy dev, với registry tạm: 6 image build xong, trivy 0 CRITICAL; push xong, digest khớp registry; thiếu digest `web` thì `no valid digest for: ['web']`, exit 1; image phát hành có `manifest.json` và `deploy/`; commit không ở đầu `main` thì không dời `:staging`.
+  - Trivy có chặn thật: `python:3.9.0-slim` có 24 CRITICAL, exit 1; thêm một CVE vào file ngoại lệ thì CVE đó biến mất.
+- **CHƯA chạy:** workflow trên GitHub, gồm quyền ghi GHCR và outputs của matrix. `images-trial` kiểm được khi mở PR; đăng thật chỉ kiểm được sau khi merge (Task 9). Chưa chạy lại test của core, trading, learning vì không đổi.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** P6 Task 3 (cấu hình staging). Còn nợ của Task 1: `make e2e`, `make smoke`, migration 0007 trên DB dev, quét QR bằng điện thoại.
+
 ### 2026-12-24 · P6: gộp `main` (P4b, PR #16) vào `p6-staging`
 - **Đã làm:** merge `e5d5dab`; xung đột ở `Makefile` (danh sách `.PHONY`), `progress.md`, `spec.md` (giữ v1.12 và cả hai dòng nhật ký), `styles.css` (giữ cả hai phần).
 - **Bằng chứng, trên bản gộp, chạy song song từng phần của `make check`:** core 348, trading 815, learning + telegram_bot + libs + tools 766 passed (tổng 1929); coverage gate passed; lint sạch; types 495 file sạch; imports 12 kept 0 broken; vitest web 137, landing 12 passed.
