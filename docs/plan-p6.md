@@ -101,7 +101,7 @@
 - [ ] Bỏ hẳn `HUB_DEV_*` và secret của service client khỏi env của `core`; tạo user bằng lệnh nhập mật khẩu từ bàn phím.
 - [ ] Traefik cho staging: tắt dashboard không mật khẩu, chứng chỉ Let's Encrypt (thử với máy chủ thử của họ trước để không dính giới hạn), chỉ nhận đúng tên miền, HSTS tăng dần và không áp cho subdomain khác, header không cho Google lập chỉ mục.
 - [ ] CORS, origin, issuer, địa chỉ landing đọc từ cấu hình thay cho `localhost:8443` đang ghi cứng; dev giữ nguyên hành vi.
-- [ ] Khoá ký JWT quyền 0400 đúng chủ sở hữu; ở staging `core` từ chối khởi động nếu file khoá cho người khác đọc.
+- [ ] Khoá ký JWT quyền 0400 đúng chủ sở hữu; ở staging `core` từ chối khởi động nếu file khoá cho người khác đọc. *(Đã có phần `core`: `HUB_CORE_STRICT_KEY_PERMISSIONS`. Còn lại, chờ `staging.yaml`: bật biến đó, đặt file 0400 đúng chủ.)*
 - [ ] Test: đọc cấu hình Compose đã ghép, không service nào mở cổng lạ, dùng tag thay digest, hay còn biến dev; các biến thể đường dẫn không lách được route nội bộ `/v1/auth/token`.
 - [ ] Commit `feat(deploy): add the staging configuration`.
 

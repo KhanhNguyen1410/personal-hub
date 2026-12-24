@@ -16,3 +16,5 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T2): quyền ghi package cho cả `images` và `release` — plan ghi "job này" nhưng `release` cũng phải đăng image, và plan đặt tên test là "publishing jobs" — giá nếu sai: không.
 - Ruling (T2): `staging` không dời khi `main` đã có commit mới hơn — chạy lại run cũ không được kéo staging lùi — giá nếu sai: hai lần merge sát nhau thì bản đầu không lên staging, chỉ bản sau lên; bản sau hỏng thì staging giữ bản cũ.
 - Ruling (T2): quét cả ở PR — biết trước khi merge — giá nếu sai: PR không liên quan có thể đỏ vì một lỗi mới công bố; job này không bắt buộc trong ruleset nên không chặn merge.
+- Ruling (T3): chế độ kiểm chặt từ chối mọi quyền của group và other, không chỉ quyền đọc — ai ghi được file khoá thì tráo được khoá của họ vào — giá nếu sai: không, 0400 và 0600 đều qua.
+- Ruling (T3): `HUB_CORE_STRICT_KEY_PERMISSIONS` mặc định `false`, ngược với 2FA — khoá dev đang 0644 vì container khác uid, và dev phải giữ nguyên — giá nếu sai: staging quên đặt biến thì không được bảo vệ, nên test của `staging.yaml` phải kiểm biến này.

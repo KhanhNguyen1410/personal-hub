@@ -16,6 +16,7 @@ Là service duy nhất giữ khoá ký; service khác chỉ verify bằng `JWKSC
 - `adapters/notify/`: `db.py`, `telegram.py`, `fanout.py`, `log.py` (kênh của Notifier).
 - `adapters/temporal/signals.py`: `TemporalApprovalSignaler` (kết nối lười, 3 lần, không ném).
 - `bootstrap.py` ráp object cụ thể; `settings.py` đọc env `HUB_CORE_*`.
+- `adapters/keys/keyring.py`: khoá ký; `HUB_CORE_STRICT_KEY_PERMISSIONS=true` từ chối file mà group hoặc other truy cập được.
 - Test: `tests/unit` (fake ở `tests/support/core_fakes.py`), `tests/integration` (Postgres thật).
 
 ## Lệnh riêng

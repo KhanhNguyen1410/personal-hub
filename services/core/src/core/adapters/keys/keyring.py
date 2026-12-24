@@ -1,6 +1,7 @@
 """RS256 signing keys as PEM files: `<kid>.pem`, `kid` = UTC creation time."""
 
 import os
+import stat
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,9 +18,10 @@ KID_FORMAT = "%Y%m%dT%H%M%SZ"
 RSA_KEY_SIZE = 2048
 RSA_PUBLIC_EXPONENT = 65537
 DEFAULT_KEEP = 2
-# WATCH: 0644 chỉ vì container chạy uid khác chủ file trên host (mount :ro). Dev only; ở P6 key
-# nằm trong secret của orchestrator, không phải file trên đĩa chung.
+# WATCH: 0644 chỉ vì container chạy uid khác chủ file trên host (mount :ro). Dev only; staging đặt
+# HUB_CORE_STRICT_KEY_PERMISSIONS=true và `load_keyring` từ chối file như vậy.
 KEY_FILE_MODE = 0o644
+NOT_THE_OWNER = stat.S_IRWXG | stat.S_IRWXO
 
 
 class KeyringError(CoreError):
@@ -32,19 +34,43 @@ class Keyring:
     private_keys: dict[str, rsa.RSAPrivateKey]
 
 
-def load_keyring(directory: Path) -> Keyring:
+def load_keyring(directory: Path, *, strict_permissions: bool) -> Keyring:
     """Load every `*.pem` in `directory`; the newest `kid` signs.
 
+    Args:
+        directory: Folder with the `<kid>.pem` files.
+        strict_permissions: Refuse a key file that anyone but its owner can access.
+
     Raises:
-        KeyringError: no keys, or a file that is not an RSA private key.
+        KeyringError: no keys, a file that is not an RSA private key, or (when strict) one that
+            group or others can access.
     """
     files = sorted(directory.glob("*.pem")) if directory.is_dir() else []
     if not files:
         message = f"no signing keys in {directory}; run `ensure-keys` first"
         raise KeyringError(message)
+    if strict_permissions:
+        for path in files:
+            _require_private(path)
     keys = {path.stem: _read_private_key(path) for path in files}
     # LEARN: kid là thời gian UTC dạng cố định nên so sánh chuỗi cũng là so sánh thời gian.
     return Keyring(signing_kid=max(keys), private_keys=keys)
+
+
+def _require_private(path: Path) -> None:
+    # LEARN: ai đọc được khoá này thì tự ký được token của mọi user, nên dừng hẳn thay vì cảnh báo.
+    # JAVA≈: sshd từ chối host key "UNPROTECTED PRIVATE KEY FILE".
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except OSError as err:
+        message = f"cannot read signing key {path.name}"
+        raise KeyringError(message) from err
+    if mode & NOT_THE_OWNER:
+        message = (
+            f"signing key {path.name} has mode {mode:04o}, so other accounts can access it; "
+            "run `chmod 0400` on it and make the user core runs as its owner"
+        )
+        raise KeyringError(message)
 
 
 def _read_private_key(path: Path) -> rsa.RSAPrivateKey:

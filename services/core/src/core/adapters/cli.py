@@ -196,7 +196,9 @@ def alert_channels(
     channels: list[Notifier] = [DbNotifier(SqlNotificationRepository(engine), _utc_now)]
     if settings.telegram_url:
         issuer = RsaAccessTokenIssuer(
-            load_keyring(settings.keys_dir), issuer=settings.issuer, clock=_utc_now
+            load_keyring(settings.keys_dir, strict_permissions=settings.strict_key_permissions),
+            issuer=settings.issuer,
+            clock=_utc_now,
         )
         channels.append(
             TelegramNotifier(

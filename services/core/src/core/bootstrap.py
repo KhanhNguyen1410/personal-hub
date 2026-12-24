@@ -160,7 +160,7 @@ def create_app(  # noqa: PLR0913 - test seams, all optional; production passes n
     )
     # WATCH: thư mục khoá rỗng thì load_keyring ném lỗi ngay ở đây: dừng khi khởi động còn hơn
     # chạy được nhưng không ký được token.
-    keyring = load_keyring(settings.keys_dir)
+    keyring = load_keyring(settings.keys_dir, strict_permissions=settings.strict_key_permissions)
     issuer = RsaAccessTokenIssuer(keyring, issuer=settings.issuer, clock=_utc_now)
     notifications = SqlNotificationRepository(engine)
     relay = _relay(settings, http_client, issuer, notifier)
