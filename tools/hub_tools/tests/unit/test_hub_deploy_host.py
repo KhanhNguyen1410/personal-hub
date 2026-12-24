@@ -1,7 +1,9 @@
 """The part of `hub_deploy` that touches the server, with fake `docker` and `sops` programs."""
 
+import contextlib
 import json
 import os
+import socket
 import stat
 import subprocess
 import sys
@@ -14,6 +16,7 @@ from typing import Any, Final
 
 import pytest
 
+import hub_backup
 import hub_deploy
 from hub_deploy import (
     Config,
@@ -429,6 +432,181 @@ def test_a_docker_that_does_not_answer_is_not_a_new_server(
         host.has_data()
 
 
+def postgres_answers(install: Install, *, table: str, users: str, ready: str = "exit 0") -> None:
+    install(
+        "docker",
+        f"""case "$*" in
+          *pg_isready*) {ready};;
+          *to_regclass*) echo {table};;
+          *EXISTS*) echo {users};;
+        esac""",
+    )
+
+
+@pytest.mark.parametrize(
+    ("table", "users", "expected"), [("f", "f", False), ("t", "f", False), ("t", "t", True)]
+)
+def test_postgres_says_whether_somebody_has_an_account(  # noqa: PLR0913, PLR0917
+    host: DockerHost, install: Install, tmp_path: Path, table: str, users: str, *, expected: bool
+) -> None:
+    postgres_answers(install, table=table, users=users)
+
+    assert host.has_users() is expected
+
+    # The very container of the failed install: a new one could bring another Postgres.
+    assert calls(tmp_path).splitlines()[0] == "docker start t6-postgres-1"
+    assert " up " not in calls(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        'case "$1" in start) echo "No such container" >&2; exit 1;; esac',
+        'case "$*" in *pg_isready*) echo "no response" >&2; exit 2;; esac',
+        'case "$*" in *psql*) echo "database hub does not exist" >&2; exit 2;; esac',
+        "exit 0",
+    ],
+)
+def test_a_postgres_that_does_not_answer_is_not_an_empty_one(
+    host: DockerHost, install: Install, monkeypatch: pytest.MonkeyPatch, script: str
+) -> None:
+    monkeypatch.setattr(hub_deploy, "POSTGRES_START_SECONDS", 0.1)
+    monkeypatch.setattr(hub_deploy, "HEALTH_POLL_SECONDS", 0.05)
+    install("docker", script)
+
+    with pytest.raises(DeployError):
+        host.has_users()
+
+
+# --- maintenance -----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def server(config: Config, tmp_path: Path) -> Callable[..., int]:
+    """The command line on a server where release `COMMIT` is installed."""
+    backup = f'project = "t6"\nwork_dir = "{tmp_path}/work"\n'
+    (tmp_path / "backup.toml").write_text(backup, encoding="utf-8")
+    path = write_config(config, tmp_path / "deploy.toml")
+    (tmp_path / "state").mkdir(exist_ok=True)
+    state = State(current=COMMIT, installed={COMMIT: DIGEST})
+    StateStore(tmp_path / "state" / "state.json").save(state)
+    return lambda *args: main(["--config", str(path), *args])
+
+
+def running_containers(install: Install, *, after_stop: str = "") -> None:
+    listed = "p postgres\nc core\nw worker"
+    install(
+        "docker",
+        f"""case "$*" in
+          "ps --all"*) printf '{listed}\n';;
+          ps*) printf 'p postgres\n{after_stop}';;
+        esac""",
+    )
+
+
+def test_maintenance_stops_everything_but_postgres(
+    server: Callable[..., int],
+    install: Install,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    running_containers(install)
+
+    assert server("maintenance") == 0
+    assert "maintenance: on\n" in capsys.readouterr().out
+    assert "docker stop c w\n" in calls(tmp_path)
+
+    assert server("maintenance") == 0
+    assert server("status") == 0
+    assert "maintenance: on\n" in capsys.readouterr().out
+
+
+def test_maintenance_is_not_ready_while_a_service_runs(
+    server: Callable[..., int], install: Install, capsys: pytest.CaptureFixture[str]
+) -> None:
+    running_containers(install, after_stop="n new\n")
+
+    assert server("maintenance") == 1
+
+    assert "still runs" in capsys.readouterr().err
+    assert server("status") == 0
+    assert "maintenance: on\n" in capsys.readouterr().out
+
+
+def test_maintenance_waits_for_the_backup_that_is_running(
+    server: Callable[..., int],
+    install: Install,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    running_containers(install)
+    monkeypatch.setattr(hub_backup, "LOCK_WAIT_SECONDS", 0)
+
+    with hub_backup.exclusive(tmp_path / "work"):
+        assert server("maintenance") == 1
+
+    assert not (tmp_path / "calls").exists()
+    # Nothing new begins meanwhile, and the command can be repeated.
+    assert hub_backup.in_maintenance(tmp_path / "work")
+    assert server("maintenance") == 0
+
+
+def test_the_timer_does_nothing_during_maintenance(
+    server: Callable[..., int], install: Install, tmp_path: Path
+) -> None:
+    running_containers(install)
+    hub_backup.begin_maintenance(tmp_path / "work")
+
+    assert server("run") == 0
+    assert server("rollback") == 1
+
+    assert not (tmp_path / "calls").exists()
+
+
+def test_status_shows_the_maintenance_although_the_state_is_damaged(
+    server: Callable[..., int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hub_backup.begin_maintenance(tmp_path / "work")
+    (tmp_path / "state" / "state.json").write_text("{", encoding="utf-8")
+
+    assert server("status") == 1
+
+    assert "maintenance: on\n" in capsys.readouterr().out
+
+
+def test_status_does_not_guess_about_the_maintenance(
+    server: Callable[..., int], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "work").write_text("not a directory", encoding="utf-8")
+
+    assert server("status") == 0
+    assert "maintenance: unknown" in capsys.readouterr().out
+    assert server("run") == 1
+
+
+@pytest.mark.usefixtures("sops", "release")
+@pytest.mark.parametrize(("option", "migrated"), [([], True), (["--no-migrate"], False)])
+def test_reinstall_ends_the_maintenance(  # noqa: PLR0913, PLR0917
+    server: Callable[..., int],
+    install: Install,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    option: list[str],
+    *,
+    migrated: bool,
+) -> None:
+    monkeypatch.setattr(DockerHost, "healthy", lambda _self, _release: True)
+    monkeypatch.setattr(DockerHost, "pull", lambda _self, _release: None)
+    compose_model(tmp_path, install, SERVICES)
+    hub_backup.begin_maintenance(tmp_path / "work")
+
+    assert server("reinstall", *option) == 0
+
+    assert (" core-migrate\n" in calls(tmp_path)) is migrated
+    assert not hub_backup.in_maintenance(tmp_path / "work")
+    assert server("reinstall") == 1
+
+
 def test_a_failed_backup_is_an_error(host: DockerHost) -> None:
     # The real script: with no Docker and no config it fails.
     with pytest.raises(DeployError, match="backup"):
@@ -523,6 +701,30 @@ def test_a_release_is_healthy_when_it_answers_and_stays_up(  # noqa: PLR0913, PL
     host = DockerHost.from_config(replace(config, origin=origin))
 
     assert host.healthy(release) is expected
+
+
+def test_an_answer_that_is_not_http_is_not_healthy(
+    config: Config, release: Release, install: Install, tmp_path: Path
+) -> None:
+    """Such as Traefik in the middle of its start. It must end in a rollback, not in a crash."""
+    containers(tmp_path, install, "/core running 1 healthy")
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+
+        def answer() -> None:
+            with contextlib.suppress(OSError):  # closed at the end of the test
+                while True:
+                    connection, _ = listener.accept()
+                    with connection:
+                        connection.recv(1024)
+                        connection.sendall(b"nonsense\r\n\r\n")
+
+        threading.Thread(target=answer, daemon=True).start()
+        origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
+
+        healthy = DockerHost.from_config(replace(config, origin=origin)).healthy(release)
+        listener.shutdown(socket.SHUT_RDWR)
+
+    assert healthy is False
 
 
 # --- config and command line -----------------------------------------------------------------

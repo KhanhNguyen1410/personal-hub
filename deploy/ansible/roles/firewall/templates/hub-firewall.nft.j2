@@ -31,6 +31,10 @@ table inet hub_firewall {
 
         ct state established,related accept
         ct state invalid drop
+        # WATCH: phải đứng trước hai dòng accept dưới. Thiếu nó thì một container bị chiếm đi thẳng vào
+        # máy của Khánh qua Tailscale. Trả lời cho kết nối từ đó vào đã được cho qua ở dòng đầu.
+        iifname "docker0" oifname "{{ firewall_admin_interface }}" drop
+        iifname "br-*" oifname "{{ firewall_admin_interface }}" drop
         # From the containers: to each other and to the internet. Docker has rules of its own here.
         iifname "docker0" accept
         iifname "br-*" accept

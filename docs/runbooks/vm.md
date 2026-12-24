@@ -40,6 +40,7 @@ Thiếu gì thì `make vm-up` dừng và in đúng lệnh cần chạy. File n�
 ## Hai card mạng
 
 - `admin0`: mạng riêng của QEMU, đóng vai Tailscale. SSH đi qua `127.0.0.1:2222`.
+  Vì vậy container trong máy ảo **không ra được internet**: internet của máy ảo đi qua `admin0`, và luật chặn container vào mạng quản trị. VPS thì ra được.
 - `public0`: nối vào `hub-vm0`, đóng vai internet, địa chỉ `192.168.77.2`. Quét cổng phải quét vào đây: QEMU nhận kết nối trước rồi mới
   hỏi máy ảo, nên quét qua `127.0.0.1` thì cổng nào cũng "mở".
 

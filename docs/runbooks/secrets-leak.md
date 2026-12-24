@@ -13,6 +13,7 @@ Repo công khai và git giữ mãi bản mã hoá cũ. Xoá commit hay mã hoá 
 Coi như lộ **mọi** giá trị từng mã hoá cho khoá đó. Làm theo thứ tự:
 
 1. Tạo khoá age mới cho bên bị lộ. Máy của bạn: đổi tên file khoá cũ (đừng xoá, bước 3 còn cần), rồi `make age-key`.
+   VPS: **thêm** khoá mới, chưa bỏ khoá cũ (`rotate-secrets.md`, mục đổi khoá của VPS).
 2. Thay khoá công khai trong `.sops.yaml`.
 3. `make staging-recipients`. Nếu khoá bị lộ là khoá của bạn, lần này phải chỉ vào khoá cũ:
    `SOPS_AGE_KEY_FILE=<file khoá cũ> make staging-recipients`.

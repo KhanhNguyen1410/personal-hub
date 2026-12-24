@@ -5,15 +5,24 @@ through `docker --host ssh://...`. Docs: docs/runbooks/restore.md.
 """
 
 import argparse
+import re
 import sys
 import tarfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Final
 
 from hub_backup import DOCUMENTS
-from hub_tools.environment import Environment, RestoreError, environment, output_of
+from hub_deploy import MAINTENANCE_ON
+from hub_tools.backup_pull import HOST, SSH_OPTIONS
+from hub_tools.environment import Environment, RestoreError, environment, output_of, run_step
 from hub_tools.restore_drill import compare_documents, drill, open_backup, restore_databases
 from hub_tools.sops import SecretsError, identity_path
+from hub_tools.staging import on_server
+
+# Environments with a timer that starts services and makes backups by itself.
+DEPLOYS_BY_ITSELF: Final = frozenset({"staging"})
+SSH_ADDRESS: Final = re.compile(rf"ssh://{HOST.pattern}(:\d+)?")
 
 
 def confirm(name: str, archive: Path) -> None:
@@ -41,8 +50,28 @@ def overwrite(target: Environment, archive: Path, *, identity: Path) -> list[str
         return problems + compare_documents(target.server.documents(), tar)
 
 
+def require_maintenance(name: str, host: str) -> None:
+    """Ask the server itself, over the same SSH that Docker goes through.
+
+    Raises:
+        RestoreError: it is not in maintenance, or did not say so.
+    """
+    if name not in DEPLOYS_BY_ITSELF:
+        return
+    if not SSH_ADDRESS.fullmatch(host):
+        message = f"'{name}' is on a server: give it as host=ssh://<user>@<server>"
+        raise RestoreError(message)
+    # WATCH: container dừng hết chưa phải bằng chứng: timer deploy bật lại sau 2 phút, và timer
+    # backup có thể dump database đang dở.
+    status = run_step(["ssh", *SSH_OPTIONS, host, *on_server("status")])
+    if MAINTENANCE_ON not in status.splitlines():
+        message = f"'{name}' is not in maintenance: `make staging-maintenance` first"
+        raise RestoreError(message)
+
+
 def restore(name: str, archive: Path, *, host: str) -> None:
     target, identity = environment(name, host=host), identity_path()
+    require_maintenance(name, host)
     target.require_ready()
     confirm(name, archive)
     # Prove the backup on a throwaway server before anything is deleted.
@@ -50,7 +79,9 @@ def restore(name: str, archive: Path, *, host: str) -> None:
     if problems:
         message = f"nothing was changed, the backup failed its drill: {'; '.join(problems)}"
         raise RestoreError(message)
-    target.require_ready()  # the drill takes a while: a service may have come back
+    # The drill takes a while: the maintenance may be over and a service may have come back.
+    require_maintenance(name, host)
+    target.require_ready()
     problems = tuple(overwrite(target, archive, identity=identity))
     if problems:
         message = f"restored, but not equal to the backup: {'; '.join(problems)}"
@@ -68,7 +99,8 @@ def main(argv: Sequence[str]) -> int:
     except (RestoreError, SecretsError, tarfile.TarError) as err:
         sys.stderr.write(f"restore: {err}\n")
         return 1
-    sys.stdout.write(f"{options.env} now holds {options.backup.name}. Start its services again.\n")
+    after = "`make staging-reinstall`" if options.env in DEPLOYS_BY_ITSELF else "start its services"
+    sys.stdout.write(f"{options.env} now holds {options.backup.name}. Next: {after}.\n")
     return 0
 
 

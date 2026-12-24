@@ -112,6 +112,18 @@ def test_only_web_ports_are_open_and_docker_cannot_change_that() -> None:
     assert "dport 22" not in rules  # public SSH lives in its own file, so it can be removed
 
 
+def test_containers_cannot_open_connections_into_the_admin_network() -> None:
+    rules = (ROLES / "firewall/templates/hub-firewall.nft.j2").read_text(encoding="utf-8")
+    forward = [line.strip() for line in rules.split("chain forward", 1)[1].splitlines()]
+    answers = forward.index("ct state established,related accept")
+
+    for bridge in ("docker0", "br-*"):
+        drop = f'iifname "{bridge}" oifname "{{{{ firewall_admin_interface }}}}" drop'
+        assert drop in forward
+        # After the answers to who came in from there, before anything a container may start.
+        assert answers < forward.index(drop) < forward.index('iifname "docker0" accept')
+
+
 def test_docker_does_not_start_without_the_firewall() -> None:
     drop_in = (ROLES / "docker/files/require-firewall.conf").read_text(encoding="utf-8")
 
@@ -167,6 +179,16 @@ def test_the_private_key_is_made_once_and_never_read() -> None:
     assert readers == []
 
 
+def test_the_server_may_hold_an_old_and_a_new_key() -> None:
+    """While one key replaces the other (docs/runbooks/rotate-secrets.md)."""
+    known = " ".join(load(ROLES / "hub/vars/main.yaml")["hub_keys_known"].split())
+    shown = tasks(ROLES / "hub/tasks/key.yaml")[-1]["ansible.builtin.debug"]["msg"]
+
+    # One public key per line. Compared as lines: the empty key of a new repository is in any text.
+    assert "hub_recipients[hub_server_recipient] in hub_public_key.stdout_lines" in known
+    assert shown == "{{ hub_public_key.stdout_lines }}"
+
+
 def test_tasks_that_handle_a_secret_log_nothing() -> None:
     secret = re.compile(r"auth_key|_token\b|_chat_id\b|admin_password")
     about = {"name", "when", "register", "loop", *NESTED}
@@ -210,8 +232,16 @@ def test_the_admin_may_run_exactly_the_make_commands_without_a_password() -> Non
     assert "NOPASSWD: ALL" not in rules
     assert "/usr/bin/python3" in rules
     assert "*" not in "".join(line for line in rules.splitlines() if not line.startswith("#"))
-    plain = {f"/usr/bin/python3 {SCRIPT} --config {CONFIG} {end}" for end in ("status", "pause")}
-    assert all(command in rules for command in plain)
+    alias = rules.split("HUB_DEPLOY = ", 1)[1].splitlines()[0]
+    prefix = f"/usr/bin/python3 {SCRIPT} --config {CONFIG} "
+    plain = {command.strip() for command in alias.split(", ") if "^" not in command}
+    assert plain == {
+        prefix + end
+        for end in (
+            *("status", "pause", "resume", "resume --retry", "rollback"),
+            *("maintenance", "reinstall", "reinstall --no-migrate"),
+        )
+    }
     match = re.search(r"/usr/bin/python3 (\^.*\$)", rules)
     assert match is not None
     allowed = re.compile(match[1])

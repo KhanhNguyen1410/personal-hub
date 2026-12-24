@@ -1,4 +1,4 @@
-"""`make staging-status`, `rollback`, `staging-pause`, `staging-resume`: run hub_deploy over SSH.
+"""`make staging-status`, `rollback`, `staging-maintenance`...: run hub_deploy over SSH.
 
 The server decides everything (`deploy/host/hub_deploy.py`); this only passes the command on.
 """
@@ -42,18 +42,27 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     commands.add_parser("status")
     commands.add_parser("pause")
     commands.add_parser("resume").add_argument("--retry", action="store_true")
+    commands.add_parser("maintenance")
+    commands.add_parser("reinstall").add_argument("--no-migrate", action="store_true")
     commands.add_parser("rollback").add_argument("--to", type=_commit)
     return parser.parse_args(argv)
+
+
+def on_server(*command: str) -> list[str]:
+    """The command line on the server. The sudoers file of the server allows exactly these."""
+    return ["sudo", "-n", "/usr/bin/python3", SCRIPT, "--config", CONFIG, *command]
 
 
 def main(argv: Sequence[str]) -> int:
     """The exit code of the command on the server; 255 when ssh did not get there."""
     options = _parse(argv)
-    remote = ["sudo", "-n", "/usr/bin/python3", SCRIPT, "--config", CONFIG, options.command]
+    remote = on_server(options.command)
     if options.command == "rollback" and options.to:
         remote += ["--to", options.to]
     if options.command == "resume" and options.retry:
         remote.append("--retry")
+    if options.command == "reinstall" and options.no_migrate:
+        remote.append("--no-migrate")
     # No timeout: a rollback takes as long as it takes, and the server has its own limits.
     command = ["ssh", *SSH_OPTIONS, *KEEP_ALIVE, options.host, *remote]
     return subprocess.run(command, check=False).returncode

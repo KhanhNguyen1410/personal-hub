@@ -8,9 +8,11 @@ import os
 import re
 import secrets
 import subprocess
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -125,6 +127,36 @@ def test_a_published_docker_port_is_not_reachable(web: Server) -> None:
 
     assert on_the_server.stdout == "404"
     assert scan(str(UNWANTED)) == frozenset()
+
+
+@pytest.fixture
+def neighbour(server: Server) -> Iterator[tuple[str, int]]:
+    """Something that listens in the admin network, as a computer in Tailscale would."""
+    gateway = server.ssh("ip -4 route show default dev admin0").stdout.split()[2]
+    # QEMU hands what is sent to the gateway to the loopback of this computer.
+    with HTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as listener:
+        thread = threading.Thread(target=listener.serve_forever)
+        thread.start()
+        yield gateway, listener.server_port
+        listener.shutdown()
+        thread.join()
+
+
+# A network of Compose has a card called br-<id>, the default one is docker0.
+@pytest.mark.parametrize("network", ["bridge", "hub-check"])
+def test_a_container_cannot_reach_the_admin_network(
+    server: Server, neighbour: tuple[str, int], network: str
+) -> None:
+    address, port = neighbour
+    # The server itself gets there: the address is right, and the firewall stops the container.
+    assert server.ssh(f"timeout 5 bash -c '</dev/tcp/{address}/{port}'").returncode == 0
+    if server.ssh(f"sudo -S -p '' docker network inspect {network}").returncode != 0:
+        server.sudo(f"docker network create {network}")
+
+    probe = f"nc -w 5 {address} {port} </dev/null && echo in || echo out"
+    shown = server.sudo(f'docker run --rm --network {network} {IMAGE} sh -c "{probe}"')
+
+    assert shown.strip() == "out"
 
 
 def test_root_and_password_logins_are_refused(server: Server) -> None:

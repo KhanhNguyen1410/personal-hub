@@ -84,6 +84,12 @@ def test_every_public_part_of_the_site_is_checked() -> None:
 # --- make staging-status, rollback, staging-pause, staging-resume -----------------------------
 
 
+COMMANDS = (
+    *("staging-status", "staging-pause", "staging-resume", "rollback"),
+    *("staging-maintenance", "staging-reinstall"),
+)
+
+
 @pytest.fixture
 def ssh(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     seen: list[list[str]] = []
@@ -103,6 +109,9 @@ def ssh(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
         (["pause"], "pause"),
         (["resume"], "resume"),
         (["resume", "--retry"], "resume --retry"),
+        (["maintenance"], "maintenance"),
+        (["reinstall"], "reinstall"),
+        (["reinstall", "--no-migrate"], "reinstall --no-migrate"),
         (["rollback"], "rollback"),
         (["rollback", "--to", "abc1234"], "rollback --to abc1234"),
     ],
@@ -146,6 +155,9 @@ def test_the_exit_code_of_the_server_is_kept(monkeypatch: pytest.MonkeyPatch) ->
 def test_make_has_the_commands_and_no_address() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
 
-    for target in ("staging-status", "staging-pause", "staging-resume", "rollback"):
+    for target in COMMANDS:
         assert f"\n{target}:\n\tuv run python -m hub_tools.staging " in makefile
+        assert f'\t@echo "{target}  ' in makefile
+        # They import code of deploy/host.
+        assert target in makefile.split("export PYTHONPATH", 1)[0].splitlines()[-1]
     assert json.dumps(staging.DEFAULT_HOST) == '"hub-staging"'

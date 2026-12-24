@@ -14,6 +14,9 @@ Backup **không** chứa mật khẩu role DB, khoá ký JWT và `HUB_CORE_MFA_K
 - Bản mới nhất cũ hơn 26 giờ: bot cảnh báo nhắn, 6 giờ một lần tới khi sửa xong.
 - `make backup-pull host=<tên máy Tailscale>`: kéo bản còn thiếu về `~/personal-hub-backups`, kiểm checksum. Lệnh cũng đỏ khi
   bản mới nhất quá 26 giờ: VPS chết hẳn thì bot trên đó không nhắn được.
+- Mỗi lần kéo chỉ xoá tối đa 3 bản cũ trên máy bạn, phần còn lại để lần sau. `backups on the server are from the future`: đồng hồ VPS sai, hoặc có
+  người đặt file giả. **Kiểm VPS trước**, đừng xoá gì trên máy bạn.
+- Backup từ chối database không có bảng nào (`holds no table`): đó là mất dữ liệu, không phải backup. Bản cũ còn nguyên.
 
 ## Hằng tháng: diễn tập
 
@@ -34,20 +37,47 @@ bằng `docker rm -f -v <tên>`.
 
 **Xoá dữ liệu hiện có.** Chạy trên máy bạn, vì khoá riêng ở đó; dữ liệu rõ đi thẳng qua SSH vào container, không nằm trên đĩa VPS.
 
-1. Tạm dừng tự deploy (P6 Task 6), nếu không 2 phút sau service bật lại.
-2. Còn đọc được dữ liệu hiện tại thì backup nó trước: trên VPS `sudo systemctl start hub-backup`, rồi `make backup-pull`.
-3. Máy mới tinh: chạy stack một lần để có container, role và volume.
-4. Dừng mọi service, trừ `postgres`. Lệnh từ chối nếu còn service khác chạy.
-5. User `ops` cố ý không ở trong nhóm `docker` (ở đó là có quyền root mà không cần mật khẩu). Trên VPS: `sudo gpasswd -a ops docker`; khôi phục xong
-   thì `sudo gpasswd -d ops docker`.
-6. `make restore env=staging backup=<file> host=ssh://ops@hub-staging`, gõ lại `staging` khi được hỏi. Lệnh tự diễn tập trước;
-   diễn tập đỏ thì không đổi gì.
-7. Khởi động lại service (migration tự đưa schema lên bản hiện tại), đăng nhập thử, tải thử một tài liệu.
-8. `make orphan-files env=staging host=...`: file upload sau thời điểm backup giờ không còn dòng nào trỏ tới.
+Tạm dừng (`staging-pause`) là **không đủ**: sau reboot timer vẫn bật lại service, và backup hằng ngày vẫn dump database đang dở. Phải dùng **bảo trì**.
 
-Lệnh báo lỗi giữa chừng: database đang dở, **đừng** khởi động service; chạy lại đúng lệnh đó.
+### Máy đang có dữ liệu
 
-`env=dev` trỏ vào `personal-hub-dev` trên máy này.
+| Bước | Ở đâu | Lệnh | Phải thấy |
+|---|---|---|---|
+| 1. Backup dữ liệu hiện tại, nếu còn đọc được | VPS | `sudo systemctl start hub-backup` | không lỗi |
+| | máy bạn | `make backup-pull host=hub-staging` | `up to date` |
+| 2. Vào bảo trì: dừng mọi thứ trừ Postgres, chặn deploy và backup | máy bạn | `make staging-maintenance` | dòng `maintenance: on` |
+| 3. Cho `ops` dùng Docker (bình thường cố ý không cho: nhóm này ngang quyền root) | VPS | `sudo gpasswd -a ops docker` | |
+| 4. Khôi phục. Tự diễn tập trước; diễn tập đỏ thì không đổi gì | máy bạn | `make restore env=staging backup=<file> host=ssh://ops@hub-staging`, gõ lại `staging` khi được hỏi | `staging now holds ...` |
+| 5. Migration, bật service, hết bảo trì | máy bạn | `make staging-reinstall` | `maintenance: off` |
+| 6. Kiểm | trình duyệt | đăng nhập, tải thử một tài liệu | |
+| | máy bạn | `make orphan-files env=staging host=ssh://ops@hub-staging` | file upload sau thời điểm backup giờ không còn dòng nào trỏ tới |
+| 7. Thu lại quyền Docker | VPS | `sudo gpasswd -d ops docker` | |
+
+Mọi lệnh chạy lại được. Mất điện hay reboot ở bất kỳ bước nào thì máy **vẫn ở bảo trì**; làm tiếp từ bước đang dở.
+
+| Gặp | Làm gì |
+|---|---|
+| Bước 2: `another deploy is running`, `another backup is still running`, `a service still runs` | đợi rồi chạy lại đúng lệnh đó |
+| Bước 4: `is not in maintenance` | làm bước 2. Lệnh cũng từ chối khi không hỏi được máy |
+| Bước 4: `postgres is not running` | VPS: `sudo docker start personal-hub-staging-postgres-1` |
+| Bước 4 lỗi giữa chừng | database đang dở, **đừng** `staging-reinstall`; chạy lại bước 4 |
+| Bước 5: `Can't locate revision` | backup mới hơn bản đang cài (thường là sau một lần rollback): `make staging-reinstall migrate=no` |
+| Bước 5: `does not come up` | vẫn bảo trì, service đã dừng lại, không bản nào bị đánh dấu lỗi. Xem `sudo docker logs personal-hub-staging-core-1`, sửa, chạy lại |
+| Bước 5 hỏng mãi vì chính bản hiện tại hỏng | trên VPS `sudo rm /var/lib/hub/backup-work/maintenance`, rồi `make rollback`, hoặc merge bản sửa để timer cài |
+
+Đừng để bảo trì qua đêm: không có backup nào được tạo, và quá 26 giờ thì bot cảnh báo nhắn.
+
+### Máy mới tinh
+
+1. Dựng máy theo `deploy-staging.md` (mục "VPS mới"), **trỏ DNS về máy mới**, để timer cài bản mới nhất. Bản đó tạo container, role và volume.
+2. `make staging-status`:
+   - Có `current`: làm từ bước 2 đến 7 ở trên.
+   - `nothing installed yet`: lần cài đầu hỏng. VPS: `sudo docker ps` có `personal-hub-staging-postgres-1` thì vẫn làm bước 2 đến 7 được. Khi đó bước 5
+     chỉ gỡ bảo trì; trong 2 phút timer **backup dữ liệu vừa khôi phục** rồi cài bản mới nhất, kể cả bản vừa hỏng. Đang `paused` thì
+     `make staging-resume` nữa.
+   - Không có Postgres: sửa lỗi cài trước, chưa khôi phục được.
+
+`env=dev` trỏ vào `personal-hub-dev` trên máy này, không có bảo trì: tự dừng service trước (lệnh từ chối nếu còn service chạy), xong tự bật lại.
 
 ## File mồ côi
 
@@ -80,4 +110,5 @@ chat_id_file = "/etc/hub/alert_chat_id"
 - Đích ngoài `/var/lib/hub`: thêm `ReadWritePaths` cho `hub-backup.service`.
 - Đích là S3 thì VPS không giữ bản nào và `make backup-pull` (kéo qua SSH) không dùng được nữa; lấy file bằng `rclone copy`.
 - Chạy tay: `hub_backup.py run [--kind deploy]`, `check-age`, `verify <file>`. Exit 0 là xong, 1 là hỏng, 2 là gõ sai lệnh.
+  Đang bảo trì thì `run` bỏ qua (exit 0, có ghi log), `run --kind deploy` là lỗi.
 - `systemctl start hub-backup` bị từ chối sau ba lần hỏng: `systemctl reset-failed hub-backup`.

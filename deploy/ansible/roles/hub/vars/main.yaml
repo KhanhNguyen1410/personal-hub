@@ -1,3 +1,4 @@
+# The key file may hold an old and a new key while one replaces the other: one public key per line.
 hub_keys_known: >-
   {{ hub_recipients[hub_owner_recipient] | length > 0
-     and hub_recipients[hub_server_recipient] == hub_public_key.stdout }}
+     and hub_recipients[hub_server_recipient] in hub_public_key.stdout_lines }}

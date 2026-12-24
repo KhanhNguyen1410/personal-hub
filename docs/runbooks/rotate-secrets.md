@@ -39,11 +39,51 @@ SET log_min_error_statement = panic;  -- câu lệnh lỗi không được ghi m
 ALTER ROLE postgres PASSWORD :'password';
 ```
 
-## Đổi khoá age (máy mới, VPS mới)
+## Đổi khoá age của bạn
 
-1. Sửa khoá công khai trong `.sops.yaml`.
+1. Sửa `khanh` trong `.sops.yaml`.
 2. `make staging-recipients` (cần khoá age riêng đang còn mở được file), rồi commit.
-3. Đổi khoá của bạn: chạy `make server-apply` để backup mới mã hoá cho khoá mới. Đổi khoá của VPS: xoá `/etc/hub/age.key` trên VPS, chạy
-   `make server-apply` để có khoá công khai mới, rồi mới làm bước 1.
+3. `make server-apply`, để backup mới mã hoá cho khoá mới. Giữ khoá cũ chừng nào còn backup cũ.
 
-Khoá cũ vẫn mở được mọi bản **cũ** trong lịch sử git. Đổi vì lộ thì làm theo `secrets-leak.md`.
+## Đổi khoá age của VPS
+
+`/etc/hub/age.key` chứa được nhiều khoá. **Không xoá khoá cũ trước:** bản đang chạy và bản trước còn mã hoá cho nó, mất khoá là không rollback và
+không khởi động lại được. Thêm khoá mới, đợi hai bản, rồi mới bỏ khoá cũ.
+
+1. Trên VPS, thêm khoá mới vào **cuối** file. Lệnh chỉ in khoá công khai; đứt giữa chừng thì file cũ còn nguyên:
+
+   <!-- add-key -->
+   ```bash
+   sudo sh -c 'set -eu; umask 077
+   part=$(mktemp /etc/hub/age.key.XXXXXX); trap "rm -f $part" EXIT
+   cat /etc/hub/age.key > "$part"
+   age-keygen >> "$part"
+   chmod 0400 "$part"; sync "$part"
+   mv "$part" /etc/hub/age.key'
+   ```
+
+2. Trên máy bạn: đặt khoá công khai vừa in vào `staging-vps` trong `.sops.yaml`, `make staging-recipients`, commit, merge.
+3. Đợi **hai** bản phát hành lên staging: `make staging-status` phải cho `current` và `previous` đều từ commit ở bước 2 trở đi.
+4. Trên VPS, bỏ mọi khoá trừ khoá cuối. Lệnh tự thử khoá đó với mọi bản còn trên máy; bản nào không mở được thì nó dừng và **không đổi gì**:
+
+   <!-- drop-key -->
+   ```bash
+   sudo sh -c 'set -eu; umask 077
+   part=$(mktemp /etc/hub/age.key.XXXXXX); trap "rm -f $part" EXIT
+   grep "^AGE-SECRET-KEY-" /etc/hub/age.key | tail -n 1 > "$part"
+   for file in /var/lib/hub/releases/*/deploy/secrets/staging.enc.yaml; do
+     SOPS_AGE_KEY_FILE="$part" sops decrypt "$file" > /dev/null
+   done
+   chmod 0400 "$part"; sync "$part"
+   mv "$part" /etc/hub/age.key'
+   ```
+
+5. `make server-apply` phải xanh và chỉ còn in một khoá.
+
+`make server-apply` chạy lúc nào trong quy trình cũng được: nó chỉ cần khoá trong `.sops.yaml` **có trong** các khoá của VPS.
+
+**Khoá cũ bị lộ thì khác.** Khoá cũ vẫn mở được mọi bản cũ trong lịch sử git, nên đổi khoá không cứu được gì nếu không đổi giá trị:
+
+- Làm bước 1 và 2 ở trên, và trong **cùng commit** đó xoay mọi bí mật theo `secrets-leak.md`.
+- Sau khi bản đó lên, **đừng rollback** về bản trước: nó mang lại mật khẩu đã lộ. Cần quay về thì sửa rồi merge bản mới.
+- Giữ khoá cũ trên VPS tới bước 4 không làm lộ thêm gì. Lộ vì VPS bị chiếm thì dựng máy mới, đừng đổi khoá trên máy cũ.

@@ -7,7 +7,7 @@ import pytest
 
 from hub_backup import Report
 from hub_tools import backup_pull
-from hub_tools.backup_pull import PullError, pull
+from hub_tools.backup_pull import MAX_DELETED, PullError, pull
 
 NOW = datetime(2026, 12, 24, 3, 0, tzinfo=UTC)
 NAMES = [f"hub-{NOW - timedelta(days=age):%Y%m%dT%H%M%SZ}-daily.tar" for age in range(16)]
@@ -75,6 +75,53 @@ def test_a_server_that_stopped_making_backups_is_reported(tmp_path: Path) -> Non
 
     assert warning is not None
     assert "48 hours old" in warning
+
+
+def test_names_from_the_future_do_not_push_out_good_backups(tmp_path: Path) -> None:
+    """Whoever took over the server chooses the names there."""
+    for name in NAMES[:14]:
+        (tmp_path / name).touch()
+    future = [f"hub-2999010{day}T000000Z-daily.tar" for day in range(1, 10)]
+    server = FakeServer([*future, "hub-20261399T000000Z-daily.tar"])
+
+    warning = pull(server, tmp_path, now=NOW)
+
+    assert names_in(tmp_path) == set(NAMES[:14])
+    assert server.fetched == []
+    assert warning is not None
+    assert "future" in warning
+
+
+def test_a_future_copy_from_an_earlier_run_does_not_hide_an_old_backup(tmp_path: Path) -> None:
+    (tmp_path / "hub-29990101T000000Z-daily.tar").touch()
+
+    warning = pull(FakeServer(NAMES[2:4]), tmp_path, now=NOW)
+
+    assert warning is not None
+    assert "48 hours old" in warning
+
+
+def test_a_clock_that_is_a_little_ahead_is_accepted(tmp_path: Path) -> None:
+    ahead = f"hub-{NOW + timedelta(minutes=5):%Y%m%dT%H%M%SZ}-daily.tar"
+
+    assert pull(FakeServer([ahead]), tmp_path, now=NOW) is None
+
+    assert names_in(tmp_path) == {ahead}
+
+
+def test_one_run_deletes_only_a_few_backups(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    good = NAMES[1:15]
+    for name in good:
+        (tmp_path / name).touch()
+    planted = [f"hub-20261224T0200{second:02}Z-daily.tar" for second in range(14)]
+
+    pull(FakeServer(planted), tmp_path, now=NOW)
+
+    left = names_in(tmp_path) & set(good)
+    assert left == set(good[:-MAX_DELETED])  # the oldest go first
+    assert f"{len(left)} old backups" in capsys.readouterr().err
 
 
 def test_a_host_that_looks_like_an_option_is_refused(tmp_path: Path) -> None:

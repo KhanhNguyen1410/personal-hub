@@ -13,6 +13,7 @@ import argparse
 import contextlib
 import fcntl
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -55,6 +56,7 @@ READ_BYTES: Final = 1024 * 1024
 STAGING_PREFIX: Final = "backup-"
 SHARED_WITH_GROUP: Final = 0o640  # encrypted: the group may fetch it (`make backup-pull`)
 TERMINATED: Final = 128 + signal.SIGTERM
+MAINTENANCE: Final = "maintenance"  # a file in the work directory; there is one during a restore
 TELEGRAM_API: Final = "https://api.telegram.org"
 BOT_TOKEN: Final = re.compile(r"\d+:[\w-]+")
 
@@ -82,6 +84,10 @@ T = TypeVar("T")
 
 class BackupError(Exception):
     """The backup was not made, or cannot be trusted."""
+
+
+class MaintenanceError(BackupError):
+    """The database is being replaced: a dump of it now would look like a good backup."""
 
 
 class BackupTarget(Protocol):
@@ -155,7 +161,10 @@ def taken_at(name: str) -> datetime | None:
     match = NAME.fullmatch(name)
     if match is None:
         return None
-    return datetime.strptime(match[1], TIME_FORMAT).replace(tzinfo=UTC)
+    try:
+        return datetime.strptime(match[1], TIME_FORMAT).replace(tzinfo=UTC)
+    except ValueError:  # digits that are no date
+        return None
 
 
 def newest(names: Iterable[str]) -> str | None:
@@ -402,6 +411,9 @@ def _build(archive: Path, *, now: datetime, job: Job) -> None:
             database: bundle.seal(f"{database}.dump.age", _dumper(job.source, database))
             for database in DATABASES
         }
+        if empty := [database for database, tables in rows.items() if not tables]:
+            message = f"{', '.join(empty)} holds no table: that is a lost database, not a backup"
+            raise BackupError(message)
         bundle.seal(DOCUMENTS, job.source.documents)
         contents = json.dumps({"rows": rows}).encode()
         bundle.seal(CONTENTS, lambda out: out.write(contents))
@@ -490,9 +502,58 @@ def _locked(lock: IO[str]) -> bool:
     return True
 
 
+# --- maintenance -----------------------------------------------------------------------------
+
+
+def in_maintenance(work: Path) -> bool:
+    """Whether a restore is going on. `hub_deploy.py` begins and ends it.
+
+    Raises:
+        BackupError: that cannot be told, which must never pass for "no".
+    """
+    # WATCH: không dùng Path.exists(): nó trả về False cả khi không đọc được thư mục.
+    try:
+        (work / MAINTENANCE).lstat()
+    except FileNotFoundError:
+        return False
+    except OSError as err:
+        message = f"cannot tell whether a restore is going on in {work}: {err.strerror}"
+        raise BackupError(message) from err
+    return True
+
+
+def begin_maintenance(work: Path) -> None:
+    """Returns when the mark would survive a power loss."""
+    try:
+        work.mkdir(mode=0o700, parents=True, exist_ok=True)
+        (work / MAINTENANCE).touch()
+        _sync(work)
+    except OSError as err:
+        message = f"cannot begin the maintenance in {work}: {err.strerror}"
+        raise BackupError(message) from err
+
+
+def end_maintenance(work: Path) -> None:
+    try:
+        (work / MAINTENANCE).unlink(missing_ok=True)
+        _sync(work)
+    except OSError as err:
+        message = f"cannot end the maintenance in {work}: {err.strerror}"
+        raise BackupError(message) from err
+
+
 def run(target: BackupTarget, *, now: datetime, job: Job, keep: int = KEEP) -> Path:
-    """Back up, then delete what is beyond the last `keep`."""
+    """Back up, then delete what is beyond the last `keep`.
+
+    Raises:
+        MaintenanceError: the database is being replaced.
+        BackupError: nothing was stored, for any other reason.
+    """
     with exclusive(job.work):
+        # Under the lock: whoever begins a maintenance waits for this lock after leaving the mark.
+        if in_maintenance(job.work):
+            message = "a restore is going on (maintenance), no backup is made until it is over"
+            raise MaintenanceError(message)
         stored = create_backup(target, now=now, job=job)
         try:
             for name in expired(target.list(), keep=keep):
@@ -539,7 +600,8 @@ def send_telegram(text: str, *, token_file: Path, chat_id_file: Path) -> None:
     except urllib.error.HTTPError as err:
         message = f"Telegram answered {err.code}"
         raise BackupError(message) from err
-    except OSError as err:
+    # LEARN: trả lời không phải HTTP (proxy hỏng) là HTTPException, không phải OSError.
+    except (OSError, http.client.HTTPException) as err:
         message = f"cannot reach Telegram: {err}"
         raise BackupError(message) from err
 
@@ -640,7 +702,14 @@ def _execute(options: argparse.Namespace) -> None:
         _check_age(config)
         return
     job = config.job(options.kind)
-    stored = run(config.open_target(), now=datetime.now(UTC), job=job, keep=config.keep)
+    try:
+        stored = run(config.open_target(), now=datetime.now(UTC), job=job, keep=config.keep)
+    except MaintenanceError as err:
+        if options.kind != "daily":  # a deploy must not go on without its backup
+            raise
+        # Not a failure of the timer: `check-age` speaks up when the maintenance lasts too long.
+        sys.stderr.write(f"hub-backup: {err}\n")
+        return
     sys.stdout.write(f"{stored}\n")
 
 

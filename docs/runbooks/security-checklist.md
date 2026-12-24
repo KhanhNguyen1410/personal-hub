@@ -14,6 +14,7 @@ Trạng thái 24/12/2026: **chưa chạy mục nào trên máy ảo hay VPS.** C
 | Root không SSH được | `ssh root@hub-staging true` | `Permission denied (publickey)` | container: đúng |
 | Mật khẩu không SSH được | `ssh -o PubkeyAuthentication=no ops@hub-staging true` | `Permission denied (publickey)` | container: đúng |
 | SSH qua IP công khai | `ssh -o ConnectTimeout=5 ops@<IP công khai> true` | hết giờ | container: đúng, bằng mạng giả |
+| Container không vào được Tailscale | trên VPS: `sudo docker run --rm busybox:1.37.0 nc -w 5 <IP Tailscale của máy bạn> <cổng đang mở>` | hết giờ; cùng lệnh `nc` chạy thẳng trên VPS thì nối được | luật thật, 5 container đóng vai mạng: chặn cả `docker0` lẫn `br-*`; ra internet và trả lời vẫn qua |
 | Key expiry của Tailscale | trang quản trị Tailscale, máy `hub-staging` | đã tắt | chưa làm |
 
 ## Quyền trên máy chủ (SSH vào `hub-staging`)
@@ -53,6 +54,7 @@ Lệnh `docker inspect` ở trên có `cut` để chỉ in **tên** biến. Đ�
 |---|---|---|---|
 | Backup chạy và còn mới | trên VPS: `systemctl list-timers 'hub-*'` | ba timer, có lần chạy kế tiếp | container: bật được; chưa backup thật |
 | Khôi phục được | `make backup-pull`, rồi `make restore-drill` | drill xanh | test với Postgres thật, dữ liệu giả: đúng |
+| Bảo trì chặn được timer | `make staging-maintenance`, đợi 5 phút, `make staging-status`, `sudo docker ps` | `maintenance: on`, chỉ có `postgres` | test với stack nhỏ: đúng, kể cả khi `/run` trống như sau reboot |
 | Rollback được | `make rollback`, `make staging-status`, `make staging-resume` | bản trước chạy, cập nhật tạm dừng, rồi bật lại | test với stack nhỏ: đúng |
 | Cảnh báo tới điện thoại | làm một backup hỏng có chủ đích trên **máy ảo** (đổi tên file người nhận) | có tin Telegram | chưa chạy |
 

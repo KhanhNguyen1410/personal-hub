@@ -8,12 +8,14 @@ Merge vào `main` → CI đăng bản phát hành → trong khoảng 2 phút VPS
 
 | Lệnh | Việc |
 |---|---|
-| `make staging-status` | bản đang chạy, bản trước, bản lỗi, đang tạm dừng không, vì sao chưa cập nhật được |
+| `make staging-status` | đang bảo trì không, bản đang chạy, bản trước, bản lỗi, đang tạm dừng không, vì sao chưa cập nhật được |
 | `make rollback` | về bản ngay trước, rồi **tạm dừng** tự cập nhật |
 | `make rollback to=<sha>` | về một bản bất kỳ **từng chạy** trên VPS (7 đến 40 ký tự) |
 | `make staging-pause` | ngừng nhận bản mới |
 | `make staging-resume` | nhận lại bản mới. Bản đã lỗi hoặc đã rollback khỏi thì bỏ qua, chờ bản sau |
 | `make staging-resume retry=1` | như trên, và cho các bản đã lỗi một cơ hội nữa |
+| `make staging-maintenance` | trước khi khôi phục: dừng mọi thứ trừ Postgres, không deploy, không backup, kể cả sau reboot |
+| `make staging-reinstall` | sau khi khôi phục: migration, bật bản hiện tại, hết bảo trì. `migrate=no` khi backup mới hơn bản đang cài |
 
 Mặc định SSH tới tên máy Tailscale `hub-staging`; tên khác thì thêm `host=<tên>`. Lệnh báo "another deploy is running" thì đợi rồi thử lại.
 
@@ -35,7 +37,7 @@ Log đầy đủ, trên VPS: `sudo journalctl -u hub-deploy -n 200`. Log của c
 
 1. Kéo `:staging`, từ đó chỉ dùng digest. Kiểm chặt manifest, kéo đủ image.
 2. Giải mã bí mật vào `/run/hub/<bản>/` (RAM).
-3. Backup. Từ đầu tới đây hỏng thì **không có gì thay đổi**, lần sau thử lại.
+3. Backup. Chỉ bỏ qua khi chưa có volume, hoặc chưa bản nào cài xong **và** Postgres trả lời là chưa có user. Từ đầu tới đây hỏng thì **không có gì thay đổi**, lần sau thử lại.
 4. Postgres của bản mới, đặt lại mật khẩu các role, chạy migration.
 5. Khởi động service, đăng ký lại service client, chờ container healthy.
 6. Hỏi các đường dẫn trong `deploy/staging.json` qua tên miền, rồi kiểm không container nào khởi động lại liên tục.
@@ -53,7 +55,13 @@ Vì vậy migration xoá cột phải đi sau ít nhất một bản không còn
 - **`the data volume is gone although a release is installed`:** script không bao giờ tự coi đây là máy mới. Tìm hiểu volume mất ở đâu trước;
   khôi phục theo `restore.md`.
 - **Backup hỏng vì chính Postgres hỏng:** deploy bị chặn, đúng ý đồ. Sửa Postgres bằng tay trước.
-- **Khôi phục backup:** `make staging-pause` trước, `make staging-resume` sau.
+- **Khôi phục backup:** theo `restore.md`, dùng `staging-maintenance`, không dùng `staging-pause`.
+- **Chưa bản nào cài xong mà deploy báo `backup ...`:** volume đã có nên script hỏi Postgres xem đã có user chưa (đang tắt thì bật lại đúng container cũ);
+  không hỏi được thì dừng, không migration. Chọn một:
+  - Sửa cho container lên: `sudo docker logs personal-hub-staging-postgres-1`, rồi `sudo docker start` nó. Lần thử sau cách 30 phút, hoặc
+    `make staging-resume retry=1` để thử ngay.
+  - **Chắc chắn** chưa ai tạo user và chưa khôi phục gì vào đó: bỏ dữ liệu, làm lại như máy mới.
+    `sudo docker rm -f personal-hub-staging-postgres-1`, `sudo docker volume rm personal-hub-staging_postgres_data`, `make staging-resume retry=1`.
 
 ## Bí mật
 
@@ -115,10 +123,10 @@ Chỉ `ops` với SSH key vào được, root thì không. Sửa xong, `make ser
 | Unit | `hub-deploy.{service,timer}`; bật timer |
 | Chương trình | `docker` và plugin Compose; `sops` 3.13.3 trong `/usr/local/bin`; `age` 1.4.0 (cho backup) |
 | `/etc/hub/deploy.toml` | cấu hình, phải có, kể cả khi rỗng |
-| `/etc/hub/age.key` | khoá age riêng của VPS, `root:root` 0400 |
+| `/etc/hub/age.key` | khoá age riêng của VPS, `root:root` 0400. Có hai khoá trong lúc đổi khoá (`rotate-secrets.md`) |
 | `/etc/hub/backup.toml`, token bot | như `restore.md`. Tên Compose project lấy từ file này |
 | `/var/lib/hub` | `root:root` 0755 để nhóm của user SSH vào được `backups` |
-| sudo | user SSH chạy được không cần mật khẩu `/usr/bin/python3 /usr/local/lib/hub/hub_deploy.py --config /etc/hub/deploy.toml` với **đúng** các đuôi `status`, `pause`, `resume`, `resume --retry`, `rollback`, `rollback --to <7 đến 40 ký tự hex>`. Đừng để `*` ở đâu cả: ai đổi được `--config` là chạy được lệnh bằng quyền root |
+| sudo | user SSH chạy được không cần mật khẩu `/usr/bin/python3 /usr/local/lib/hub/hub_deploy.py --config /etc/hub/deploy.toml` với **đúng** các đuôi `status`, `pause`, `resume`, `resume --retry`, `maintenance`, `reinstall`, `reinstall --no-migrate`, `rollback`, `rollback --to <7 đến 40 ký tự hex>`. Đừng để `*` ở đâu cả: ai đổi được `--config` là chạy được lệnh bằng quyền root |
 
 ```toml
 # Mọi dòng đều tuỳ chọn; đây là mặc định.

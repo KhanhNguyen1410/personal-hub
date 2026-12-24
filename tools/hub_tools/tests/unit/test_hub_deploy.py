@@ -7,9 +7,12 @@ from typing import Final
 
 import pytest
 
+import hub_deploy
 from hub_deploy import (
+    GOOD,
     RETRY_SECONDS,
     TELL_AFTER_SECONDS,
+    Attempt,
     DeployError,
     Outcome,
     Release,
@@ -47,6 +50,8 @@ class FakeHost:
         self.calls: list[str] = []
         self.messages: list[str] = []
         self.data = True
+        self.users = True
+        self.maintenance = False  # on the disk: a reboot does not end it
         self.in_memory: set[str] = set()
         self.kept: set[str] = set()
 
@@ -83,8 +88,29 @@ class FakeHost:
         self._step("has_data")
         return self.data
 
+    def has_users(self) -> bool:
+        self._step("has_users")
+        return self.users
+
     def backup(self) -> None:
         self._step("backup")
+
+    def in_maintenance(self) -> bool:
+        return self.maintenance
+
+    def begin_maintenance(self) -> None:
+        self._step("begin")
+        self.maintenance = True
+
+    def finish_backup(self) -> None:
+        self._step("finish_backup")
+
+    def stop_services(self) -> None:
+        self._step("stop")
+
+    def end_maintenance(self) -> None:
+        self._step("end")
+        self.maintenance = False
 
     def migrate(self, target: Release) -> None:
         self._step("migrate", target)
@@ -309,16 +335,49 @@ def test_the_first_release_has_nothing_to_back_up(host: FakeHost, tmp_path: Path
 def test_a_first_release_that_failed_does_not_block_the_next_one(
     host: FakeHost, tmp_path: Path
 ) -> None:
-    host.data = False
-    host.broken = {"healthy b"}
-    store = StateStore(tmp_path / "state.json")
-    assert update(host, store, now=NOW) is Outcome.FAILED
-    assert host.data
+    store = failed_first_install(host, tmp_path)
+    host.users = False
     host.newest = C
 
     assert update(host, store, now=NOW + 120) is Outcome.INSTALLED
 
     assert "backup" not in host.calls
+
+
+def failed_first_install(host: FakeHost, tmp_path: Path) -> StateStore:
+    host.data = False
+    host.broken = {"healthy b"}
+    store = StateStore(tmp_path / "state.json")
+    assert update(host, store, now=NOW) is Outcome.FAILED
+    assert host.data
+    host.broken = set()
+    host.calls.clear()
+    host.messages.clear()
+    return store
+
+
+def test_users_made_after_a_failed_first_release_are_backed_up(
+    host: FakeHost, tmp_path: Path
+) -> None:
+    """`core` may well run although the public name did not answer yet."""
+    store = failed_first_install(host, tmp_path)
+    host.newest = C
+
+    assert update(host, store, now=NOW + 120) is Outcome.INSTALLED
+
+    assert host.calls.index("has_users") < host.calls.index("backup")
+    assert host.calls.index("backup") < host.calls.index("migrate c")
+
+
+def test_a_postgres_that_cannot_be_asked_is_not_migrated(host: FakeHost, tmp_path: Path) -> None:
+    store = failed_first_install(host, tmp_path)
+    host.newest = C
+    host.broken = {"has_users"}
+
+    assert update(host, store, now=NOW + 120) is Outcome.POSTPONED
+
+    assert not [call for call in host.calls if call.startswith(("migrate", "start"))]
+    assert "has_users broke" in host.messages[0]
 
 
 def test_data_of_unknown_origin_is_backed_up_although_nothing_was_installed(
@@ -562,6 +621,162 @@ def test_a_pause_stops_updates(host: FakeHost, store: StateStore) -> None:
     pause(store)
 
     assert update(host, store, now=NOW) is Outcome.PAUSED
+
+    assert host.calls == []
+
+
+# --- maintenance: a restore replaces the database ------------------------------------------------
+
+
+@pytest.fixture
+def closed(host: FakeHost, store: StateStore) -> StateStore:
+    """Release A is installed, and somebody restores its database right now."""
+    host.maintenance = True
+    return store
+
+
+def test_maintenance_is_recorded_before_anything_is_waited_for_or_stopped(host: FakeHost) -> None:
+    hub_deploy.maintain(host)
+
+    assert host.calls == ["begin", "finish_backup", "stop"]
+
+
+@pytest.mark.parametrize("step", ["finish_backup", "stop"])
+def test_maintenance_that_could_not_be_prepared_stays_on(host: FakeHost, step: str) -> None:
+    host.broken = {step}
+
+    with pytest.raises(DeployError, match=step):
+        hub_deploy.maintain(host)
+
+    assert host.maintenance
+
+
+@pytest.mark.parametrize("kind", [None, "deploy", "rollback", "restore"])
+@pytest.mark.parametrize("paused", [True, False])
+def test_nothing_is_started_during_maintenance(
+    host: FakeHost, closed: StateStore, kind: str | None, *, paused: bool
+) -> None:
+    attempt = Attempt(commit=B.commit, digest=B.digest, kind=kind) if kind else None
+    before = replace(closed.load(), attempt=attempt, paused=paused)
+    closed.save(before)
+    host.reboot()
+
+    outcome = update(host, closed, now=NOW)
+
+    assert host.calls == []
+    assert outcome.value == "maintenance, nothing is installed or started"
+    assert outcome in GOOD
+    assert closed.load() == before
+
+
+def test_maintenance_holds_although_the_state_is_damaged(
+    host: FakeHost, closed: StateStore
+) -> None:
+    closed.path.write_text("{", encoding="utf-8")
+
+    assert update(host, closed, now=NOW) in GOOD
+
+    assert host.calls == []
+
+
+def test_a_rollback_during_maintenance_is_refused(host: FakeHost, on_b: StateStore) -> None:
+    host.maintenance = True
+
+    with pytest.raises(DeployError, match="maintenance"):
+        rollback(host, on_b)
+
+    assert host.calls == []
+    assert on_b.load().current == B.commit
+
+
+def test_reinstall_brings_the_restored_database_to_the_current_release(
+    host: FakeHost, closed: StateStore
+) -> None:
+    attempt = Attempt(commit=B.commit, digest=B.digest, kind="deploy")
+    closed.save(replace(closed.load(), attempt=attempt))
+
+    assert hub_deploy.reinstall(host, closed) is Outcome.INSTALLED
+
+    assert host.calls == ["pull a", "decrypt a", "migrate a", "start a", "healthy a", "end"]
+    assert closed.load() == State(current=A.commit, installed={A.commit: A.digest})
+
+
+@pytest.mark.parametrize("step", ["pull a", "decrypt a", "migrate a", "start a", "healthy a"])
+def test_a_reinstall_that_fails_stays_in_maintenance_and_blames_no_release(
+    host: FakeHost, closed: StateStore, step: str
+) -> None:
+    before = closed.load()
+    host.broken = {step}
+
+    assert hub_deploy.reinstall(host, closed) not in GOOD
+
+    assert host.maintenance
+    assert closed.load() == before
+    assert host.calls[-1] == "stop"  # only Postgres runs, as before: another restore may follow
+    host.broken = set()
+    assert hub_deploy.reinstall(host, closed) is Outcome.INSTALLED
+
+
+@pytest.mark.parametrize("step", ["decrypt a", "migrate a", "start a", "end"])
+def test_a_power_loss_during_a_reinstall_leaves_it_to_be_repeated(
+    host: FakeHost, closed: StateStore, step: str
+) -> None:
+    host.power_loss_at = step
+    with pytest.raises(PowerLoss):
+        hub_deploy.reinstall(host, closed)
+    host.reboot()
+
+    assert update(host, closed, now=NOW) in GOOD
+    assert host.calls == []
+    assert hub_deploy.reinstall(host, closed) is Outcome.INSTALLED
+    assert not host.maintenance
+
+
+def test_a_database_newer_than_the_current_release_is_not_migrated_on_request(
+    host: FakeHost, closed: StateStore
+) -> None:
+    """After a rollback the old release runs on the newer schema, and so do the backups."""
+    assert hub_deploy.reinstall(host, closed, migrate=False) is Outcome.INSTALLED
+
+    assert "migrate a" not in host.calls
+
+
+def test_a_new_server_backs_up_what_was_restored_before_it_installs(
+    host: FakeHost, tmp_path: Path
+) -> None:
+    store = failed_first_install(host, tmp_path)
+    host.maintenance = True
+    host.users = False  # nobody can tell from this that the data came from a backup
+
+    outcome = hub_deploy.reinstall(host, store)
+
+    assert outcome in GOOD
+    assert host.calls == ["end"]
+    # The very release that failed here before is allowed again: nothing newer may exist.
+    assert update(host, store, now=NOW + 120) is Outcome.INSTALLED
+    assert host.calls.index("backup") < host.calls.index("migrate b")
+
+
+def test_a_first_install_cut_off_by_maintenance_is_not_continued_without_a_backup(
+    host: FakeHost, tmp_path: Path
+) -> None:
+    host.data = False
+    host.power_loss_at = "migrate b"
+    store = StateStore(tmp_path / "state.json")
+    with pytest.raises(PowerLoss):
+        update(host, store, now=NOW)
+    host.reboot()
+    host.data = host.maintenance = True
+
+    hub_deploy.reinstall(host, store)
+    update(host, store, now=NOW + 120)
+
+    assert host.calls.index("backup") < host.calls.index("migrate b")
+
+
+def test_reinstall_is_only_the_end_of_maintenance(host: FakeHost, store: StateStore) -> None:
+    with pytest.raises(DeployError, match="not in maintenance"):
+        hub_deploy.reinstall(host, store)
 
     assert host.calls == []
 

@@ -1,5 +1,6 @@
 """The backup script of the server, with fake `age`, `docker` and `rclone` programs."""
 
+import http.client
 import io
 import json
 import stat
@@ -43,9 +44,10 @@ type Install = Callable[[str, str], None]
 class FakeSource:
     """Writes known bytes and remembers the order. `fail_on` names a step that breaks half-way."""
 
-    def __init__(self, *, fail_on: str = "") -> None:
+    def __init__(self, *, fail_on: str = "", empty: str = "") -> None:
         self.steps: list[str] = []
         self._fail_on = fail_on
+        self._empty = empty  # a database without any table
 
     def _write(self, step: str, out: IO[bytes]) -> None:
         self.steps.append(step)
@@ -56,7 +58,7 @@ class FakeSource:
 
     def dump(self, database: str, out: IO[bytes]) -> dict[str, int]:
         self._write(database, out)
-        return {"public.t": len(self.steps)}
+        return {} if database == self._empty else {"public.t": len(self.steps)}
 
     def documents(self, out: IO[bytes]) -> None:
         self._write("documents", out)
@@ -199,6 +201,23 @@ def test_failed_upload_deletes_nothing(tmp_path: Path, store: DirectoryTarget) -
 
 
 @pytest.mark.usefixtures("install")
+@pytest.mark.parametrize("database", ["hub", "temporal", "temporal_visibility"])
+def test_a_database_without_any_table_is_not_a_backup(
+    tmp_path: Path, store: DirectoryTarget, database: str
+) -> None:
+    """It would push out a good one every day, and only a restore would show it."""
+    before = names(20)
+    for name in before:
+        (store.directory / name).touch()
+
+    with pytest.raises(BackupError, match=f"{database} .*no table"):
+        run(store, now=NOW, job=job(tmp_path, FakeSource(empty=database)))
+
+    assert set(store.list()) == set(before)
+    assert left_behind(tmp_path) == []
+
+
+@pytest.mark.usefixtures("install")
 def test_old_backups_that_cannot_be_deleted_do_not_fail_the_new_one(
     tmp_path: Path, store: DirectoryTarget, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -237,6 +256,69 @@ def test_a_second_backup_waits_and_gives_up(
         run(store, now=NOW, job=todo)
 
     assert store.list() == []
+
+
+# --- maintenance -----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def restoring(tmp_path: Path, install: Install) -> Path:
+    """A server in maintenance. Returns its config file."""
+    install("docker", f'touch "{tmp_path}/docker-was-called"; exit 1')
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "maintenance").touch()
+    return config_file(tmp_path)
+
+
+@pytest.mark.usefixtures("store")
+def test_the_timer_makes_no_backup_of_a_database_that_is_being_restored(
+    tmp_path: Path, restoring: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert hub_backup.main(["--config", str(restoring), "run"]) == 0
+
+    assert "maintenance" in capsys.readouterr().err
+    assert not (tmp_path / "docker-was-called").exists()
+
+
+@pytest.mark.usefixtures("store")
+def test_a_deploy_is_told_that_there_is_no_backup(
+    restoring: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert hub_backup.main(["--config", str(restoring), "run", "--kind", "deploy"]) == 1
+
+    assert "maintenance" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("store")
+def test_a_long_maintenance_still_raises_the_alarm(
+    restoring: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(hub_backup, "send_telegram", lambda text, **_: sent.append(text))
+
+    assert hub_backup.main(["--config", str(restoring), "check-age"]) == 1
+
+    assert len(sent) == 1
+
+
+def test_not_knowing_about_a_maintenance_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / "work").write_text("not a directory", encoding="utf-8")
+
+    with pytest.raises(BackupError, match="cannot tell"):
+        hub_backup.in_maintenance(tmp_path / "work")
+
+
+@pytest.mark.usefixtures("install")
+def test_maintenance_begins_and_ends(tmp_path: Path, store: DirectoryTarget) -> None:
+    todo = job(tmp_path)
+
+    hub_backup.begin_maintenance(todo.work)
+    hub_backup.begin_maintenance(todo.work)
+    with pytest.raises(hub_backup.MaintenanceError):
+        run(store, now=NOW, job=todo)
+    hub_backup.end_maintenance(todo.work)
+
+    assert run(store, now=NOW, job=todo).name == NAME
 
 
 # --- verify ----------------------------------------------------------------------------------
@@ -389,6 +471,22 @@ def test_a_refused_alert_does_not_show_the_token(
         send_telegram("x", token_file=tmp_path / "token", chat_id_file=tmp_path / "chat")
 
     assert str(error.value) == "Telegram answered 401"
+
+
+def test_an_answer_that_is_not_http_is_a_failed_alert(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_file(tmp_path)
+
+    def garble(_url: str, **_: Any) -> None:
+        raise http.client.BadStatusLine("nonsense")
+
+    monkeypatch.setattr("urllib.request.urlopen", garble)
+
+    with pytest.raises(BackupError, match="cannot reach Telegram") as error:
+        send_telegram("x", token_file=tmp_path / "token", chat_id_file=tmp_path / "chat")
+
+    assert TOKEN not in str(error.value)
 
 
 def test_a_file_without_a_token_is_named_not_quoted(tmp_path: Path) -> None:

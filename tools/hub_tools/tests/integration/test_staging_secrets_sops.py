@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
@@ -244,3 +245,90 @@ def test_the_age_key_command_shows_only_the_public_half(
     assert (first, second) == (0, 1)
     assert "\nage1" in printed
     assert private not in printed
+
+
+# --- the commands of the runbook that replace the key of the server --------------------------
+
+# The Python image is only a Debian with a shell here; the programs are the ones of the server.
+SERVER_IMAGE: Final = (
+    "python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
+)
+KEY_CHANGE: Final = r"""
+set -eu
+sudo() { "$@"; }
+facts() {
+  stat -c '%a %U' /etc/hub/age.key; age-keygen -y /etc/hub/age.key | wc -l; ls -A /etc/hub
+}
+release() {  # <name> <public key>
+  mkdir -p "/var/lib/hub/releases/$1/deploy/secrets"
+  echo '{"env": {"HUB_A": "clear"}}' | sops --config /dev/null encrypt --age "$2" \
+    --input-type json --output-type yaml --filename-override x.yaml \
+    > "/var/lib/hub/releases/$1/deploy/secrets/staging.enc.yaml"
+}
+opens() {
+  SOPS_AGE_KEY_FILE=/etc/hub/age.key \
+    sops decrypt "/var/lib/hub/releases/$1/deploy/secrets/staging.enc.yaml" > /dev/null
+}
+mkdir -p /etc/hub
+age-keygen -o /etc/hub/age.key 2> /dev/null
+chmod 0400 /etc/hub/age.key
+old=$(age-keygen -y /etc/hub/age.key)
+release previous "$old"
+
+sh /add.sh > /tmp/added 2>&1
+echo "== added"; facts
+new=$(age-keygen -y /etc/hub/age.key | tail -n 1)
+grep -q "$new" /tmp/added
+if grep -q SECRET /tmp/added; then echo "a private key was shown"; exit 1; fi
+release current "$new"
+opens previous && opens current
+
+if sh /drop.sh 2> /dev/null; then echo "dropped a key that is needed"; exit 1; fi
+echo "== refused"; facts
+
+release previous "$new"
+sh /drop.sh
+echo "== dropped"; facts
+opens previous && opens current
+[ "$(age-keygen -y /etc/hub/age.key)" = "$new" ]
+"""
+
+
+def _command_of_the_runbook(name: str) -> str:
+    text = (ROOT / "docs" / "runbooks" / "rotate-secrets.md").read_text(encoding="utf-8")
+    block = text.split(f"<!-- {name} -->", 1)[1].split("```bash\n", 1)[1].split("```", 1)[0]
+    return 'sudo() { "$@"; }\n' + textwrap.dedent(block)
+
+
+def test_the_key_of_the_server_changes_without_losing_the_release_before(tmp_path: Path) -> None:
+    programs = ((SOPS_IMAGE, "/usr/local/bin/sops"), (age_key.build_image(), "/age-keygen"))
+    for image, inside in programs:
+        container = _docker("create", image).strip()
+        try:
+            _docker("cp", f"{container}:{inside}", str(tmp_path))
+        finally:
+            _docker("rm", container)
+    for name in ("add", "drop"):
+        (tmp_path / f"{name}.sh").write_text(_command_of_the_runbook(f"{name}-key"))
+    mounts = {
+        **{name: f"/usr/local/bin/{name}" for name in ("sops", "age-keygen")},
+        **{f"{name}.sh": f"/{name}.sh" for name in ("add", "drop")},
+    }
+    volumes = [
+        part for name, inside in mounts.items() for part in ("-v", f"{tmp_path}/{name}:{inside}:ro")
+    ]
+
+    shown = _docker(
+        "run", "--rm", "--network", "none", *volumes, SERVER_IMAGE, "sh", "-c", KEY_CHANGE
+    )
+
+    both, one = "400 root\n2\nage.key\n", "400 root\n1\nage.key\n"
+    assert shown == f"== added\n{both}== refused\n{both}== dropped\n{one}"
+
+
+def _docker(*args: str) -> str:
+    done = subprocess.run(
+        ["docker", *args], capture_output=True, text=True, timeout=TIMEOUT_SECONDS, check=False
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    return done.stdout

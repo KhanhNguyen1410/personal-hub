@@ -14,6 +14,7 @@
     group: root
     mode: "0400"
 
+# Two lines while an old and a new key are both in the file.
 - name: Work out the public key
   ansible.builtin.command:
     argv: [age-keygen, -y, /etc/hub/age.key]
@@ -22,4 +23,4 @@
 
 - name: Show the public key
   ansible.builtin.debug:
-    msg: "{{ hub_public_key.stdout }}"
+    msg: "{{ hub_public_key.stdout_lines }}"

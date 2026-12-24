@@ -12,6 +12,7 @@ import argparse
 import contextlib
 import enum
 import fcntl
+import http.client
 import json
 import os
 import re
@@ -54,14 +55,19 @@ class Outcome(enum.Enum):
     WENT_BACK = "failed, the release before it runs again"
     FAILED = "failed, and there is no earlier release to go back to"
     BROKEN = "the current release does not come up"
+    MAINTENANCE = "maintenance, nothing is installed or started"
+    NOT_READY = "the current release does not come up, maintenance goes on: `reinstall` again"
+    OPENED = "maintenance is over, the timer installs the newest release after a backup"
 
 
 GOOD: Final = frozenset(
     {
         *(Outcome.INSTALLED, Outcome.UP_TO_DATE, Outcome.PAUSED),
         *(Outcome.SKIPPED, Outcome.WAITING, Outcome.RESTORED),
+        *(Outcome.MAINTENANCE, Outcome.OPENED),
     }
 )
+IDLE: Final = frozenset({Outcome.UP_TO_DATE, Outcome.SKIPPED, Outcome.WAITING})
 
 
 # --- what a release is, and what this server remembers ---------------------------------------
@@ -103,7 +109,7 @@ class State:
     failed: frozenset[str] = frozenset()  # never installed by themselves
     paused: bool = False
     installed: Mapping[str, str] = field(default_factory=dict)
-    fresh: bool = False  # the data volume was made here and no release ever worked on it
+    fresh: bool = False  # the data volume was made here, nothing was installed or restored since
     attempt: Attempt | None = None
     trouble: Trouble | None = None
 
@@ -203,6 +209,9 @@ class Host(Protocol):
     def has_data(self) -> bool:
         """Whether there is a database. Raises when that cannot be told."""
 
+    def has_users(self) -> bool:
+        """Whether somebody has an account. Raises when Postgres cannot be asked."""
+
     def backup(self) -> None: ...
 
     def migrate(self, release: Release) -> None:
@@ -213,6 +222,20 @@ class Host(Protocol):
 
     def healthy(self, release: Release) -> bool:
         """Whether it answers through the public name and stays up."""
+
+    def in_maintenance(self) -> bool:
+        """Whether the database is being replaced. Raises when that cannot be told."""
+
+    def begin_maintenance(self) -> None:
+        """Survives a restart. `hub_backup` sees it as well."""
+
+    def end_maintenance(self) -> None: ...
+
+    def finish_backup(self) -> None:
+        """Wait until no backup is being made."""
+
+    def stop_services(self) -> None:
+        """Stop everything but Postgres, also after a restart of the server."""
 
     def notify(self, text: str) -> None:
         """Send a message. Never raises: the deploy matters more."""
@@ -226,6 +249,9 @@ class Host(Protocol):
 
 def update(host: Host, store: StateStore, *, now: float) -> Outcome:
     """One run of the timer: finish or undo what was interrupted, then look for a new release."""
+    # Before the state, which may be damaged, and before an attempt or a reboot is looked at.
+    if host.in_maintenance():
+        return Outcome.MAINTENANCE
     state = store.load()
     if state.attempt is not None and state.attempt.kind != "restore":
         return _finish_interrupted(host, store)
@@ -235,6 +261,12 @@ def update(host: Host, store: StateStore, *, now: float) -> Outcome:
         state = store.load()
     if state.paused:
         return restored or Outcome.PAUSED
+    outcome = _install_newest(host, store, now=now)
+    return restored if restored and outcome in IDLE else outcome
+
+
+def _install_newest(host: Host, store: StateStore, *, now: float) -> Outcome:
+    state = store.load()
     try:
         release = host.latest()
     except DeployError as err:
@@ -242,10 +274,11 @@ def update(host: Host, store: StateStore, *, now: float) -> Outcome:
     if release.commit == state.current:
         if state.trouble is not None:
             store.save(replace(state, trouble=None))
-        return restored or Outcome.UP_TO_DATE
-    if release.commit in state.failed or _too_soon(state.trouble, now):
-        idle = Outcome.SKIPPED if release.commit in state.failed else Outcome.WAITING
-        return restored or idle
+        return Outcome.UP_TO_DATE
+    if release.commit in state.failed:
+        return Outcome.SKIPPED
+    if _too_soon(state.trouble, now):
+        return Outcome.WAITING
     return deploy(release, host, store, now=now)
 
 
@@ -269,6 +302,9 @@ def deploy(release: Release, host: Host, store: StateStore, *, now: float) -> Ou
 
 def rollback(host: Host, store: StateStore, *, to: str = "") -> Outcome:
     """Go to a release that ran here before and stop updating. Changes images, never the schema."""
+    if host.in_maintenance():
+        message = "the server is in maintenance, end it with `reinstall` first"
+        raise DeployError(message)
     state = store.load()
     commit = _rollback_target(state, to)
     digest = state.installed[commit]
@@ -316,6 +352,55 @@ def resume(store: StateStore, *, retry: bool = False) -> None:
     store.save(replace(state, failed=frozenset(), trouble=None) if retry else state)
 
 
+def maintain(host: Host) -> None:
+    """Close the server for a restore: only Postgres runs, and nothing starts or dumps by itself."""
+    # WATCH: ghi cờ TRƯỚC rồi mới chờ và dừng. Backup nào bắt đầu sau cờ thì tự thấy cờ; backup bắt
+    # đầu trước thì được chờ. Hỏng hay mất điện giữa chừng thì cờ vẫn còn: chạy lại lệnh này.
+    host.begin_maintenance()
+    _log("maintenance begins: no deploy and no backup until `reinstall`")
+    host.finish_backup()
+    host.stop_services()
+
+
+def reinstall(host: Host, store: StateStore, *, migrate: bool = True) -> Outcome:
+    """End the maintenance: bring the database to the current release and start that again.
+
+    `migrate=False` is for a database that is newer than the current release, as after a rollback.
+    """
+    if not host.in_maintenance():
+        message = "the server is not in maintenance"
+        raise DeployError(message)
+    state = store.load()
+    if state.current is None:
+        # Not `fresh`: what was restored gets a backup before the first migration touches it.
+        opened = replace(state, fresh=False, attempt=None, failed=frozenset(), trouble=None)
+        store.save(opened)
+        host.end_maintenance()
+        return Outcome.OPENED
+    if not _reopen(host, state, migrate=migrate):
+        with _logged_errors():
+            host.stop_services()
+        return Outcome.NOT_READY
+    # WATCH: cờ gỡ sau cùng. Mất điện ở bất kỳ đâu trước đó thì vẫn đang bảo trì, chạy lại là xong;
+    # không cần ghi `attempt`, và timer không bao giờ tự làm tiếp việc này.
+    store.save(replace(state, attempt=None, trouble=None))
+    host.end_maintenance()
+    return Outcome.INSTALLED
+
+
+def _reopen(host: Host, state: State, *, migrate: bool) -> bool:
+    assert state.current is not None
+    try:
+        release = _get_ready(host, state.current, state.installed[state.current])
+    except DeployError as err:
+        _log(str(err))
+        return False
+    problem = _switch(release, host, migrate=migrate)
+    if problem is not None:
+        _log(problem)
+    return problem is None
+
+
 def _is_down(state: State, host: Host) -> bool:
     assert state.current is not None
     if state.attempt is not None:  # going back did not work, or was interrupted
@@ -333,15 +418,16 @@ def _too_soon(trouble: Trouble | None, now: float) -> bool:
 
 
 def _protect_data(state: State, host: Host) -> bool:
-    """Back up, unless no release ever worked here. Returns whether that is so."""
-    # WATCH: "chưa có dữ liệu" chỉ được suy từ việc volume không tồn tại, và chỉ khi chưa bản nào
-    # từng chạy. Postgres chết hay Docker lỗi phải làm deploy dừng lại, không được coi là máy mới.
-    if state.fresh:
-        return True
+    """Back up, unless there is nothing to lose yet. Returns whether that is so."""
+    # WATCH: "chưa có dữ liệu" chỉ được suy từ việc volume không tồn tại, hoặc từ chính Postgres trả
+    # lời là chưa có user. Postgres chết hay Docker lỗi phải làm deploy dừng lại, không được coi là
+    # máy mới. Lần cài đầu hỏng ở health vẫn để lại `core` đang chạy, và user có thể đã được tạo.
     if not host.has_data():
         if state.current is not None:
             message = "the data volume is gone although a release is installed"
             raise DeployError(message)
+        return True
+    if state.current is None and state.fresh and not host.has_users():
         return True
     host.backup()
     return False
@@ -496,6 +582,15 @@ def _first_line(error: DeployError) -> str:
     return (str(error).splitlines() or [""])[0][:MESSAGE_CHARACTERS]
 
 
+@contextlib.contextmanager
+def _logged_errors() -> Iterator[None]:
+    """For a step on the way out of a failure that was reported already."""
+    try:
+        yield
+    except DeployError as err:
+        _log(str(err))
+
+
 def _log(text: str) -> None:
     try:
         sys.stderr.write(f"hub-deploy: {text}\n")
@@ -563,6 +658,7 @@ RULES_FILE: Final = "staging.json"
 KEYS_VARIABLE: Final = "HUB_CORE_KEYS_HOST_DIR"
 STEP_LABEL: Final = "hub.deploy.step"
 STEPS: Final = ("migrate", "setup")
+ACCOUNTS_TABLE: Final = "core.users"
 POSTGRES: Final = "postgres"
 CORE: Final = "core"
 
@@ -573,6 +669,7 @@ JOB_SECONDS: Final = 1800
 BACKUP_SECONDS: Final = 7200
 UP_SECONDS: Final = 300
 HEALTH_REQUEST_SECONDS: Final = 10
+POSTGRES_START_SECONDS: float = 90
 HEALTH_POLL_SECONDS: float = 3
 REDACT_FROM: Final = 6  # shorter values would hide half of every message
 ERROR_LINES: Final = 20
@@ -790,10 +887,8 @@ class DockerHost:
 
     @classmethod
     def from_config(cls, config: Config) -> "DockerHost":
-        try:
+        with _backup_errors():
             settings = hub_backup.load_config(Path(config.backup_config))
-        except hub_backup.BackupError as err:
-            raise DeployError(str(err)) from err
         return cls(config=config, backup_settings=settings)
 
     @property
@@ -937,6 +1032,42 @@ class DockerHost:
         volumes = self._run(["docker", "volume", "ls", "--quiet"]).split()
         return f"{self.project}_postgres_data" in volumes
 
+    def has_users(self) -> bool:
+        # LEARN: `docker start` bật lại đúng container cũ: cùng image, cùng volume, như Docker vẫn
+        # làm khi máy khởi động lại. Không `compose up`: bản mới có thể mang một Postgres khác vào
+        # volume đó.
+        container = f"{self.project}-{POSTGRES}-1"
+        self._run(["docker", "start", container])
+        self._wait_for_postgres(container)
+        # No table: no migration of `core` ever ran.
+        if not self._is_true(container, f"SELECT to_regclass('{ACCOUNTS_TABLE}') IS NOT NULL"):
+            return False
+        return self._is_true(container, f"SELECT EXISTS (SELECT FROM {ACCOUNTS_TABLE})")
+
+    def _wait_for_postgres(self, container: str) -> None:
+        # -h, because during the first init Postgres listens on the socket only.
+        ready = ["docker", "exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+        deadline = time.monotonic() + POSTGRES_START_SECONDS
+        while True:
+            try:
+                self._run(ready)
+            except DeployError as err:
+                if time.monotonic() > deadline:
+                    message = f"Postgres does not answer, so nobody knows what it holds: {err}"
+                    raise DeployError(message) from err
+                time.sleep(HEALTH_POLL_SECONDS)
+            else:
+                return
+
+    def _is_true(self, container: str, question: str) -> bool:
+        psql = ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres"]
+        psql += ["-d", hub_backup.DATABASES[0], "-c", question]
+        answer = self._run(["docker", "exec", container, *psql]).strip()
+        if answer not in {"t", "f"}:
+            message = "Postgres gave an answer that is neither yes nor no"
+            raise DeployError(message)
+        return answer == "t"
+
     def backup(self) -> None:
         script = Path(__file__).with_name("hub_backup.py")
         command = [sys.executable, str(script), "--config", self.config.backup_config]
@@ -1039,6 +1170,44 @@ class DockerHost:
         if not containers:
             return []
         return sorted(self._run(["docker", "inspect", "--format", line, *containers]).splitlines())
+
+    # --- maintenance. The flag lives with the backups, because `hub_backup` must see it too.
+
+    @property
+    def _backup_work(self) -> Path:
+        return Path(self.backup_settings.work_dir)
+
+    def in_maintenance(self) -> bool:
+        with _backup_errors():
+            return hub_backup.in_maintenance(self._backup_work)
+
+    def begin_maintenance(self) -> None:
+        with _backup_errors():
+            hub_backup.begin_maintenance(self._backup_work)
+
+    def end_maintenance(self) -> None:
+        with _backup_errors():
+            hub_backup.end_maintenance(self._backup_work)
+
+    def finish_backup(self) -> None:
+        with _backup_errors(), hub_backup.exclusive(self._backup_work):
+            pass
+
+    def stop_services(self) -> None:
+        # WATCH: `docker stop` là đủ để container `unless-stopped` nằm yên cả khi máy khởi động
+        # lại; `restart: always` thì không, nên staging không được dùng nó.
+        if services := self._services_but_postgres("--all"):
+            self._run(["docker", "stop", *services])
+        if self._services_but_postgres():
+            message = "a service still runs, try again"
+            raise DeployError(message)
+
+    def _services_but_postgres(self, *options: str) -> list[str]:
+        line = '{{.ID}} {{.Label "com.docker.compose.service"}}'
+        label = f"label=com.docker.compose.project={self.project}"
+        listed = self._run(["docker", "ps", *options, "--filter", label, "--format", line])
+        found = [entry.partition(" ") for entry in listed.splitlines()]
+        return [container for container, _, service in found if service != POSTGRES]
 
     def notify(self, text: str) -> None:
         settings = self.backup_settings
@@ -1170,6 +1339,14 @@ def _file_errors(what: str) -> Iterator[None]:
         raise DeployError(message) from err
 
 
+@contextlib.contextmanager
+def _backup_errors() -> Iterator[None]:
+    try:
+        yield
+    except hub_backup.BackupError as err:
+        raise DeployError(str(err)) from err
+
+
 def _write_private(path: Path, text: str, *, mode: int) -> None:
     with open(path, "x", encoding="utf-8", opener=_private) as out:
         out.write(text)
@@ -1198,14 +1375,15 @@ def _status_of(url: str) -> int | str:
             return int(answer.status)
     except urllib.error.HTTPError as err:
         return err.code
-    except (OSError, ValueError) as err:
-        return f"nothing ({err})"
+    except (OSError, ValueError, http.client.HTTPException) as err:
+        return f"nothing ({err!r})"
 
 
 # --- command line ----------------------------------------------------------------------------
 
 LOCK_WAIT_SECONDS: Final = 10
 TERMINATED: Final = 128 + signal.SIGTERM
+MAINTENANCE_ON: Final = "maintenance: on"  # `make restore` looks for this very line
 
 
 def _commit(text: str) -> str:
@@ -1225,6 +1403,13 @@ def _parse(argv: Sequence[str]) -> argparse.Namespace:
     commands.add_parser("pause", help="stop installing new releases")
     again = commands.add_parser("resume", help="install new releases again")
     again.add_argument("--retry", action="store_true", help="forget which releases failed")
+    commands.add_parser("maintenance", help="before a restore: stop everything but Postgres")
+    end = commands.add_parser("reinstall", help="after a restore: migrate, start, end maintenance")
+    end.add_argument(
+        "--no-migrate",
+        action="store_true",
+        help="the database is newer than the current release (it was rolled back)",
+    )
     commands.add_parser("status", help="what runs, what failed, what is wrong")
     return parser.parse_args(argv)
 
@@ -1244,6 +1429,15 @@ def _describe(state: State) -> str:
     return "\n".join(lines)
 
 
+def _maintenance(config: Config) -> str:
+    """Never "off" when that is not certain."""
+    try:
+        on = DockerHost.from_config(config).in_maintenance()
+    except DeployError as err:
+        return f"maintenance: unknown, {_first_line(err)}"
+    return MAINTENANCE_ON if on else "maintenance: off"
+
+
 def _change(options: argparse.Namespace, config: Config, store: StateStore) -> Outcome | None:
     """The commands that need the lock. Returns nothing when there is nothing to report."""
     if options.command == "pause":
@@ -1253,6 +1447,11 @@ def _change(options: argparse.Namespace, config: Config, store: StateStore) -> O
         resume(store, retry=options.retry)
         return None
     host = DockerHost.from_config(config)
+    if options.command == "maintenance":
+        maintain(host)
+        return None
+    if options.command == "reinstall":
+        return reinstall(host, store, migrate=not options.no_migrate)
     if options.command == "rollback":
         return rollback(host, store, to=options.to or "")
     return update(host, store, now=time.time())
@@ -1267,10 +1466,12 @@ def _execute(options: argparse.Namespace) -> int:
             outcome = _change(options, config, store)
         if outcome is not None:
             _log(outcome.value)
-        if options.command == "run":
-            return 0 if outcome in GOOD else 1
-        if outcome not in {None, Outcome.INSTALLED}:
+        if outcome not in {None, *GOOD}:
             return 1
+        if options.command == "run":
+            return 0
+    # First, so that it is seen although the state may be damaged.
+    _say(_maintenance(config) + "\n")
     _say(_describe(store.load()) + "\n")
     return 0
 

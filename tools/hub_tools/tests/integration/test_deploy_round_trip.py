@@ -23,6 +23,7 @@ from typing import Any, Final
 
 import pytest
 
+import hub_backup
 import hub_deploy
 from hub_tools.age_key import build_image, create_key
 from hub_tools.sops import SOPS_IMAGE
@@ -104,6 +105,11 @@ run -c 'CREATE TABLE IF NOT EXISTS schema_version (n int)'
 now=$(run -c 'SELECT coalesce(max(n), 0) FROM schema_version')
 [ "$now" -le "$VERSION" ] || { echo "Can't locate revision $now" >&2; exit 1; }
 run -c "INSERT INTO schema_version VALUES ($VERSION)"
+run -c 'CREATE TABLE IF NOT EXISTS users (id int)'
+for db in temporal temporal_visibility; do
+  PGPASSWORD=$TEMPORAL_PASSWORD psql -Xq -v ON_ERROR_STOP=1 -h postgres -U temporal -d "$db" \
+    -c 'CREATE TABLE IF NOT EXISTS schema_version (n int)'
+done
 """
 COMPOSE: Final = f"""\
 services:
@@ -129,6 +135,7 @@ services:
     restart: "no"
     environment:
       PGPASSWORD: ${{HUB_DB_PASSWORD_CORE:?}}
+      TEMPORAL_PASSWORD: ${{HUB_DB_PASSWORD_TEMPORAL:?}}
     depends_on:
       postgres: {{condition: service_healthy}}
   core:
@@ -322,6 +329,22 @@ class Staging:
         psql = ["psql", "-XAtq", "-U", "postgres", "-d", "hub", "-c", query]
         return run("docker", "exec", f"{self.project}-postgres-1", *psql).strip()
 
+    def running(self) -> set[str]:
+        label = f"label=com.docker.compose.project={self.project}"
+        service = '{{.Label "com.docker.compose.service"}}'
+        return set(run("docker", "ps", "--filter", label, "--format", service).split())
+
+    def backup(self, *args: str) -> subprocess.CompletedProcess[str]:
+        """Run the backup script as its timer, or a deploy, does."""
+        script = [sys.executable, hub_backup.__file__, "--config"]
+        return subprocess.run(
+            [*script, str(self.directory / "backup.toml"), "run", *args],
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_SECONDS,
+            check=False,
+        )
+
     def backups(self) -> list[str]:
         return sorted(path.name for path in (self.directory / "backups").iterdir())
 
@@ -461,6 +484,74 @@ def test_releases_go_up_fail_go_back_and_roll_back(staging: Staging) -> None:  #
     assert not [value for value in secrets if value in "".join(output)]
     kept = [path for path in (staging.directory / "state").rglob("*") if path.is_file()]
     assert not [path for path in kept for value in secrets if value.encode() in path.read_bytes()]
+
+
+def test_a_restored_database_gets_its_schema_back_before_the_services(  # noqa: PLR0915
+    staging: Staging,
+) -> None:
+    def server(*args: str, code: int = 0) -> str:
+        done = staging.server(*args)
+        assert done.returncode == code, done.stdout + done.stderr
+        return done.stdout + done.stderr
+
+    staging.publish(1)
+    server("run")
+    second = staging.publish(2)
+    server("run")
+    backups = staging.backups()
+
+    assert "maintenance: on" in server("maintenance")
+    assert staging.running() == {"postgres"}
+    # What `make restore` leaves behind: an older schema, and accounts of that time.
+    staging.sql("DELETE FROM core.schema_version WHERE n > 1")
+    # A reboot in the middle, a new release and both timers: nothing may touch the database.
+    hub_deploy._remove_tree(staging.directory / "run")
+    staging.publish(3)
+    assert "maintenance" in server("run")
+    server("rollback", code=1)
+    assert staging.backup().returncode == 0
+    assert staging.backup("--kind", "deploy").returncode == 1
+    assert staging.running() == {"postgres"}
+    assert staging.backups() == backups
+    assert staging.sql("SELECT max(n) FROM core.schema_version") == "1"
+
+    assert "maintenance: off" in server("reinstall")
+
+    assert staging.sql("SELECT max(n) FROM core.schema_version") == "2"
+    facts = staging.answer()
+    assert facts["marker"] == "2"
+    assert f"worker:{digest_of(second.secrets['HUB_SERVICE_SECRET_WORKER'])}" in facts["clients"]
+    assert staging.running() == {"postgres", "core", "worker"}
+    # The timer is back at work, with a backup of what was restored.
+    assert "installed" in server("run")
+    assert len(staging.backups()) == len(backups) + 1
+
+    # After a rollback the backups hold a newer schema than the release that runs.
+    server("rollback")
+    server("maintenance")
+    assert "Can't locate revision 3" in server("reinstall", code=1)
+    assert staging.running() == {"postgres"}
+    assert "maintenance: on" in server("status")
+    server("reinstall", "--no-migrate")
+    assert staging.answer()["marker"] == "2"
+    assert staging.sql("SELECT max(n) FROM core.schema_version") == "3"
+
+
+def test_accounts_made_after_a_failed_first_install_are_backed_up(staging: Staging) -> None:
+    staging.publish(1, status=500)
+    assert staging.server("run").returncode == 1
+    staging.publish(2, status=500)
+    assert staging.server("run").returncode == 1
+    assert staging.backups() == []  # nobody has an account yet
+    staging.sql("INSERT INTO core.users VALUES (1)")
+    run("docker", "stop", f"{staging.project}-postgres-1")
+    staging.publish(3)
+
+    done = staging.server("run")
+
+    assert done.returncode == 0, done.stderr
+    assert len(staging.backups()) == 1
+    assert staging.sql("SELECT count(*) FROM core.users") == "1"
 
 
 def test_a_missing_image_changes_nothing(staging: Staging) -> None:
