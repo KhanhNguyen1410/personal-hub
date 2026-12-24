@@ -148,8 +148,10 @@ async def test_the_kill_switch_can_close_a_pair_while_the_other_has_no_price(
     await world.exchange().place_entry(SHORT)
     world.market.market_down = {ETH}
 
+    scan = await ScanKillState(exchange=world.exchange(), journal=SqlTradeJournal(world.engine))()
     placed = await world.exchange().close_position(BTC, "hubclose1")
 
+    assert (scan.symbols, scan.clean) == ((BTC, ETH), False)
     assert placed.status == "filled"
 
 
@@ -242,11 +244,14 @@ async def test_the_kill_switch_does_not_close_again_what_the_stop_just_closed(
     world.minutes(BTC, 5, touch=(2, "90"))
     journal = SqlTradeJournal(world.engine)
 
-    scan = await ScanKillState(exchange=world.exchange(), journal=journal)()
+    scan = ScanKillState(exchange=world.exchange(), journal=journal)
+    before = await scan()
     closed = await CloseForKill(orders=world.exchange())(uuid.uuid4(), BTC, "run1", 1)
+    after = await scan()
 
-    assert (scan.symbols, scan.clean) == ((BTC,), True)  # its trade is still `open` in the journal
+    assert (before.symbols, before.clean) == ((BTC,), False)  # a look needs no price, so no candles
     assert closed is None
+    assert (after.symbols, after.clean) == ((BTC,), True)  # its trade is for the sync
     assert (await world.exchange().equity()).equity == EQUITY + LONG_STOP_PNL
 
 

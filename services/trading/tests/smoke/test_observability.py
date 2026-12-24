@@ -41,7 +41,7 @@ async def test_failing_worker_alerts_with_a_link_to_its_logs_and_trace(
     stack: ObsStack, gateway: httpx.AsyncClient, via: str
 ) -> None:
     hub = await Hub.login(gateway)
-    # Only an open position makes the kill switch ask for a price (`kill_scan`).
+    # Only an open position makes the kill switch ask for a price (`kill_close`).
     await stack.open_position(hub, "BTCUSDT", "buy")
     seen = len(await stack.messages())
     await stack.set_exchange("fail")
@@ -88,7 +88,7 @@ async def assert_logs(stack: ObsStack, request_id: str) -> None:
     )
     failed = [json.loads(line) for service, line in lines if service == WORKER]
     assert any(
-        entry.get("event") == "activity_failed" and entry.get("activity") == "kill_scan"
+        entry.get("event") == "activity_failed" and entry.get("activity") == "kill_close"
         for entry in failed
     )
 
@@ -100,7 +100,7 @@ async def assert_trace(stack: ObsStack, trace_id: str) -> None:
         return spans if {"gateway", "trading", WORKER} <= services else None
 
     spans = await until(whole_trace, within=STORED_SECONDS, what=f"trace {trace_id}")
-    assert (WORKER, "RunActivity:kill_scan", True) in spans
+    assert (WORKER, "RunActivity:kill_close", True) in spans
 
 
 async def test_killed_worker_raises_target_down_and_resolves(stack: ObsStack, via: str) -> None:

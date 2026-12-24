@@ -29,11 +29,15 @@ vi.mock("../../src/modules/trading/CandleChart", () => ({
 }));
 
 const asked: string[] = [];
+const tradesOf: (string | null)[] = [];
 
 function serveChart(initial = account()) {
   serveAccount(initial);
   server.use(
-    http.get(TRADES_URL, () => HttpResponse.json({ items: [trade()], next_cursor: null })),
+    http.get(TRADES_URL, ({ request }) => {
+      tradesOf.push(new URL(request.url).searchParams.get("symbol"));
+      return HttpResponse.json({ items: [trade()], next_cursor: null });
+    }),
     http.get(CANDLES_URL, ({ request }) => {
       const url = new URL(request.url);
       const symbol = url.searchParams.get("symbol") ?? "";
@@ -47,6 +51,7 @@ function serveChart(initial = account()) {
 beforeEach(() => {
   drawn.length = 0;
   asked.length = 0;
+  tradesOf.length = 0;
 });
 
 it("draws the candles with the levels and the trades of the open position", async () => {
@@ -77,6 +82,8 @@ it("asks for the chosen pair and interval, and shows no position of another pair
   expect(screen.getByText(/Chưa có vị thế ETHUSDT/)).toBeInTheDocument();
   expect(asked[0]).toBe("BTCUSDT 15");
   expect(asked.at(-1)).toBe("ETHUSDT 240");
+  // Only its own trades, or a busy other pair would push them off the first page.
+  await vi.waitFor(() => expect(new Set(tradesOf)).toEqual(new Set(["BTCUSDT", "ETHUSDT"])));
 });
 
 it("says that candles are loading", async () => {

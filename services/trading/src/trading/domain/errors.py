@@ -30,6 +30,14 @@ class ExchangeUnavailable(ExchangeError):  # noqa: N818 - names the situation, n
     """
 
 
+# Bybit's ways to say "too many requests": the read was not served, and waiting is what helps.
+RATE_LIMIT_CODES: Final = frozenset({"429", "10006", "10018"})
+
+
+def is_rate_limited(err: ExchangeError) -> bool:
+    return err.code in RATE_LIMIT_CODES
+
+
 class ExchangeRejected(ExchangeError):  # noqa: N818 - names the situation, not a fault class
     """The exchange understood the request and refused it (e.g. 110007 no margin): do not retry."""
 

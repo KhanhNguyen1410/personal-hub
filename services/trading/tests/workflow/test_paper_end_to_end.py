@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from approval_probe import FakeCore
-from ops_fakes import Notifier
-from paper_world import BTC, PaperWorld
+from ops_fakes import Notifier, finish
+from paper_world import BTC, ETH, LONG, SHORT, PaperWorld
 from sqlalchemy.ext.asyncio import AsyncEngine
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
@@ -21,11 +21,12 @@ from trading_db import reset_trading_tables
 
 from hub_common.db import DatabaseSettings, create_database_engine
 from hub_tools.testing.service_db import migrated_service_database
-from trading.adapters.db.trades import SqlTradeReader
+from trading.adapters.db.trades import SqlTradeJournal, SqlTradeReader
 from trading.adapters.temporal.activities import SignalDTO
+from trading.adapters.temporal.ops_workflows import KillSwitchWorkflow, NotifyWorkflow
 from trading.adapters.temporal.workflows import TradeInput, TradeResult, TradeWorkflow
 from trading.application.paper import PaperExchange
-from trading.bootstrap import trade_activities
+from trading.bootstrap import build_kill_switch_activities, trade_activities
 from trading.domain.journal import TradeStatus
 from trading.domain.market import EntryOrder, PlacedOrder
 from trading.settings import TradingSettings
@@ -133,3 +134,30 @@ async def test_a_stop_hit_while_the_workflow_verifies_it_ends_closed_by_the_sync
     assert (report.closed, booked.status) == (1, TradeStatus.CLOSED)
     assert booked.realized_pnl is not None
     assert booked.realized_pnl < 0
+
+
+async def test_the_kill_switch_closes_the_pair_with_a_price_when_the_other_has_none(
+    time_skipping_env: WorkflowEnvironment, world: PaperWorld
+) -> None:
+    await world.exchange().place_entry(LONG)
+    await world.exchange().place_entry(SHORT)
+    world.market.market_down = {ETH}
+    activities = build_kill_switch_activities(
+        exchange=world.exchange(), journal=SqlTradeJournal(world.engine)
+    )
+    async with Worker(
+        time_skipping_env.client,
+        task_queue=TASK_QUEUE,
+        workflows=[KillSwitchWorkflow, NotifyWorkflow],
+        activities=[*activities.all(), *Notifier().activities()],
+    ):
+        handle = await time_skipping_env.client.start_workflow(
+            KillSwitchWorkflow.run,
+            str(uuid.uuid4()),
+            id=f"test.paper-kill.{uuid.uuid4()}",
+            task_queue=TASK_QUEUE,
+        )
+        result = await finish(time_skipping_env, handle)
+
+    assert (result.closed, result.clean) == ([BTC], False)
+    assert await world.exchange().held_symbols() == {ETH}

@@ -1,9 +1,8 @@
-"""The observability smoke stack (`make obs-up`, `obs-smoke`, `obs-down`, `obs-logs`).
+"""The smoke stack (`make obs-up`, `obs-smoke`, `paper-smoke`, `obs-down`, `obs-logs`).
 
 A Compose project of its own, with its own volumes, where `trading-worker` reads fake prices. The
-dev database, its kill switch and the real exchange are never touched: `up` and
-`smoke` read the resolved Compose configuration first and stop unless every exchange address is the
-fake one.
+dev database, its kill switch and the real exchange are never touched: `up` and both smokes read
+the resolved Compose configuration first and stop unless every exchange address is the fake one.
 """
 
 import argparse
@@ -25,7 +24,10 @@ COMPOSE_FILES: Final = (
     "deploy/compose/observability.yaml",
     "deploy/compose/obs-smoke.yaml",
 )
-SMOKE_TEST: Final = "services/trading/tests/smoke/test_observability.py"
+SMOKE_TESTS: Final = {
+    "smoke": "services/trading/tests/smoke/test_observability.py",
+    "paper-smoke": "services/trading/tests/smoke/test_paper_round_trip.py",
+}
 FAKE_EXCHANGE_URL: Final = "http://bybit-fake:8080"
 EXCHANGE_CLIENTS: Final = ("trading", "trading-worker")
 FAKE_DIR: Final = Path("var/obs-smoke")
@@ -159,12 +161,12 @@ def _up(env: Mapping[str, str]) -> int:
     )
 
 
-def _smoke(via: str, env: Mapping[str, str]) -> int:
+def _smoke(test_file: str, via: str, env: Mapping[str, str]) -> int:
     return _run_all(
         [
             # Takes the alert config of this run, whatever the stack was started with.
             compose_command("up", "-d", "--no-deps", "--wait", "alertmanager"),
-            [sys.executable, "-m", "pytest", SMOKE_TEST, "-m", "smoke", "-v"],
+            [sys.executable, "-m", "pytest", test_file, "-m", "smoke", "-v"],
         ],
         {**env, "TRADING_OBS_VIA": via},
     )
@@ -172,7 +174,7 @@ def _smoke(via: str, env: Mapping[str, str]) -> int:
 
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("up", "smoke", "down", "logs"))
+    parser.add_argument("command", choices=("up", *SMOKE_TESTS, "down", "logs"))
     parser.add_argument("--via", choices=("hub", "telegram"), default="hub")
     args = parser.parse_args(argv)
     env = environment(args.via)
@@ -185,7 +187,9 @@ def main(argv: Sequence[str]) -> int:
     if refusal is not None:
         sys.stderr.write(refusal + "\n")
         return 1
-    return _up(env) if args.command == "up" else _smoke(args.via, env)
+    if args.command == "up":
+        return _up(env)
+    return _smoke(SMOKE_TESTS[args.command], args.via, env)
 
 
 if __name__ == "__main__":

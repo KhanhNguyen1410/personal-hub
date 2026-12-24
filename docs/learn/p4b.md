@@ -42,3 +42,12 @@
 - `memo` + `useMemo`: trang render lại mỗi lần poll, nhưng biểu đồ chỉ cập nhật khi props thật sự đổi.
 - `lazy import` theo route: trình duyệt chỉ tải thư viện khi mở trang. JAVA≈: `@Lazy`, nhưng cho cả file JS.
 - `refetchInterval` của TanStack Query tự dừng khi tab ẩn, không cần tự viết `setInterval`.
+
+## Task 6: chịu lỗi của nguồn giá
+- **Kill switch không được phụ thuộc thứ nó có thể mất.** Muốn biết "đang giữ gì" thì hỏi DB của mình, không hỏi giá.
+- **"Không rõ kết quả" chỉ dành cho lúc thật sự không rõ.** Lỗi trước khi ghi là từ chối; gộp hai loại là bắt người dùng gỡ tay.
+- `asyncio.gather(..., return_exceptions=True)`: chờ mọi việc xong rồi mới xét lỗi. JAVA≈: `CompletableFuture.allOf` + `handle`.
+- **Backoff dùng chung:** bị báo "gọi nhiều quá" thì cả process im lặng, không chỉ request vừa bị từ chối. JAVA≈: `RateLimiter` của
+  Resilience4j đặt ở client, không đặt ở từng call site.
+- Trước khi sửa lỗi "gọi nhiều quá", **đếm** xem mình gọi bao nhiêu. Ở đây thấp hơn giới hạn hàng trăm lần.
+- Test có thư viện giả hành xử như thật (ném khi `update` nến cũ) tái hiện được lỗi sập mà ảnh chụp không thấy.

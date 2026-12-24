@@ -29,6 +29,7 @@ from trading.domain.market import (
     OrderStatus,
     PlacedOrder,
     Position,
+    Quote,
     Side,
     ensure_client_order_id,
 )
@@ -135,6 +136,9 @@ class FakeExchange:
         self._require_market(symbol)
         return self.prices[symbol]
 
+    async def quote(self, symbol: str) -> Quote:
+        return Quote(price=await self.last_price(symbol), at=self.clock())
+
     async def instrument(self, symbol: str) -> InstrumentRules:
         return DEFAULT_RULES[symbol]
 
@@ -219,6 +223,9 @@ class FakeExchange:
     # --- PositionReader --------------------------------------------------------------------
     async def positions(self) -> list[Position]:
         return [self._marked(p) for p in self._positions.values()]
+
+    async def held_symbols(self) -> set[str]:
+        return set(self._positions)
 
     async def equity(self) -> AccountBalance:
         unrealized = sum((p.unrealized_pnl for p in await self.positions()), Decimal(0))

@@ -61,7 +61,14 @@ def test_the_e2e_stack_includes_the_trading_api() -> None:
 def test_ci_proves_the_alert_chain_on_the_smoke_stack_after_the_browser_tests() -> None:
     commands = run_commands()
 
-    order = ["make e2e", "make down", "make obs-up", "make obs-smoke", "make obs-logs"]
+    order = [
+        "make e2e",
+        "make down",
+        "make obs-up",
+        "make obs-smoke",
+        "make paper-smoke",
+        "make obs-logs",
+    ]
     assert [command for command in commands if command in order] == order
 
 
@@ -81,7 +88,10 @@ def test_only_the_smoke_stack_ever_starts_the_worker() -> None:
     assert "hub_tools.obs_stack up" in make_recipe("obs-up")
 
 
-def test_make_smoke_leaves_the_observability_smoke_to_obs_smoke() -> None:
-    path = "services/trading/tests/smoke/test_observability.py"
+def test_make_smoke_leaves_the_tests_of_the_smoke_stack_to_their_own_targets() -> None:
+    for name in ("test_observability.py", "test_paper_round_trip.py"):
+        assert f"--ignore=services/trading/tests/smoke/{name}" in make_recipe("smoke")
 
-    assert f"--ignore={path}" in make_recipe("smoke")
+
+def test_paper_smoke_runs_behind_the_guard_of_the_smoke_stack() -> None:
+    assert "hub_tools.obs_stack paper-smoke" in make_recipe("paper-smoke")

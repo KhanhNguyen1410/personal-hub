@@ -57,6 +57,12 @@ class Signal:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Quote:
+    price: Decimal
+    at: datetime | None  # the exchange's clock; None when its answer had no time
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class InstrumentRules:
     """Exchange limits of one contract, used by sizing to round orders."""
 

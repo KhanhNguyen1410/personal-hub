@@ -127,6 +127,40 @@ def test_up_refuses_while_the_dev_stack_runs(
     assert "make down" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("command", "test_file"),
+    [("smoke", "test_observability.py"), ("paper-smoke", "test_paper_round_trip.py")],
+)
+def test_each_smoke_command_runs_its_own_test_file(
+    monkeypatch: pytest.MonkeyPatch, command: str, test_file: str
+) -> None:
+    ran: list[list[str]] = []
+
+    def run(argv: list[str], _: object) -> int:
+        ran.append(list(argv))
+        return 0
+
+    monkeypatch.setattr(obs_stack, "_refusal", lambda *_: None)
+    monkeypatch.setattr(obs_stack, "run", run)
+
+    assert obs_stack.main([command]) == 0
+
+    tests = [arg for argv in ran for arg in argv if arg.endswith(".py")]
+    assert tests == [f"services/trading/tests/smoke/{test_file}"]
+
+
+@pytest.mark.parametrize("command", ["smoke", "paper-smoke"])
+def test_no_smoke_runs_when_the_stack_is_refused(
+    monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    ran: list[list[str]] = []
+    monkeypatch.setattr(obs_stack, "_refusal", lambda *_: "not the smoke stack")
+    monkeypatch.setattr(obs_stack, "run", lambda command, _: ran.append(command))
+
+    assert obs_stack.main([command]) == 1
+    assert ran == []
+
+
 def test_smoke_alertmanager_differs_only_in_the_telegram_address() -> None:
     real = yaml.safe_load((ALERTMANAGER_DIR / "alertmanager.yaml").read_text(encoding="utf-8"))
     fake = yaml.safe_load(

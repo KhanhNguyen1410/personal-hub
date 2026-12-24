@@ -1,6 +1,7 @@
 """Public Bybit market data: prices, candles and instrument rules. `GET` only, never a key."""
 
-from collections.abc import Callable, Iterator
+import asyncio
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -8,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
 import httpx
+import structlog
 from opentelemetry import trace
 from opentelemetry.trace import Span, Status, StatusCode
 
@@ -19,8 +21,13 @@ from trading.adapters.bybit.parsing import (
     parse_instrument,
     to_ms,
 )
-from trading.domain.errors import ExchangeError, ExchangeRejected, ExchangeUnavailable
-from trading.domain.market import Candle, CandleInterval, InstrumentRules
+from trading.domain.errors import (
+    ExchangeError,
+    ExchangeRejected,
+    ExchangeUnavailable,
+    is_rate_limited,
+)
+from trading.domain.market import Candle, CandleInterval, InstrumentRules, Quote
 
 KLINE: Final = "/v5/market/kline"
 TICKERS: Final = "/v5/market/tickers"
@@ -31,9 +38,13 @@ MINUTE: Final = timedelta(minutes=1)
 # WATCH: sync chạy đúng giây 0 của mỗi phút. Nến vừa đóng tức thì có thể chưa gồm những khớp lệnh
 # cuối; đọc rồi đánh dấu "đã xét" là mất cú chạm SL đó vĩnh viễn. Chờ thêm một nhịp thì không sao.
 CLOSE_GRACE: Final = timedelta(seconds=2)
+# Bybit counts requests in windows of one to five seconds. Longer waits belong to the callers: some
+# activities have 15 seconds for everything.
+BUSY_PAUSES: Final = (1.0, 2.0)
 # What a malformed answer raises while it is being parsed.
 _MALFORMED: Final = (ValueError, KeyError, IndexError, TypeError, AttributeError, InvalidOperation)
 
+log = structlog.get_logger()
 tracer = trace.get_tracer(__name__)
 
 Params = dict[str, str]
@@ -56,14 +67,23 @@ class _Kline:
 
 
 class PublicMarketData:
-    """`MarketDataReader` and `CandleReader` over `/v5/market/*`.
+    """`MarketFeed` over `/v5/market/*`.
 
-    Every failure is `ExchangeUnavailable`; its text has the path, never the host or the query.
+    Every failure is `ExchangeUnavailable`; its text has the path, never the host or the query. A
+    "too many requests" answer is asked again after each of `busy_pauses`, then it is a failure too.
     """
 
-    def __init__(self, http: httpx.AsyncClient, *, now: Callable[[], datetime]) -> None:
+    def __init__(
+        self,
+        http: httpx.AsyncClient,
+        *,
+        now: Callable[[], datetime],
+        busy_pauses: Sequence[float] = BUSY_PAUSES,
+    ) -> None:
         self._http = http
         self._now = now
+        self._busy_pauses = busy_pauses
+        self._quiet_until = 0.0  # on the event loop's clock
         self._instruments: dict[str, InstrumentRules] = {}
 
     # --- MarketDataReader ------------------------------------------------------------------
@@ -74,9 +94,13 @@ class PublicMarketData:
         return closed[-limit:]
 
     async def last_price(self, symbol: str) -> Decimal:
+        return (await self.quote(symbol)).price
+
+    async def quote(self, symbol: str) -> Quote:
         answer = await self._read(TICKERS, {"symbol": symbol})
         with _parsing(TICKERS):
-            return Decimal(answer.rows[0]["lastPrice"])
+            price = Decimal(answer.rows[0]["lastPrice"])
+        return Quote(price=price, at=answer.server_time)
 
     async def instrument(self, symbol: str) -> InstrumentRules:
         if symbol not in self._instruments:
@@ -136,6 +160,20 @@ class PublicMarketData:
         return _Kline(candles=sorted(candles, key=lambda c: c.open_at), as_of=as_of)
 
     async def _read(self, path: str, params: Params) -> _Answer:
+        for pause in self._busy_pauses:
+            try:
+                return await self._ask(path, params)
+            except ExchangeUnavailable as err:
+                if not is_rate_limited(err):
+                    raise
+                log.warning("price_source_busy", path=path, code=err.code, pause_seconds=pause)
+                # WATCH: khoảng lặng dùng CHUNG cho mọi request của process: request khác cứ gửi
+                # tiếp trong lúc này thì sàn càng đếm thêm.
+                self._quiet_until = max(self._quiet_until, _loop_time() + pause)
+        return await self._ask(path, params)
+
+    async def _ask(self, path: str, params: Params) -> _Answer:
+        await asyncio.sleep(max(0.0, self._quiet_until - _loop_time()))
         # WATCH: span viết tay, không dùng instrumentation của httpx: nó ghi cả query và gửi
         # `traceparent` ra sàn. `record_exception` tắt vì traceback kéo theo lỗi gốc của httpx.
         with tracer.start_as_current_span(
@@ -175,6 +213,10 @@ class PublicMarketData:
                 rows=list(body["result"]["list"]),
                 server_time=None if stamp is None else from_ms(stamp),
             )
+
+
+def _loop_time() -> float:
+    return asyncio.get_running_loop().time()
 
 
 @contextmanager

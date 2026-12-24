@@ -37,6 +37,21 @@ Còn lại nó nhắc mỗi giờ. Kill switch không nhả được khi còn l�
 3. Bị từ chối vì chưa có closed-pnl mà chắc sẽ không bao giờ có: thêm `without_pnl=1`; lệnh đóng với PnL trống vĩnh viễn và
    event ghi lại lựa chọn đó.
 
+## Vị thế kẹt vì sàn thiếu một nến
+
+Dấu hiệu: `SyncStale` không dứt và log lặp lại `<cặp>: the 1m candle of <giờ> is missing` với **cùng một giờ**, trong khi trang biểu đồ
+vẫn có nến mới. Hệ thống không đoán nến, nên sync, lệnh mới và cả lệnh đóng của cặp đó đều dừng.
+
+1. Chờ ít nhất 30 phút: sàn thường bổ sung nến sau bảo trì.
+2. Vẫn thiếu: xem trên trang biểu đồ (khung 5m) quanh giờ đó giá có chạm SL/TP không, và ghi lại. Khoảng bị bỏ qua sẽ **không**
+   được xét SL/TP.
+3. Khánh tự chạy trong Postgres (schema `trading`), thay giờ bằng phút **kế sau** phút bị thiếu:
+   ```sql
+   UPDATE trading.paper_positions SET checked_until = '2026-12-23T12:04:00Z'
+   WHERE symbol = 'BTCUSDT' AND closed_at IS NULL;
+   ```
+4. Lượt sync kế tiếp xét tiếp từ đó. Muốn đóng luôn thì bật kill switch.
+
 ## Dọn key testnet cũ (Khánh làm)
 
 Code và Compose không còn đọc hai file key. Xoá key trên testnet.bybit.com (API Management → Delete), rồi xoá

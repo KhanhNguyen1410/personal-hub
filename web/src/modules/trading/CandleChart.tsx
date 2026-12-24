@@ -102,8 +102,10 @@ function showCandles(drawn: Drawn, { seriesKey, points }: CandleChartProps) {
     drawn.series.setData(points.map((p) => ({ ...p, time: p.time as UTCTimestamp })));
     drawn.chart.timeScale().resetTimeScale();
   }
+  // WATCH: sàn có thể trả một lượt cũ hơn lượt trước. Mốc cuối không được lùi: thư viện ném lỗi khi
+  // `update` một nến cũ hơn nến cuối nó đang giữ, và cả trang sập theo.
+  drawn.lastTime = drawn.shows === seriesKey ? Math.max(drawn.lastTime, last.time) : last.time;
   drawn.shows = seriesKey;
-  drawn.lastTime = last.time;
 }
 
 function showTrades(drawn: Drawn, { lines, markers }: CandleChartProps) {

@@ -14,10 +14,10 @@ from typing import Final
 from trading.application.ports import MarketDataReader, MarketFeed, PaperStore
 from trading.domain.errors import (
     NO_POSITION_CODE,
-    ExchangeError,
     ExchangeRejected,
     ExchangeUnavailable,
     OrderOutcomeUnknown,
+    is_rate_limited,
 )
 from trading.domain.market import (
     AccountBalance,
@@ -46,12 +46,17 @@ from trading.domain.sizing import RiskLimits
 # Reads before an order is written, and the pause between them.
 READ_ATTEMPTS: Final = 3
 READ_PAUSE_SECONDS: Final = 0.5
+# Reject code of an entry that was given up before anything was written.
+UNAVAILABLE_CODE: Final = "unavailable"
+# A worker that starts while Bybit answers "too many requests" waits up to two minutes for it.
+START_ATTEMPTS: Final = 8
+START_PAUSE_SECONDS: Final = 15.0
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Quote:
+class _Tick:
     price: Decimal
-    asked_at: datetime
+    at: datetime
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -81,19 +86,24 @@ class PaperExchange:
 
     async def place_entry(self, order: EntryOrder) -> PlacedOrder:
         ensure_client_order_id(order.client_order_id)
-        await self._patiently(self.settle_due)
-        quote = await self._patiently(lambda: self._quote(order.symbol))
-        fill = entry_fill(order.side, quote.price, self.limits.slippage)
-        return await self.store.open_position(order, fill=fill, at=quote.asked_at)
+        try:
+            await self._patiently(self.settle_due)
+            tick = await self._patiently(lambda: self._tick(order.symbol))
+            fill = entry_fill(order.side, tick.price, self.limits.slippage)
+            return await self.store.open_position(order, fill=fill, at=tick.at)
+        except ExchangeUnavailable as err:
+            # WATCH: chắc chắn chưa ghi gì, nên đây là TỪ CHỐI, không phải "không rõ kết quả". Ném
+            # `ExchangeUnavailable` thì trade kẹt ở `unknown`, khoá cặp và chặn nhả kill switch.
+            raise ExchangeRejected(err.message, code=UNAVAILABLE_CODE) from err
 
     async def close_position(self, symbol: str, client_order_id: str) -> PlacedOrder:
         ensure_client_order_id(client_order_id)
         position = await self._patiently(lambda: self._held(symbol))
         if position is None:
             raise _no_position(symbol)
-        quote = await self._patiently(lambda: self._quote(symbol))
-        price = close_fill(position.side, quote.price, self.limits.slippage)
-        exit_ = PaperExit(price=price, reason="manual", at=quote.asked_at)
+        tick = await self._patiently(lambda: self._tick(symbol))
+        price = close_fill(position.side, tick.price, self.limits.slippage)
+        exit_ = PaperExit(price=price, reason="manual", at=tick.at)
         closing = book(position, exit_, self.limits.taker_fee)
         if not await self.store.close(position, closing, client_order_id=client_order_id):
             raise _no_position(symbol)  # someone else closed it while we asked for the price
@@ -116,14 +126,13 @@ class PaperExchange:
         Raises:
             ExchangeUnavailable: a pair's candles could not be read in full; that pair is as it was.
         """
-        failure: ExchangeError | None = None
-        for position in (await self.store.account()).positions:
-            try:
-                await self._settle(position)
-            except ExchangeError as err:
-                failure = failure or err
-        if failure is not None:
-            raise failure
+        positions = (await self.store.account()).positions
+        # LEARN: `return_exceptions=True`: chờ MỌI cặp xong rồi mới xét lỗi. Hỏi song song vì
+        # activity gọi hàm này chỉ có 15 giây cho tất cả các cặp.
+        results = await asyncio.gather(*map(self._settle, positions), return_exceptions=True)
+        for result in results:
+            if result is not None:
+                raise result
 
     async def _settle(self, position: PaperPosition) -> None:
         candles = await self.market.candles_since(position.symbol, since=position.checked_until)
@@ -147,6 +156,9 @@ class PaperExchange:
         prices = await self._prices(p.symbol for p in account.positions)
         return [to_position(p, prices[p.symbol]) for p in account.positions]
 
+    async def held_symbols(self) -> set[str]:
+        return {p.symbol for p in (await self.store.account()).positions}
+
     async def equity(self) -> AccountBalance:
         await self.settle_due()
         account = await self.store.account()
@@ -169,11 +181,13 @@ class PaperExchange:
         account = await self.store.account()
         return next((p for p in account.positions if p.symbol == symbol), None)
 
-    async def _quote(self, symbol: str) -> _Quote:
-        # WATCH: lấy giờ TRƯỚC khi hỏi giá. Hỏi giá lúc 12:00:59 mà ghi giờ 12:01 thì cả nến 12:01
-        # bị coi là "phút vào lệnh" và không bao giờ được xét SL.
+    async def _tick(self, symbol: str) -> _Tick:
+        # WATCH: giờ của máy lấy TRƯỚC khi hỏi giá: trả lời chậm mà ghi giờ sau đó thì cả một phút
+        # bị coi là "phút vào lệnh" và không được xét SL. Rồi lấy giờ MUỘN hơn giữa máy và sàn: máy
+        # chậm 10 phút (WSL vừa ngủ dậy) thì nến TRƯỚC khi vào lệnh có thể đóng vị thế.
         asked_at = self.clock()
-        return _Quote(price=await self.market.last_price(symbol), asked_at=asked_at)
+        quote = await self.market.quote(symbol)
+        return _Tick(price=quote.price, at=max(asked_at, quote.at or asked_at))
 
     async def _patiently[T](self, read: Callable[[], Awaitable[T]]) -> T:
         """`read`, tried a few times: nothing has been written yet, so asking again is safe."""
@@ -187,17 +201,34 @@ class PaperExchange:
         return await read()
 
     async def _prices(self, symbols: Iterable[str]) -> dict[str, Decimal]:
-        return {symbol: await self.market.last_price(symbol) for symbol in symbols}
+        asked = list(symbols)
+        prices = await asyncio.gather(*map(self.market.last_price, asked))
+        return dict(zip(asked, prices, strict=True))
 
 
-async def check_prices(market: MarketDataReader, symbols: Iterable[str]) -> None:
+async def check_prices(
+    market: MarketDataReader,
+    symbols: Iterable[str],
+    *,
+    pause_seconds: float = START_PAUSE_SECONDS,
+) -> None:
     """Read one price per pair, so that a worker without a price source does not start.
 
     Raises:
-        ExchangeUnavailable: a pair has no price.
+        ExchangeUnavailable: a pair has no price; at once, unless the source only asked for less.
     """
     for symbol in symbols:
-        await market.last_price(symbol)
+        for _ in range(START_ATTEMPTS - 1):
+            try:
+                await market.last_price(symbol)
+                break
+            except ExchangeUnavailable as err:
+                # WATCH: thoát ra thì Docker khởi động lại ngay và hỏi tiếp: càng bị chặn lâu hơn.
+                if not is_rate_limited(err):
+                    raise
+                await asyncio.sleep(pause_seconds)
+        else:
+            await market.last_price(symbol)
 
 
 def _no_position(symbol: str) -> ExchangeRejected:

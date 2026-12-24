@@ -78,7 +78,7 @@ export function tradeMarkers(trades: Trade[], window: Window): TradeMarker[] {
   const first = window.points[0]?.time;
   if (first === undefined) return [];
   const length = window.intervalMinutes * SECONDS_PER_MINUTE;
-  const candleOf = (iso: string) => chartTime(Math.floor(epochSeconds(iso) / length) * length);
+  const candleOf = (at: number) => chartTime(Math.floor(at / length) * length);
   return trades
     .filter((trade) => trade.symbol === window.symbol && trade.entry_price !== null)
     .filter((trade) => trade.status === "open" || trade.status === "closed")
@@ -86,10 +86,25 @@ export function tradeMarkers(trades: Trade[], window: Window): TradeMarker[] {
       const name = side === "buy" ? "long" : "short";
       return [
         ...(opened_at
-          ? [{ kind: "open" as const, side, label: `Mở ${name}`, time: candleOf(opened_at) }]
+          ? [
+              {
+                kind: "open" as const,
+                side,
+                label: `Mở ${name}`,
+                time: candleOf(epochSeconds(opened_at)),
+              },
+            ]
           : []),
+        // Chạm SL/TP được ghi giờ cuối phút đã chạm, tức đúng đầu nến sau: lùi 1 giây cho về đúng nến.
         ...(closed_at
-          ? [{ kind: "close" as const, side, label: `Đóng ${name}`, time: candleOf(closed_at) }]
+          ? [
+              {
+                kind: "close" as const,
+                side,
+                label: `Đóng ${name}`,
+                time: candleOf(epochSeconds(closed_at) - 1),
+              },
+            ]
           : []),
       ];
     })

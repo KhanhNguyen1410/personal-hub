@@ -84,7 +84,7 @@ export function ChartPage() {
   const [frame, setFrame] = useState<CandleInterval>("15");
   const candles = useCandles(symbol, frame);
   const account = useAccount(ACCOUNT_POLL_MS);
-  const trades = useTrades();
+  const trades = useTrades({ symbol });
 
   const loaded = candles.data?.candles;
   const position = account.data?.positions.find((p) => p.symbol === symbol);

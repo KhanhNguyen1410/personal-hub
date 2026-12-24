@@ -17,3 +17,9 @@ Chỗ plan không khớp code thật hoặc để ngỏ, và cách đã chọn k
 | 11 | 4 | Bỏ `adapters/bybit/errors.py` (plan gợi ý giữ `check_body`) | Không còn ai dùng: `market_data.py` coi mọi lỗi là `ExchangeUnavailable` | Viết lại khi có adapter private (P8) |
 | 12 | 4 | `obs-smoke.yaml` đặt `HUB_TRADING_MAX_TRADES_PER_DAY=100` | Hai bài smoke mở hơn 5 lệnh mỗi lượt | Chỉ ảnh hưởng stack smoke; giới hạn có unit test riêng |
 | 13 | 5 | `amount()` cắt (không làm tròn) ở 8 chữ số lẻ | Ký quỹ chia cho đòn bẩy ra 24 chữ số; API vẫn trả đủ | Chỉ là cách hiện |
+| 14 | 6 | Kill switch lấy danh sách vị thế bằng `held_symbols()` (đọc Postgres), không bằng `positions()` | Hai bản review: một cặp mất giá làm kill switch không đóng được cặp nào. Workflow không đổi | Vị thế vừa chạm SL có thể còn trong lần quét đầu; đóng nó thì nhận `no_position`, lần sau sạch |
+| 15 | 6 | Mất giá hoặc mất DB trước khi ghi lệnh vào → `ExchangeRejected(unavailable)`, trade `failed` | Chắc chắn chưa ghi gì; `unknown` khoá cặp và chặn nhả kill switch | Tín hiệu đó mất, chờ nến sau |
+| 16 | 6 | Giờ vào lệnh là giờ muộn hơn giữa máy và sàn | Máy chậm (WSL ngủ dậy) thì nến trước khi vào lệnh có thể đóng vị thế | Máy nhanh thì vài phút đầu không được xét SL |
+| 17 | 6 | Bị `10006`/`10018`/`429`: adapter chờ 1 s rồi 2 s, mọi request trong process cùng chờ; lúc khởi động worker chờ tối đa 2 phút | Giới hạn tính theo cửa sổ 1–5 giây; activity chỉ có 15 giây nên không chờ lâu hơn ở adapter | Bị chặn lâu hơn thì sync báo lỗi và lượt sau quét bù |
+| 18 | 6 | HTTP 403 (chặn IP) không được chờ và thử lại như 10006 | 403 còn có nghĩa là chặn vùng; lưu lượng của ta thấp hơn giới hạn hàng trăm lần | Thêm khoảng nghỉ 10 phút theo tài liệu Bybit nếu gặp thật |
+| 19 | 6 | `timeout-minutes` của CI từ 35 lên 50 | Thêm `make paper-smoke` (8–13 phút, chờ phút thật) | Chỉ là trần thời gian |

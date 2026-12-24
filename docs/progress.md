@@ -52,6 +52,17 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-23 · P4b / Task 6: TẠM DỪNG giữa chừng theo yêu cầu của Khánh (chưa xong, chưa commit)
+- **Đang ở:** Bước 7 (sửa sau review). Task 0–5 đã commit (`a805570` … `0a05398`). Mọi thay đổi của Task 6 còn nằm trong worktree, chưa commit.
+- **Đã viết:** `make paper-smoke` (target, CI, test canh, `test_paper_round_trip.py`); bài e2e mở trang biểu đồ; sửa sau review: kill switch không cần giá để biết vị thế nào đang mở (`held_symbols`), mất giá trước khi ghi lệnh → `failed` thay vì `unknown`, giờ vào lệnh lấy giờ muộn hơn của hai đồng hồ (`quote`), hỏi giá các cặp song song, biểu đồ không sập khi sàn trả lượt nến cũ hơn, điểm đóng đúng nến, biểu đồ chỉ đọc trade của cặp đang xem; runbook và ADR-019 bổ sung.
+- **File dở:** `services/trading/src/trading/application/paper.py` dòng 91 dài 101 ký tự (`make lint` đang ĐỎ vì đúng lỗi này).
+- **Đã xanh:** `make obs-up` rc 0; `make paper-smoke`: `4 passed in 771.19s (0:12:51)`, **trên image dựng TRƯỚC các sửa đổi sau review**. Sau sửa: toàn bộ test trading `805 passed, 1 failed` (`test_a_dead_database_is_unavailable`, đã sửa sau đó); `test_paper_store.py` + `contract/`: `42 passed`; `make types` xanh trước lần sửa cuối của `paper.py`; vitest `tests/trading`: `28 passed`.
+- **Giá thật (không stack), trước các sửa đổi sau review:** lần 1 đủ vòng: long BTC chạm SL (PnL -13.604…), short ETH chạm TP (PnL +1.509…). Lần 2 chạy hơn 12 phút: cặp lệnh đầu đóng, rồi mở short BTC và long ETH; dừng lúc 15:30 vì script tạm không bắt lỗi khi Bybit trả `10006 Too many visits`, nên không có bảng tổng kết. Log ở `var/p4b-shots/` (gitignore).
+- **Chưa chạy:** `make check`, `obs-smoke` và `paper-smoke` trên code sau sửa (`test_observability.py` đã đổi từ `kill_scan` sang `kill_close`, chưa chạy lần nào); replay trên commit cuối; `make e2e` (chỉ CI, mới lint + tsc).
+- **Bước tiếp theo:** (1) sửa dòng dài, chạy lint/types/imports và test trading; (2) viết `task-06-*.md`, rulings 14 trở đi, `learn/p4b.md`, đổi các mục "tạm hoãn, trước P8" của `plan-p4.md` thành thay bằng ADR-019, xem lại `timeout-minutes: 35` của CI (thêm `paper-smoke` khoảng 8–13 phút); (3) commit Task 6; (4) merge `origin/main` (PR #15 đã merge, `0dcb02d`); (5) trên commit cuối: `make check`, `make obs-up`, `obs-smoke`, `paper-smoke`, `obs-down`, một lần kiểm giá thật ngắn, replay 6/6.
+- **Review chưa sửa, cần ghi vào notes:** `FakeExchange.candles_since` lỏng hơn port ở hai đầu; quét bù không lưu tiến độ từng trang; danh sách cặp ghi cứng ở FE; khoá cache nến gồm `limit`; CLI tự lắp `PaperExchange`.
+- **Chờ Khánh:** sàn thiếu vĩnh viễn một nến thì chỉ gỡ được bằng SQL tay (đã ghi runbook), có muốn thêm lệnh vận hành không; Task 6 bước 1, 2, phần duyệt của bước 3, bước 6; xoá hai file key và key testnet; push, PR.
+
 ### 2026-12-23 · P4b / Task 5: trang biểu đồ
 - **Đã làm:** trang "Biểu đồ" (nến công khai, giá vào/SL/TP của vị thế giả, điểm mở và đóng), nhãn "Giả lập" trên cả ba trang, long/short có chữ và màu; menu "Biểu đồ" đứng đầu.
 - **File đã đổi:** `web/src/modules/trading`, `web/src/styles.css`, `web/tests/trading`, `web/package.json` + lockfile (chỉ thêm `lightweight-charts@5.4.0` và `fancy-canvas@2.1.0`), `manifest.py`.

@@ -66,6 +66,13 @@ it("marks where a trade opened and closed, on the candle that holds the moment",
   ]);
 });
 
+it("puts a stop on the candle that touched it, not on the next one", () => {
+  // Booked at the end of the minute that touched the level: 09:30:00 belongs to the 09:15 candle.
+  const [, close] = tradeMarkers([trade({ closed_at: "2026-12-22T09:30:00Z" })], btc15);
+
+  expect(close?.time).toBe(OPENED + QUARTER);
+});
+
 it("orders the markers of several trades by time", () => {
   const later = trade({ status: "open", opened_at: "2026-12-22T09:50:00Z", closed_at: null });
   const earlier = trade({

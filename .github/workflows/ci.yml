@@ -16,8 +16,9 @@ jobs:
   # WATCH: the ruleset on `main` requires this job by name; renaming it blocks every merge.
   check:
     runs-on: ubuntu-latest
-    # About 13 minutes up to the browser tests and 9 for the smoke stack after them (P5).
-    timeout-minutes: 35
+    # About 13 minutes up to the browser tests, 9 for the smoke stack after them (P5) and up to 13 for
+    # the paper round trips on it (P4b: they wait for real minutes to close).
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -71,6 +72,8 @@ jobs:
       - run: make down
       - run: make obs-up
       - run: make obs-smoke
+      # P4b acceptance on the same stack: a touched stop or target closes the trade with the exact PnL.
+      - run: make paper-smoke
       - name: smoke stack logs
         if: failure()
         run: make obs-logs

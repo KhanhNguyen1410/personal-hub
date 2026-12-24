@@ -29,6 +29,7 @@ from trading.domain.market import (
     InstrumentRules,
     PlacedOrder,
     Position,
+    Quote,
     Signal,
 )
 from trading.domain.paper import PaperAccount, PaperClose, PaperPosition
@@ -66,6 +67,10 @@ class CandleReader(Protocol):
 class MarketFeed(MarketDataReader, CandleReader, Protocol):
     """All public market data: what the paper account prices and settles with."""
 
+    async def quote(self, symbol: str) -> Quote:
+        """The last price with the exchange's own time of it."""
+        ...
+
 
 class OrderPlacer(Protocol):
     async def set_leverage(self, symbol: str, leverage: int) -> None:
@@ -95,6 +100,10 @@ class OrderPlacer(Protocol):
 
 class PositionReader(Protocol):
     async def positions(self) -> list[Position]: ...
+
+    async def held_symbols(self) -> set[str]:
+        """Pairs with an open position. Asks for no price, so a dead price source cannot fail it."""
+        ...
 
     async def equity(self) -> AccountBalance: ...
 

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from hub_common.db import DatabaseSettings, create_database_engine
 from trading.adapters.db.paper import SqlPaperStore
 from trading.adapters.db.tables import paper_orders, paper_positions
-from trading.application.paper import PaperExchange
+from trading.application.paper import UNAVAILABLE_CODE, PaperExchange
 from trading.domain.errors import (
     NO_POSITION_CODE,
     ExchangeRejected,
@@ -62,6 +62,19 @@ class FlakyMarket(FakeExchange):
             self.failures -= 1
             msg = "blip"
             raise ExchangeUnavailable(msg)
+        return self.prices[symbol]
+
+
+class MeetingMarket(FakeExchange):
+    """Answers a price only once both pairs have been asked for one."""
+
+    def __init__(self, source: object) -> None:
+        assert isinstance(source, FakeExchange)
+        super().__init__(clock=source.clock, prices=source.prices)
+        self.both = asyncio.Barrier(2)
+
+    async def last_price(self, symbol: str) -> Decimal:
+        await self.both.wait()
         return self.prices[symbol]
 
 
@@ -212,10 +225,36 @@ async def test_no_price_places_nothing_and_says_so(
 ) -> None:
     market.market_down = {SYMBOL}
 
-    with pytest.raises(ExchangeUnavailable):
+    # Not `ExchangeUnavailable`: the workflow would look for an order that cannot exist.
+    with pytest.raises(ExchangeRejected) as refused:
         await build().place_entry(ENTRY)
 
+    assert refused.value.code == UNAVAILABLE_CODE
     assert await count(engine, paper_orders) == 0
+
+
+async def test_an_entry_is_as_late_as_the_later_of_the_two_clocks(
+    engine: AsyncEngine, build: Build
+) -> None:
+    # A laptop that slept is behind: minutes before the entry must not count as after it.
+    exchange_time = NOW + timedelta(minutes=10)
+    ahead = FakeExchange(clock=lambda: exchange_time, prices={SYMBOL: PRICE})
+
+    await replace(build(), market=ahead).place_entry(ENTRY)
+
+    async with engine.connect() as conn:
+        opened_at = await conn.scalar(select(paper_positions.c.opened_at))
+    assert opened_at == exchange_time
+
+
+async def test_prices_of_several_positions_are_asked_at_the_same_time(build: Build) -> None:
+    await build().place_entry(ENTRY)
+    await build().place_entry(ETH_ENTRY)
+
+    async with asyncio.timeout(1):
+        held = await replace(build(), market=MeetingMarket(build().market)).positions()
+
+    assert len(held) == 2
 
 
 async def test_a_price_blip_before_an_order_is_read_again(
@@ -241,8 +280,11 @@ async def test_a_dead_database_is_unavailable(
         clock=lambda: NOW,
     )
 
-    with pytest.raises(ExchangeUnavailable):
+    with pytest.raises(ExchangeRejected) as refused:
         await exchange.place_entry(ENTRY)
+    assert refused.value.code == UNAVAILABLE_CODE  # nothing was written: not an unknown outcome
+    with pytest.raises(ExchangeUnavailable):
+        await exchange.positions()
     with pytest.raises(ExchangeUnavailable):
         await exchange.find_order(SYMBOL, ENTRY.client_order_id)
     await engine.dispose()

@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke obs-down obs-logs
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -58,6 +58,7 @@ help:
 	@echo "alert-test  send a test alert to Telegram (docs/runbooks/alerts.md)"
 	@echo "obs-up     P5 smoke stack with a fake exchange, its own Compose project (make down first)"
 	@echo "obs-smoke  P5 acceptance on it: alert, log, trace (via=telegram: the real alert bot)"
+	@echo "paper-smoke  P4b acceptance on it: signal, approval, position, SL/TP, kill switch"
 	@echo "obs-down   stop the smoke stack and delete its data"
 	@echo "obs-logs   last log lines of the smoke stack's worker, Alertmanager and Loki"
 	@echo "autopilot  run approved tasks unattended (p=p5 [jobs=\"task-06 task-07\"], docs/runbooks/autopilot.md)"
@@ -119,7 +120,7 @@ db-reset:
 	$(COMPOSE_ALL) --profile "*" down --volumes
 
 smoke:
-	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py --ignore=services/trading/tests/smoke/test_observability.py
+	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py --ignore=services/trading/tests/smoke/test_observability.py --ignore=services/trading/tests/smoke/test_paper_round_trip.py
 
 # P3 acceptance (needs profile engine): kills the worker, stops Temporal, races decisions.
 engine-smoke:
@@ -197,6 +198,9 @@ obs-up:
 
 obs-smoke:
 	uv run python -m hub_tools.obs_stack smoke --via $(or $(via),hub)
+
+paper-smoke:
+	uv run python -m hub_tools.obs_stack paper-smoke
 
 obs-down:
 	uv run python -m hub_tools.obs_stack down

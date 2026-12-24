@@ -41,6 +41,11 @@ lệnh qua nhiều kỳ funding.
 
 - Phần còn lại của phút vào lệnh không được xét; phát hiện chạm mức chậm tối đa khoảng 2 phút (nến đóng + nhịp sync).
 - Thiếu nến hoặc nguồn giá lỗi thì ném `ExchangeUnavailable`, không đoán; sync hỏng lâu thành cảnh báo `SyncStale`.
+- Không đọc được giá hay DB **trước khi** ghi lệnh vào thì lệnh bị từ chối (`exchange_rejected:unavailable`), trade thành `failed`,
+  không phải `unknown`.
+- Kill switch lấy danh sách vị thế từ Postgres, không cần giá: cặp mất giá không cản việc đóng cặp còn giá.
+- Giờ vào lệnh là giờ muộn hơn giữa đồng hồ máy và đồng hồ sàn. Máy chạy **nhanh** thì vài phút đầu sau khi vào lệnh không được xét.
+- Sàn thiếu **vĩnh viễn** một nến 1 phút thì vị thế của cặp đó kẹt lại (không đoán nến); cách gỡ ở runbook `trading-paper.md`.
 - Worker tắt lâu vẫn đóng đúng nến, vì quét tiếp từ `checked_until`.
 
 ## Đường quay lại Live

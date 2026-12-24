@@ -119,12 +119,13 @@ async function json<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await (await apiFetch(`${BASE}${path}`, init)).json()) as T;
 }
 
-export function useTrades(filters: { status?: TradeStatus } = {}) {
+export function useTrades(filters: { status?: TradeStatus; symbol?: string } = {}) {
   return useInfiniteQuery({
-    queryKey: [...KEY, "trades", filters.status ?? "all"],
+    queryKey: [...KEY, "trades", filters.status ?? "all", filters.symbol ?? "all"],
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams();
       if (filters.status) params.set("status", filters.status);
+      if (filters.symbol) params.set("symbol", filters.symbol);
       if (pageParam) params.set("cursor", pageParam);
       return json<TradePage>(`/trades?${params}`);
     },

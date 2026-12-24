@@ -1,5 +1,6 @@
 """`PublicMarketData` against Bybit-shaped answers: keyless reads, and nothing is ever guessed."""
 
+import asyncio
 import re
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -23,6 +24,7 @@ MINUTE = timedelta(minutes=1)
 NOW = datetime(2026, 12, 23, 12, 0, 12, tzinfo=UTC)
 FORMING = NOW.replace(second=0)
 PRICE = "46820.70"
+BUSY_PAUSE = 0.05
 
 
 def ms(moment: datetime) -> int:
@@ -67,7 +69,7 @@ def clock() -> list[datetime]:
 @pytest.fixture
 async def market(clock: list[datetime]) -> AsyncIterator[PublicMarketData]:
     async with httpx.AsyncClient(base_url=BASE) as http:
-        yield PublicMarketData(http, now=lambda: clock[0])
+        yield PublicMarketData(http, now=lambda: clock[0], busy_pauses=(BUSY_PAUSE,))
 
 
 @pytest.fixture
@@ -200,6 +202,17 @@ async def test_last_price_and_instrument_are_decimals_and_rules_are_cached(
     assert rules_route.call_count == 1
 
 
+async def test_a_quote_carries_the_time_of_the_exchange(
+    respx_mock: respx.MockRouter, market: PublicMarketData
+) -> None:
+    body = {"retCode": 0, "result": {"list": [{"lastPrice": PRICE}]}, "time": ms(NOW + MINUTE)}
+    respx_mock.get(f"{BASE}/v5/market/tickers").mock(return_value=httpx.Response(200, json=body))
+
+    quote = await market.quote(SYMBOL)
+
+    assert (quote.price, quote.at) == (Decimal(PRICE), NOW + MINUTE)
+
+
 async def test_an_unknown_instrument_is_rejected(
     respx_mock: respx.MockRouter, market: PublicMarketData
 ) -> None:
@@ -252,6 +265,40 @@ async def test_every_failure_of_the_price_source_is_exchange_unavailable(
         await read(market)
 
     assert BASE not in str(caught.value)
+
+
+async def test_nobody_asks_again_until_the_pause_after_a_refusal_is_over(
+    respx_mock: respx.MockRouter, market: PublicMarketData
+) -> None:
+    asked: list[float] = []
+    first = asyncio.Event()
+
+    def answer(_: httpx.Request) -> httpx.Response:
+        asked.append(asyncio.get_running_loop().time())
+        if len(asked) == 1:
+            first.set()
+            return httpx.Response(200, json={"retCode": 10006, "retMsg": "Too many visits!"})
+        return listing({"lastPrice": PRICE})
+
+    respx_mock.get(f"{BASE}/v5/market/tickers").mock(side_effect=answer)
+    refused = asyncio.create_task(market.last_price(SYMBOL))
+    await first.wait()
+    await asyncio.sleep(BUSY_PAUSE / 5)
+    another = asyncio.create_task(market.last_price("ETHUSDT"))
+
+    assert await refused == await another == Decimal(PRICE)
+    assert min(asked[1:]) - asked[0] >= BUSY_PAUSE
+
+
+async def test_only_too_many_requests_is_asked_again(
+    respx_mock: respx.MockRouter, market: PublicMarketData
+) -> None:
+    route = respx_mock.get(f"{BASE}/v5/market/tickers").mock(return_value=httpx.Response(503))
+
+    with pytest.raises(ExchangeUnavailable):
+        await market.last_price(SYMBOL)
+
+    assert route.call_count == 1
 
 
 async def test_an_empty_ticker_list_is_unavailable(

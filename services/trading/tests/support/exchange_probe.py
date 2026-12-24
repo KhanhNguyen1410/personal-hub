@@ -52,6 +52,10 @@ class ExchangeProbe:
         self.calls["positions"] += 1
         return await self.inner.positions()
 
+    async def held_symbols(self) -> set[str]:
+        self.log.append("held_symbols")
+        return await self.inner.held_symbols()
+
     async def equity(self) -> AccountBalance:
         self.log.append("equity")
         return await self.inner.equity()

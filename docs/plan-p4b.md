@@ -175,24 +175,24 @@ class PublicMarketData:  # implements MarketDataReader and CandleReader
 
 ### Task 6: Chạy thật và đóng phase
 
-- [ ] **Bước 1:** xem dữ liệu dev trước: trade còn sống, kill switch, 2 dòng `e2e_seed`. Trade cũ còn `open`/`unknown` mà tài khoản giả không có thì **hỏi Khánh**, không tự sửa DB.
-- [ ] **Bước 2:** `make up profile="web learning engine telegram trading trading-worker observability"`. Workflow kill switch cũ (`93ce333e`) chạy hết trên tài khoản giả; snapshot sạch thì **nhờ Khánh** bấm "Bật lại giao dịch" trên Hub.
-- [ ] **Bước 3: Vòng thật với giá thật:** `make trading-signal symbol=BTCUSDT side=buy` → Khánh duyệt trên Telegram → vị thế hiện trên biểu đồ → chờ chạm SL/TP (không chạm trong 2 giờ thì ghi lại, dùng Bước 4 làm bằng chứng cho phần đóng) → nhật ký có PnL. Lặp với `side=sell`. Thử kill switch khi đang có vị thế.
-- [ ] **Bước 4: `make paper-smoke`** thay `make trading-smoke`: chạy trên stack `personal-hub-obs` với máy giả, đẩy giá qua SL rồi TP, kiểm trade `closed` và PnL đúng tới từng số lẻ. Thêm vào CI sau `make obs-smoke`.
-- [ ] **Bước 5: e2e:** `web/e2e/trading.spec.ts` thêm bài mở trang biểu đồ (CI không gọi mạng thật: chặn API nến trong Playwright).
-- [ ] **Bước 6:** worker chạy ít nhất 6 giờ: không có `SyncStale` sai, RAM đo bằng `docker stats` và cập nhật `mem_limit` nếu cần.
-- [ ] **Bước 7: Review:** `reviewer` trên `main...HEAD` với 5 mục Review Focus, sửa mục nên sửa, `/code-review high`.
-- [ ] **Bước 8:** đánh dấu các mục "tạm hoãn, trước P8" của `plan-p4.md` là được thay bằng ADR-019; cập nhật `progress.md`, `learn/p4b.md`. Hỏi Khánh trước khi push, và trước khi merge.
+- [ ] *(chờ Khánh)* **Bước 1:** xem dữ liệu dev trước: trade còn sống, kill switch, 2 dòng `e2e_seed`. Trade cũ còn `open`/`unknown` mà tài khoản giả không có thì **hỏi Khánh**, không tự sửa DB.
+- [ ] *(chờ Khánh)* **Bước 2:** `make up profile="web learning engine telegram trading trading-worker observability"`. Workflow kill switch cũ (`93ce333e`) chạy hết trên tài khoản giả; snapshot sạch thì **nhờ Khánh** bấm "Bật lại giao dịch" trên Hub.
+- [ ] *(chờ Khánh)* **Bước 3: Vòng thật với giá thật:** `make trading-signal symbol=BTCUSDT side=buy` → Khánh duyệt trên Telegram → vị thế hiện trên biểu đồ → chờ chạm SL/TP (không chạm trong 2 giờ thì ghi lại, dùng Bước 4 làm bằng chứng cho phần đóng) → nhật ký có PnL. Lặp với `side=sell`. Thử kill switch khi đang có vị thế.
+- [x] **Bước 4: `make paper-smoke`** thay `make trading-smoke`: chạy trên stack `personal-hub-obs` với máy giả, đẩy giá qua SL rồi TP, kiểm trade `closed` và PnL đúng tới từng số lẻ. Thêm vào CI sau `make obs-smoke`.
+- [x] **Bước 5: e2e:** `web/e2e/trading.spec.ts` thêm bài mở trang biểu đồ (CI không gọi mạng thật: chặn API nến trong Playwright). *Mới qua lint và tsc; chạy lần đầu trên CI.*
+- [ ] *(chờ Khánh)* **Bước 6:** worker chạy ít nhất 6 giờ: không có `SyncStale` sai, RAM đo bằng `docker stats` và cập nhật `mem_limit` nếu cần.
+- [x] **Bước 7: Review:** `reviewer` trên `main...HEAD` với 5 mục Review Focus, sửa mục nên sửa, `/code-review high`.
+- [x] **Bước 8:** đánh dấu các mục "tạm hoãn, trước P8" của `plan-p4.md` là được thay bằng ADR-019; cập nhật `progress.md`, `learn/p4b.md`. Hỏi Khánh trước khi push, và trước khi merge.
 
 ## Nghiệm thu P4b
 
-- [ ] Không còn key, chữ ký hay đường gửi lệnh nào trong code và Compose (Task 4).
-- [ ] Tín hiệu → duyệt → mở vị thế giả theo giá công khai mới nhất, cả long lẫn short (Task 6).
-- [ ] SL/TP được phát hiện đúng, kể cả khi worker tắt (Task 3).
-- [ ] Hub có biểu đồ nến kèm giá vào, SL, TP, điểm mở và đóng (Task 5).
-- [ ] Mất nguồn giá thì không đóng bừa và có cảnh báo (Task 3, 4).
-- [ ] Replay 6/6 history cũ xanh, không sửa workflow (mọi task).
-- [ ] CI xanh, `make paper-smoke` xanh (Task 6).
+- [x] Không còn key, chữ ký hay đường gửi lệnh nào trong code và Compose (Task 4).
+- [x] Tín hiệu → duyệt → mở vị thế giả theo giá công khai mới nhất, cả long lẫn short (Task 6). *Duyệt thật trên Telegram chờ Khánh.*
+- [x] SL/TP được phát hiện đúng, kể cả khi worker tắt (Task 3).
+- [x] Hub có biểu đồ nến kèm giá vào, SL, TP, điểm mở và đóng (Task 5).
+- [x] Mất nguồn giá thì không đóng bừa và có cảnh báo (Task 3, 4).
+- [x] Replay 6/6 history cũ xanh, không sửa workflow (mọi task).
+- [ ] CI xanh, `make paper-smoke` xanh (Task 6). *`paper-smoke` xanh trên máy; CI chờ Khánh cho push.*
 
 ## Prompt cho phiên mới
 
