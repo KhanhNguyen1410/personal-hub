@@ -5,7 +5,7 @@ name: personal-hub-dev
 # Adjustable HUB_TRADING_* settings, for both `trading` and `trading-worker`.
 # WATCH: khoá không có giá trị = Compose lấy từ `.env`; `.env` không đặt thì container cũng
 # không có biến đó và mặc định trong code được dùng. Thêm setting mới thì thêm vào đây.
-# Host của sàn (HUB_TRADING_BYBIT_BASE_URL) cố ý KHÔNG đi qua: P4 chỉ testnet.
+# Host của sàn (HUB_TRADING_MARKET_BASE_URL) cố ý KHÔNG đi qua: `.env` không đổi được nguồn giá.
 x-trading-settings: &trading-settings-env
   HUB_TRADING_LOG_LEVEL:
   HUB_TRADING_SYMBOLS:
@@ -18,7 +18,7 @@ x-trading-settings: &trading-settings-env
   HUB_TRADING_MAX_PRICE_DRIFT:
   HUB_TRADING_TAKER_FEE:
   HUB_TRADING_BACKTEST_SLIPPAGE:
-  HUB_TRADING_RECV_WINDOW_MS:
+  HUB_TRADING_STARTING_EQUITY:
   HUB_TRADING_REQUEST_TIMEOUT_SECONDS:
   HUB_TRADING_READINESS_TIMEOUT_SECONDS:
 
@@ -217,7 +217,8 @@ services:
         condition: service_completed_successfully
 
   # `trading` (P4): API of the journal and kill switch. `make up profile="web trading"` starts it.
-  # Like `learning` it does not wait for `core`. The worker that holds the exchange key comes later.
+  # Like `learning` it does not wait for `core`. It reads public prices for the chart; the worker is
+  # the only one that opens and closes paper positions.
   trading-migrate:
     build: &trading-build
       context: ../..
@@ -269,9 +270,9 @@ services:
       retries: 10
       start_period: 10s
 
-  # `trading-worker` (P4, ADR-016): the only holder of the Bybit testnet key. Own profile on purpose:
-  # `profile="web trading"` (CI smoke, dev) must start without the two secret files; a missing
-  # file makes `up` fail. Run with `make up profile="web learning engine trading trading-worker"`.
+  # `trading-worker` (P4, ADR-019): paper trading on public prices, no exchange key. Own profile on
+  # purpose: CI and `profile="web trading"` must not reach the internet nor open positions by
+  # themselves. Run with `make up profile="web learning engine trading trading-worker"`.
   trading-worker:
     build: *trading-build
     image: personal-hub-trading:dev
@@ -280,13 +281,10 @@ services:
     mem_limit: 192m
     # Exits when Temporal, core or the exchange cannot be reached at start; Compose starts it again.
     restart: on-failure
-    # WATCH: Compose mounts the secret files with the host's owner and mode (0600, owner = you).
-    # The image user (10001) could not read them, so run as your own uid (default 1000, WSL).
+    # Runs as your own uid (default 1000, WSL). Nothing is mounted any more, so any uid would do.
     user: "${HUB_TRADING_WORKER_UID:-1000}:${HUB_TRADING_WORKER_GID:-1000}"
-    secrets: [bybit_api_key, bybit_api_secret]
     environment:
       <<: [*trading-db-env, *trading-settings-env]
-      HUB_TRADING_BYBIT_ENVIRONMENT: testnet
       HUB_TRADING_CORE_URL: http://core:8000
       HUB_TEMPORAL_ADDRESS: temporal:7233
       HUB_TEMPORAL_NAMESPACE: hub
@@ -503,14 +501,6 @@ services:
       timeout: 3s
       retries: 10
       start_period: 5s
-
-# ADR-016: files, not environment variables, so `docker inspect` never shows them. Only
-# `trading-worker` lists them. Keep them out of git: `var/` is ignored.
-secrets:
-  bybit_api_key:
-    file: ../../var/secrets/bybit_api_key
-  bybit_api_secret:
-    file: ../../var/secrets/bybit_api_secret
 
 networks:
   default:

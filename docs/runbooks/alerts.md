@@ -35,7 +35,7 @@ Silence nằm trong RAM: khởi động lại `alertmanager` là mất.
   nên tin có thể nhắc cả lỗi đã báo, và chỉ liệt kê 5 lỗi (không theo thời gian).
 - **Xem trước:** link trong tin: log mọi service của request đó, rồi trace; tìm dòng `error` đầu tiên theo thời gian.
 - **Xử lý:** theo `event`. `activity_failed`: Temporal đã hết lượt thử, xem workflow trên Temporal UI (`make engine-ui`). Lệnh `unknown`
-  của trading: `docs/runbooks/trading-testnet.md`, mục "Gỡ một lệnh `unknown`".
+  của trading: `docs/runbooks/trading-paper.md`, mục "Gỡ một lệnh `unknown`".
 
 ## ErrorWithoutRequestId
 

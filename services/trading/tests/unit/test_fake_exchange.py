@@ -1,13 +1,16 @@
 """The knobs of `FakeExchange` that Task 7 and 8 tests rely on."""
 
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from bybit_replay import ENTRY, SYMBOL
+from builders import START, candle
+from contract_harness import ENTRY, SYMBOL
 from fake_exchange import FakeExchange
 
-from trading.domain.errors import ExchangeRejected, OrderOutcomeUnknown
+from trading.domain.errors import ExchangeRejected, ExchangeUnavailable, OrderOutcomeUnknown
+from trading.domain.market import Candle, CandleInterval
 
 
 @pytest.fixture
@@ -78,3 +81,29 @@ async def test_second_entry_on_the_same_symbol_is_rejected(fake: FakeExchange) -
 async def test_invalid_client_order_id_is_refused(fake: FakeExchange) -> None:
     with pytest.raises(ValueError, match="clOrdId"):
         await fake.place_entry(replace(ENTRY, client_order_id="bad id"))
+
+
+def _minute(index: int) -> Candle:
+    return replace(candle(100), open_at=START + timedelta(minutes=index))
+
+
+async def test_minutes_are_served_once_closed_and_a_gap_is_an_error() -> None:
+    fake = FakeExchange(clock=lambda: START + timedelta(minutes=2, seconds=30))
+    fake.seed_minutes(SYMBOL, [_minute(i) for i in range(4)])
+
+    assert [c.open_at.minute for c in await fake.candles_since(SYMBOL, since=START)] == [0, 1]
+    assert len(await fake.recent_candles(SYMBOL, CandleInterval.M1, limit=3)) == 3
+
+    fake.clock = lambda: START + timedelta(minutes=9)
+    fake.seed_minutes(SYMBOL, [_minute(0), _minute(2)])
+    with pytest.raises(ExchangeUnavailable):
+        await fake.candles_since(SYMBOL, since=START)
+
+
+async def test_a_price_outage_stops_every_market_read_of_that_pair() -> None:
+    fake = FakeExchange(prices={SYMBOL: Decimal(100)}, market_down={SYMBOL})
+
+    with pytest.raises(ExchangeUnavailable):
+        await fake.last_price(SYMBOL)
+    with pytest.raises(ExchangeUnavailable):
+        await fake.candles_since(SYMBOL, since=START)

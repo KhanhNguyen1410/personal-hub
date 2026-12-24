@@ -1,9 +1,8 @@
-"""The observability smoke stack (`make obs-up`, `obs-smoke`, `obs-down`, `obs-logs`).
+"""The smoke stack (`make obs-up`, `obs-smoke`, `paper-smoke`, `obs-down`, `obs-logs`).
 
-A Compose project of its own, with its own volumes, where `trading-worker` talks to a fake exchange
-with fake keys. The dev database, its kill switch and the real exchange are never touched: `up` and
-`smoke` read the resolved Compose configuration first and stop unless every exchange address is the
-fake one.
+A Compose project of its own, with its own volumes, where `trading-worker` reads fake prices. The
+dev database, its kill switch and the real exchange are never touched: `up` and both smokes read
+the resolved Compose configuration first and stop unless every exchange address is the fake one.
 """
 
 import argparse
@@ -25,17 +24,17 @@ COMPOSE_FILES: Final = (
     "deploy/compose/observability.yaml",
     "deploy/compose/obs-smoke.yaml",
 )
-SMOKE_TEST: Final = "services/trading/tests/smoke/test_observability.py"
+SMOKE_TESTS: Final = {
+    "smoke": "services/trading/tests/smoke/test_observability.py",
+    "paper-smoke": "services/trading/tests/smoke/test_paper_round_trip.py",
+}
 FAKE_EXCHANGE_URL: Final = "http://bybit-fake:8080"
 EXCHANGE_CLIENTS: Final = ("trading", "trading-worker")
-EXCHANGE_SECRETS: Final = ("bybit_api_key", "bybit_api_secret")
 FAKE_DIR: Final = Path("var/obs-smoke")
 REAL_DIR: Final = Path("var/secrets")
-# Not credentials of anything: the fake exchange and the fake Bot API accept them. Shaped like the
+# Not credentials of anything: the fake Bot API accepts them. Shaped like the
 # real ones, so that the leak scan of stored logs and traces would catch them too.
 FAKE_SECRETS: Final = {
-    "bybit_api_key": "ObsSmokeKey0000001",
-    "bybit_api_secret": "ObsSmokeSecret000000000000000000001a",
     "alertmanager_bot_token": "123456789:ObsSmokeFakeAlertBotToken000000000",
     "alertmanager_chat_id": "424242",
 }
@@ -64,10 +63,8 @@ def environment(via: str) -> dict[str, str]:
         # Relative to deploy/compose, as observability.yaml reads it.
         "HUB_ALERT_SECRETS_DIR": f"../../{REAL_DIR if real else FAKE_DIR}",
         "HUB_OBS_ALERTMANAGER_CONFIG": "alertmanager.yaml" if real else "alertmanager.smoke.yaml",
-        # The secret files are 0600: their readers must run as their owner.
+        # The secret files are 0600: their reader must run as their owner.
         "HUB_ALERTMANAGER_UID": uid,
-        "HUB_TRADING_WORKER_UID": uid,
-        "HUB_TRADING_WORKER_GID": str(os.getgid()),
     }
 
 
@@ -96,11 +93,10 @@ def unsafe_settings(config: Mapping[str, Any], *, via: str, root: Path) -> list[
         problems.append(f"the Compose project is not {PROJECT}")
     for service in EXCHANGE_CLIENTS:
         env = config["services"].get(service, {}).get("environment", {})
-        if env.get("HUB_TRADING_BYBIT_BASE_URL") != FAKE_EXCHANGE_URL:
+        if env.get("HUB_TRADING_MARKET_BASE_URL") != FAKE_EXCHANGE_URL:
             problems.append(f"{service} does not use the fake exchange {FAKE_EXCHANGE_URL}")
     alert_dir = REAL_DIR if via == "telegram" else FAKE_DIR
-    expected = {name: root / FAKE_DIR / name for name in EXCHANGE_SECRETS}
-    expected |= {name: root / alert_dir / name for name in alert_secrets.FILES}
+    expected = {name: root / alert_dir / name for name in alert_secrets.FILES}
     for name, path in expected.items():
         if config["secrets"].get(name, {}).get("file") != str(path):
             problems.append(f"secret {name} is not read from {path}")
@@ -165,12 +161,12 @@ def _up(env: Mapping[str, str]) -> int:
     )
 
 
-def _smoke(via: str, env: Mapping[str, str]) -> int:
+def _smoke(test_file: str, via: str, env: Mapping[str, str]) -> int:
     return _run_all(
         [
             # Takes the alert config of this run, whatever the stack was started with.
             compose_command("up", "-d", "--no-deps", "--wait", "alertmanager"),
-            [sys.executable, "-m", "pytest", SMOKE_TEST, "-m", "smoke", "-v"],
+            [sys.executable, "-m", "pytest", test_file, "-m", "smoke", "-v"],
         ],
         {**env, "TRADING_OBS_VIA": via},
     )
@@ -178,7 +174,7 @@ def _smoke(via: str, env: Mapping[str, str]) -> int:
 
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("up", "smoke", "down", "logs"))
+    parser.add_argument("command", choices=("up", *SMOKE_TESTS, "down", "logs"))
     parser.add_argument("--via", choices=("hub", "telegram"), default="hub")
     args = parser.parse_args(argv)
     env = environment(args.via)
@@ -191,7 +187,9 @@ def main(argv: Sequence[str]) -> int:
     if refusal is not None:
         sys.stderr.write(refusal + "\n")
         return 1
-    return _up(env) if args.command == "up" else _smoke(args.via, env)
+    if args.command == "up":
+        return _up(env)
+    return _smoke(SMOKE_TESTS[args.command], args.via, env)
 
 
 if __name__ == "__main__":

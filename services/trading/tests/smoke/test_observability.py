@@ -10,14 +10,12 @@ against any other Compose project.
 """
 
 import json
-import os
-import ssl
 import uuid
-from collections.abc import AsyncIterator
 
 import httpx
 import pytest
 from history_secrets import leaks
+from hub_stack import TRADING, Hub, until
 from obs_smoke import (
     AlertQuery,
     ObsStack,
@@ -26,7 +24,6 @@ from obs_smoke import (
     without_ids,
     without_vendor_constants,
 )
-from testnet_stack import CERT, HUB_ORIGIN, REQUEST_TIMEOUT_SECONDS, TRADING, Hub, until
 
 from hub_tools import obs_stack
 
@@ -40,57 +37,12 @@ STORED_SECONDS = 60
 MIN_LOG_LINES = 100
 
 
-@pytest.fixture
-def via() -> str:
-    channel = os.environ.get("TRADING_OBS_VIA", "hub")
-    assert channel in {"hub", "telegram"}, f"via must be hub or telegram, not {channel}"
-    return channel
-
-
-@pytest.fixture
-async def monitoring(via: str) -> AsyncIterator[ObsStack]:
-    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as http:
-        stack = ObsStack(http, via)
-        stack.require_smoke_project()
-        yield stack
-
-
-@pytest.fixture
-async def gateway() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient(
-        base_url=HUB_ORIGIN,
-        verify=ssl.create_default_context(cafile=CERT),
-        timeout=REQUEST_TIMEOUT_SECONDS,
-    ) as client:
-        yield client
-
-
-@pytest.fixture
-async def stack(
-    monitoring: ObsStack, gateway: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
-) -> ObsStack:
-    """A clean start: fake exchange answering, worker synced, kill switch off, no old alerts."""
-    monkeypatch.setenv("HUB_DEV_USERNAME", "obs-smoke")
-    monkeypatch.setenv("HUB_DEV_PASSWORD", "obs-smoke-password")
-    await monitoring.set_exchange("ok")
-    # WATCH: Alertmanager giữ nhóm cảnh báo trong RAM và gửi tin tiếp theo của một nhóm lỗi sau 30
-    # phút. Không tạo lại thì lần chạy thứ hai không nhận được tin nào trong 120 giây.
-    await monitoring.docker("up", "-d", "--no-deps", "--force-recreate", "--wait", "alertmanager")
-    await monitoring.docker("restart", WORKER)
-    await monitoring.worker_up()
-    hub = await Hub.login(gateway)
-    if await hub.halted():
-        # WATCH: còn workflow cũ thì lần kill sau chỉ nhập vào nó (USE_EXISTING) và `request_id`
-        # mới không tới worker. Release tự động chỉ hợp lệ trên stack giả (đã kiểm ở trên).
-        await monitoring.no_kill_switch_running()
-        await hub.release()
-    return monitoring
-
-
 async def test_failing_worker_alerts_with_a_link_to_its_logs_and_trace(
     stack: ObsStack, gateway: httpx.AsyncClient, via: str
 ) -> None:
     hub = await Hub.login(gateway)
+    # Only an open position makes the kill switch ask for a price (`kill_close`).
+    await stack.open_position(hub, "BTCUSDT", "buy")
     seen = len(await stack.messages())
     await stack.set_exchange("fail")
     request_id = str(uuid.uuid4())
@@ -105,7 +57,7 @@ async def test_failing_worker_alerts_with_a_link_to_its_logs_and_trace(
     assert link["var-request_id"] == request_id
     await assert_logs(stack, link["var-request_id"])
     await assert_trace(stack, link["var-trace_id"])
-    assert await stack.order_create_calls() == 0
+    await stack.assert_only_public_prices_were_asked()
 
 
 async def alerted_link(stack: ObsStack, request_id: str, *, after: int, via: str) -> dict[str, str]:
@@ -136,7 +88,7 @@ async def assert_logs(stack: ObsStack, request_id: str) -> None:
     )
     failed = [json.loads(line) for service, line in lines if service == WORKER]
     assert any(
-        entry.get("event") == "activity_failed" and entry.get("activity") == "kill_cancel_all"
+        entry.get("event") == "activity_failed" and entry.get("activity") == "kill_close"
         for entry in failed
     )
 
@@ -148,7 +100,7 @@ async def assert_trace(stack: ObsStack, trace_id: str) -> None:
         return spans if {"gateway", "trading", WORKER} <= services else None
 
     spans = await until(whole_trace, within=STORED_SECONDS, what=f"trace {trace_id}")
-    assert (WORKER, "RunActivity:kill_cancel_all", True) in spans
+    assert (WORKER, "RunActivity:kill_close", True) in spans
 
 
 async def test_killed_worker_raises_target_down_and_resolves(stack: ObsStack, via: str) -> None:

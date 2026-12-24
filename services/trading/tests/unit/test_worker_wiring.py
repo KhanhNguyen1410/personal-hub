@@ -7,18 +7,20 @@ one watching: this is the check that catches it at `make test`.
 import logging
 from collections import Counter
 from decimal import Decimal
-from pathlib import Path
 from typing import Final
 
+import httpx
+import pytest
+import respx
 from pydantic import SecretStr
 from temporalio import activity
 
 from hub_common.auth import ServiceClientSettings
 from hub_common.db import DatabaseSettings
-from trading.bootstrap import build_worker_dependencies, risk_limits
-from trading.secrets import BybitCredentials
+from trading.bootstrap import build_worker_dependencies, quiet_http_logs, risk_limits
+from trading.domain.errors import ExchangeUnavailable
 from trading.settings import TradingSettings
-from trading.worker import WORKFLOWS, quiet_http_logs
+from trading.worker import WORKFLOWS
 
 REQUIRED: Final = {
     "is_halted",
@@ -54,37 +56,46 @@ REQUIRED: Final = {
 }
 
 
-def credentials(secrets_dir: Path) -> BybitCredentials:
-    # Built from keywords, never from /run/secrets; the values are placeholders. The empty
-    # `secrets_dir` keeps pydantic-settings from warning that /run/secrets does not exist here.
-    return BybitCredentials(
-        _secrets_dir=secrets_dir,
-        bybit_api_key=SecretStr("k"),
-        bybit_api_secret=SecretStr("s"),
-    )
+DATABASE: Final = DatabaseSettings(
+    host="localhost", name="hub", user="trading_svc", password=SecretStr("x")
+)
+SERVICE: Final = ServiceClientSettings(
+    token_url="http://core:8000/v1/auth/token",
+    client_id="trading-worker",
+    client_secret=SecretStr("secret"),
+)
+TICKERS: Final = "https://api.bybit.com/v5/market/tickers"
 
 
-async def test_worker_registers_every_activity_the_workflows_call_exactly_once(
-    tmp_path: Path,
-) -> None:
-    database = DatabaseSettings(
-        host="localhost", name="hub", user="trading_svc", password=SecretStr("x")
-    )
-    service = ServiceClientSettings(
-        token_url="http://core:8000/v1/auth/token",
-        client_id="trading-worker",
-        client_secret=SecretStr("secret"),
-    )
-
-    async with build_worker_dependencies(
-        TradingSettings(), database, service, credentials(tmp_path)
-    ) as deps:
+async def test_worker_registers_every_activity_the_workflows_call_exactly_once() -> None:
+    async with build_worker_dependencies(TradingSettings(), DATABASE, SERVICE) as deps:
         names = Counter(activity._Definition.must_from_callable(a).name for a in deps.activities)
         assert callable(deps.preflight)
 
     assert set(names) >= REQUIRED
     assert [n for n, count in names.items() if count > 1] == []
     assert not {n for n in names if n not in REQUIRED}, "an activity no workflow calls"
+
+
+@respx.mock
+async def test_preflight_reads_a_price_of_every_watched_pair() -> None:
+    price = {"retCode": 0, "result": {"list": [{"lastPrice": "100"}]}}
+    route = respx.get(TICKERS).mock(return_value=httpx.Response(200, json=price))
+
+    async with build_worker_dependencies(TradingSettings(), DATABASE, SERVICE) as deps:
+        await deps.preflight()
+
+    asked = [call.request.url.params["symbol"] for call in route.calls]
+    assert asked == ["BTCUSDT", "ETHUSDT"]
+
+
+@respx.mock
+async def test_preflight_fails_when_a_pair_has_no_price() -> None:
+    respx.get(TICKERS).mock(return_value=httpx.Response(500))
+
+    async with build_worker_dependencies(TradingSettings(), DATABASE, SERVICE) as deps:
+        with pytest.raises(ExchangeUnavailable):
+            await deps.preflight()
 
 
 def test_worker_registers_every_workflow_including_the_notification_child() -> None:

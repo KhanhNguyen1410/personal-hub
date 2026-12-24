@@ -1,6 +1,6 @@
 # Personal Hub — Spec v1.12
 
-> Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**, sửa v1.9 (22/12/2026: quay lại Bybit testnet). Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
+> Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**, sửa v1.9 (22/12/2026: quay lại Bybit testnet), v1.11 (23/12/2026: trading chuyển sang paper trên giá công khai). Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
 > File này là nguồn sự thật cho mọi plan và session Claude Code. Nếu code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
 
 ---
@@ -165,7 +165,7 @@ Terraform (tạo VPS 1 lần bằng tay, ghi runbook) · Molecule · mTLS nội 
 | **core** | P1 | Auth, registry, nội dung landing, thông báo, audit, `ApprovalRequest` + API duyệt | Có (từ P3) |
 | **learning** | P2 | Task kanban, note markdown, tài liệu; sau đó RAG | Có (từ P3) |
 | **telegram-bot** | P3 | Gửi thông báo, nút Duyệt/Từ chối → gọi API duyệt của core | Không |
-| **trading** | P4 | Dữ liệu Bybit futures, chiến lược, backtest, risk gate, paper/testnet, nhật ký | Có |
+| **trading** | P4 | Dữ liệu Bybit futures, chiến lược, backtest, risk gate, paper, nhật ký | Có |
 | **ops** | P7 | Sức khoẻ hệ thống, lịch sử deploy, playbook | Có |
 | **studio** | Sau P8 | Sản xuất nội dung / video | Có |
 | `agent` | — | **Là thư viện** `libs/hub_common/llm` (interface `LLMProvider`), không phải service (§4.3) | — |
@@ -174,13 +174,12 @@ Terraform (tạo VPS 1 lần bằng tay, ghi runbook) · Molecule · mTLS nội 
 
 ### 4.1 Trading
 
-> Phạm vi: **code thật, chạy thật với Bybit testnet**, không phải demo. Luồng đầy đủ gồm: dữ liệu thị trường thật → chiến lược → risk gate → duyệt (Hub/Telegram) → đặt lệnh testnet thật → đối soát → nhật ký.
-> - **FakeExchange chỉ dùng trong test và CI**, để test nhanh và tái lập được. Code chạy thật luôn dùng `BybitExchange` (testnet hoặc mainnet tuỳ cấu hình).
-> - Cái **không** bắt buộc là *thời gian chạy dài* (testnet 7 ngày, paper 100 lệnh) và *lợi nhuận*. Hai thứ này chạy nền và không chặn phase nào. Tiêu chí Live bên dưới chỉ áp dụng nếu sau này Khánh muốn dùng tiền thật.
+> Phạm vi: **code thật, chạy thật trên giá công khai của Bybit**, tài khoản giả lập (ADR-019). Luồng đầy đủ gồm: dữ liệu thị trường thật (công khai) → chiến lược → risk gate → duyệt (Hub/Telegram) → **mở vị thế giả lập** → quét SL/TP → nhật ký.
+> - **FakeExchange chỉ dùng trong test và CI**, để test nhanh và tái lập được. Code chạy thật dùng `PaperExchange`.
+> - Cái **không** bắt buộc là *thời gian chạy dài* (paper 100 lệnh) và *lợi nhuận*. Hai thứ này chạy nền và không chặn phase nào. Tiêu chí Live bên dưới chỉ áp dụng nếu sau này Khánh muốn dùng tiền thật.
 **Định nghĩa môi trường**
 - **Backtest:** chạy chiến lược trên dữ liệu lịch sử, có tính phí và trượt giá.
-- **Testnet:** đặt lệnh thật trên sàn testnet của Bybit, để kiểm tra luồng kỹ thuật (API, lỗi, đối soát).
-- **Paper:** dữ liệu thị trường mainnet thật, lệnh **mô phỏng nội bộ** (không gửi lên sàn), để đánh giá hiệu quả chiến lược.
+- **Paper:** dữ liệu thị trường mainnet thật, lệnh **mô phỏng nội bộ** (không gửi lên sàn), SL/TP xét bằng nến 1 phút đã đóng, để đánh giá hiệu quả chiến lược.
 - **Live:** tiền thật, chỉ bật sau khi đạt tiêu chí.
 
 **Chiến lược khởi đầu:** RSI (mean-reversion có lọc xu hướng) và price action (phá vỡ / test lại vùng hỗ trợ–kháng cự). Cả hai cài theo interface `Strategy`.
@@ -196,9 +195,9 @@ Terraform (tạo VPS 1 lần bằng tay, ghi runbook) · Molecule · mTLS nội 
 **An toàn (bắt buộc, mỗi mục có test)**
 - **Risk gate là một bước riêng** nằm *trước* activity đặt lệnh, không nằm trong code chiến lược. Gồm: tối đa % vốn mỗi lệnh, thua lỗ tối đa mỗi ngày, số lệnh tối đa mỗi ngày, đòn bẩy tối đa.
 - **Activity đặt lệnh:** `RetryPolicy(maximum_attempts=1)` (Temporal mặc định retry vô hạn); dùng `orderLinkId` duy nhất. Nếu timeout thì **tra lại lệnh theo `orderLinkId`** để đối soát, không gửi lại.
-- **Mỗi lệnh có stop-loss đặt sẵn trên sàn**, không phụ thuộc vào việc bot còn sống.
+- **Stop-loss là một phần của vị thế giả lập**; worker tắt rồi bật lại vẫn xét đủ các nến đã qua. *Áp dụng khi có Live:* mỗi lệnh có stop-loss đặt sẵn trên sàn, không phụ thuộc vào việc bot còn sống.
 - **Kill switch** (trên Hub và Telegram): huỷ mọi lệnh chờ → đóng mọi vị thế → chặn lệnh mới cho đến khi bật lại thủ công.
-- API key: tắt quyền rút tiền, giới hạn theo IP VPS, chỉ trading-service đọc được.
+- *Áp dụng khi có Live:* API key: tắt quyền rút tiền, giới hạn theo IP VPS, chỉ trading-service đọc được.
 - Mặc định mọi lệnh đều phải duyệt.
 
 ### 4.2 Telegram
@@ -252,7 +251,7 @@ Hết hạn → workflow timeout → mặc định **từ chối**
 | FE | React (mới nhất, dự kiến 19.x), TypeScript, Vite, TanStack Query, TanStack Router |
 | Landing | Build tĩnh riêng (Astro hoặc Vite SSG) + **3D: three.js qua React Three Fiber + drei** (chốt ở P1) |
 | Telegram | `aiogram` hoặc `python-telegram-bot` (chốt ở P3) |
-| Trading | Bybit API v5 (testnet ở P4, mainnet từ P8) qua `httpx` tự viết, ký HMAC-SHA256 bằng stdlib, không thêm dependency (ADR-013); chỉ báo và backtest tự viết bằng `Decimal` (ADR-014); key sàn là Docker secret chỉ `trading-worker` đọc (ADR-016). Chốt ở P4 (23/12/2026). |
+| Trading | API công khai Bybit v5 (`GET /v5/market/*`, không key) qua `httpx` tự viết, không thêm dependency (ADR-013); tài khoản giả lập trong Postgres (ADR-019); chỉ báo và backtest tự viết bằng `Decimal` (ADR-014); `lightweight-charts` cho biểu đồ. Chốt ở P4b (23/12/2026). |
 | Test | pytest, pytest-asyncio, testcontainers, hypothesis, Temporal `WorkflowEnvironment`, Vitest, Testing Library, Playwright |
 | Chất lượng | ruff, mypy/pyright, pre-commit, coverage gate |
 | Đóng gói | Docker, Compose (có profiles), GHCR |
@@ -289,8 +288,8 @@ personal-hub/
 
 | Env | Ở đâu | Trading | Deploy |
 |---|---|---|---|
-| dev | Máy Khánh, Compose **profiles** (chỉ bật service đang làm), hot reload, seed data | Testnet | `make up profile=...` |
-| staging | Hostinger VPS, subdomain `staging.` | Testnet / paper | Tự động khi merge `main` |
+| dev | Máy Khánh, Compose **profiles** (chỉ bật service đang làm), hot reload, seed data | Paper | `make up profile=...` |
+| staging | Hostinger VPS, subdomain `staging.` | Paper | Tự động khi merge `main` |
 | prod | Hostinger VPS, domain chính | Paper → Live | Tag release + duyệt tay |
 
 **Ngân sách RAM ước tính cho 1 môi trường** (đặt `mem_limit` cho mọi container):
@@ -319,7 +318,7 @@ Mỗi phase xong khi: **CI xanh**, đạt tiêu chí bên dưới, có `docs/lea
 | **P1 Gateway + Core + Web** | Traefik, core (auth P1 theo §3.4, registry, health), `hub_common.auth`, landing 3D (§12.4), Hub shell, menu động | Mọi test auth P1 xanh; e2e: login → thấy menu → logout; tắt 1 service giả thì menu báo `unavailable` trong ≤ 30s; CORS lạ bị chặn; login vượt rate limit trả 429; TLS chạy local (cert tự ký) |
 | **P2 Learning** | Task kanban, note, tài liệu | CRUD có test integration với Postgres thật; migration lên/xuống chạy được |
 | **P3 Engine + Telegram** | Temporal, `ApprovalRequest`, luồng duyệt §4.4, telegram-bot, client credentials, workflow "kế hoạch buổi sáng" | Kill worker giữa workflow → chạy tiếp; duyệt từ Hub hoặc Telegram, bấm đồng thời chỉ 1 lần thành công; hết hạn thì từ chối; có test replay |
-| **P4 Trading** | Interface `Exchange` (FakeExchange cho test + Bybit adapter), dữ liệu, 2 chiến lược, backtest, risk gate, workflow duyệt → lệnh, nhật ký, kill switch | Toàn bộ luồng chạy end-to-end với **FakeExchange** trong test; golden test backtest; test: vượt giới hạn bị chặn, timeout đặt lệnh thì đối soát chứ không gửi lại, kill switch đóng hết vị thế; Bybit adapter có test với dữ liệu ghi sẵn (không gọi sàn thật trong CI). **Chạy thật trên testnet:** lấy dữ liệu realtime, ít nhất 1 vòng đầy đủ tín hiệu → duyệt qua Telegram → đặt lệnh có stop-loss → đóng lệnh → nhật ký hiện trên Hub; kill switch thử thật trên testnet; có lệnh `make trading-smoke` để chạy lại. *Tuỳ chọn, chạy nền:* testnet / paper dài ngày. |
+| **P4 Trading** | Interface `Exchange` (FakeExchange cho test + Bybit adapter), dữ liệu, 2 chiến lược, backtest, risk gate, workflow duyệt → lệnh, nhật ký, kill switch | Toàn bộ luồng chạy end-to-end với **FakeExchange** trong test; golden test backtest; test: vượt giới hạn bị chặn, timeout đặt lệnh thì đối soát chứ không gửi lại, kill switch đóng hết vị thế; Bybit adapter có test với dữ liệu ghi sẵn (không gọi sàn thật trong CI). **Chạy thật bằng paper trên giá công khai (P4b):** lấy dữ liệu realtime, ít nhất 1 vòng đầy đủ tín hiệu → duyệt qua Telegram → mở vị thế giả lập có stop-loss → đóng → nhật ký hiện trên Hub; kill switch thử trên tài khoản giả lập; có lệnh `make paper-smoke` để chạy lại. *Tuỳ chọn, chạy nền:* paper dài ngày. |
 | **P5 Quan sát** | OTel, dashboard, log, cảnh báo → Telegram | Kịch bản: cố ý làm trading-worker lỗi → nhận cảnh báo Telegram → từ cảnh báo mở được log và trace cùng `X-Request-Id` |
 | **P6 CI/CD + staging** | Đề xuất và chốt gói VPS; image theo SHA, Ansible roles, SOPS, deploy staging, **2FA**, **backup `pg_dump` hằng ngày** (đích lưu cấu hình được, §12.2), migration chạy thành job riêng trước khi deploy | Merge → staging tự cập nhật; rollback 1 lệnh; restore thử từ backup thành công; không login được nếu thiếu 2FA |
 | **P7 Ops** | Health-check workflow, `ansible-runner` (quyền giới hạn theo §5.2), lịch sử deploy | Stop 1 worker → phát hiện ≤ 5 phút → duyệt → restart → ghi log; playbook ngoài whitelist bị từ chối (có test) |
@@ -356,7 +355,7 @@ Một task chỉ được coi là xong khi **tất cả** đều đúng:
 - **Type đầy đủ** (mypy/pyright sạch), ruff sạch, có migration nếu đổi DB.
 - **Cấu hình qua env**, không hard-code URL hay secret. Có `.env.example` cập nhật.
 - Có test (unit + integration với hạ tầng thật: Postgres, Temporal test server) và coverage đạt ngưỡng.
-- Tích hợp với dịch vụ bên ngoài (Bybit testnet, Telegram) phải có **smoke test chạy thật** (thủ công hoặc theo lịch), ngoài phần test dùng dữ liệu ghi sẵn trong CI.
+- Tích hợp với dịch vụ bên ngoài (giá công khai Bybit, Telegram) phải có **smoke test chạy thật** (thủ công hoặc theo lịch), ngoài phần test dùng dữ liệu ghi sẵn trong CI.
 - Claude dùng `superpowers:verification-before-completion`: **có bằng chứng chạy được rồi mới báo xong.**
 
 ### 10.6 Chất lượng code: SOLID & Clean Code
@@ -378,7 +377,7 @@ src/<svc>/
 |---|---|
 | **S** – Single Responsibility | Một use case làm một việc: dùng **hàm thuần** khi không cần giữ dependency; dùng class nhỏ (dependency truyền vào constructor, một phương thức `__call__`/`execute`) khi cần. Tách riêng: `Strategy` (ra tín hiệu) · `RiskGate` (chặn) · `OrderExecutor` (đặt lệnh) · `TradeJournal` (ghi). |
 | **O** – Open/Closed | Thêm chiến lược bằng cách thêm class implement `Strategy` và đăng ký vào registry, không sửa code có sẵn. Thêm service mới bằng registry (§3.3). |
-| **L** – Liskov | Mọi adapter của cùng một port phải dùng thay nhau được: `FakeExchange` và `BybitExchange` chạy **chung một bộ contract test**. |
+| **L** – Liskov | Mọi adapter của cùng một port phải dùng thay nhau được: `FakeExchange` và `PaperExchange` chạy **chung một bộ contract test**. |
 | **I** – Interface Segregation | Port nhỏ, đúng nhu cầu: `MarketDataReader`, `OrderPlacer`, `PositionReader` thay vì một interface `Exchange` khổng lồ. |
 | **D** – Dependency Inversion | Use case phụ thuộc vào `Protocol` (typing), nhận dependency qua constructor. FastAPI `Depends` và worker chỉ lấy object từ `bootstrap.py`. |
 
@@ -565,7 +564,8 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 ---
 
 ## 14. Nhật ký thay đổi
-- v1.12: chốt staging ở P6 (§8, §12.3, §15 dòng 2): VPS Hostinger KVM 2 (8 GB), quản trị qua Tailscale, VPS tự kéo bản phát hành (23/12/2026, ADR-007, ADR-020, ADR-021). v1.11 là của P4b, viết song song ở nhánh khác.
+- v1.12: chốt staging ở P6 (§8, §12.3, §15 dòng 2): VPS Hostinger KVM 2 (8 GB), quản trị qua Tailscale, VPS tự kéo bản phát hành (23/12/2026, ADR-007, ADR-020, ADR-021).
+- v1.11: trading chuyển sang **paper trên giá công khai**; bỏ API key và đặt lệnh testnet (Khánh, 23/12/2026, ADR-019). §4, §4.1, §6, §8, §9, §10.5, §10.6.
 - v1.10: chốt stack quan sát ở P5 (§6, §8): thêm Tempo cho trace, cảnh báo qua bot Telegram riêng, trần RAM cụm quan sát 1,5 GB (23/12/2026, ADR-017, ADR-018).
 - v1.9: quay lại **Bybit testnet** (hoàn tác phần đổi sàn của v1.8): Khánh đã tạo được key testnet (22/12/2026). Adapter vẫn tự viết trên `httpx`, không pybit (ADR-013).
 - v1.8: đổi sàn từ Bybit sang **OKX Demo Trading** (§4, §4.1, §6, §8, §9, §10, §12.3): Bybit chặn tài khoản của Khánh vì quy định khu vực (22/12/2026). OKX Demo dùng API thật, tiền ảo. Không dùng pybit; adapter tự viết trên `httpx` (ADR-013).

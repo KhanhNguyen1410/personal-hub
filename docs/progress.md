@@ -7,12 +7,12 @@
 
 - **Phase:** P6 CI/CD + staging, nhánh `p6-staging` (tách từ `main` `0dcb02d`). Plan: [plan-p6.md](plan-p6.md).
 - **P5:** đã merge qua PR #15 (`0dcb02d`, 23/12/2026); CI của PR xanh (run `51345554265`, 20m11s) và trên `main` xanh (run `51350739159`, 18m18s), gồm lần đầu chạy bước quan sát và `make e2e` trên GitHub.
-- **Song song:** P4b (trading giả lập) ở nhánh `p4b-paper-trading`, phiên khác. P6 Task 3 trở đi chờ P4b merge. P4b thay cho phần nghiệm thu P4 trên sàn thật.
+- **P4b:** đã merge qua PR #16 (`e5d5dab`, 24/12/2026); CI của PR xanh (run `51477705871`, 35m47s), gồm `make e2e` 16 passed và `make paper-smoke` 4 passed; CI trên `main` xanh (run `51485754086`). Đã gộp vào `p6-staging`. Còn Task 6 bước 1, 2, 3, 6 của `plan-p4b.md`: chạy thật trên stack dev cùng Khánh. P4b thay cho nghiệm thu P4 trên sàn thật (ADR-019).
 - **Đang làm dở:** xem mục mới nhất bên dưới.
 
 **Việc còn chờ Khánh:** xem "Bước tiếp theo" của mục mới nhất.
 
-- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
+- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy nó đóng vị thế trên tài khoản giả lập; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -20,7 +20,8 @@
 | P1 Gateway + Core + Web | ✅ Xong, PR #4 đã merge (`91626d2`); sửa sau review: PR #5 đã merge (`b24591e`) | [plan-p1.md](plan-p1.md) |
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
-| P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên Bybit testnet **tạm hoãn, trước P8** | [plan-p4.md](plan-p4.md) |
+| P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên sàn được thay bằng P4b (ADR-019) | [plan-p4.md](plan-p4.md) |
+| P4b Paper trading | 🟡 Code xong, PR #16 đã merge (`e5d5dab`), CI xanh; còn chạy thật cùng Khánh (Task 6 bước 1, 2, 3, 6) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | 🟡 Đang làm (nhánh `p6-staging`) | [plan-p6.md](plan-p6.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
@@ -47,6 +48,12 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-24 · P6: gộp `main` (P4b, PR #16) vào `p6-staging`
+- **Đã làm:** merge `e5d5dab`; xung đột ở `Makefile` (danh sách `.PHONY`), `progress.md`, `spec.md` (giữ v1.12 và cả hai dòng nhật ký), `styles.css` (giữ cả hai phần).
+- **Bằng chứng, trên bản gộp, chạy song song từng phần của `make check`:** core 348, trading 815, learning + telegram_bot + libs + tools 766 passed (tổng 1929); coverage gate passed; lint sạch; types 495 file sạch; imports 12 kept 0 broken; vitest web 137, landing 12 passed.
+- **CHƯA chạy:** `make smoke`, `make e2e`, migration 0007 trên DB dev.
+- **Bước tiếp theo:** chạy thật P4b trên stack dev cùng Khánh (Task 6 bước 1, 2, 3, 6 của `plan-p4b.md`), rồi P6 Task 2.
+
 ### 2026-12-24 · P6 / Task 1: 2FA khi đăng nhập
 - **Đã làm:** TOTP và mã khôi phục cho `core`; đăng nhập và refresh kiểm yếu tố thứ hai; `make enroll-mfa`, `make reset-mfa`; ô nhập mã và trang "Bảo mật" trên Hub. `reviewer` lượt một tìm ra 1 lỗi chặn merge và 5 lỗi nên sửa, đều đã sửa kèm test. Lượt hai: không còn lỗi chặn merge; sửa thêm 2 lỗi nên sửa và 3 gợi ý; thêm audit `mfa_setup_started`.
 - **File đã đổi:** xem "Chi tiết: file" trong plan; thêm `application/attempts.py`, `runbooks/mfa.md`, `notes/p6/task-01-mfa.md`. Compose chỉ thêm 2 dòng env của `core`.
@@ -70,6 +77,74 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - `make test s=hub_tools`: `255 passed in 62.20s`.
 - **Câu hỏi mở:** không. (Số version spec: Khánh chốt v1.12, vì v1.11 đã có ở nhánh P4b.)
 - **Bước tiếp theo:** Task 1 (2FA).
+
+### 2026-12-24 · P4b / Task 6: paper-smoke, review, đóng phần không cần Khánh
+- **Đã làm:** `make paper-smoke` + bước CI; bài e2e mở trang biểu đồ; sửa sau hai bản review; chịu lỗi `10006` của Bybit; merge `origin/main` (PR #15). Chi tiết, số đo 10006 và phát hiện để lại: `docs/notes/p4b/task-06-close-out.md`, rulings 14–19.
+- **File đã đổi:** `services/trading`, `web/src/modules/trading`, `web/e2e/trading.spec.ts`, `obs_stack.py`, `Makefile`, `ci.yml`, docs.
+- **Bằng chứng, đều chạy trên `d137bc3`** (commit code cuối; sau nó chỉ có tài liệu):
+
+| Lệnh | rc | Kết quả |
+|---|---|---|
+| `make check` | 0 | `1806 passed, 42 deselected`; `coverage gate passed`; `12 kept, 0 broken`; FE `122 passed` + `12 passed` |
+| `uv run pytest <replay test>` | 0 | `15 passed`, gồm replay 6/6 history; workflow và history không đổi so với `main` |
+| `make obs-up`, `make obs-smoke` | 0 | `4 passed in 362.43s (0:06:02)` |
+| `make paper-smoke` | 0 | `4 passed in 742.65s (0:12:22)` |
+| Kiểm giá Bybit thật, 6 phút, Postgres và Temporal tạm | 0 | long BTC vào 47123.12, short ETH vào 1531.43; quét tới nến 00:38; 8–10 request mỗi phút (phút đầu 21), không lần nào bị từ chối |
+
+- **Giới hạn của lần kiểm giá thật cuối:** giá đi ngang nên **không** vị thế nào chạm SL/TP trong 6 phút. Chạm SL (long BTC, PnL -13.604…) và chạm TP (short ETH, PnL +1.509…) với giá thật đã thấy ngày 23/12 trên code **trước** các sửa đổi sau review; trên commit cuối phần này do `paper-smoke` chứng minh bằng máy giả.
+- **Chưa chạy:** `make e2e` (cần stack dev; mới qua lint và tsc, chạy lần đầu trên CI). CI chưa chạy vì chưa push.
+- **Chờ Khánh:** Task 6 bước 1, 2, phần duyệt Telegram của bước 3, bước 6; quyết định có thêm lệnh vận hành khi sàn thiếu vĩnh viễn một nến không; tự xoá `bybit_api_key`, `bybit_api_secret` trong `var/secrets/` và key trên testnet.bybit.com; push, PR, merge.
+- **Bước tiếp theo:** các việc chờ Khánh ở trên.
+
+### 2026-12-23 · P4b / Task 5: trang biểu đồ
+- **Đã làm:** trang "Biểu đồ" (nến công khai, giá vào/SL/TP của vị thế giả, điểm mở và đóng), nhãn "Giả lập" trên cả ba trang, long/short có chữ và màu; menu "Biểu đồ" đứng đầu.
+- **File đã đổi:** `web/src/modules/trading`, `web/src/styles.css`, `web/tests/trading`, `web/package.json` + lockfile (chỉ thêm `lightweight-charts@5.4.0` và `fancy-canvas@2.1.0`), `manifest.py`.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make test s=trading`.
+- **Bằng chứng:** FE `120 passed` + landing `12 passed`; `make test s=trading`: `803 passed, 7 deselected in 256.84s`. Mở trang bằng Chromium với API trading thật và giá Bybit thật (core giả): chụp sáng, tối, khổ 390 px, không tràn ngang, không lỗi console.
+- **Ảnh chụp lộ ra hai lỗi, đã sửa:** nhãn "Mở long" bị cắt ở mép phải; "Khả dụng" in 24 chữ số lẻ.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 6.
+
+### 2026-12-23 · P4b / Task 4: worker chạy tài khoản giả, bỏ key, API nến
+- **Đã làm:** worker và CLI dùng `PaperExchange`; xoá code ký/đặt lệnh, `BybitCredentials`, hai Docker secret, `bybit_environment`, `bybit_base_url`, `recv_window_ms`, `trading-record-fixtures`, `trading-smoke`; `environment` = `"paper"`; `GET /v1/candles`; máy giả có `POST /__price`; `obs-smoke` đổi kịch bản; runbook `trading-paper.md`.
+- **File đã đổi:** `services/trading`, `deploy/compose`, `tools/hub_tools`, `Makefile`, `.env.example`, `ci.yml` (chỉ comment), docs. Test đã xoá: liệt kê ở `docs/notes/p4b/task-04-worker-and-candles.md`.
+- **Lệnh để chạy / kiểm tra:** `make check`; `make obs-up && make obs-smoke && make obs-down`.
+- **Bằng chứng:** RED `No module named 'trading.application.candles'`. `make obs-smoke`: `4 passed in 401.54s`. `make check`: rc 0, `1789 passed, 38 deselected`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`. Replay 6/6 history nằm trong đó.
+- **Lần đỏ trước đó:** `verifier` chạy `make check` lúc máy nghẽn: `1788 passed, 1 error` (Postgres của một test `core` không lên kịp 30 giây); chạy lại không sửa gì thì xanh.
+- **Câu hỏi mở:** Khánh tự xoá hai file key trong `var/secrets/` và key trên testnet.
+- **Bước tiếp theo:** Task 5.
+
+### 2026-12-23 · P4b / Task 3: quét SL/TP
+- **Đã làm:** `find_exit` (thuần), `PaperExchange.settle_due` chạy trước mọi lần đọc/đổi tài khoản, `mark_checked`; test đầu-cuối sync, kill switch, worker tắt 3 ngày, thiếu nến, đua nhau, đối chiếu backtest.
+- **File đã đổi:** `services/trading/src/trading/{domain,application,adapters/db}/paper.py`, `ports.py`, test. Không sửa `sync.py`, workflow, history.
+- **Lệnh để chạy / kiểm tra:** `make check`.
+- **Bằng chứng:** RED `cannot import name 'find_exit'`; `make check` (qua `verifier`): `1886 passed, 41 deselected`, `coverage gate passed`, `12 kept, 0 broken`. Cùng lần đó phần FE **đỏ 5/106** (`findBy*` quá hạn 1 giây lúc máy tải nặng; FE chưa đổi dòng nào trên nhánh); chạy lại riêng `make web-check`: `106 passed` + `12 passed`.
+- **Câu hỏi mở:** test FE nhạy với tải máy (ruling 9).
+- **Bước tiếp theo:** Task 4.
+
+### 2026-12-23 · P4b / Task 2: tài khoản giả và `PaperExchange`
+- **Đã làm:** migration `0004` (`paper_account`, `paper_leverage`, `paper_orders`, `paper_positions`), `domain/paper.py`, `SqlPaperStore`, `PaperExchange`; contract test chạy cho `fake` và `paper` (Postgres thật), bỏ `bybit`.
+- **File đã đổi:** `services/trading/{migrations,src/trading/{domain,application,adapters/db}}`, test.
+- **Lệnh để chạy / kiểm tra:** `make check`.
+- **Bằng chứng:** RED `No module named 'trading.adapters.db.paper'`, `unexpected keyword argument 'read_pause_seconds'`; `verifier` chạy `make check`: `1845 passed, 41 deselected`, `coverage gate passed`, `12 kept, 0 broken`, FE `106` + `12`.
+- **Câu hỏi mở:** không (ruling 5–7).
+- **Bước tiếp theo:** Task 3.
+
+### 2026-12-23 · P4b / Task 1: nguồn giá công khai
+- **Đã làm:** `PublicMarketData` (`GET /v5/market/*`, không key), `CandleInterval`, port `CandleReader`/`MarketFeed`, `market_base_url`, fixture nến 1 phút, `FakeExchange.seed_minutes`/`market_down`.
+- **File đã đổi:** `services/trading/src/trading/{adapters/bybit,application/ports.py,domain/market.py,settings.py}`, test, `.env.example`.
+- **Lệnh để chạy / kiểm tra:** `make test s=trading`, `make lint`, `make types`, `make imports`.
+- **Bằng chứng:** RED `No module named 'trading.adapters.bybit.market_data'`; sau đó `test_market_data.py` 62 passed; `825 passed, 10 deselected`; mypy `no issues found in 476 source files`; `12 kept, 0 broken`.
+- **Câu hỏi mở:** không (ruling 3, 4).
+- **Bước tiếp theo:** Task 2.
+
+### 2026-12-23 · P4b / Task 0: spec v1.11, ADR-019, thử nguồn giá
+- **Đã làm:** spec chuyển sang paper (đúng bảng của plan), ADR-019 với luật mô phỏng, ADR-013/016 ghi "được thay một phần". Bỏ phần chờ merge PR #15 theo quyết định của Khánh.
+- **File đã đổi:** `docs/spec.md`, `docs/adr/{013,016,019}*.md`, `docs/{notes,learn}/p4b*`.
+- **Lệnh để chạy / kiểm tra:** `curl -s --max-time 10 "https://api.bybit.com/v5/market/tickers?category=linear&symbol=BTCUSDT"` (và `kline`, `instruments-info`).
+- **Bằng chứng:** cả ba `"retCode":0,"retMsg":"OK"`; `lastPrice` `46820.70`; `tickSize` `0.10`, `qtyStep` `0.001`; không key.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Task 1.
 
 ### 2026-12-23 · P5 / Task 5 bước 5 và Task 7 bước 4: cảnh báo qua Telegram thật
 - **Đã làm:** Khánh tạo bot cảnh báo và tự lưu hai file bí mật; gửi tin thử từ stack dev, rồi nghiệm thu trên stack giả (sàn giả, key giả, bot thật).

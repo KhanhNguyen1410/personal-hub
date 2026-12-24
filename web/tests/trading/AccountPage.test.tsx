@@ -25,7 +25,8 @@ it("shows equity and today's risk against the limits from the decimal strings", 
   expect(await screen.findByText("10000.5")).toBeInTheDocument();
   expect(screen.getByText("0.98% / giới hạn 3%")).toBeInTheDocument();
   expect(screen.getByText("2 / 5")).toBeInTheDocument();
-  expect(screen.getByText(/Bybit testnet/)).toBeInTheDocument();
+  expect(screen.getByText("Giả lập")).toBeInTheDocument();
+  expect(screen.queryByText(/testnet/)).not.toBeInTheDocument();
 });
 
 it("says there is no snapshot yet, and shows a gain as a gain", async () => {
@@ -37,4 +38,13 @@ it("says there is no snapshot yet, and shows a gain as a gain", async () => {
 
   expect(await screen.findByText(/Chưa có snapshot/)).toBeInTheDocument();
   expect(screen.getByText("0% (đang lãi 1.2%) / giới hạn 3%")).toBeInTheDocument();
+});
+
+it("cuts the endless digits of a margin divided by the leverage", async () => {
+  serveAccount(account({ equity: "9994.286888120", available: "6006.314491626666666666666667" }));
+
+  renderAt(PATH);
+
+  expect(await screen.findByText("6006.31449162")).toBeInTheDocument();
+  expect(screen.getByText("9994.28688812")).toBeInTheDocument();
 });

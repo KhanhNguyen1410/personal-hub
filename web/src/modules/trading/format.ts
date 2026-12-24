@@ -2,10 +2,13 @@
 
 export const NONE = "—";
 
-/** "10000.50000000" -> "10000.5"; `null` -> "—". */
+// Phép chia cho đòn bẩy cho ra số lẻ vô hạn; quá 8 chữ số thì cắt, như sàn vẫn hiện.
+const EXTRA_DECIMALS = /(\.\d{8})\d+$/;
+
+/** "10000.50000000" -> "10000.5"; `null` -> "—". Digits past the eighth are cut, not rounded. */
 export function amount(value: string | null): string {
   if (value === null) return NONE;
-  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+  return value.includes(".") ? value.replace(EXTRA_DECIMALS, "$1").replace(/\.?0+$/, "") : value;
 }
 
 const FRACTION = /^(-?)(\d+)(?:\.(\d*))?$/;

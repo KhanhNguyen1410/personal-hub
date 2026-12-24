@@ -3,7 +3,7 @@
 The real use cases and activities run over `FakeExchange` and an in-memory journal; only core
 (approvals, notifications) is faked. Re-run only to ADD a history: a recorded one is never edited,
 because replaying old runs is the whole point. Replace these with `make temporal-history` files
-once the worker has run against the testnet.
+once the worker has run on the smoke stack.
 
     PYTHONPATH=libs/hub_common/tests/support \\
         uv run python services/trading/tests/support/record_histories.py <out dir>

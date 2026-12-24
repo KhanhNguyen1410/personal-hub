@@ -424,3 +424,90 @@ button.danger:disabled {
   padding: 0;
   list-style: none;
 }
+
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+/* Nét đứt: thứ này không phải tiền thật. */
+.paper-badge {
+  border: 1px dashed currentColor;
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.9rem;
+}
+.side {
+  font-weight: 600;
+}
+.side--buy {
+  color: light-dark(#0b7a53, #3fbf8f);
+}
+.side--sell {
+  color: light-dark(#b3372c, #f07f73);
+}
+.chart-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.chart-bar__price {
+  margin: 0 0 0 auto;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.choice {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice label {
+  position: relative;
+  cursor: pointer;
+}
+.choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice__text {
+  display: block;
+  padding: 0.35rem 0.7rem;
+  border-bottom: 2px solid #8884;
+}
+.choice input:checked + .choice__text {
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+.choice input:focus-visible + .choice__text {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.candle-chart {
+  height: clamp(18rem, 58vh, 40rem);
+  margin: 0.75rem 0 1rem;
+}
+.chart-note {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+/* Khổ điện thoại: menu nằm trên, nội dung được cả bề ngang. */
+@media (max-width: 40rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+  .shell .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #8884;
+    padding: 0.5rem 1rem;
+  }
+  .shell main {
+    padding: 0.75rem 1rem;
+  }
+}

@@ -1,7 +1,7 @@
 import { type Account, type Position, useAccount } from "./api";
 import { amount, NONE, percent, when } from "./format";
 import { KillSwitchPanel } from "./KillSwitchPanel";
-import { SIDE_LABELS } from "./labels";
+import { PaperBadge, SideText } from "./PaperBadge";
 
 const COLUMNS = ["Cặp", "Chiều", "Khối lượng", "Entry", "Mark", "SL", "TP", "Lãi/lỗ tạm tính"];
 
@@ -17,7 +17,9 @@ function PositionRow({ position }: { position: Position }) {
   return (
     <tr className={position.stop_loss === null ? "position--naked" : undefined}>
       <td>{position.symbol}</td>
-      <td>{SIDE_LABELS[position.side]}</td>
+      <td>
+        <SideText side={position.side} />
+      </td>
       <td className="num">{amount(position.size)}</td>
       <td className="num">{amount(position.entry_price)}</td>
       <td className="num">{amount(position.mark_price)}</td>
@@ -40,7 +42,7 @@ function AccountDetails({ account }: { account: Account }) {
   return (
     <>
       <p>
-        Bybit {account.environment}.{" "}
+        Tiền ảo, giá công khai của Bybit.{" "}
         {account.snapshot_at === null
           ? "Chưa có snapshot: số dư và vị thế chưa biết."
           : `Đối soát lúc ${when(account.snapshot_at)}.`}
@@ -97,7 +99,10 @@ export function AccountPage() {
   const account = useAccount();
   return (
     <section>
-      <h1>Tài khoản</h1>
+      <div className="page-title">
+        <h1>Tài khoản</h1>
+        <PaperBadge />
+      </div>
       {account.isError && (
         <p role="alert">
           {account.data

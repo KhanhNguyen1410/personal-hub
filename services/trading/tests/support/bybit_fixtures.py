@@ -1,4 +1,4 @@
-"""Loader of the Bybit JSON fixtures, all recorded from the testnet by `record-fixtures`."""
+"""Loader of the Bybit JSON fixtures, recorded from the public API (see `fixtures/README.md`)."""
 
 import json
 from pathlib import Path

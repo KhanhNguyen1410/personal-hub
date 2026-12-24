@@ -76,6 +76,26 @@ export interface Account {
   };
 }
 
+/** Minutes, as the exchange names them. */
+export const CANDLE_INTERVALS = ["1", "5", "15", "60", "240"] as const;
+export type CandleInterval = (typeof CANDLE_INTERVALS)[number];
+
+export interface Candle {
+  open_at: string;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  volume: string;
+}
+
+export interface Candles {
+  symbol: string;
+  interval: CandleInterval;
+  /** Oldest first; the last one may still be forming. */
+  candles: Candle[];
+}
+
 export interface TradePage {
   items: Trade[];
   next_cursor: string | null;
@@ -88,6 +108,7 @@ export interface KillSwitchStarted {
 }
 
 export const POLL_MS = 30_000;
+const CANDLES_POLL_MS = 5_000;
 const BASE = "/api/trading/v1";
 const KEY = ["trading"];
 
@@ -98,12 +119,13 @@ async function json<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await (await apiFetch(`${BASE}${path}`, init)).json()) as T;
 }
 
-export function useTrades(filters: { status?: TradeStatus } = {}) {
+export function useTrades(filters: { status?: TradeStatus; symbol?: string } = {}) {
   return useInfiniteQuery({
-    queryKey: [...KEY, "trades", filters.status ?? "all"],
+    queryKey: [...KEY, "trades", filters.status ?? "all", filters.symbol ?? "all"],
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams();
       if (filters.status) params.set("status", filters.status);
+      if (filters.symbol) params.set("symbol", filters.symbol);
       if (pageParam) params.set("cursor", pageParam);
       return json<TradePage>(`/trades?${params}`);
     },
@@ -121,11 +143,21 @@ export function useTrade(id: string) {
   });
 }
 
-export function useAccount() {
+export function useAccount(pollMs: number = POLL_MS) {
   return useQuery({
     queryKey: [...KEY, "account"],
     queryFn: () => json<Account>("/account"),
     ...POLLING,
+    refetchInterval: pollMs,
+  });
+}
+
+export function useCandles(symbol: string, interval: CandleInterval) {
+  return useQuery({
+    queryKey: [...KEY, "candles", symbol, interval],
+    queryFn: () => json<Candles>(`/candles?${new URLSearchParams({ symbol, interval })}`),
+    ...POLLING,
+    refetchInterval: CANDLES_POLL_MS,
   });
 }
 
