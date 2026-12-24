@@ -48,6 +48,20 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-24 · P6 / Task 8: review và sửa (phần không cần máy ảo)
+- **Đã làm:** `security-checklist.md` (`28fe813`); `reviewer` đọc Task 2–7: 2 lỗi chặn merge, 4 nên sửa, 2 gợi ý; sửa cả 8 (`a0714a6`, chi tiết `docs/notes/p6/task-08-review.md`). Mới: chế độ bảo trì, `make staging-maintenance`, `make staging-reinstall`.
+- **Lỗi lộ ra khi chạy cả bộ:** `1 failed, 2267 passed`: test của `tools` để lại umask 077 làm đỏ `test_key_permissions`. Sửa ở `9894692`.
+- **Bằng chứng (phiên chính chạy trên `a0714a6`):** `make check` exit 0: 2345 passed, 49 deselected (17 phút 12), coverage gate passed, imports 12 kept 0 broken, `ansible-check` passed, web 137, landing 12.
+- **CHƯA kiểm:** chưa có lượt `reviewer` thứ hai cho phần sửa; `/code-review high` để sau Task 3; diễn tập trên máy ảo; mọi thứ trên VPS.
+
+**Điểm nghẽn chờ Khánh (24/12/2026):**
+1. Cho phép sửa `deploy/compose`, `deploy/traefik` → làm nốt Task 3.
+2. Luật chặn Claude đọc khoá age trong `.claude/settings.json`, rồi `make age-key` và cất bản sao → xong Task 4 (cần thêm khoá VPS).
+3. Cài QEMU (`docs/runbooks/vm.md`) → `make vm-check`, diễn tập Task 8.
+4. Cho phép bật stack dev → e2e, smoke, migration 0007 của Task 1.
+5. Đồng ý push và mở PR → kiểm `images-trial`, rồi GHCR sau khi merge.
+6. VPS Ubuntu 24.04, Tailscale, DNS, bot cảnh báo → Task 9.
+
 ### 2026-12-24 · P6 / Task 5: Ansible (chưa chạy trên máy ảo hay VPS)
 - **Đã làm** (subagent viết, phiên chính đọc các role và chạy lại kiểm tra): `deploy/ansible/` (base, ssh, tailscale, firewall, docker, hub), `hub_tools/{vm,port_scan}.py`, `make ansible-check` (trong `make check`), `server-bootstrap`, `server-apply`, `vm-up`, `vm-check`, `vm-down`; runbook `vm.md` (`6609bc7`).
 - **Bằng chứng:** RED `ImportError: cannot import name 'port_scan' from 'hub_tools'`; test đọc role `16 failed, 2 passed`. Chạy lại: tools 588 passed, 5 deselected (389.37s; 5 test cần máy ảo); lint, types (529 file), imports 12 kept 0 broken, `ansible-check` sạch.
