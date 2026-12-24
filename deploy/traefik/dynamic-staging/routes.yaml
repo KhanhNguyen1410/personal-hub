@@ -1,0 +1,72 @@
+# Copy of dynamic/routes.yaml behind the public name; test_staging_gateway.py compares the two.
+# Another host gets no route at all, so the address of the server alone answers 404.
+http:
+  routers:
+    # WATCH: `/v1/auth/token` (client credentials) chỉ nội bộ (ADR-010). Cả hai router của core loại
+    # nó ra, nên request rơi xuống `landing` và nhận 404 của nginx. Thêm router core mới thì loại
+    # nó ra tương tự.
+    core-auth:
+      entryPoints: [websecure]
+      rule: 'Host(`{{ env `HUB_CORE_PUBLIC_ORIGIN` | trimPrefix `https://` }}`) && PathPrefix(`/api/core/v1/auth`) && !PathPrefix(`/api/core/v1/auth/token`)'
+      priority: 20
+      middlewares: [auth-ratelimit, strip-core, security-headers, cors, staging-headers]
+      service: core
+      tls: &tls
+        # Empty in tests: then nobody asks Let's Encrypt for anything.
+        certResolver: '{{ env `HUB_GATEWAY_CERT_RESOLVER` }}'
+    core-api:
+      entryPoints: [websecure]
+      rule: 'Host(`{{ env `HUB_CORE_PUBLIC_ORIGIN` | trimPrefix `https://` }}`) && PathPrefix(`/api/core/v1`) && !PathPrefix(`/api/core/v1/auth/token`)'
+      priority: 10
+      middlewares: [api-ratelimit, strip-core, security-headers, cors, staging-headers]
+      service: core
+      tls: *tls
+    learning-api:
+      entryPoints: [websecure]
+      rule: 'Host(`{{ env `HUB_CORE_PUBLIC_ORIGIN` | trimPrefix `https://` }}`) && PathPrefix(`/api/learning/v1`)'
+      priority: 10
+      middlewares: [api-ratelimit, strip-learning, security-headers, cors, staging-headers]
+      service: learning
+      tls: *tls
+    trading-api:
+      entryPoints: [websecure]
+      rule: 'Host(`{{ env `HUB_CORE_PUBLIC_ORIGIN` | trimPrefix `https://` }}`) && PathPrefix(`/api/trading/v1`)'
+      priority: 10
+      middlewares: [api-ratelimit, strip-trading, security-headers, cors, staging-headers]
+      service: trading
+      tls: *tls
+    web:
+      entryPoints: [websecure]
+      rule: 'Host(`{{ env `HUB_CORE_PUBLIC_ORIGIN` | trimPrefix `https://` }}`) && PathPrefix(`/hub`)'
+      priority: 5
+      middlewares: [security-headers-web, staging-headers]
+      service: web
+      tls: *tls
+    landing:
+      entryPoints: [websecure]
+      rule: 'Host(`{{ env `HUB_CORE_PUBLIC_ORIGIN` | trimPrefix `https://` }}`) && PathPrefix(`/`)'
+      priority: 1
+      middlewares: [security-headers-landing, staging-headers]
+      service: landing
+      tls: *tls
+  services:
+    landing:
+      loadBalancer:
+        servers:
+          - url: "http://landing:80"
+    web:
+      loadBalancer:
+        servers:
+          - url: "http://web:80"
+    core:
+      loadBalancer:
+        servers:
+          - url: "http://core:8000"
+    learning:
+      loadBalancer:
+        servers:
+          - url: "http://learning:8000"
+    trading:
+      loadBalancer:
+        servers:
+          - url: "http://trading:8000"

@@ -7,7 +7,15 @@ from prometheus_client import Counter
 
 from core.application.ports import AuditLog
 
-COUNTED_ACTIONS: Final = ("login_succeeded", "login_failed", "login_blocked", "refresh_reused")
+COUNTED_ACTIONS: Final = (
+    "login_succeeded",
+    "login_failed",
+    "login_mfa_failed",
+    "login_blocked",
+    "refresh_reused",
+    "reauthentication_failed",
+    "mfa_setup_rejected",
+)
 
 AUTH_EVENTS: Final = Counter(
     "hub_auth_events_total", "Logins and refresh-token reuse, by outcome.", ["event"]

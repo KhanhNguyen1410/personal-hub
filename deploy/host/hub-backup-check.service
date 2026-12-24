@@ -1,0 +1,14 @@
+# Alerts through the alert bot when the newest backup is older than 26 hours.
+[Unit]
+Description=Check the age of the newest Hub backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/hub/hub_backup.py --config /etc/hub/backup.toml check-age
+TimeoutStartSec=5min
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true

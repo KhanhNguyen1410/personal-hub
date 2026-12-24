@@ -18,6 +18,12 @@ repos:
         entry: npx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true
         language: system
         types_or: [ts, tsx, javascript, json, css]
+      # gitleaks looks for known shapes of secrets; this one refuses anything readable.
+      - id: encrypted-secrets
+        name: encrypted secrets
+        entry: uv run python -m hub_tools.encrypted_secrets
+        language: system
+        files: ^deploy/secrets/
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
@@ -26,6 +32,7 @@ repos:
     rev: v6.0.0
     hooks:
       - id: check-yaml
+        args: [--unsafe] # syntax only: `!reset` in staging.yaml is a tag of Compose
       - id: check-toml
       - id: end-of-file-fixer
       - id: trailing-whitespace

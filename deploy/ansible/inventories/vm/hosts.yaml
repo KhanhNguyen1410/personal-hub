@@ -1,0 +1,13 @@
+# The throwaway machine of `make vm-up` (docs/runbooks/vm.md). Its key and options come from hub_tools.
+all:
+  hosts:
+    hub-vm:
+      ansible_host: localhost
+      ansible_port: 2222
+      ansible_user: ops
+      # No Tailscale account here: QEMU's own network card plays its part, the other one is "public".
+      tailscale_enabled: false
+      firewall_admin_interface: admin0
+      firewall_admin_host: localhost
+      firewall_admin_port: 2222
+      hub_alerts_enabled: false

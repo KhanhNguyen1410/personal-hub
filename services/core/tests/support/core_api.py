@@ -1,8 +1,11 @@
 """Shared by the integration tests of the HTTP API."""
 
-from collections.abc import Awaitable, Callable
+import base64
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
+import pyotp
 from core_fakes import FakeNotifier, RecordingSignaler
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -30,6 +33,25 @@ ISSUER = "https://hub.test/api/core"
 ORIGIN = "https://hub.test"
 PASSWORD = "correct horse battery"
 CLIENT_SECRET = "s3rvice-secret-that-is-at-least-32-characters"
+MFA_KEY = base64.urlsafe_b64encode(bytes(range(32))).decode()
+STEP_SECONDS = 30
+
+
+@dataclass(frozen=True, slots=True)
+class Authenticator:
+    """The phone of an enrolled user, plus the recovery codes on paper."""
+
+    secret: str
+    recovery_codes: Sequence[str]
+
+    def code(self, ahead: int = 0) -> str:
+        """The code shown now, or `ahead` steps later.
+
+        WATCH: only 0 and 1 are safe in tests. An earlier code may expire between here and the
+        server when a 30-second step ends in between.
+        """
+        step = int(datetime.now(UTC).timestamp()) // STEP_SECONDS + ahead
+        return pyotp.TOTP(self.secret).generate_otp(step)
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,5 +60,6 @@ class Api:
     engine: AsyncEngine
     add_user: Callable[..., Awaitable[None]]
     add_client: Callable[..., Awaitable[None]]
+    enroll: Callable[..., Awaitable[Authenticator]]
     notifier: FakeNotifier
     signaler: RecordingSignaler | None = None

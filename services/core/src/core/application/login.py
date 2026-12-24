@@ -1,24 +1,29 @@
 """Log a user in: check the password, open a refresh-token family, issue an access token."""
 
 import hashlib
-import math
 import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from core.application.attempts import AttemptGate
 from core.application.ports import (
     AccessTokenIssuer,
     AuditLog,
     Clock,
     IssuedAccessToken,
-    LoginAttempts,
     Notifier,
     PasswordVerifier,
     RefreshTokenRepository,
     UserRepository,
 )
-from core.domain.errors import InvalidCredentials, LoginBlocked
+from core.application.second_factor import Factor, SecondFactor
+from core.domain.errors import (
+    InvalidCredentials,
+    InvalidMfaCode,
+    MfaEnrollmentRequired,
+    MfaRequired,
+)
 from core.domain.users import RefreshRecord, User
 
 REFRESH_TOKEN_BYTES = 32
@@ -56,6 +61,7 @@ class LoginPolicy:
     refresh_ttl_seconds: int
     # A valid hash of a random password: verifying against it costs the same as a real user.
     dummy_hash: str
+    mfa_required: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -74,39 +80,61 @@ class Login:
     passwords: PasswordVerifier
     issuer: AccessTokenIssuer
     clock: Clock
-    attempts: LoginAttempts
+    gate: AttemptGate
+    second_factor: SecondFactor
     notifier: Notifier
     policy: LoginPolicy
 
-    async def __call__(self, username: str, password: str, *, ip: str) -> LoginResult:
-        """Authenticate and start a session.
+    async def __call__(
+        self, username: str, password: str, *, ip: str, code: str | None = None
+    ) -> LoginResult:
+        """Authenticate and start a session. `code` is a one-time code or a recovery code.
 
         Raises:
+            LoginBlocked: too many failures from this address.
             InvalidCredentials: unknown user or wrong password, indistinguishable by design.
+            MfaRequired: right password, `code` missing.
+            InvalidMfaCode: right password, wrong or already used `code`.
+            MfaEnrollmentRequired: right password, but this server wants 2FA and there is none.
         """
-        await self._reserve_attempt(username, ip)
+        await self.gate.admit(username, ip)
         user = await self._authenticate(username, password)
         if user is None:
             await self.audit.record("login_failed", actor=username, ip=ip)
             raise InvalidCredentials
+        # WATCH: chỉ hỏi mã sau khi mật khẩu đúng. Hỏi trước thì người lạ biết user nào có 2FA.
+        factor = await self._check_second_factor(user, code, ip)
         await self._upgrade_hash_if_outdated(user, password)
         result = await self._open_session(user)
-        await self.attempts.clear(ip)
+        # WATCH: chỉ xoá bộ đếm khi đủ cả hai yếu tố; xoá lúc mới đúng mật khẩu thì kẻ đã biết mật
+        # khẩu đoán mã thoải mái.
+        await self.gate.clear(ip)
         await self._warn_if_new_ip(username, ip)
-        await self.audit.record("login_succeeded", actor=username, ip=ip)
+        details = {"factor": factor} if factor else None
+        await self.audit.record("login_succeeded", actor=username, ip=ip, details=details)
         return result
 
-    async def _reserve_attempt(self, username: str, ip: str) -> None:
-        # LEARN: ghi trước một lần thất bại rồi mới chạy argon2; đăng nhập đúng thì `clear`.
-        # Nếu đếm sau argon2, N request song song cùng qua cổng "chưa bị chặn" và mỗi cái được
-        # đoán một mật khẩu. Không giữ khoá dòng qua argon2: mỗi request chờ sẽ chiếm một
-        # connection (pool nhỏ), tự nó thành đường DoS.
-        # WATCH: chạy TRƯỚC argon2, để một IP bị chặn không còn tốn CPU của ta.
-        now = self.clock()
-        blocked_until = await self.attempts.reserve(ip, now=now)
-        if blocked_until is not None:
-            await self.audit.record("login_blocked", actor=username, ip=ip)
-            raise LoginBlocked(retry_after=math.ceil((blocked_until - now).total_seconds()))
+    async def _check_second_factor(self, user: User, code: str | None, ip: str) -> Factor | None:
+        device = await self.second_factor.device_of(user.id)
+        if device is None:
+            if not self.policy.mfa_required:
+                return None
+            await self.audit.record("login_mfa_not_enrolled", actor=user.username, ip=ip)
+            raise MfaEnrollmentRequired
+        if not code or not code.strip():
+            await self.audit.record("login_mfa_required", actor=user.username, ip=ip)
+            raise MfaRequired
+        factor = await self.second_factor.use(device, code)
+        if factor is None:
+            await self.audit.record("login_mfa_failed", actor=user.username, ip=ip)
+            # Backoff is per address, so many addresses can still guess: the owner must hear of it.
+            await self.notifier.notify(
+                "login_mfa_failed",
+                severity="warning",
+                details={"username": user.username, "ip": ip},
+            )
+            raise InvalidMfaCode
+        return factor
 
     async def _warn_if_new_ip(self, username: str, ip: str) -> None:
         known = await self.audit.recent_successful_ips(username, limit=KNOWN_IP_WINDOW)

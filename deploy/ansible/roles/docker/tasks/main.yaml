@@ -1,0 +1,63 @@
+- name: Download the signing key of the packages
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /usr/share/keyrings/docker.asc
+    checksum: "{{ docker_key_checksum }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Add the package source
+  ansible.builtin.deb822_repository:
+    name: docker
+    uris: https://download.docker.com/linux/ubuntu
+    suites: noble
+    components: stable
+    signed_by: /usr/share/keyrings/docker.asc
+  register: docker_source
+
+- name: Create the folders of the settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /etc/docker
+    - /etc/systemd/system/docker.service.d
+
+# Before the packages: Docker starts as soon as it is installed.
+- name: Start Docker only behind the firewall
+  ansible.builtin.copy:
+    src: require-firewall.conf
+    dest: /etc/systemd/system/docker.service.d/require-firewall.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Docker
+
+- name: Limit the logs of containers that set no limit
+  ansible.builtin.copy:
+    src: daemon.json
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Docker
+
+- name: Install Docker and Compose
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+    update_cache: "{{ docker_source is changed }}"
+
+- name: Start Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started

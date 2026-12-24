@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { expect, test } from "vitest";
 import { createAppRouter } from "../src/router";
+import { CORE, serve } from "./helpers";
 import { server } from "./setup";
 
 function renderAt(path: string) {
@@ -119,4 +120,70 @@ test("logout returns to the login page", async () => {
 
   await screen.findByRole("button", { name: "Đăng nhập" });
   expect(router.state.location.pathname).toBe("/login");
+});
+
+test("right password without a code reveals the code field and sends both", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  serve([CORE]);
+  server.use(
+    http.post("*/api/core/v1/auth/login", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      bodies.push(body);
+      return body.code
+        ? HttpResponse.json({ access_token: "t", expires_in: 900 })
+        : HttpResponse.json(problem("mfa-required", 401, "A second factor is required"), {
+            status: 401,
+          });
+    }),
+  );
+  renderAt("/hub/login");
+  expect(await screen.findByLabelText("Mật khẩu")).toBeInTheDocument();
+  expect(screen.queryByLabelText(/Mã xác thực/)).not.toBeInTheDocument();
+
+  await submit("right");
+  const code = await screen.findByLabelText(/Mã xác thực/);
+  expect(code).toHaveFocus();
+  // Being asked for the code is the next step, not an error.
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.type(code, "123456");
+  await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+
+  expect(await screen.findByText("Xin chào, khanh.")).toBeInTheDocument();
+  expect(bodies).toEqual([
+    { username: "khanh", password: "right" },
+    { username: "khanh", password: "right", code: "123456" },
+  ]);
+});
+
+test("a wrong code is explained, and the code field is emptied for the next one", async () => {
+  server.use(
+    http.post("*/api/core/v1/auth/login", async ({ request }) => {
+      const { code } = (await request.json()) as { code?: string };
+      const slug = code ? "invalid-mfa-code" : "mfa-required";
+      return HttpResponse.json(problem(slug, 401, "x"), { status: 401 });
+    }),
+  );
+  renderAt("/hub/login");
+  await submit("right");
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText(/Mã xác thực/), "000000");
+
+  await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Mã sai hoặc đã dùng");
+  expect(screen.getByLabelText(/Mã xác thực/)).toHaveValue("");
+});
+
+test("a user without 2FA on a strict server learns what to do", async () => {
+  server.use(
+    http.post("*/api/core/v1/auth/login", () =>
+      HttpResponse.json(problem("mfa-enrollment-required", 403, "x"), { status: 403 }),
+    ),
+  );
+  renderAt("/hub/login");
+
+  await submit("right");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("enroll-mfa");
 });

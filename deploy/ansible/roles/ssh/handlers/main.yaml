@@ -1,0 +1,5 @@
+# Reload keeps the running connections.
+- name: Reload the SSH server
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded

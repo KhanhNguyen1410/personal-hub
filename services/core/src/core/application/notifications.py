@@ -13,6 +13,18 @@ from core.domain.notifications import Message, Notification, Severity
 # One table for every event `core` raises itself: (title, body template over `details`).
 TEMPLATES: Final[Mapping[str, tuple[str, str]]] = {
     "login_from_new_ip": ("Đăng nhập từ IP mới", "Tài khoản {username} vừa đăng nhập từ {ip}."),
+    "login_mfa_failed": (
+        "Đúng mật khẩu nhưng sai mã 2FA",
+        "Tài khoản {username}, từ {ip}. Nếu không phải bạn thì mật khẩu đã lộ, hãy đổi ngay.",
+    ),
+    "mfa_device_changed": (
+        "Đã đổi thiết bị 2FA",
+        "Thực hiện từ {ip}. Nếu không phải bạn, hãy chạy reset-mfa trên máy chủ.",
+    ),
+    "recovery_codes_replaced": (
+        "Đã tạo lại mã khôi phục",
+        "Thực hiện từ {ip}. Nếu không phải bạn, hãy chạy reset-mfa trên máy chủ.",
+    ),
     "refresh_token_reused": (
         "Phiên đăng nhập bị dùng lại",
         "Refresh token của người dùng {user_id} bị dùng lại từ {ip}; phiên đó đã bị huỷ.",

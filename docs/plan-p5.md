@@ -557,7 +557,7 @@ Thời hạn 120 s: activity thử 5 lần (chờ 1+2+4+8 s), rule chạy mỗi 
 - [x] **Bước 1:** `mkdir -p .claude/tmp && git diff main...HEAD > .claude/tmp/review.diff`; gọi `reviewer` với trọng tâm: 5 mục Review Focus; mọi nơi ghi attribute lên span; label có cardinality cao; cổng publish; hai secret mới; interceptor có thể đổi command của workflow không.
 - [x] **Bước 2:** sửa mọi mục "nên sửa" (test đỏ trước); mục không sửa ghi lý do. Chạy `/code-review high`.
 - [x] **Bước 3:** `/phase-close`: `docs/learn/p5.md` (sơ đồ log/trace/metric/cảnh báo; 5–10 đoạn `file:dòng`; contextvars, baggage, histogram, cardinality, sampling; lỗi thường gặp; thứ tự đọc), `docs/notes/p5/rulings.md`, `harness.md` mục P5, `CLAUDE.md` (dòng `make obs-*`; file vẫn ≤ 80 dòng), skill `/new-service` thêm bước khai log, metric, target.
-- [ ] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR.
+- [x] **Bước 4:** hỏi Khánh trước khi push và trước khi merge PR. (PR #15, merge 23/12/2026.)
 
 **Tiêu chí xong:** bảng Nghiệm thu P5 tick hết; CI xanh; Khánh đồng ý merge.
 
@@ -575,7 +575,7 @@ Thời hạn 120 s: activity thử 5 lần (chờ 1+2+4+8 s), rule chạy mỗi 
 - [x] Tổng `mem_limit` cụm quan sát = 1,5 GB, có số đo thật (Task 4, 7).
 - [x] Replay mọi history cũ xanh, không sửa workflow (Task 1).
 - [x] Không lệnh nào gửi tới Bybit trong P5 (Task 7 đếm trên máy giả).
-- [ ] Review `reviewer` (Opus) đã xử lý; CI xanh; `docs/learn/p5.md` và `docs/notes/p5/` đủ (Task 8).
+- [x] Review `reviewer` (Opus) đã xử lý; CI xanh (run `51345554265`, `51350739159`); `docs/learn/p5.md` và `docs/notes/p5/` đủ (Task 8).
 
 ## Quyết định đã chốt cho P5
 

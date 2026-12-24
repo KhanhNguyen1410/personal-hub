@@ -1,0 +1,3 @@
+- name: Read the units again
+  ansible.builtin.systemd_service:
+    daemon_reload: true

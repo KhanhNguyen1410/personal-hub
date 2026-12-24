@@ -1,0 +1,56 @@
+- name: Start Tailscale
+  ansible.builtin.systemd_service:
+    name: tailscaled
+    enabled: true
+    state: started
+
+- name: Ask whether the server is in the network already
+  ansible.builtin.command: tailscale status --json
+  changed_when: false
+  register: tailscale_status
+
+- name: Log in
+  when: (tailscale_status.stdout | from_json).BackendState != "Running"
+  block:
+    - name: Ask for the auth key
+      ansible.builtin.pause:
+        prompt: "Tailscale auth key (one use, not shown while you type)"
+        echo: false
+      register: tailscale_answer
+      no_log: true
+      when: tailscale_auth_key is not defined
+
+    - name: Refuse to go on without one
+      ansible.builtin.assert:
+        that: (tailscale_auth_key | default(tailscale_answer.user_input)) is match('tskey-auth-\S+$')
+        fail_msg: "That is not an auth key. Make one on the Keys page of the Tailscale admin console."
+        quiet: true
+      no_log: true
+
+    # A file in memory: an argument would be readable by every process on the server.
+    - name: Hand over the auth key
+      ansible.builtin.copy:
+        content: "{{ tailscale_auth_key | default(tailscale_answer.user_input) }}"
+        dest: /run/hub-tailscale-auth
+        owner: root
+        group: root
+        mode: "0600"
+      changed_when: true
+      no_log: true
+
+    # The server keeps its own DNS: names must resolve even when Tailscale is down.
+    - name: Join
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - up
+          - --auth-key=file:/run/hub-tailscale-auth
+          - "--hostname={{ inventory_hostname }}"
+          - --accept-dns=false
+          - --timeout=60s
+      changed_when: true
+  always:
+    - name: Remove the auth key from the server
+      ansible.builtin.file:
+        path: /run/hub-tailscale-auth
+        state: absent

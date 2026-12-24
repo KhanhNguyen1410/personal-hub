@@ -5,12 +5,15 @@ Lives outside `tests/unit` so unit and integration tests can import it (`pythonp
 
 import asyncio
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
+from core.application.notifications import TEMPLATES, UNKNOWN, describe
 from core.application.ports import IssuedAccessToken
 from core.domain.backoff import AttemptState, active_block, next_state
+from core.domain.mfa import Activation, MfaDevice, MfaSummary, hash_recovery_code
+from core.domain.notifications import Message
 from core.domain.users import RefreshRecord, User
 
 NOW = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
@@ -167,19 +170,21 @@ class Clock:
 
 
 class FakeNotifier:
-    """Records `(event, severity)` of every notification."""
+    """Records `(event, severity)` of every notification, and the text the owner would read."""
 
     def __init__(self) -> None:
         self.events: list[tuple[str, str]] = []
+        self.messages: list[Message] = []
 
     async def notify(
         self,
         event: str,
         *,
         severity: str,
-        details: Mapping[str, object],  # noqa: ARG002
+        details: Mapping[str, object],
     ) -> None:
-        self.events.append((event, severity))  # `details` is ignored on purpose
+        self.events.append((event, severity))
+        self.messages.append(describe(event, details=details))
 
 
 class RecordingSignaler:
@@ -190,3 +195,113 @@ class RecordingSignaler:
 
     async def wake(self, workflow_id: str, approval_id: uuid.UUID) -> None:
         self.woken.append((workflow_id, approval_id))
+
+
+class FakeOtp:
+    """The valid code is the step number itself, six digits, so tests can compute it."""
+
+    @staticmethod
+    def code(now: datetime, drift: int = 0) -> str:
+        return f"{(int(now.timestamp()) // 30 + drift) % 1_000_000:06d}"
+
+    def new_secret(self) -> str:
+        return f"secret-{uuid.uuid4()}"
+
+    def uri(self, secret: str, username: str) -> str:
+        return f"otpauth://totp/{username}?secret={secret}"
+
+    def matching_step(self, secret: str, code: str, *, now: datetime) -> int | None:  # noqa: ARG002
+        step = int(now.timestamp()) // 30
+        return next((step + d for d in (-1, 0, 1) if self.code(now, d) == code), None)
+
+
+class FakeMfa:
+    """Same rules as the SQL repository: a step only moves forward, a recovery code works once."""
+
+    def __init__(self) -> None:
+        self.confirmed: dict[uuid.UUID, tuple[MfaDevice, datetime]] = {}
+        self.waiting: dict[uuid.UUID, MfaDevice] = {}
+        self.last_step: dict[uuid.UUID, int] = {}
+        self.codes: dict[uuid.UUID, set[bytes]] = {}
+
+    def enroll(self, user_id: uuid.UUID, *recovery_codes: str) -> None:
+        device = MfaDevice(id=uuid.uuid4(), user_id=user_id, secret="s", created_at=NOW)
+        self.confirmed[user_id] = (device, NOW)
+        self.codes[user_id] = {hash_recovery_code(code) for code in recovery_codes}
+
+    async def summary(self, user_id: uuid.UUID) -> MfaSummary | None:
+        found = self.confirmed.get(user_id)
+        if found is None:
+            return None
+        left = len(self.codes.get(user_id, ()))
+        return MfaSummary(confirmed_at=found[1], recovery_codes_left=left)
+
+    async def active(self, user_id: uuid.UUID) -> MfaDevice | None:
+        found = self.confirmed.get(user_id)
+        return found[0] if found else None
+
+    async def pending(self, user_id: uuid.UUID) -> MfaDevice | None:
+        return self.waiting.get(user_id)
+
+    async def start(self, device: MfaDevice, *, proven_by: uuid.UUID | None) -> bool:
+        current = self.confirmed.get(device.user_id)
+        if (current[0].id if current else None) != proven_by:
+            return False
+        self.waiting[device.user_id] = device
+        return True
+
+    async def cancel(self, user_id: uuid.UUID) -> None:
+        self.waiting.pop(user_id, None)
+
+    async def activate(self, device: MfaDevice, activation: Activation) -> bool:
+        if self.waiting.get(device.user_id) != device:
+            return False
+        del self.waiting[device.user_id]
+        self.confirmed[device.user_id] = (device, activation.now)
+        self.last_step[device.id] = activation.step
+        self.codes[device.user_id] = set(activation.code_hashes)
+        return True
+
+    async def consume_step(self, device_id: uuid.UUID, step: int) -> bool:
+        if self.last_step.get(device_id, -1) >= step:
+            return False
+        self.last_step[device_id] = step
+        return True
+
+    async def consume_recovery(
+        self,
+        user_id: uuid.UUID,
+        code_hash: bytes,
+        *,
+        now: datetime,  # noqa: ARG002
+    ) -> bool:
+        if code_hash not in self.codes.get(user_id, set()):
+            return False
+        self.codes[user_id].remove(code_hash)
+        return True
+
+    async def replace_recovery(
+        self,
+        proven_by: MfaDevice,
+        code_hashes: Sequence[bytes],
+        *,
+        now: datetime,  # noqa: ARG002
+    ) -> bool:
+        if await self.active(proven_by.user_id) != proven_by:
+            return False
+        self.codes[proven_by.user_id] = set(code_hashes)
+        return True
+
+    async def remove(self, user_id: uuid.UUID) -> bool:
+        self.waiting.pop(user_id, None)
+        self.codes.pop(user_id, None)
+        return self.confirmed.pop(user_id, None) is not None
+
+
+def assert_readable(message: Message, *facts: str) -> None:
+    """The event has a template of its own (so no service can post it) and every blank is filled."""
+    assert message.title not in TEMPLATES
+    assert message.title in {title for title, _ in TEMPLATES.values()}
+    assert UNKNOWN not in message.body
+    for fact in facts:
+        assert fact in message.body

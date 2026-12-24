@@ -47,6 +47,28 @@ refresh_tokens = Table(
     Index("ix_refresh_tokens_family_id", "family_id"),
 )
 
+user_mfa = Table(
+    "user_mfa",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("user_id", UUID(as_uuid=True), ForeignKey("core.users.id"), nullable=False),
+    # nonce + AES-256-GCM ciphertext (adapters/mfa_cipher.py)
+    Column("secret_sealed", LargeBinary, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("confirmed_at", DateTime(timezone=True)),
+    # The last 30-second step a code was accepted for; codes of that step or before are spent.
+    Column("last_used_step", BigInteger),
+)
+
+mfa_recovery_codes = Table(
+    "mfa_recovery_codes",
+    metadata,
+    Column("user_id", UUID(as_uuid=True), ForeignKey("core.users.id"), primary_key=True),
+    Column("code_hash", LargeBinary, primary_key=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("used_at", DateTime(timezone=True)),
+)
+
 login_attempts = Table(
     "login_attempts",
     metadata,

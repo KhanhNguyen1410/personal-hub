@@ -325,7 +325,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum by (event) (increase(hub_auth_events_total{event=~\"login_failed|login_blocked|refresh_reused\"}[5m]))",
+          "expr": "sum by (event) (increase(hub_auth_events_total{event=~\"login_failed|login_mfa_failed|login_blocked|refresh_reused|reauthentication_failed|mfa_setup_rejected\"}[5m]))",
           "legendFormat": "{{event}}"
         },
         {

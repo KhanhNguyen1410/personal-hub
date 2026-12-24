@@ -1,0 +1,144 @@
+# Staging, on top of compose.yaml: images by digest, no dev credentials, only 80 and 443 public.
+# Run by deploy/host/hub_deploy.py; the contract between the two is docs/notes/p6/task-06-deploy.md.
+# `make staging-config` prints the result, test_staging_compose.py checks it.
+#
+# LEARN: `!reset null` xoá một khoá của file nền, `!override` thay cả danh sách thay vì nối thêm.
+# WATCH: thêm service vào compose.yaml thì thêm vào đây: image theo digest, restart, logging.
+name: personal-hub-staging
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+# WATCH: không dùng `restart: always`: nó tự bật lại sau reboot, giữa lúc bảo trì để khôi phục.
+x-lasting: &lasting
+  restart: unless-stopped
+  logging: *logging
+
+# Jobs run before the services of a new release start. `restart: "no"` comes from compose.yaml.
+x-migration: &migration
+  logging: *logging
+  labels:
+    hub.deploy.step: migrate
+
+services:
+  postgres:
+    <<: *lasting
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    # Backup, restore and deploy use `docker exec`.
+    ports: !reset []
+
+  core-migrate:
+    <<: *migration
+    build: !reset null
+    image: ${HUB_IMAGE_CORE:?}
+
+  core:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_CORE:?}
+    environment:
+      HUB_CORE_PUBLIC_ORIGIN: ${HUB_CORE_PUBLIC_ORIGIN:?}
+      HUB_CORE_ISSUER: ${HUB_CORE_ISSUER:?}
+      # Written out, so that no variable can switch it off.
+      HUB_CORE_MFA_REQUIRED: "true"
+      HUB_CORE_MFA_KEY: ${HUB_CORE_MFA_KEY:?}
+      HUB_CORE_STRICT_KEY_PERMISSIONS: "true"
+      HUB_DEV_USERNAME: !reset null
+      HUB_DEV_PASSWORD: !reset null
+      # hub_deploy.py passes a secret to `docker exec` when it registers the client.
+      HUB_SERVICE_SECRET_LEARNING_WORKER: !reset null
+      HUB_SERVICE_SECRET_TRADING_WORKER: !reset null
+      HUB_SERVICE_SECRET_TELEGRAM_BOT: !reset null
+    volumes:
+      # Replaces the mount at /keys. In memory, 0400, owned by the user of the container.
+      - ${HUB_CORE_KEYS_HOST_DIR:?}:/keys:ro
+
+  learning-migrate:
+    <<: *migration
+    build: !reset null
+    image: ${HUB_IMAGE_LEARNING:?}
+
+  learning:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_LEARNING:?}
+
+  learning-worker:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_LEARNING:?}
+    environment:
+      HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_LEARNING_WORKER:?}
+
+  trading-migrate:
+    <<: *migration
+    build: !reset null
+    image: ${HUB_IMAGE_TRADING:?}
+
+  trading:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_TRADING:?}
+
+  trading-worker:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_TRADING:?}
+    # It stops when the exchange does not answer. That says nothing about a release, so hub_deploy.py
+    # sends a message instead of going back.
+    labels:
+      hub.deploy.optional: "true"
+    environment:
+      HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_TRADING_WORKER:?}
+
+  web:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_WEB:?}
+
+  landing:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_LANDING:?}
+
+  gateway:
+    <<: *lasting
+    image: traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
+    command: ["--configFile=/etc/traefik/config/traefik.staging.yaml"]
+    environment:
+      HUB_CORE_PUBLIC_ORIGIN: ${HUB_CORE_PUBLIC_ORIGIN:?}
+      HUB_GATEWAY_CERT_RESOLVER: ${HUB_GATEWAY_CERT_RESOLVER:?}
+    # WATCH: phải ghi 0.0.0.0. Bỏ trống thì Docker nghe cả IPv6 và khách IPv6 có thể mang chung IP của
+    # Docker: chặn đăng nhập theo IP khi đó chặn nhầm mọi người. Không mở UDP (HTTP/3).
+    ports: !override
+      - "0.0.0.0:80:80/tcp"
+      - "0.0.0.0:443:443/tcp"
+    volumes: !override
+      - ../traefik:/etc/traefik/config:ro
+      # Certificates and the Let's Encrypt account. Lost: new ones are requested, at most 5 a week.
+      - gateway_acme:/acme
+
+  temporal-schema:
+    <<: *migration
+    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+
+  temporal:
+    <<: *lasting
+    image: temporalio/server:1.33.0@sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518
+
+  temporal-namespace:
+    logging: *logging
+    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+    # Every start, a rollback included: it does nothing when the namespace exists.
+    labels:
+      hub.deploy.step: setup
+
+  temporal-ui:
+    <<: *lasting
+    image: temporalio/ui:2.61.0@sha256:182cf87609221e4629beb63e81642c04933b4527681f2ac0a669188e4cd2901a
+
+volumes:
+  gateway_acme:

@@ -1,0 +1,6 @@
+# WATCH: reload, không restart. docker.service có `Requires=` unit này nên restart nó sẽ kéo Docker, và
+# mọi container, xuống theo.
+- name: Load the firewall rules
+  ansible.builtin.systemd_service:
+    name: hub-firewall
+    state: reloaded

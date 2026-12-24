@@ -9,6 +9,7 @@ from core.application.ports import (
     AccessTokenIssuer,
     AuditLog,
     Clock,
+    MfaRepository,
     Notifier,
     RefreshTokenRepository,
     UserRepository,
@@ -29,13 +30,16 @@ class RefreshSession:
     issuer: AccessTokenIssuer
     clock: Clock
     refresh_ttl_seconds: int
+    devices: MfaRepository
+    mfa_required: bool
 
     async def __call__(self, refresh_token: str, *, ip: str) -> LoginResult:
         """Trade a refresh token for a new pair, in the same family.
 
         Raises:
             RefreshReused: a token that was already rotated came back.
-            RefreshRejected: unknown, expired, revoked, or issued before a logout-all.
+            RefreshRejected: unknown, expired, revoked, issued before a logout-all, or 2FA became
+                mandatory and the user has no device.
         """
         now = self.clock()
         token_hash = hash_refresh_token(refresh_token)
@@ -46,6 +50,10 @@ class RefreshSession:
         user = await self.users.get(record.user_id)
         if user is None or record.token_version != user.token_version:
             # logout-all bumped the version: this token belongs to a dead session.
+            await self.refresh_tokens.revoke_family(record.family_id, now=now)
+            raise RefreshRejected
+        if self.mfa_required and await self.devices.summary(user.id) is None:
+            # WATCH: bật 2FA mà không chặn ở đây thì phiên mở từ trước sống mãi nhờ xoay token.
             await self.refresh_tokens.revoke_family(record.family_id, now=now)
             raise RefreshRejected
         token, new_record = start_refresh_token(

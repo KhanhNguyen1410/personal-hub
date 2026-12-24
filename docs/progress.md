@@ -5,19 +5,14 @@
 
 ## Trạng thái hiện tại
 
-- **Phase (nhánh này):** P4b Trading giả lập, nhánh `p4b-paper-trading`, đã merge `origin/main` (gồm P5, PR #15). Task 0–5 xong; Task 6 xong phần không cần Khánh. Chỉ commit trên máy, chưa push.
-- **Phase:** P5 Quan sát, nhánh `p5-observability` (tách từ `main` `89d2de6`).
-- **P4:** đã merge qua PR #14 (`89d2de6`, 23/12/2026); CI trên `main` xanh (run `51243589564`, 12m43s).
-- **Nghiệm thu P4 trên sàn thật:** không làm nữa, được thay bằng P4b (ADR-019).
-- **Đang làm dở:** P5 **chưa đóng**. Task 0–6 xong; Task 7 xong; Task 8 xong bước 1–3 (chưa chạy `make e2e`), bước 4 chưa làm. Mọi commit ở trên máy, **chưa push**; CI của phần P5 **chưa chạy**.
-- **Bước tiếp theo:** việc của Khánh ở danh sách ở cuối mục này.
+- **Phase:** P6 CI/CD + staging, nhánh `p6-staging` (tách từ `main` `0dcb02d`). Plan: [plan-p6.md](plan-p6.md).
+- **P5:** đã merge qua PR #15 (`0dcb02d`, 23/12/2026); CI của PR xanh (run `51345554265`, 20m11s) và trên `main` xanh (run `51350739159`, 18m18s), gồm lần đầu chạy bước quan sát và `make e2e` trên GitHub.
+- **P4b:** đã merge qua PR #16 (`e5d5dab`, 24/12/2026); CI của PR xanh (run `51477705871`, 35m47s), gồm `make e2e` 16 passed và `make paper-smoke` 4 passed; CI trên `main` xanh (run `51485754086`). Đã gộp vào `p6-staging`. Còn Task 6 bước 1, 2, 3, 6 của `plan-p4b.md`: chạy thật trên stack dev cùng Khánh. P4b thay cho nghiệm thu P4 trên sàn thật (ADR-019).
+- **Đang làm dở:** xem mục mới nhất bên dưới.
 
-**Việc còn chờ Khánh, theo thứ tự nên làm:**
-1. Đọc hai ruling T8 về tin cảnh báo (cửa sổ 35 phút, không thêm `event` vào `group_by`); muốn khác thì đổi trước khi merge.
-2. Đồng ý push và mở PR; chờ CI xanh (lần đầu chạy bước quan sát trên GitHub), rồi đồng ý merge.
-3. Sau khi merge P5: làm `docs/plan-p4b.md` (trading giả lập trên giá công khai, không cần key; thay nghiệm thu P4 trên testnet), mỗi task một phiên, nhánh `p4b-paper-trading`.
+**Việc còn chờ Khánh:** xem "Bước tiếp theo" của mục mới nhất.
 
-- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy được nó huỷ lệnh và đóng vị thế testnet; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. `make trading-smoke` giờ **dừng** khi thấy halted (không tự release). Nhật ký dev có 2 dòng `e2e_seed`.
+- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy nó đóng vị thế trên tài khoản giả lập; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. Nhật ký dev có 2 dòng `e2e_seed`.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -26,9 +21,10 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên sàn được thay bằng P4b (ADR-019) | [plan-p4.md](plan-p4.md) |
-| P5 Quan sát | 🟡 Đang làm: Task 0–6 xong, Task 7 xong, Task 8 đã review và sửa, chưa push, chưa đóng (nhánh `p5-observability`) | [plan-p5.md](plan-p5.md) |
-| P4b Paper trading | 🟡 Code xong, chưa push; chờ Khánh chạy thật (Task 6 bước 1, 2, 3, 6) (nhánh `p4b-paper-trading`) | [plan-p4b.md](plan-p4b.md) |
-| P6–P8 | ⚪ Chưa bắt đầu | – |
+| P4b Paper trading | 🟡 Code xong, PR #16 đã merge (`e5d5dab`), CI xanh; còn chạy thật cùng Khánh (Task 6 bước 1, 2, 3, 6) | [plan-p4b.md](plan-p4b.md) |
+| P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
+| P6 CI/CD + staging | 🟡 Đang làm (nhánh `p6-staging`) | [plan-p6.md](plan-p6.md) |
+| P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -51,6 +47,103 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-24 · P6 / Task 3, nợ của Task 1, và hai lượt review
+- **Đã làm:** Khánh đồng ý sửa `deploy/compose`, `deploy/traefik`, bật stack dev, thêm luật chặn đọc khoá age. Task 3 xong (`8c93dbd`): `staging.yaml`, `staging.env`, `traefik.staging.yaml`, `dynamic-staging/`, `make staging-config`. Sửa 5 mục của `/code-review high` (`task-08-review.md`).
+- **Lỗ hổng tìm ra khi viết test:** `/api/core/v1/auth%2Ftoken` tới được route nội bộ, cả ở dev. Traefik giờ trả 400.
+- **Bằng chứng:**
+  - RED `ModuleNotFoundError: No module named 'hub_tools.staging_config'`; test đường dẫn đỏ 6 trường hợp `%2F` (staging và dev). GREEN: 101 test cấu hình và gateway.
+  - Stack staging đầy đủ, image thật, bí mật tạm, trên máy dev: 11 container lên, không restart; 5 đường dẫn health đúng; đăng nhập thiếu 2FA trả 403 `mfa-enrollment-required`; `core` không có biến dev; khoá 0400 uid 10001; chạy lại toàn bộ trình tự lần hai không lỗi. RAM khoảng 1,1 GB lúc rảnh.
+  - Chứng chỉ: xin được từ máy chủ ACME giả (Pebble) bằng đúng cấu hình staging.
+  - Stack dev, migration 0007: `make smoke` 30 passed (65.64s); `make e2e` 19 passed (1.2m), gồm 3 test 2FA. Lần e2e đầu 2 test duyệt đỏ vì chưa bật Temporal; CI luôn bật trước.
+  - `make check` trên `4eccabb`: exit 0; 2461 passed, 49 deselected (17 phút 52), coverage gate passed, imports 12 kept 0 broken, `ansible-check` passed, web 137, landing 12.
+- **CI của PR #17, lượt 1 đỏ** (run `51605088509`): `images-trial` qua cả 6 image; `check` đỏ 1/19 e2e vì `net::ERR_NETWORK_CHANGED`: test trước `stop`/`start` container `demo`, Chrome huỷ request đang tải. Sửa: `pause`/`unpause`. Chạy lại ở máy với code cuối: e2e 19 passed, smoke 30 passed.
+- **Lưu ý hạ tầng dev:** stack đã `make down`, migration 0007 đã chạy trên DB dev, kill switch vẫn bật.
+- **CHƯA kiểm:** Let's Encrypt thật, máy ảo, VPS, systemd, Tailscale, GHCR, Telegram; `make obs-smoke`, `make paper-smoke` (CI chạy).
+- **Bước tiếp theo:** CI của PR; rồi các điểm nghẽn dưới đây.
+
+**Điểm nghẽn chờ Khánh:**
+1. Đọc luồng deploy, bí mật, firewall rồi mới merge (điểm dừng bắt buộc của Task 8).
+2. `make age-key`, cất bản sao, điền `.sops.yaml` → Task 4.
+3. Cài QEMU (`docs/runbooks/vm.md`) → `make vm-check`, diễn tập Task 8.
+4. `make enroll-mfa user=<tên>`, quét QR → Task 1.
+5. VPS Ubuntu 24.04, Tailscale, DNS, bot cảnh báo → Task 9. Merge trước bước này.
+
+### 2026-12-24 · P6 / Task 8: review và sửa (phần không cần máy ảo)
+- **Đã làm:** `security-checklist.md` (`28fe813`); `reviewer` đọc Task 2–7: 2 lỗi chặn merge, 4 nên sửa, 2 gợi ý; sửa cả 8 (`a0714a6`, chi tiết `docs/notes/p6/task-08-review.md`). Mới: chế độ bảo trì, `make staging-maintenance`, `make staging-reinstall`.
+- **Lỗi lộ ra khi chạy cả bộ:** `1 failed, 2267 passed`: test của `tools` để lại umask 077 làm đỏ `test_key_permissions`. Sửa ở `9894692`.
+- **Bằng chứng (phiên chính chạy trên `a0714a6`):** `make check` exit 0: 2345 passed, 49 deselected (17 phút 12), coverage gate passed, imports 12 kept 0 broken, `ansible-check` passed, web 137, landing 12.
+- **CHƯA kiểm:** chưa có lượt `reviewer` thứ hai cho phần sửa; `/code-review high` để sau Task 3; diễn tập trên máy ảo; mọi thứ trên VPS.
+
+### 2026-12-24 · P6 / Task 5: Ansible (chưa chạy trên máy ảo hay VPS)
+- **Đã làm** (subagent viết, phiên chính đọc các role và chạy lại kiểm tra): `deploy/ansible/` (base, ssh, tailscale, firewall, docker, hub), `hub_tools/{vm,port_scan}.py`, `make ansible-check` (trong `make check`), `server-bootstrap`, `server-apply`, `vm-up`, `vm-check`, `vm-down`; runbook `vm.md` (`6609bc7`).
+- **Bằng chứng:** RED `ImportError: cannot import name 'port_scan' from 'hub_tools'`; test đọc role `16 failed, 2 passed`. Chạy lại: tools 588 passed, 5 deselected (389.37s; 5 test cần máy ảo); lint, types (529 file), imports 12 kept 0 broken, `ansible-check` sạch.
+- **Trong container (agent chạy, phiên chính không chạy lại):** lần hai `changed=0`; quét 65535 cổng chỉ thấy 80, 443, kể cả sau khi restart Docker.
+- **CHƯA kiểm:** Tailscale, swap và boot thật, IPv6 từ ngoài, `make vm-up` và `make vm-check` (máy chưa có QEMU).
+- **Bước tiếp theo:** phần làm được của Task 8: `security-checklist.md`, `reviewer` cả nhánh.
+
+### 2026-12-24 · P6 / Task 6: deploy tự động và rollback (chưa chạy trên máy chủ)
+- **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `deploy/host/hub_deploy.py`, `hub-deploy.{service,timer}`, `deploy/staging.json`; `make staging-status`, `rollback`, `staging-pause`, `staging-resume`; runbook `deploy-staging.md` (`3689680`).
+- **Bằng chứng:** RED `ModuleNotFoundError: No module named 'hub_deploy'`. Chạy lại trên nhánh: tools 546 passed (486.94s), gồm vòng thật với Docker: bản lỗi tự quay về, rollback tay, giả lập reboot; lint, types (523 file), imports 12 kept 0 broken.
+- **CHƯA kiểm:** VPS, systemd chạy thật, GHCR, SSH, khoá age và tin Telegram thật, stack staging thật (chưa có `staging.yaml`). Integration test viết sau code.
+- **Lưu ý:** job `check` trên CI dài thêm khoảng 4 phút (trần 50 phút; PR #16 đã chạy 35m47s).
+- **Bước tiếp theo:** Task 5, rồi phần làm được của Task 8.
+
+### 2026-12-24 · P6 / Task 7: backup và khôi phục (chưa chạy trên máy chủ)
+- **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `deploy/host/hub_backup.py` và 4 unit systemd; `make backup-pull`, `restore-drill`, `restore`, `orphan-files`; runbook `restore.md` (`b04a000`).
+- **Bằng chứng:** chạy lại trên nhánh: tools 409 passed (167.59s); lint, types (517 file), imports 12 kept 0 broken. Agent đo trên máy dev với dữ liệu giả: drill 32 giây cho DB 769 MB và 400 tài liệu 1 MB.
+- **Làm lại quy trình:** `hub_backup.py` viết trước test, trái TDD. Bù bằng cách phá code có chủ ý ở 8 chỗ, cả 8 test có tên trong plan đều đỏ.
+- **CHƯA kiểm:** systemd chạy thật, SSH, S3, tin Telegram, khoá age thật, schema Temporal thật. `deploy/host` chưa nằm trong cổng coverage.
+- **Bước tiếp theo:** Task 6, 5, rồi phần làm được của Task 8.
+
+### 2026-12-24 · P6 / Task 3 (phần `core`) và Task 4 (phần không bị chặn)
+- **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `HUB_CORE_STRICT_KEY_PERMISSIONS` (`62de1df`); `make age-key`, `staging-secrets`, `staging-recipients`, hook `encrypted-secrets`, runbook xoay và lộ bí mật (`ddb0c5b`).
+- **Bằng chứng:** RED `TypeError: load_keyring() got an unexpected keyword argument 'strict_permissions'`, `ImportError: cannot import name 'encrypted_secrets'`. Chạy lại trên nhánh: core 357, tools 337 passed; lint, types (505 file), imports 12 kept 0 broken. `make staging-secrets` khi chưa có khoá thì dừng và nêu đúng hai ô thiếu.
+- **Bị chặn:** `staging.yaml` và Traefik staging (đang cấm sửa `deploy/compose`, `deploy/traefik`); `staging.enc.yaml` thật (cần khoá age của Khánh và của VPS); luật chặn trong `.claude/settings.json` (cần Khánh duyệt).
+- **Bước tiếp theo:** Task 7, 6, 5 (phần chạy được không cần máy ảo).
+
+### 2026-12-24 · P6 / Task 2: build và đăng image
+- **Đã làm:** job `images-trial` (PR: build, quét, không đăng), `images` và `release` (chỉ `main`); trivy 0.77.0 ghim digest; mọi action ghim SHA; run trên `main` không bị huỷ; `release_manifest.py`; `deploy/release/Dockerfile`; `.trivyignore.yaml` (rỗng).
+- **File đã đổi:** `.github/`, `deploy/release/`, `.trivyignore.yaml`, `.gitignore`, `tools/hub_tools/`, `docs/`. Không đụng `deploy/compose`, `deploy/traefik`.
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`; `make lint types imports`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: No module named 'hub_tools.release_manifest'`; `test_a_failing_command_inside_a_pipe_fails_the_step` `KeyError: 'defaults'`.
+  - `make test s=hub_tools`: `291 passed in 50.92s`; lint sạch; types 498 file sạch; imports 12 kept 0 broken.
+  - actionlint: không báo lỗi. Chạy đúng các script trong YAML trên máy dev, với registry tạm: 6 image build xong, trivy 0 CRITICAL; push xong, digest khớp registry; thiếu digest `web` thì `no valid digest for: ['web']`, exit 1; image phát hành có `manifest.json` và `deploy/`; commit không ở đầu `main` thì không dời `:staging`.
+  - Trivy có chặn thật: `python:3.9.0-slim` có 24 CRITICAL, exit 1; thêm một CVE vào file ngoại lệ thì CVE đó biến mất.
+- **CHƯA chạy:** workflow trên GitHub, gồm quyền ghi GHCR và outputs của matrix. `images-trial` kiểm được khi mở PR; đăng thật chỉ kiểm được sau khi merge (Task 9). Chưa chạy lại test của core, trading, learning vì không đổi.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** P6 Task 3 (cấu hình staging). Còn nợ của Task 1: `make e2e`, `make smoke`, migration 0007 trên DB dev, quét QR bằng điện thoại.
+
+### 2026-12-24 · P6: gộp `main` (P4b, PR #16) vào `p6-staging`
+- **Đã làm:** merge `e5d5dab`; xung đột ở `Makefile` (danh sách `.PHONY`), `progress.md`, `spec.md` (giữ v1.12 và cả hai dòng nhật ký), `styles.css` (giữ cả hai phần).
+- **Bằng chứng, trên bản gộp, chạy song song từng phần của `make check`:** core 348, trading 815, learning + telegram_bot + libs + tools 766 passed (tổng 1929); coverage gate passed; lint sạch; types 495 file sạch; imports 12 kept 0 broken; vitest web 137, landing 12 passed.
+- **CHƯA chạy:** `make smoke`, `make e2e`, migration 0007 trên DB dev.
+- **Bước tiếp theo:** chạy thật P4b trên stack dev cùng Khánh (Task 6 bước 1, 2, 3, 6 của `plan-p4b.md`), rồi P6 Task 2.
+
+### 2026-12-24 · P6 / Task 1: 2FA khi đăng nhập
+- **Đã làm:** TOTP và mã khôi phục cho `core`; đăng nhập và refresh kiểm yếu tố thứ hai; `make enroll-mfa`, `make reset-mfa`; ô nhập mã và trang "Bảo mật" trên Hub. `reviewer` lượt một tìm ra 1 lỗi chặn merge và 5 lỗi nên sửa, đều đã sửa kèm test. Lượt hai: không còn lỗi chặn merge; sửa thêm 2 lỗi nên sửa và 3 gợi ý; thêm audit `mfa_setup_started`.
+- **File đã đổi:** xem "Chi tiết: file" trong plan; thêm `application/attempts.py`, `runbooks/mfa.md`, `notes/p6/task-01-mfa.md`. Compose chỉ thêm 2 dòng env của `core`.
+- **Lệnh để chạy / kiểm tra:** các phần của `make check`, chạy song song; `npx playwright test --list`.
+- **Bằng chứng:**
+  - RED: `ModuleNotFoundError: core.adapters.mfa_cipher`, `core.domain.mfa`, `core.adapters.db.mfa`; FE `10 failed | 6 passed`. Sau review: `ImportError: cannot import name 'Proof'`; FE `3 failed | 7 passed`.
+  - Test chạy đua `test_setup_and_activation_wait_for_each_other`: tạm bỏ khoá thì `1 failed`, trả khoá thì xanh.
+  - Lượt hai, RED: `test_leaving_at_the_prompt_forgets_the_setup` (`assert 1 == 0`), FE `1 failed | 10 passed`.
+  - pytest: core unit 200, core integration 148, trading 759, learning + telegram_bot 281, libs + tools 482 passed. Coverage gate passed.
+  - lint sạch, types 494 file sạch, imports 12 kept 0 broken; vitest web 121, landing 12 passed.
+- **CHƯA chạy:** e2e (`mfa.spec.ts` 3 test, mới liệt kê được), `make smoke`, migration 0007 trên DB dev, quét QR bằng điện thoại. Chờ P4b nhả stack.
+- **Câu hỏi mở:** không.
+- **Bước tiếp theo:** Khánh thêm `HUB_CORE_MFA_REQUIRED=false` vào `.env` và chạy `make setup` (sinh `HUB_CORE_MFA_KEY`) trước lần `make up` tới; khi stack rảnh chạy `make e2e` và thử `make enroll-mfa` với điện thoại. Rồi Task 2.
+
+### 2026-12-23 · P6 / Task 0: quyết định và spec
+- **Đã làm:** nhánh `p6-staging`; `plan-p6.md` (bản đã duyệt cộng phần "Chi tiết" cho từng task); ADR-007, ADR-020, ADR-021; spec v1.12 sửa §8, §12.3, §15 dòng 2; ADR-004 ghi lý do dời tách role sang P8; đóng sổ P5.
+- **File đã đổi:** `docs/` (plan, adr, spec, notes/p6, learn/p6).
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`; `git diff main -- docs/spec.md`.
+- **Bằng chứng:**
+  - PR #15: `check` SUCCESS, run `51345554265` (13:36:36Z → 13:56:47Z), merge `0dcb02d`; CI trên `main`: run `51350739159` success, 18m18s.
+  - `make test s=hub_tools`: `255 passed in 62.20s`.
+- **Câu hỏi mở:** không. (Số version spec: Khánh chốt v1.12, vì v1.11 đã có ở nhánh P4b.)
+- **Bước tiếp theo:** Task 1 (2FA).
 
 ### 2026-12-24 · P4b / Task 6: paper-smoke, review, đóng phần không cần Khánh
 - **Đã làm:** `make paper-smoke` + bước CI; bài e2e mở trang biểu đồ; sửa sau hai bản review; chịu lỗi `10006` của Bybit; merge `origin/main` (PR #15). Chi tiết, số đo 10006 và phát hiện để lại: `docs/notes/p4b/task-06-close-out.md`, rulings 14–19.

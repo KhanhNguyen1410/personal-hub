@@ -19,7 +19,10 @@ UNREACHABLE_PORT = 1  # nothing listens here, so connecting fails at once
 async def client(tmp_path: Path) -> AsyncIterator[AsyncClient]:
     rotate(tmp_path)
     settings = CoreSettings(
-        public_origin="http://hub.test", issuer="http://hub.test", keys_dir=tmp_path
+        public_origin="http://hub.test",
+        issuer="http://hub.test",
+        keys_dir=tmp_path,
+        mfa_required=False,
     )
     database = DatabaseSettings.model_validate(
         {

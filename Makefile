@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
+.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -23,7 +23,13 @@ help:
 	@echo "types      run mypy"
 	@echo "imports    check import boundaries"
 	@echo "coverage   run tests and enforce coverage thresholds"
-	@echo "check      lint, types, imports, coverage and the web checks"
+	@echo "check      lint, types, imports, ansible-check, coverage and the web checks"
+	@echo "ansible-check  ansible-lint and a syntax check of deploy/ansible"
+	@echo "server-bootstrap  first contact with a new server: create the admin account (ip=<public address>)"
+	@echo "server-apply  provision the staging server (ip=<public address> only until SSH works over Tailscale)"
+	@echo "vm-up      start a throwaway Ubuntu server on this computer (docs/runbooks/vm.md)"
+	@echo "vm-check   provision it, then check it from outside"
+	@echo "vm-down    stop and delete it"
 	@echo "web-check  biome, tsc and vitest for the web workspaces"
 	@echo "web-dev    Vite dev server for the Hub SPA (proxies /api to the gateway)"
 	@echo "test       run tests (s=<package> for one package)"
@@ -40,6 +46,24 @@ help:
 	@echo "rotate-keys  add a JWT signing key and restart core (see docs/runbooks/rotate-jwt-keys.md)"
 	@echo "e2e-up     start the stack with the fake demo service (registry.e2e.yaml)"
 	@echo "e2e        run Playwright against the running stack (after e2e-up and seed-dev-user)"
+	@echo "enroll-mfa  set up 2FA for a user (user=<name>): QR code, then recovery codes"
+	@echo "reset-mfa  remove the 2FA device of a user (user=<name>)"
+	@echo "age-key    create your private age key, which opens the staging secrets"
+	@echo "staging-secrets  generate the missing staging secrets into deploy/secrets, encrypted"
+	@echo "           (rotate=\"<name> ...\" renews some, enter=<name> asks for one; docs/runbooks/rotate-secrets.md)"
+	@echo "staging-recipients  encrypt them for the keys now in .sops.yaml"
+	@echo "staging-config  print the Compose configuration of staging, with placeholders for the secrets"
+	@echo "staging-status  what runs on staging and what failed (host=<ssh name>, default hub-staging)"
+	@echo "rollback   go back to an earlier release on staging and pause updates (to=<commit>, default: the one before)"
+	@echo "staging-pause  stop installing new releases on staging"
+	@echo "staging-resume  install them again (retry=1 also tries the failed ones again)"
+	@echo "staging-maintenance  before a restore: stop everything on staging but Postgres, no deploy, no backup"
+	@echo "staging-reinstall  after a restore: migrate, start the current release, end the maintenance"
+	@echo "           (migrate=no when the backup is newer than the current release, as after a rollback)"
+	@echo "backup-pull  copy the backups of the server to ~/personal-hub-backups (host=<ssh name>)"
+	@echo "restore-drill  restore a backup into a throwaway Postgres and compare it (backup=<file>, default: newest)"
+	@echo "restore    REPLACE the data of an environment (env=<name> backup=<file> [host=ssh://<user>@<server>])"
+	@echo "orphan-files  list uploaded files without a row (env=<name> [host=...]; delete=1 deletes them)"
 	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
 	@echo "seed-service-clients  register learning-worker and telegram-bot with their .env secrets"
 	@echo "telegram-smoke  send a real approval to Telegram (id=<uuid> sends it again)"
@@ -78,22 +102,46 @@ format:
 	uv run ruff format .
 
 types:
-	uv run mypy $(wildcard libs tools services)
+	uv run mypy $(wildcard libs tools services deploy/host)
 
 imports:
 	uv run lint-imports
+
+# LEARN: --group ops cài thêm Ansible vào .venv; `uv sync` thường không kéo theo nhóm này.
+ANSIBLE := uv run --group ops
+ansible-check server-bootstrap server-apply vm-check: export ANSIBLE_CONFIG := deploy/ansible/ansible.cfg
+ansible-check:
+	$(ANSIBLE) ansible-lint --offline --config-file deploy/ansible/.ansible-lint.yaml deploy/ansible
+	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging --syntax-check deploy/ansible/bootstrap.yaml deploy/ansible/site.yaml
+
+# Both ask for passwords and keys, and say what to do next (docs/runbooks/deploy-staging.md).
+server-bootstrap:
+	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging deploy/ansible/bootstrap.yaml -e ansible_user=root -e "ansible_host=$(or $(ip),$(error give the public address of the server as ip=<address>))"
+
+server-apply:
+	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging deploy/ansible/site.yaml --ask-become-pass --diff $(if $(ip),-e "ansible_host=$(ip)",)
+
+# A virtual server (docs/runbooks/vm.md): needs QEMU, KVM and sudo once. Never part of `check`.
+vm-up:
+	uv run python -m hub_tools.vm up
+
+vm-down:
+	uv run python -m hub_tools.vm down
+
+vm-check:
+	$(ANSIBLE) pytest -m vm tools/hub_tools/tests/vm
 
 coverage:
 	uv run pytest --cov --cov-report=json:coverage.json --cov-report=
 	uv run python -m hub_tools.coverage_gate coverage.json
 
-check: lint types imports coverage web-check
+check: lint types imports ansible-check coverage web-check
 
 test:
 	uv run pytest $(TEST_PATHS)
 
 test-unit:
-	uv run pytest -m "not integration and not smoke" $(TEST_PATHS)
+	uv run pytest -m "not integration and not smoke and not vm" $(TEST_PATHS)
 
 build:
 	$(COMPOSE_ALL) --profile "*" build
@@ -136,6 +184,60 @@ rotate-keys:
 # Runs inside the container: it has the database settings, and the credentials come from its env.
 seed-dev-user:
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-user --username-env HUB_DEV_USERNAME --password-env HUB_DEV_PASSWORD --scope hub:read --scope learning:read --scope learning:write --scope approval:read --scope approval:decide --scope trading:read --scope trading:execute --scope trading:kill
+
+# Interactive (no -T): shows a QR code and waits for the code from the phone. Docs: runbooks/mfa.md.
+enroll-mfa:
+	$(COMPOSE) exec core python -m core.adapters.cli enroll-mfa --username "$(user)"
+
+# Lost phone and no recovery code left: removes the device and logs out every session.
+reset-mfa:
+	$(COMPOSE) exec core python -m core.adapters.cli reset-mfa --username "$(user)"
+
+# Secrets of staging (ADR-007). None of these prints a value or writes one to disk unencrypted.
+age-key:
+	uv run python -m hub_tools.age_key
+
+staging-secrets:
+	uv run python -m hub_tools.staging_secrets $(if $(rotate),--rotate $(rotate),) $(if $(enter),--enter "$(enter)",)
+
+staging-recipients:
+	uv run python -m hub_tools.staging_secrets --update-recipients
+
+# Backups (docs/runbooks/restore.md). The tools share code with the script that runs on the server.
+backup-pull restore-drill restore orphan-files staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback: export PYTHONPATH := deploy/host
+backup-pull:
+	uv run python -m hub_tools.backup_pull --host "$(host)"
+
+restore-drill:
+	uv run python -m hub_tools.restore_drill $(if $(backup),--backup "$(backup)",)
+
+restore:
+	uv run python -m hub_tools.restore $(if $(env),--env "$(env)",) $(if $(backup),--backup "$(backup)",) $(if $(host),--host "$(host)",)
+
+orphan-files:
+	uv run python -m hub_tools.orphan_files $(if $(env),--env "$(env)",) $(if $(host),--host "$(host)",) $(if $(delete),--delete,)
+
+# Staging (docs/runbooks/deploy-staging.md). They run hub_deploy.py on the server over SSH.
+staging-config:
+	uv run python -m hub_tools.staging_config
+
+staging-status:
+	uv run python -m hub_tools.staging $(if $(host),--host "$(host)",) status
+
+staging-pause:
+	uv run python -m hub_tools.staging $(if $(host),--host "$(host)",) pause
+
+staging-resume:
+	uv run python -m hub_tools.staging $(if $(host),--host "$(host)",) resume $(if $(retry),--retry,)
+
+staging-maintenance:
+	uv run python -m hub_tools.staging $(if $(host),--host "$(host)",) maintenance
+
+staging-reinstall:
+	uv run python -m hub_tools.staging $(if $(host),--host "$(host)",) reinstall $(if $(filter no,$(migrate)),--no-migrate,)
+
+rollback:
+	uv run python -m hub_tools.staging $(if $(host),--host "$(host)",) rollback $(if $(to),--to "$(to)",)
 
 # Same pattern: secrets come from core's env (HUB_SERVICE_SECRET_*, generated by `make setup`).
 seed-service-clients:

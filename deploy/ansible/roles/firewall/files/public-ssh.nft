@@ -1,0 +1,2 @@
+# Managed by Ansible (deploy/ansible, role firewall). Here only until SSH through Tailscale works.
+add rule inet hub_firewall input tcp dport 22 accept

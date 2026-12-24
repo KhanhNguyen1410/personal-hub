@@ -1,0 +1,11 @@
+# Who can decrypt deploy/secrets/*.enc.yaml (ADR-007). Public keys only, they are not secret.
+# Fill in both, then run `make staging-secrets`; how to get them: docs/runbooks/rotate-secrets.md.
+# Changed one after the file exists: `make staging-recipients`.
+recipients:
+  khanh: &khanh ""
+  staging-vps: &staging_vps ""
+
+creation_rules:
+  - path_regex: ^deploy/secrets/[^/]+\.enc\.yaml$
+    key_groups:
+      - age: [*khanh, *staging_vps]

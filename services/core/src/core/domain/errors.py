@@ -114,3 +114,65 @@ class DecisionNotAllowed(CoreError):  # noqa: N818
 
     def __init__(self) -> None:
         super().__init__("This client may not decide approvals")
+
+
+class MfaRequired(CoreError):  # noqa: N818 - a step of the login, not a failure
+    """The password is right; the second factor is missing."""
+
+    def __init__(self) -> None:
+        super().__init__("A second factor is required")
+
+
+class InvalidMfaCode(CoreError):  # noqa: N818
+    """Wrong, expired or already used code. One message for all three."""
+
+    def __init__(self) -> None:
+        super().__init__("Invalid or already used code")
+
+
+class MfaEnrollmentRequired(CoreError):  # noqa: N818
+    """This server requires 2FA and the user has no device: only the server can enrol one."""
+
+    def __init__(self) -> None:
+        super().__init__("Two-factor authentication is not set up for this user")
+
+
+class MfaNotEnrolled(CoreError):  # noqa: N818
+    """The user has no confirmed device, so there is nothing to replace."""
+
+    def __init__(self) -> None:
+        super().__init__("Two-factor authentication is not set up")
+
+
+class MfaSetupExpired(CoreError):  # noqa: N818
+    """No device is waiting for confirmation, or it waited too long."""
+
+    def __init__(self) -> None:
+        super().__init__("The device setup expired, start again")
+
+
+class MfaUnavailable(CoreError):  # noqa: N818
+    """The stored secret cannot be read: `HUB_CORE_MFA_KEY` is missing or is not the right key.
+
+    # WATCH: phải là lỗi, không được coi như "chưa có 2FA": mất khoá mà bỏ qua là mở cửa.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("Two-factor authentication is unavailable")
+
+
+class ReauthenticationFailed(CoreError):  # noqa: N818
+    """Password or code was wrong while changing security settings; the caller is logged in.
+
+    # WATCH: 403 chứ không 401: FE coi 401 là hết phiên và tự gửi lại request, tức là đoán hai lần.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("Wrong password or code")
+
+
+class SetupCodeRejected(CoreError):  # noqa: N818
+    """The code typed to confirm a new device does not come from that device."""
+
+    def __init__(self) -> None:
+        super().__init__("The code does not match the new device")

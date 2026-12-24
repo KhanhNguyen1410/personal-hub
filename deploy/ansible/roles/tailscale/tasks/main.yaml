@@ -1,0 +1,27 @@
+- name: Download the signing key of the packages
+  ansible.builtin.get_url:
+    url: https://pkgs.tailscale.com/stable/ubuntu/noble.asc
+    dest: /usr/share/keyrings/tailscale-archive-keyring.asc
+    checksum: "{{ tailscale_key_checksum }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Add the package source
+  ansible.builtin.deb822_repository:
+    name: tailscale
+    uris: https://pkgs.tailscale.com/stable/ubuntu
+    suites: noble
+    components: main
+    signed_by: /usr/share/keyrings/tailscale-archive-keyring.asc
+  register: tailscale_source
+
+- name: Install Tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: "{{ tailscale_source is changed }}"
+
+- name: Join the private network
+  ansible.builtin.include_tasks: join.yaml
+  when: tailscale_enabled | bool

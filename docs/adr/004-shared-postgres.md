@@ -13,7 +13,9 @@ và tổng pool kết nối phải nhỏ hơn `max_connections`.
 - `PUBLIC` bị thu hồi toàn bộ quyền trên database `hub` và schema `public`.
 - `deploy/compose/postgres/provision-db.sh` tạo schema và role; chạy lại được (`make db-provision`).
 - Ở P0, role của service dùng cho cả app lẫn migration. Tách role migration khi lên production
-  (xem lại ở P6).
+  (xem lại ở P6). **Dời sang P8 (2026-12-23, P6 Task 0):** staging chỉ có một người dùng và dữ liệu thử; tách role đổi chủ sở
+  hữu mọi bảng và mọi job migration, đúng lúc P6 đang dựng deploy và rollback lần đầu. Rủi ro chấp nhận tới P8: service bị
+  chiếm thì sửa được schema và `audit_log` của chính nó, không sang được schema khác.
 - Temporal dùng role `temporal` và hai database riêng (`temporal`, `temporal_visibility`), thêm ở P3 (ADR-009).
 
 ## Ngân sách kết nối

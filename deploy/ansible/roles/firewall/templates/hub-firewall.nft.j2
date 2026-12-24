@@ -1,0 +1,48 @@
+# Managed by Ansible (deploy/ansible, role firewall). Loaded by hub-firewall.service.
+#
+# LEARN: Docker tự thêm luật để cổng container mở ra ngoài và đi vòng qua ufw, vì gói tin tới container
+# đi qua FORWARD chứ không qua INPUT. Ở đây là một bảng nftables riêng: trong nftables, `drop` ở bất kỳ
+# bảng nào cũng là quyết định cuối, `accept` của Docker không cứu lại được. Docker chỉ sửa bảng của nó,
+# nên khởi động lại Docker không đụng tới bảng này.
+
+# Replaces the old table in one step: there is no moment without rules.
+table inet hub_firewall
+delete table inet hub_firewall
+
+table inet hub_firewall {
+    # For the server itself.
+    chain input {
+        type filter hook input priority filter - 10; policy drop;
+
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        iifname "{{ firewall_admin_interface }}" accept
+        meta nfproto ipv4 tcp dport { 80, 443 } accept
+        ip protocol icmp icmp type echo-request limit rate 5/second accept
+        # Renewal of the address, and what IPv6 needs to reach anything at all from here.
+        udp sport 67 udp dport 68 accept
+        icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    }
+
+    # For the containers.
+    chain forward {
+        type filter hook forward priority filter - 10; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+        # WATCH: phải đứng trước hai dòng accept dưới. Thiếu nó thì một container bị chiếm đi thẳng vào
+        # máy của Khánh qua Tailscale. Trả lời cho kết nối từ đó vào đã được cho qua ở dòng đầu.
+        iifname "docker0" oifname "{{ firewall_admin_interface }}" drop
+        iifname "br-*" oifname "{{ firewall_admin_interface }}" drop
+        # From the containers: to each other and to the internet. Docker has rules of its own here.
+        iifname "docker0" accept
+        iifname "br-*" accept
+        # WATCH: tới đây Docker đã đổi cổng đích thành cổng trong container, nên phải so cổng gốc.
+        # So `tcp dport` thì container nghe 8080 mà publish ra 80 sẽ bị chặn, và ngược lại.
+        meta nfproto ipv4 meta l4proto tcp ct status dnat ct original proto-dst { 80, 443 } accept
+    }
+}
+
+# Holds public-ssh.nft until SSH through the admin network was proven.
+include "/etc/hub-firewall.d/*.nft"

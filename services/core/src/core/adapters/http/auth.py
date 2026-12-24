@@ -2,9 +2,11 @@
 
 import ipaddress
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import cast
+from typing import Any, Final, cast
 
+import structlog
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -15,10 +17,18 @@ from core.application.refresh import Logout, LogoutAll, RefreshSession
 from core.domain.errors import (
     ClientAddressUnknown,
     InvalidCredentials,
+    InvalidMfaCode,
     LoginBlocked,
+    MfaEnrollmentRequired,
+    MfaNotEnrolled,
+    MfaRequired,
+    MfaSetupExpired,
+    MfaUnavailable,
     OriginNotAllowed,
+    ReauthenticationFailed,
     RefreshRejected,
     RefreshReused,
+    SetupCodeRejected,
 )
 from hub_common.auth import InvalidToken, TokenClaims, current_claims
 from hub_common.web import ProblemSpec
@@ -30,12 +40,17 @@ REFRESH_COOKIE_PATH = "/api/core/v1/auth"
 NO_STORE = "no-store"
 MAX_USERNAME_LENGTH = 128
 MAX_PASSWORD_LENGTH = 1024
+MAX_CODE_LENGTH = 64
+
+log = structlog.get_logger()
 
 
 class LoginRequest(BaseModel):
     # LEARN: giới hạn độ dài để argon2 không bị bắt hash một chuỗi vài MB (DoS bằng CPU).
     username: str = Field(min_length=1, max_length=MAX_USERNAME_LENGTH)
     password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    # One-time code or recovery code; left out until the server answers `mfa-required`.
+    code: str | None = Field(default=None, max_length=MAX_CODE_LENGTH)
 
 
 class AccessTokenResponse(BaseModel):
@@ -74,6 +89,25 @@ LOGIN_BACKOFF = ProblemSpec(status=429, slug="login-backoff", title="Too many at
 INVALID_CREDENTIALS = ProblemSpec(
     status=401, slug="invalid-credentials", title="Invalid credentials"
 )
+# Every one of these is raised only after the password was right, or for a logged-in user.
+MFA_PROBLEMS: Final[Mapping[type[Exception], ProblemSpec]] = {
+    MfaRequired: ProblemSpec(status=401, slug="mfa-required", title="Second factor required"),
+    InvalidMfaCode: ProblemSpec(status=401, slug="invalid-mfa-code", title="Invalid code"),
+    MfaEnrollmentRequired: ProblemSpec(
+        status=403, slug="mfa-enrollment-required", title="Second factor not set up"
+    ),
+    ReauthenticationFailed: ProblemSpec(
+        status=403, slug="reauthentication-failed", title="Reauthentication failed"
+    ),
+    MfaNotEnrolled: ProblemSpec(
+        status=409, slug="mfa-not-enrolled", title="Second factor not set up"
+    ),
+    MfaSetupExpired: ProblemSpec(status=409, slug="mfa-setup-expired", title="Setup expired"),
+    SetupCodeRejected: ProblemSpec(
+        status=422, slug="setup-code-rejected", title="Setup code rejected"
+    ),
+}
+MFA_UNAVAILABLE = ProblemSpec(status=503, slug="mfa-unavailable", title="Second factor unavailable")
 
 
 def install_auth_problems(app: FastAPI) -> None:
@@ -104,12 +138,31 @@ def install_auth_problems(app: FastAPI) -> None:
     async def handle_unknown_address(request: Request, exc: Exception) -> JSONResponse:
         return problem_response(request, spec=CLIENT_ADDRESS_UNKNOWN, detail=str(exc))
 
+    async def handle_mfa_unavailable(request: Request, exc: Exception) -> JSONResponse:
+        # Nobody can log in until an operator acts, so this one must reach the alerts.
+        log.error("mfa_unavailable", reason="HUB_CORE_MFA_KEY is missing or not the right key")
+        return _no_store(problem_response(request, spec=MFA_UNAVAILABLE, detail=str(exc)))
+
+    def mfa_handler(spec: ProblemSpec) -> Any:
+        async def handle(request: Request, exc: Exception) -> JSONResponse:
+            return _no_store(problem_response(request, spec=spec, detail=str(exc)))
+
+        return handle
+
+    for exception_type, spec in MFA_PROBLEMS.items():
+        app.add_exception_handler(exception_type, mfa_handler(spec))
+    app.add_exception_handler(MfaUnavailable, handle_mfa_unavailable)
     app.add_exception_handler(ClientAddressUnknown, handle_unknown_address)
     app.add_exception_handler(LoginBlocked, handle_blocked)
     app.add_exception_handler(InvalidCredentials, handle_invalid_credentials)
     app.add_exception_handler(RefreshRejected, handle_invalid_refresh)
     app.add_exception_handler(RefreshReused, handle_invalid_refresh)
     app.add_exception_handler(OriginNotAllowed, handle_origin)
+
+
+def _no_store(response: JSONResponse) -> JSONResponse:
+    response.headers["Cache-Control"] = NO_STORE
+    return response
 
 
 def build_auth_router(  # noqa: PLR0913 - one use case per endpoint, wired by bootstrap
@@ -136,7 +189,8 @@ def build_auth_router(  # noqa: PLR0913 - one use case per endpoint, wired by bo
     async def login_endpoint(
         body: LoginRequest, request: Request, response: Response
     ) -> AccessTokenResponse:
-        return respond(await login(body.username, body.password, ip=client_ip(request)), response)
+        result = await login(body.username, body.password, ip=client_ip(request), code=body.code)
+        return respond(result, response)
 
     @router.post("/refresh", dependencies=guard)
     async def refresh_endpoint(request: Request, response: Response) -> AccessTokenResponse:
@@ -152,14 +206,18 @@ def build_auth_router(  # noqa: PLR0913 - one use case per endpoint, wired by bo
 
     @router.post("/logout-all", status_code=204)
     async def logout_all_endpoint(claims: TokenClaims = Depends(current_claims)) -> Response:  # noqa: B008
-        try:
-            user_id = uuid.UUID(claims.subject)
-        except ValueError as err:
-            raise InvalidToken() from err
-        await logout_all(user_id)
+        await logout_all(subject_id(claims))
         return cleared_response()
 
     return router
+
+
+def subject_id(claims: TokenClaims) -> uuid.UUID:
+    """The user behind the token; a service token (`client:<id>`) is not a user."""
+    try:
+        return uuid.UUID(claims.subject)
+    except ValueError as err:
+        raise InvalidToken() from err
 
 
 def client_ip(request: Request) -> str:

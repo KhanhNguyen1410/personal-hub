@@ -10,7 +10,15 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request only cares about its last push. A run on `main` publishes images: let it finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  REGISTRY: ghcr.io/khanhnguyen1410
 
 jobs:
   # WATCH: the ruleset on `main` requires this job by name; renaming it blocks every merge.
@@ -20,13 +28,13 @@ jobs:
     # the paper round trips on it (P4b: they wait for real minutes to close).
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -61,7 +69,7 @@ jobs:
       - run: make e2e
       - name: upload Playwright traces
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: playwright-results
           path: web/test-results
@@ -77,3 +85,117 @@ jobs:
       - name: smoke stack logs
         if: failure()
         run: make obs-logs
+
+  # Would the images build and pass the scan? With no permission to publish them.
+  images-trial:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: &images
+      fail-fast: false
+      matrix:
+        # The same builds as deploy/compose/compose.yaml; test_ci_workflow.py compares them.
+        image:
+          - { name: core, dockerfile: deploy/docker/service.Dockerfile, service: core }
+          - name: learning
+            dockerfile: deploy/docker/service.Dockerfile
+            service: learning
+            data_dir: /data/documents
+          - { name: trading, dockerfile: deploy/docker/service.Dockerfile, service: trading }
+          - { name: telegram-bot, dockerfile: deploy/docker/service.Dockerfile, service: telegram_bot }
+          - { name: web, dockerfile: web/Dockerfile }
+          - { name: landing, dockerfile: landing/Dockerfile }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-image
+        with:
+          tag: ${{ env.REGISTRY }}/personal-hub-${{ matrix.image.name }}:${{ github.sha }}
+          dockerfile: ${{ matrix.image.dockerfile }}
+          service: ${{ matrix.image.service }}
+          data_dir: ${{ matrix.image.data_dir }}
+
+  images:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy: *images
+    # LEARN: các nhánh của matrix dùng chung một bảng outputs, nên mỗi image phải có tên output riêng.
+    outputs:
+      core: ${{ steps.push.outputs.core }}
+      learning: ${{ steps.push.outputs.learning }}
+      trading: ${{ steps.push.outputs.trading }}
+      telegram-bot: ${{ steps.push.outputs.telegram-bot }}
+      web: ${{ steps.push.outputs.web }}
+      landing: ${{ steps.push.outputs.landing }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-image
+        with:
+          tag: ${{ env.REGISTRY }}/personal-hub-${{ matrix.image.name }}:${{ github.sha }}
+          dockerfile: ${{ matrix.image.dockerfile }}
+          service: ${{ matrix.image.service }}
+          data_dir: ${{ matrix.image.data_dir }}
+      # The token appears only now, after everything that runs code from npm, PyPI or the scanner.
+      - name: log in to the registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - name: push
+        id: push
+        env:
+          NAME: ${{ matrix.image.name }}
+        run: |
+          image="$REGISTRY/personal-hub-$NAME"
+          docker push "$image:$GITHUB_SHA"
+          digest="$(docker image inspect "$image:$GITHUB_SHA" --format '{{join .RepoDigests "\n"}}' | sed -n "s|^$image@||p")"
+          echo "$NAME=$digest" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      RELEASE: ghcr.io/khanhnguyen1410/personal-hub-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: write the manifest
+        env:
+          DIGESTS: ${{ toJSON(needs.images.outputs) }}
+        run: >-
+          uv run --no-project python tools/hub_tools/src/hub_tools/release_manifest.py
+          "$GITHUB_SHA" release-manifest.json
+      - run: docker build --provenance=false --file deploy/release/Dockerfile --tag "$RELEASE:$GITHUB_SHA" .
+      - name: publish the release
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          docker push "$RELEASE:$GITHUB_SHA"
+      # The servers follow this tag, so it moves last. Skipped when `main` has moved on: the run of the
+      # newer commit moves it, and starting an old run again cannot send staging back.
+      - name: point staging at this release
+        run: |
+          head="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::main is at $head now, staging is left alone"
+            exit 0
+          fi
+          docker tag "$RELEASE:$GITHUB_SHA" "$RELEASE:staging"
+          docker push "$RELEASE:staging"

@@ -1,0 +1,23 @@
+# Installed by Ansible (role `hub`). Settings: /etc/hub/deploy.toml, docs/runbooks/deploy-staging.md.
+[Unit]
+Description=Install the newest Hub release, or go back when it fails
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/hub/hub_deploy.py --config /etc/hub/deploy.toml run
+# Longer than a slow pull, a backup and every migration together. A run that is cut off is finished
+# or undone by the next one.
+TimeoutStartSec=5h
+# Runs as root because it talks to Docker. It may write only the releases and, in memory, the secrets.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/hub
+RuntimeDirectory=hub
+RuntimeDirectoryMode=0700
+# `core` has the signing keys mounted from there: they must outlive this run.
+RuntimeDirectoryPreserve=yes
+ProtectHome=read-only
+PrivateTmp=true

@@ -1,0 +1,11 @@
+[Unit]
+Description=Look for a new Hub release
+
+[Timer]
+# After a reboot the first run also brings the secrets back, which were in memory only.
+OnBootSec=30s
+OnUnitInactiveSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

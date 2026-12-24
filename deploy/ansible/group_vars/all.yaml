@@ -1,0 +1,2 @@
+# Shared by more than one role. The account of the person who runs the server, never root.
+base_admin_user: ops

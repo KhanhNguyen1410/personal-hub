@@ -1,0 +1,89 @@
+"""Which TCP ports of a server answer, seen from outside (P6 Task 5 and 9).
+
+Reading the firewall rules proves little, because Docker adds its own. Knocking on every port does.
+Run it from a machine that reaches the server the way a stranger would, not over Tailscale:
+
+    uv run python -m hub_tools.port_scan staging.ndk-studio.tech --expect 80,443
+"""
+
+import argparse
+import socket
+import sys
+from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from typing import Final
+
+LAST_PORT: Final = 65535
+ALL_PORTS: Final = f"1-{LAST_PORT}"
+WORKERS: Final = 800  # below the usual limit of 1024 open files
+TIMEOUT_SECONDS: Final = 2.0
+
+
+def open_ports(host: str, ports: Iterable[int], *, timeout: float) -> frozenset[int]:
+    """The ports of `host` that accept a TCP connection within `timeout` seconds.
+
+    Raises:
+        OSError: the scan did not work (unknown name, no route, no free sockets), so nothing is
+            known about the ports.
+    """
+    ports = list(ports)
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        answers = pool.map(lambda port: _accepts(host, port, timeout), ports)
+        return frozenset(port for port, accepted in zip(ports, answers, strict=True) if accepted)
+
+
+def _accepts(host: str, port: int, timeout: float) -> bool:
+    # WATCH: chỉ hai lỗi này nghĩa là "cổng đóng". Bắt cả OSError thì mất mạng cũng thành "an toàn".
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except TimeoutError, ConnectionRefusedError:
+        return False
+
+
+def parse_ports(text: str) -> list[int]:
+    """`22,80,8000-8010` as numbers.
+
+    Raises:
+        ValueError: not a port, or a range that runs backwards.
+    """
+    ports: list[int] = []
+    for part in text.split(","):
+        first, _, last = part.partition("-")
+        if not first.isdecimal() or not (last or first).isdecimal():
+            message = f"not a port or a range of ports: {part!r}"
+            raise ValueError(message)
+        start, end = int(first), int(last or first)
+        if not 1 <= start <= end <= LAST_PORT:
+            message = f"ports go from 1 to {LAST_PORT}, smallest first: {part!r}"
+            raise ValueError(message)
+        ports += range(start, end + 1)
+    return ports
+
+
+def _text(ports: Iterable[int]) -> str:
+    return ", ".join(str(port) for port in sorted(ports)) or "none"
+
+
+def main(argv: Sequence[str]) -> int:
+    """Exit 0 when exactly the expected ports are open, 1 otherwise."""
+    parser = argparse.ArgumentParser(prog="port-scan", description="Knock on the ports of a host.")
+    parser.add_argument("host")
+    parser.add_argument("--ports", type=parse_ports, default=ALL_PORTS, help=f"[{ALL_PORTS}]")
+    parser.add_argument("--expect", type=parse_ports, help="fail unless exactly these are open")
+    parser.add_argument("--timeout", type=float, default=TIMEOUT_SECONDS, help="seconds per port")
+    options = parser.parse_args(argv)
+    try:
+        found = open_ports(options.host, options.ports, timeout=options.timeout)
+    except OSError as err:
+        sys.stderr.write(f"port-scan: cannot scan {options.host}: {err}\n")
+        return 1
+    sys.stdout.write(f"open on {options.host}: {_text(found)}\n")
+    if options.expect is not None and found != set(options.expect):
+        sys.stderr.write(f"port-scan: expected {_text(options.expect)}\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

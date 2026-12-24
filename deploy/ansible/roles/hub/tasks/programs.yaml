@@ -1,0 +1,44 @@
+# From the official releases: the age of Ubuntu cannot read post-quantum keys, sops is not packaged.
+- name: Install sops
+  ansible.builtin.get_url:
+    url: "https://github.com/getsops/sops/releases/download/v{{ hub_sops_version }}/sops-v{{ hub_sops_version }}.linux.amd64"
+    dest: /usr/local/bin/sops
+    checksum: "{{ hub_sops_checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create the folder of age
+  ansible.builtin.file:
+    path: "/opt/age-{{ hub_age_version }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download age
+  ansible.builtin.get_url:
+    url: "https://github.com/FiloSottile/age/releases/download/v{{ hub_age_version }}/age-v{{ hub_age_version }}-linux-amd64.tar.gz"
+    dest: "/opt/age-{{ hub_age_version }}/age.tar.gz"
+    checksum: "{{ hub_age_checksum }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Unpack age
+  ansible.builtin.unarchive:
+    src: "/opt/age-{{ hub_age_version }}/age.tar.gz"
+    dest: "/opt/age-{{ hub_age_version }}"
+    remote_src: true
+    owner: root
+    group: root
+    creates: "/opt/age-{{ hub_age_version }}/age/age"
+
+- name: Put age on the PATH
+  ansible.builtin.file:
+    src: "/opt/age-{{ hub_age_version }}/age/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop:
+    - age
+    - age-keygen

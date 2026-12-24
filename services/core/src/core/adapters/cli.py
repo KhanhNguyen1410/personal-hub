@@ -24,6 +24,7 @@ from core.adapters.db.service_clients import SqlServiceClientRepository
 from core.adapters.db.users import SqlUserRepository
 from core.adapters.keys.issuer import RsaAccessTokenIssuer
 from core.adapters.keys.keyring import load_keyring, rotate
+from core.adapters.mfa_cli import Console, enroll_mfa, reset_mfa
 from core.adapters.notify.db import DbNotifier
 from core.adapters.notify.fanout import FanoutNotifier
 from core.adapters.notify.telegram import TelegramNotifier
@@ -111,6 +112,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     client.add_argument("--scope", action="append", required=True, dest="scopes")
 
+    for name, help_text in (
+        ("enroll-mfa", "set up 2FA: shows a QR code, asks for a code, prints recovery codes"),
+        ("reset-mfa", "remove the 2FA device of a user who lost the phone"),
+    ):
+        mfa = commands.add_parser(name, help=help_text)
+        mfa.add_argument("--username", required=True)
+
     approval = commands.add_parser(
         "request-approval", help="create a test approval and send it to Telegram"
     )
@@ -188,7 +196,9 @@ def alert_channels(
     channels: list[Notifier] = [DbNotifier(SqlNotificationRepository(engine), _utc_now)]
     if settings.telegram_url:
         issuer = RsaAccessTokenIssuer(
-            load_keyring(settings.keys_dir), issuer=settings.issuer, clock=_utc_now
+            load_keyring(settings.keys_dir, strict_permissions=settings.strict_key_permissions),
+            issuer=settings.issuer,
+            clock=_utc_now,
         )
         channels.append(
             TelegramNotifier(
@@ -238,6 +248,24 @@ def _smoke_approval(args: argparse.Namespace) -> NewApproval:
     )
 
 
+async def _run_mfa(args: argparse.Namespace) -> None:
+    run = enroll_mfa if args.command == "enroll-mfa" else reset_mfa
+    settings = CoreSettings()
+    engine = create_database_engine(DatabaseSettings())
+    try:
+        await run(engine, settings, args.username, Console(ask=_ask, out=sys.stdout))
+    finally:
+        await engine.dispose()
+
+
+def _ask(prompt: str) -> str:
+    try:
+        return input(prompt)
+    except EOFError as err:
+        message = "no terminal to read the code from (run it without `-T`)"
+        raise CliError(message) from err
+
+
 async def _run_create_user(args: argparse.Namespace, environ: Mapping[str, str]) -> None:
     username, password = read_credentials(args, environ)
     engine = create_database_engine(DatabaseSettings())
@@ -257,6 +285,8 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
             asyncio.run(_run_create_user(args, environ))
         elif args.command == "create-client":
             asyncio.run(_run_create_client(args, environ))
+        elif args.command in {"enroll-mfa", "reset-mfa"}:
+            asyncio.run(_run_mfa(args))
         elif args.command == "request-approval":
             asyncio.run(_run_request_approval(args))
         elif args.command == "rotate-keys":

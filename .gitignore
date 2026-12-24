@@ -2,6 +2,7 @@
 .venv/
 .coverage*
 coverage.json
+release-manifest.json
 __pycache__/
 .pytest_cache/
 .mypy_cache/
@@ -11,6 +12,8 @@ __pycache__/
 .claude/tmp/
 .superpowers/
 var/
+deploy/secrets/*
+!deploy/secrets/*.enc.yaml
 node_modules/
 dist/
 *.tsbuildinfo

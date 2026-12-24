@@ -1,5 +1,6 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { expect, type Page } from "@playwright/test";
+import { totp } from "./totp";
 
 const USERNAME = process.env.HUB_DEV_USERNAME ?? "khanh";
 const PASSWORD = process.env.HUB_DEV_PASSWORD ?? "dev-password-change-me";
@@ -18,9 +19,23 @@ const MS_PER_SECOND = 1000;
 const RETRY_MARGIN_MS = 500;
 
 export async function login(page: Page, password = PASSWORD): Promise<void> {
+  await submitLogin(page, USERNAME, password);
+}
+
+export async function submitLogin(page: Page, username: string, password: string): Promise<void> {
   await page.goto("/hub/login");
-  await page.getByLabel("Tên đăng nhập").fill(USERNAME);
+  await page.getByLabel("Tên đăng nhập").fill(username);
   await page.getByLabel("Mật khẩu").fill(password);
+  await pressLogin(page);
+}
+
+/** The second step of the login: a one-time code or a recovery code. */
+export async function submitCode(page: Page, code: string): Promise<void> {
+  await page.getByLabel(/Mã xác thực/).fill(code);
+  await pressLogin(page);
+}
+
+async function pressLogin(page: Page): Promise<void> {
   const submit = page.getByRole("button", { name: "Đăng nhập" });
   await submit.click();
   // The whole suite shares one IP, and the gateway limits /auth to 30 requests a minute (burst
@@ -74,8 +89,17 @@ function compose(...args: string[]): void {
   execFileSync("docker", [...COMPOSE, ...args], { cwd: "..", stdio: "pipe" });
 }
 
-export const stopDemo = () => compose("stop", "demo");
-export const startDemo = () => compose("start", "demo");
+/**
+ * Paused, not stopped: nothing answers either way, but stopping and starting takes a network card of
+ * the machine away and brings one back. Chrome then cancels whatever it is loading, also in the next
+ * test (ERR_NETWORK_CHANGED, seen on GitHub).
+ */
+export const pauseDemo = () => compose("pause", "demo");
+
+/** Also fine when the test failed before it paused anything. */
+export function resumeDemo(): void {
+  if (hasContainer("demo", "paused")) compose("unpause", "demo");
+}
 
 const APPROVAL_TTL_SECONDS = 300;
 
@@ -107,16 +131,61 @@ export function requestApproval(title: string): string {
   return id;
 }
 
-/** Whether a service of any profile has a running container. */
-export function isRunning(service: string): boolean {
+/** Whether a service of any profile has a container in this state. */
+function hasContainer(service: string, status: "running" | "paused"): boolean {
   const out = execFileSync(
     "docker",
-    [...COMPOSE, "--profile", "*", "ps", "--quiet", "--status", "running", service],
+    [...COMPOSE, "--profile", "*", "ps", "--quiet", "--status", status, service],
     { cwd: "..", encoding: "utf-8" },
   );
   return out.trim() !== "";
 }
 
+export const isRunning = (service: string) => hasContainer(service, "running");
 export const stopService = (service: string) => compose("--profile", "*", "stop", service);
 export const startService = (service: string) =>
   compose("--profile", "*", "up", "--detach", "--wait", "--no-deps", service);
+
+const CORE_CLI = ["exec", "-T", "core", "python", "-m", "core.adapters.cli"];
+
+export function createUser(username: string, password: string): void {
+  const args = ["create-user", "--username", username, "--password-stdin", "--scope", "hub:read"];
+  execFileSync("docker", [...COMPOSE, ...CORE_CLI, ...args], { cwd: "..", input: `${password}\n` });
+}
+
+/** Remove the user's 2FA device; fine if there is none. */
+export function resetMfa(username: string): void {
+  try {
+    compose(...CORE_CLI, "reset-mfa", "--username", username);
+  } catch (error) {
+    if (!String((error as { stderr?: Buffer }).stderr).includes("has no device")) throw error;
+  }
+}
+
+/** Run `enroll-mfa` as a person would: read the printed key, type the code, note the codes. */
+export function enrollMfa(username: string): Promise<{ secret: string; recoveryCodes: string[] }> {
+  return new Promise((resolve, reject) => {
+    const args = [...COMPOSE, ...CORE_CLI, "enroll-mfa", "--username", username];
+    const child = spawn("docker", args, { cwd: ".." });
+    let output = "";
+    let errors = "";
+    let secret = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      output += chunk;
+      const key = /type this key: ([A-Z2-7]{32})/.exec(output)?.[1];
+      if (key && !secret) {
+        secret = key;
+        child.stdin.write(`${totp(key)}\n`);
+      }
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      errors += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      const recoveryCodes = output.match(/(?:[A-Z2-7]{4}-){3}[A-Z2-7]{4}/g) ?? [];
+      if (code === 0) resolve({ secret, recoveryCodes });
+      else reject(new Error(`enroll-mfa exited with ${code}: ${errors}`));
+    });
+  });
+}

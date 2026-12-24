@@ -104,7 +104,10 @@
       "Bash(grep *var/secrets*)",
       "Bash(strings *var/secrets*)",
       "Bash(xxd *var/secrets*)",
-      "Bash(od *var/secrets*)"
+      "Bash(od *var/secrets*)",
+      "Read(~/.config/sops/**)",
+      "Edit(~/.config/sops/**)",
+      "Bash(*.config/sops*)"
     ]
   },
   "hooks": {
