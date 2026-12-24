@@ -56,7 +56,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
   - Stack staging đầy đủ, image thật, bí mật tạm, trên máy dev: 11 container lên, không restart; 5 đường dẫn health đúng; đăng nhập thiếu 2FA trả 403 `mfa-enrollment-required`; `core` không có biến dev; khoá 0400 uid 10001; chạy lại toàn bộ trình tự lần hai không lỗi. RAM khoảng 1,1 GB lúc rảnh.
   - Chứng chỉ: xin được từ máy chủ ACME giả (Pebble) bằng đúng cấu hình staging.
   - Stack dev, migration 0007: `make smoke` 30 passed (65.64s); `make e2e` 19 passed (1.2m), gồm 3 test 2FA. Lần e2e đầu 2 test duyệt đỏ vì chưa bật Temporal; CI luôn bật trước.
-  - `make check`: kết quả ở commit sau.
+  - `make check` trên `4eccabb`: exit 0; 2461 passed, 49 deselected (17 phút 52), coverage gate passed, imports 12 kept 0 broken, `ansible-check` passed, web 137, landing 12.
 - **Lưu ý hạ tầng dev:** stack đã `make down`, migration 0007 đã chạy trên DB dev, kill switch vẫn bật.
 - **CHƯA kiểm:** Let's Encrypt thật, máy ảo, VPS, systemd, Tailscale, GHCR, Telegram; `make obs-smoke`, `make paper-smoke` (CI chạy).
 - **Bước tiếp theo:** CI của PR; rồi các điểm nghẽn dưới đây.
