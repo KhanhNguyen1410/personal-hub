@@ -48,6 +48,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-24 · P6 / Task 6: deploy tự động và rollback (chưa chạy trên máy chủ)
+- **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `deploy/host/hub_deploy.py`, `hub-deploy.{service,timer}`, `deploy/staging.json`; `make staging-status`, `rollback`, `staging-pause`, `staging-resume`; runbook `deploy-staging.md` (`3689680`).
+- **Bằng chứng:** RED `ModuleNotFoundError: No module named 'hub_deploy'`. Chạy lại trên nhánh: tools 546 passed (486.94s), gồm vòng thật với Docker: bản lỗi tự quay về, rollback tay, giả lập reboot; lint, types (523 file), imports 12 kept 0 broken.
+- **CHƯA kiểm:** VPS, systemd chạy thật, GHCR, SSH, khoá age và tin Telegram thật, stack staging thật (chưa có `staging.yaml`). Integration test viết sau code.
+- **Lưu ý:** job `check` trên CI dài thêm khoảng 4 phút (trần 50 phút; PR #16 đã chạy 35m47s).
+- **Bước tiếp theo:** Task 5, rồi phần làm được của Task 8.
+
 ### 2026-12-24 · P6 / Task 7: backup và khôi phục (chưa chạy trên máy chủ)
 - **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `deploy/host/hub_backup.py` và 4 unit systemd; `make backup-pull`, `restore-drill`, `restore`, `orphan-files`; runbook `restore.md` (`b04a000`).
 - **Bằng chứng:** chạy lại trên nhánh: tools 409 passed (167.59s); lint, types (517 file), imports 12 kept 0 broken. Agent đo trên máy dev với dữ liệu giả: drill 32 giây cho DB 769 MB và 400 tài liệu 1 MB.
