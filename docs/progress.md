@@ -48,14 +48,15 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 ---
 
 ### 2026-12-24 · P6 / Task 1: 2FA khi đăng nhập
-- **Đã làm:** TOTP và mã khôi phục cho `core`; đăng nhập và refresh kiểm yếu tố thứ hai; `make enroll-mfa`, `make reset-mfa`; ô nhập mã và trang "Bảo mật" trên Hub. `reviewer` tìm ra 1 lỗi chặn merge và 5 lỗi nên sửa, đều đã sửa kèm test.
+- **Đã làm:** TOTP và mã khôi phục cho `core`; đăng nhập và refresh kiểm yếu tố thứ hai; `make enroll-mfa`, `make reset-mfa`; ô nhập mã và trang "Bảo mật" trên Hub. `reviewer` lượt một tìm ra 1 lỗi chặn merge và 5 lỗi nên sửa, đều đã sửa kèm test. Lượt hai: không còn lỗi chặn merge; sửa thêm 2 lỗi nên sửa và 3 gợi ý; thêm audit `mfa_setup_started`.
 - **File đã đổi:** xem "Chi tiết: file" trong plan; thêm `application/attempts.py`, `runbooks/mfa.md`, `notes/p6/task-01-mfa.md`. Compose chỉ thêm 2 dòng env của `core`.
 - **Lệnh để chạy / kiểm tra:** các phần của `make check`, chạy song song; `npx playwright test --list`.
 - **Bằng chứng:**
   - RED: `ModuleNotFoundError: core.adapters.mfa_cipher`, `core.domain.mfa`, `core.adapters.db.mfa`; FE `10 failed | 6 passed`. Sau review: `ImportError: cannot import name 'Proof'`; FE `3 failed | 7 passed`.
   - Test chạy đua `test_setup_and_activation_wait_for_each_other`: tạm bỏ khoá thì `1 failed`, trả khoá thì xanh.
-  - pytest: core unit 199, core integration 147, trading 759, learning + telegram_bot 281, libs + tools 482 passed. Coverage gate passed.
-  - lint sạch, types 494 file sạch, imports 12 kept 0 broken; vitest web 120, landing 12 passed.
+  - Lượt hai, RED: `test_leaving_at_the_prompt_forgets_the_setup` (`assert 1 == 0`), FE `1 failed | 10 passed`.
+  - pytest: core unit 200, core integration 148, trading 759, learning + telegram_bot 281, libs + tools 482 passed. Coverage gate passed.
+  - lint sạch, types 494 file sạch, imports 12 kept 0 broken; vitest web 121, landing 12 passed.
 - **CHƯA chạy:** e2e (`mfa.spec.ts` 3 test, mới liệt kê được), `make smoke`, migration 0007 trên DB dev, quét QR bằng điện thoại. Chờ P4b nhả stack.
 - **Câu hỏi mở:** không.
 - **Bước tiếp theo:** Khánh thêm `HUB_CORE_MFA_REQUIRED=false` vào `.env` và chạy `make setup` (sinh `HUB_CORE_MFA_KEY`) trước lần `make up` tới; khi stack rảnh chạy `make e2e` và thử `make enroll-mfa` với điện thoại. Rồi Task 2.

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "../auth/api";
+import { apiFetch, holdPage } from "../auth/api";
 
 const MFA = "/api/core/v1/auth/2fa";
 const STATUS_KEY = ["mfa"];
@@ -31,6 +31,16 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** Codes the server replaces and shows once: do not leave the page before they arrive. */
+async function postForCodes(path: string, body: unknown): Promise<string[]> {
+  const release = holdPage();
+  try {
+    return (await post<{ recovery_codes: string[] }>(path, body)).recovery_codes;
+  } finally {
+    release();
+  }
+}
+
 export function useMfaStatus() {
   return useQuery({
     queryKey: STATUS_KEY,
@@ -52,8 +62,7 @@ export function useConfirmDevice(onCodes: (codes: string[]) => void) {
   return useMutation({
     gcTime: 0,
     onSuccess: onCodes,
-    mutationFn: async (code: string) =>
-      (await post<{ recovery_codes: string[] }>("device/confirm", { code })).recovery_codes,
+    mutationFn: (code: string) => postForCodes("device/confirm", { code }),
   });
 }
 
@@ -61,8 +70,7 @@ export function useNewRecoveryCodes(onCodes: (codes: string[]) => void) {
   const client = useQueryClient();
   return useMutation({
     gcTime: 0,
-    mutationFn: async (proof: Proof) =>
-      (await post<{ recovery_codes: string[] }>("recovery-codes", proof)).recovery_codes,
+    mutationFn: (proof: Proof) => postForCodes("recovery-codes", proof),
     onSuccess: (codes) => {
       onCodes(codes);
       return client.invalidateQueries({ queryKey: STATUS_KEY });

@@ -96,9 +96,13 @@ class StartDevice:
     devices: MfaRepository
     otp: OneTimePasswords
     clock: Clock
+    audit: AuditLog
 
-    async def __call__(self, user: User, *, proven_by: MfaDevice | None) -> DeviceSetup:
-        """`proven_by` is None only for the first device, which the command line enrols.
+    async def __call__(
+        self, user: User, *, proven_by: MfaDevice | None, ip: str | None
+    ) -> DeviceSetup:
+        """`proven_by` is None only for the first device, which the command line enrols; there
+        `ip` is None too.
 
         Raises:
             ReauthenticationFailed: the device changed since the proof.
@@ -108,6 +112,7 @@ class StartDevice:
         proof_id = proven_by.id if proven_by else None
         if not await self.devices.start(device, proven_by=proof_id):
             raise ReauthenticationFailed
+        await self.audit.record("mfa_setup_started", actor=str(user.id), ip=ip)
         return DeviceSetup(secret=secret, uri=self.otp.uri(secret, user.username))
 
 

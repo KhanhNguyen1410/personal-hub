@@ -11,6 +11,7 @@ from core_fakes import (
     FakeOtp,
     FakeUsers,
     PasswordsSpy,
+    assert_readable,
 )
 
 from core.application.attempts import AttemptGate
@@ -50,8 +51,8 @@ def reauthenticate(
 
 
 @pytest.fixture
-def start(mfa: FakeMfa, clock: Clock) -> StartDevice:
-    return StartDevice(devices=mfa, otp=FakeOtp(), clock=clock)
+def start(mfa: FakeMfa, clock: Clock, audit: FakeAudit) -> StartDevice:
+    return StartDevice(devices=mfa, otp=FakeOtp(), clock=clock, audit=audit)
 
 
 @pytest.fixture
@@ -115,7 +116,7 @@ async def test_old_device_keeps_working_until_the_new_one_is_confirmed(
     mfa.enroll(user.id)
     old = await mfa.active(user.id)
 
-    setup = await start(user, proven_by=old)
+    setup = await start(user, proven_by=old, ip=IP)
     assert await mfa.active(user.id) == old
 
     await confirm(user.id, FakeOtp.code(confirm.gate.clock()), ip=IP)
@@ -127,7 +128,7 @@ async def test_old_device_keeps_working_until_the_new_one_is_confirmed(
 async def test_confirming_returns_ten_codes_and_stores_only_hashes(
     start: StartDevice, confirm: ConfirmDevice, mfa: FakeMfa, user: User
 ) -> None:
-    await start(user, proven_by=None)
+    await start(user, proven_by=None, ip=IP)
 
     codes = await confirm(user.id, FakeOtp.code(confirm.gate.clock()), ip=IP)
 
@@ -138,7 +139,7 @@ async def test_confirming_returns_ten_codes_and_stores_only_hashes(
 async def test_code_that_confirmed_the_device_cannot_log_in(
     start: StartDevice, confirm: ConfirmDevice, reauthenticate: Reauthenticate, user: User
 ) -> None:
-    await start(user, proven_by=None)
+    await start(user, proven_by=None, ip=IP)
     code = FakeOtp.code(confirm.gate.clock())
     await confirm(user.id, code, ip=IP)
 
@@ -149,7 +150,7 @@ async def test_code_that_confirmed_the_device_cannot_log_in(
 async def test_wrong_code_does_not_activate_the_device(
     start: StartDevice, confirm: ConfirmDevice, mfa: FakeMfa, user: User
 ) -> None:
-    await start(user, proven_by=None)
+    await start(user, proven_by=None, ip=IP)
 
     with pytest.raises(SetupCodeRejected):
         await confirm(user.id, "000000", ip=IP)
@@ -160,7 +161,7 @@ async def test_wrong_code_does_not_activate_the_device(
 async def test_setup_expires(
     start: StartDevice, confirm: ConfirmDevice, user: User, clock: Clock
 ) -> None:
-    await start(user, proven_by=None)
+    await start(user, proven_by=None, ip=IP)
     clock.advance(seconds=SETUP_TTL.total_seconds() + 1)
 
     with pytest.raises(MfaSetupExpired):
@@ -186,6 +187,7 @@ async def test_new_recovery_codes_replace_the_old_ones(
 
     assert mfa.codes[user.id] == {hash_recovery_code(code) for code in codes}
     assert login_notifier.events == [("recovery_codes_replaced", "warning")]
+    assert_readable(login_notifier.messages[0], IP)
 
 
 async def test_proof_of_a_replaced_device_renews_nothing(
@@ -203,6 +205,17 @@ async def test_proof_of_a_replaced_device_renews_nothing(
     assert mfa.codes[user.id] == {hash_recovery_code("NEW-CODE")}
 
 
+async def test_starting_a_setup_is_audited_without_the_secret(
+    start: StartDevice, user: User, audit: FakeAudit
+) -> None:
+    setup = await start(user, proven_by=None, ip=IP)
+
+    assert [(e.action, e.actor, e.ip) for e in audit.entries] == [
+        ("mfa_setup_started", str(user.id), IP)
+    ]
+    assert setup.secret not in repr(audit.entries)
+
+
 async def test_proof_of_a_removed_device_starts_nothing(
     start: StartDevice, mfa: FakeMfa, user: User
 ) -> None:
@@ -211,7 +224,7 @@ async def test_proof_of_a_removed_device_starts_nothing(
     await mfa.remove(user.id)
 
     with pytest.raises(ReauthenticationFailed):
-        await start(user, proven_by=stale)
+        await start(user, proven_by=stale, ip=IP)
 
     assert await mfa.pending(user.id) is None
 
@@ -220,24 +233,25 @@ async def test_guessing_the_setup_code_is_slowed_down_and_audited(
     start: StartDevice, confirm: ConfirmDevice, user: User, audit: FakeAudit
 ) -> None:
     # A right guess would hand out ten recovery codes to whoever holds a stolen access token.
-    await start(user, proven_by=None)
+    await start(user, proven_by=None, ip=IP)
     for _ in range(3):
         with pytest.raises(SetupCodeRejected):
             await confirm(user.id, "000000", ip=IP)
 
     with pytest.raises(LoginBlocked):
         await confirm(user.id, "000000", ip=IP)
-    assert audit.entries[0].action == "mfa_setup_rejected"
+    assert audit.entries[1].action == "mfa_setup_rejected"
 
 
 async def test_confirming_tells_the_owner(
     start: StartDevice, confirm: ConfirmDevice, user: User, login_notifier: FakeNotifier
 ) -> None:
-    await start(user, proven_by=None)
+    await start(user, proven_by=None, ip=IP)
 
     await confirm(user.id, FakeOtp.code(confirm.gate.clock()), ip=IP)
 
     assert login_notifier.events == [("mfa_device_changed", "warning")]
+    assert_readable(login_notifier.messages[0], IP)
 
 
 async def test_reset_removes_the_device_and_is_audited(
@@ -260,6 +274,6 @@ def test_recovery_codes_are_readable_and_hard_to_guess() -> None:
 
 
 async def test_setup_does_not_print_the_secret(start: StartDevice, user: User) -> None:
-    setup = await start(user, proven_by=None)
+    setup = await start(user, proven_by=None, ip=IP)
 
     assert setup.secret not in repr(setup)

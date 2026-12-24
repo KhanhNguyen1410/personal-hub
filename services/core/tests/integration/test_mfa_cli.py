@@ -138,3 +138,17 @@ async def test_reset_without_a_device_says_so(api: Api) -> None:
 
     with pytest.raises(MfaCliError, match="no device"):
         await reset_mfa(api.engine, settings(), "khanh", Operator().console)
+
+
+async def test_leaving_at_the_prompt_forgets_the_setup(api: Api) -> None:
+    # The key is on the terminal by now, so the web must not be able to confirm it later.
+    await api.add_user()
+
+    def leave(_: str) -> str:
+        raise EOFError
+
+    with pytest.raises(EOFError):
+        await enroll_mfa(api.engine, settings(), "khanh", Console(ask=leave, out=io.StringIO()))
+
+    async with api.engine.connect() as conn:
+        assert (await conn.execute(text("SELECT count(*) FROM core.user_mfa"))).scalar() == 0

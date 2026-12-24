@@ -82,10 +82,9 @@ def build_mfa_router(deps: MfaDeps) -> APIRouter:
     ) -> DeviceSetupResponse:
         # WATCH: ba response dưới đây chứa bí mật hiện đúng một lần: không được cache.
         response.headers["Cache-Control"] = NO_STORE
-        proof = await deps.reauthenticate(
-            subject_id(claims), body.password, body.code, ip=client_ip(request)
-        )
-        setup = await deps.start(proof.user, proven_by=proof.device)
+        ip = client_ip(request)
+        proof = await deps.reauthenticate(subject_id(claims), body.password, body.code, ip=ip)
+        setup = await deps.start(proof.user, proven_by=proof.device, ip=ip)
         return DeviceSetupResponse(secret=setup.secret, qr=qr_data_uri(setup.uri))
 
     @router.post("/device/confirm")

@@ -18,4 +18,5 @@
 - `Proof` mang theo thiết bị đã chứng minh; `start` và `replace_recovery` kiểm lại nó dưới khoá.
 - `/device/confirm` cũng qua `AttemptGate`: đoán trúng ở đó được trả 10 mã khôi phục.
 - Mã khôi phục nằm ở state của `SecurityPage`; `holdPage()` chặn việc bị đẩy sang trang đăng nhập khi mã đang hiện.
-- Chưa làm: ghi audit lúc bắt đầu đổi thiết bị; giới hạn số thông báo `login_mfa_failed` (mỗi lần sai là một thông báo).
+- `enroll-mfa` luôn xoá thiết bị chờ khi thoát, kể cả Ctrl+C: khoá đã in ra terminal.
+- Chưa làm: hỏi trước khi rời trang lúc mã khôi phục đang hiện; `actor` trong audit log lúc là username, lúc là UUID; giới hạn số thông báo `login_mfa_failed` (mỗi lần sai là một thông báo).

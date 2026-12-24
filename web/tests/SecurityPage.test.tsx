@@ -167,11 +167,11 @@ test("an expired setup goes back to the password form, and can be started again"
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-test("recovery codes stay on screen when the page cannot reload its status", async () => {
+test("recovery codes stay on screen whatever the reloaded status says", async () => {
   mfaStatus();
   server.use(
     http.post(`${MFA}/recovery-codes`, () => {
-      server.use(http.get(MFA, () => refusal(500, "internal", "boom")));
+      mfaStatus({ enabled: false, confirmed_at: null, recovery_codes_left: 0 });
       return HttpResponse.json({ recovery_codes: CODES });
     }),
   );
@@ -180,7 +180,7 @@ test("recovery codes stay on screen when the page cannot reload its status", asy
   await prove(userEvent.setup(), "Tạo lại mã khôi phục");
 
   expect(await screen.findByText(CODES[0] as string)).toBeInTheDocument();
-  await new Promise((resolve) => setTimeout(resolve, 100)); // the failed reload lands
+  await new Promise((resolve) => setTimeout(resolve, 100)); // the reload lands
   expect(screen.getByText(CODES[0] as string)).toBeInTheDocument();
 });
 
@@ -207,4 +207,26 @@ test("losing the session does not leave the page while recovery codes are shown"
   await user.click(screen.getByRole("button", { name: "Đã lưu" }));
   await expect(apiFetch("/api/core/v1/me")).rejects.toThrow();
   expect(lost).toHaveBeenCalled();
+});
+
+test("losing the session while the server prepares the codes does not lose them", async () => {
+  const lost = vi.fn();
+  setSessionLostHandler(lost);
+  mfaStatus();
+  server.use(
+    http.post(`${MFA}/recovery-codes`, async () => {
+      server.use(
+        http.get("*/api/core/v1/me", () => refusal(401, "unauthorized", "expired")),
+        http.post("*/api/core/v1/auth/refresh", () => refusal(401, "session-expired", "expired")),
+      );
+      await expect(apiFetch("/api/core/v1/me")).rejects.toThrow();
+      return HttpResponse.json({ recovery_codes: CODES });
+    }),
+  );
+  renderAt("/hub/security");
+
+  await prove(userEvent.setup(), "Tạo lại mã khôi phục");
+
+  expect(await screen.findByText(CODES[0] as string)).toBeInTheDocument();
+  expect(lost).not.toHaveBeenCalled();
 });

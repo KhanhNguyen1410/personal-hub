@@ -69,7 +69,9 @@ async def enroll_mfa(
         message = "this user has a device already: change it in the Hub, or run reset-mfa first"
         raise MfaCliError(message)
     otp = TotpCodes(settings.public_host)
-    setup = await StartDevice(devices=devices, otp=otp, clock=_utc_now)(user, proven_by=None)
+    audit = SqlAuditLog(engine, _utc_now)
+    start = StartDevice(devices=devices, otp=otp, clock=_utc_now, audit=audit)
+    setup = await start(user, proven_by=None, ip=None)
     print_qr(setup.uri, console.out)
     console.say(f"Scan it with an authenticator app, or type this key: {setup.secret}")
     confirm = ConfirmDevice(
@@ -77,13 +79,18 @@ async def enroll_mfa(
         otp=otp,
         gate=AttemptGate(
             attempts=SqlLoginAttempts(engine),
-            audit=SqlAuditLog(engine, _utc_now),
+            audit=audit,
             clock=_utc_now,
         ),
         # The bell only: the bot may be down, and the operator is reading this terminal.
         notifier=FanoutNotifier([DbNotifier(SqlNotificationRepository(engine), _utc_now)]),
     )
-    codes = await _confirm(confirm, user, console)
+    try:
+        codes = await _confirm(confirm, user, console)
+    finally:
+        # Given up, Ctrl+C or no terminal: the key was printed, and the web could still confirm it
+        # for ten minutes. After a success nothing is pending.
+        await devices.cancel(user.id)
     console.say("2FA is on and every session is logged out. Recovery codes, each works once:")
     for code in codes:
         console.say(f"  {code}")
@@ -96,7 +103,6 @@ async def _confirm(confirm: ConfirmDevice, user: User, console: Console) -> list
             return await confirm(user.id, console.ask("Code shown by the app: "), ip=None)
         except SetupCodeRejected as err:
             console.say(f"{err}. Check the phone's clock and type the current code.")
-    await confirm.devices.cancel(user.id)  # or the web could still confirm it for ten minutes
     message = "wrong code, 2FA stays off: run enroll-mfa again and delete the entry in the app"
     raise MfaCliError(message)
 

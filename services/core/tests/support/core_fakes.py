@@ -9,9 +9,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
+from core.application.notifications import TEMPLATES, UNKNOWN, describe
 from core.application.ports import IssuedAccessToken
 from core.domain.backoff import AttemptState, active_block, next_state
 from core.domain.mfa import Activation, MfaDevice, MfaSummary, hash_recovery_code
+from core.domain.notifications import Message
 from core.domain.users import RefreshRecord, User
 
 NOW = datetime(2026, 12, 18, 9, 0, tzinfo=UTC)
@@ -168,19 +170,21 @@ class Clock:
 
 
 class FakeNotifier:
-    """Records `(event, severity)` of every notification."""
+    """Records `(event, severity)` of every notification, and the text the owner would read."""
 
     def __init__(self) -> None:
         self.events: list[tuple[str, str]] = []
+        self.messages: list[Message] = []
 
     async def notify(
         self,
         event: str,
         *,
         severity: str,
-        details: Mapping[str, object],  # noqa: ARG002
+        details: Mapping[str, object],
     ) -> None:
-        self.events.append((event, severity))  # `details` is ignored on purpose
+        self.events.append((event, severity))
+        self.messages.append(describe(event, details=details))
 
 
 class RecordingSignaler:
@@ -292,3 +296,12 @@ class FakeMfa:
         self.waiting.pop(user_id, None)
         self.codes.pop(user_id, None)
         return self.confirmed.pop(user_id, None) is not None
+
+
+def assert_readable(message: Message, *facts: str) -> None:
+    """The event has a template of its own (so no service can post it) and every blank is filled."""
+    assert message.title not in TEMPLATES
+    assert message.title in {title for title, _ in TEMPLATES.values()}
+    assert UNKNOWN not in message.body
+    for fact in facts:
+        assert fact in message.body

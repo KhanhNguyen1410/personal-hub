@@ -328,7 +328,7 @@ def _mfa_deps(
     return MfaDeps(
         devices=devices,
         reauthenticate=reauthenticate,
-        start=StartDevice(devices=devices, otp=otp, clock=_utc_now),
+        start=StartDevice(devices=devices, otp=otp, clock=_utc_now, audit=gate.audit),
         confirm=ConfirmDevice(devices=devices, otp=otp, gate=gate, notifier=notifier),
         recovery=IssueRecoveryCodes(devices=devices, gate=gate, notifier=notifier),
         required=settings.mfa_required,

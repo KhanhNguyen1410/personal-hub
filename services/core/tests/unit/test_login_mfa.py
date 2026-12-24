@@ -13,6 +13,7 @@ from core_fakes import (
     FakeNotifier,
     FakeOtp,
     FakeRefreshTokens,
+    assert_readable,
 )
 
 from core.application.login import Login
@@ -181,6 +182,7 @@ async def test_right_password_with_a_wrong_code_warns_the_owner(
         await login("khanh", "right-password", ip=IP, code="000000")
 
     assert login_notifier.events == [("login_mfa_failed", "warning")]
+    assert_readable(login_notifier.messages[0], "khanh", IP)
 
 
 async def test_session_opened_while_the_device_changes_carries_the_old_version(

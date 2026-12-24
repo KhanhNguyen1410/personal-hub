@@ -16,7 +16,8 @@ const MESSAGES: Record<string, string> = {
   "reauthentication-failed": "Sai mật khẩu hoặc mã. Mỗi mã chỉ dùng một lần, hãy chờ mã mới.",
   "setup-code-rejected":
     "Mã không khớp với thiết bị mới. Kiểm tra giờ trên điện thoại rồi thử lại.",
-  "mfa-setup-expired": "Quá 10 phút, hãy bắt đầu lại.",
+  "mfa-setup-expired":
+    "Quá 10 phút, hãy bắt đầu lại. Nếu vừa xác nhận xong, thử đăng nhập bằng thiết bị mới.",
 };
 
 function describe(error: unknown): string {
