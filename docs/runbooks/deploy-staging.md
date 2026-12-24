@@ -95,6 +95,19 @@ Chạy:
 | 3 | dán khoá công khai `age1pq…` mà bước 2 in ra vào `staging-vps` trong `.sops.yaml`, `make staging-secrets`, commit, merge | |
 | 4 | khi CI đã đăng bản phát hành: `make server-apply` (không còn `ip=`) | mật khẩu `ops` |
 
+- **Giữa bước 3 và 4, thử chứng chỉ** bằng máy chủ thử của Let's Encrypt, để DNS hay firewall sai không ăn vào giới hạn của máy chủ thật. Trên VPS:
+
+```bash
+sudo docker create --name hub-rel ghcr.io/khanhnguyen1410/personal-hub-release:staging none
+sudo docker cp hub-rel:/deploy /root/hub-cert-test && sudo docker rm hub-rel
+sudo docker run -d --name hub-cert-test -p 0.0.0.0:80:80 -p 0.0.0.0:443:443 --tmpfs /acme \
+  --env-file /root/hub-cert-test/compose/staging.env -e HUB_GATEWAY_CERT_RESOLVER=letsencrypt-test \
+  -v /root/hub-cert-test/traefik:/etc/traefik/config:ro traefik:v3.8.3 --configFile=/etc/traefik/config/traefik.staging.yaml
+sleep 30; curl -skv https://staging.ndk-studio.tech 2>&1 | grep issuer    # phải có "(STAGING) Let's Encrypt"
+sudo docker logs hub-cert-test 2>&1 | grep ERR                            # không được thì lý do ở đây
+sudo docker rm -f hub-cert-test                                           # trả lại cổng 80, 443 trước bước 4
+```
+
 - Bước 2 đóng SSH công khai ở **việc cuối cùng**, chỉ khi đã SSH thử được qua Tailscale vào đúng máy đó. Không được thì playbook đỏ, SSH công khai
   vẫn mở: sửa Tailscale rồi chạy lại. Đóng xong nó thử lần nữa; hỏng thì trên VPS có hẹn giờ tự mở lại sau 3 phút.
 - Bước 4 bật ba timer, vì tới lúc đó `.sops.yaml` mới có đủ hai khoá. Chưa bật thì chưa có deploy hay backup nào chạy.
@@ -144,4 +157,11 @@ settle_seconds = 30
 - Script **không** nằm trong bản phát hành: sửa `deploy/host/` thì phải chạy lại Ansible.
 - Đích backup ngoài `/var/lib/hub`: thêm `ReadWritePaths` cho cả `hub-deploy.service`, không chỉ `hub-backup.service`.
 - Image phải để công khai; script không đăng nhập registry.
-- Tạo user và 2FA lần đầu: `docker exec -it personal-hub-staging-core-1 python -m core.adapters.cli ...` (`mfa.md`).
+- Tạo user và 2FA lần đầu, trên VPS. Mật khẩu gõ từ bàn phím, không nằm trong lệnh:
+
+```bash
+sudo docker exec -it personal-hub-staging-core-1 python -m core.adapters.cli create-user --username <tên> \
+  --scope hub:read --scope learning:read --scope learning:write --scope approval:read --scope approval:decide \
+  --scope trading:read --scope trading:execute --scope trading:kill
+sudo docker exec -it personal-hub-staging-core-1 python -m core.adapters.cli enroll-mfa --username <tên>    # mfa.md
+```

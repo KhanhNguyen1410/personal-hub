@@ -63,3 +63,9 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T8): giữ trường `fresh`, chỉ hỏi Postgres khi nó đúng; volume không rõ nguồn gốc thì luôn backup — chặt hơn hướng đã chốt và là chỗ `reinstall` buộc có backup — giá nếu sai: mất `state.json` khi database còn rỗng thì deploy dừng, thoát theo runbook.
 - Ruling (T8): `make restore` hỏi bằng `hub_deploy.py status` qua chính địa chỉ `ssh://` của Docker, chỉ bắt buộc với `staging` — đã có trong sudoers, và không thể hỏi nhầm máy — giá nếu sai: môi trường mới có timer riêng (P8) phải thêm vào `DEPLOYS_BY_ITSELF`.
 - Ruling (T8): `backup-pull` xoá tối đa 3 bản mỗi lần, tên trong tương lai cho lệch 10 phút — kéo hằng ngày chỉ cần xoá một, hai bản — giá nếu sai: kéo thưa thì bản cũ tích lại, tốn đĩa.
+- Ruling (T3): chặn mọi ký tự mã hoá như `%2F` ở gateway, cả dev, không chỉ thêm luật cho `/v1/auth/token` — luật theo từng đường dẫn sẽ sót lần sau — giá nếu sai: URL nào sau này cần `%2F` trong đường dẫn sẽ nhận 400.
+- Ruling (T3): `dynamic-staging/` là bản sao có test so, không dùng chung một file với dev — theo plan, và dev giữ nguyên hành vi — giá nếu sai: sửa route ở hai chỗ.
+- Ruling (T3): địa chỉ của landing do nginx thay lúc trả trang, không truyền lúc build — một image dùng cho mọi môi trường, P8 không phải build lại — giá nếu sai: chuyển sang build arg.
+- Ruling (T3): `staging.env` dùng Let's Encrypt thật, máy chủ thử chạy bằng một lệnh riêng trước lần deploy đầu — deploy kiểm chứng chỉ, chứng chỉ thử thì không qua — giá nếu sai: DNS sai lúc deploy đầu ăn vào giới hạn 5 lần hỏng mỗi giờ.
+- Ruling (T3): không khai email với Let's Encrypt — repo công khai — giá nếu sai: không có, họ đã ngừng gửi nhắc hết hạn.
+- Ruling (T3): Postgres ở staging không mở cổng nào, kể cả `127.0.0.1` — backup, restore, deploy đều dùng `docker exec` — giá nếu sai: muốn nối bằng công cụ ngoài thì thêm một dòng.

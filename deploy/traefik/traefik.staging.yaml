@@ -1,0 +1,76 @@
+# Static configuration of staging. No `api`: neither dashboard nor API exist, not even inside.
+# Routes, middlewares and tls are in dynamic-staging/.
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+ping: {}
+
+log:
+  level: INFO
+
+accessLog:
+  format: json
+  fields:
+    headers:
+      defaultMode: drop
+      names:
+        X-Request-Id: keep
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    address: ":443"
+    http:
+      # WATCH: luật chặn `/v1/auth/token` so đường dẫn còn mã hoá, còn uvicorn thì giải mã: thiếu khối này
+      # thì `/v1/auth%2Ftoken` lọt vào route nội bộ. Hub không có URL nào cần các ký tự này: trả 400.
+      encodedCharacters:
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
+    # WATCH: KHÔNG đặt forwardedHeaders.trustedIPs. Mặc định Traefik bỏ X-Forwarded-For do client
+    # gửi và ghi lại bằng IP thật, nên backoff theo IP (Task 9) không bị né. Test ở Task 9.
+  # Only /ping, for the health check; not published.
+  traefik:
+    address: ":8080"
+
+# HUB_GATEWAY_CERT_RESOLVER picks one of them, in dynamic-staging/routes.yaml.
+# LEARN: tlsChallenge chứng minh tên miền ngay trên cổng 443, không cần thêm route hay cổng nào.
+# WATCH: chứng chỉ của máy chủ thử không trình duyệt nào tin; để riêng file, nếu không Traefik sẽ
+# dùng lại nó cho resolver thật. Không khai email: repo công khai, và Let's Encrypt không bắt buộc.
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      storage: /acme/letsencrypt.json
+      tlsChallenge: {}
+  letsencrypt-test:
+    acme:
+      caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+      storage: /acme/letsencrypt-test.json
+      tlsChallenge: {}
+
+providers:
+  # JAVA≈: file provider ≈ cấu hình route tĩnh của Spring Cloud Gateway; không cần Docker socket.
+  file:
+    directory: /etc/traefik/config/dynamic-staging
+    # The files of a release never change.
+    watch: false
+
+serversTransport:
+  forwardingTimeouts:
+    # LEARN: service đã dừng thì Go resolver của Traefik mất 4–8 s mới báo lỗi tên (đo 21/12/2026,
+    # busybox trong cùng container thì tức thì), và mặc định 30 s nên client phải chờ trước khi có 502.
+    # Dial nội bộ trong Compose network chỉ mất vài ms; 2 s là dư.
+    # WATCH: timeout này gồm cả bước tra DNS. Đừng hạ xuống dưới 1 s.
+    dialTimeout: 2s

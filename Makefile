@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
+.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -52,6 +52,7 @@ help:
 	@echo "staging-secrets  generate the missing staging secrets into deploy/secrets, encrypted"
 	@echo "           (rotate=\"<name> ...\" renews some, enter=<name> asks for one; docs/runbooks/rotate-secrets.md)"
 	@echo "staging-recipients  encrypt them for the keys now in .sops.yaml"
+	@echo "staging-config  print the Compose configuration of staging, with placeholders for the secrets"
 	@echo "staging-status  what runs on staging and what failed (host=<ssh name>, default hub-staging)"
 	@echo "rollback   go back to an earlier release on staging and pause updates (to=<commit>, default: the one before)"
 	@echo "staging-pause  stop installing new releases on staging"
@@ -203,7 +204,7 @@ staging-recipients:
 	uv run python -m hub_tools.staging_secrets --update-recipients
 
 # Backups (docs/runbooks/restore.md). The tools share code with the script that runs on the server.
-backup-pull restore-drill restore orphan-files staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback: export PYTHONPATH := deploy/host
+backup-pull restore-drill restore orphan-files staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback: export PYTHONPATH := deploy/host
 backup-pull:
 	uv run python -m hub_tools.backup_pull --host "$(host)"
 
@@ -217,6 +218,9 @@ orphan-files:
 	uv run python -m hub_tools.orphan_files $(if $(env),--env "$(env)",) $(if $(host),--host "$(host)",) $(if $(delete),--delete,)
 
 # Staging (docs/runbooks/deploy-staging.md). They run hub_deploy.py on the server over SSH.
+staging-config:
+	uv run python -m hub_tools.staging_config
+
 staging-status:
 	uv run python -m hub_tools.staging $(if $(host),--host "$(host)",) status
 

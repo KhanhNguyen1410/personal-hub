@@ -9,5 +9,7 @@ COPY landing landing
 RUN npm run build --workspace landing
 
 FROM nginx:1.31-alpine
-COPY landing/nginx.conf /etc/nginx/conf.d/default.conf
+# The entrypoint of nginx writes conf.d/default.conf from this at every start.
+ENV HUB_PUBLIC_ORIGIN=https://localhost:8443
+COPY landing/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/landing/dist /usr/share/nginx/html

@@ -34,6 +34,17 @@ entryPoints:
           permanent: true
   websecure:
     address: ":443"
+    http:
+      # WATCH: luật chặn `/v1/auth/token` so đường dẫn còn mã hoá, còn uvicorn thì giải mã: thiếu khối này
+      # thì `/v1/auth%2Ftoken` lọt vào route nội bộ. Hub không có URL nào cần các ký tự này: trả 400.
+      encodedCharacters:
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
     # WATCH: KHÔNG đặt forwardedHeaders.trustedIPs. Mặc định Traefik bỏ X-Forwarded-For do client
     # gửi và ghi lại bằng IP thật, nên backoff theo IP (Task 9) không bị né. Test ở Task 9.
   traefik:

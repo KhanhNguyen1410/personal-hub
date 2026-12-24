@@ -359,6 +359,9 @@ services:
     image: personal-hub-landing:dev
     profiles: ["web"]
     mem_limit: 32m
+    environment:
+      # Own address of the page, in its canonical link and sitemap (landing/nginx.conf.template).
+      HUB_PUBLIC_ORIGIN: ${HUB_CORE_PUBLIC_ORIGIN:-https://localhost:8443}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
       interval: 3s
@@ -388,6 +391,9 @@ services:
       default:
         ipv4_address: 172.28.0.2
     command: ["--configFile=/etc/traefik/config/traefik.yaml"]
+    environment:
+      # The one origin CORS allows (dynamic/middlewares.yaml).
+      HUB_CORE_PUBLIC_ORIGIN: ${HUB_CORE_PUBLIC_ORIGIN:-https://localhost:8443}
     ports:
       - "127.0.0.1:${HUB_GATEWAY_HTTP_PORT:?}:80"
       - "127.0.0.1:${HUB_GATEWAY_HTTPS_PORT:?}:443"

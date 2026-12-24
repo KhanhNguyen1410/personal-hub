@@ -3,6 +3,12 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # The page is built once for every environment, with the dev address in it. nginx puts the real one
+    # in when it answers: the image fills in ${HUB_PUBLIC_ORIGIN} at start, from its environment.
+    sub_filter "https://localhost:8443" "${HUB_PUBLIC_ORIGIN}";
+    sub_filter_once off;
+    sub_filter_types application/xml text/xml text/plain;
+
     # Astro puts hashed files in /_astro/, so they can be cached forever.
     location /_astro/ {
         add_header Cache-Control "public, max-age=31536000, immutable";

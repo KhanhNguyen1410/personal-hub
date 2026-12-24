@@ -1,0 +1,62 @@
+# Copy of dynamic/middlewares.yaml plus `staging-headers`; test_staging_gateway.py compares the two.
+http:
+  middlewares:
+    staging-headers:
+      headers:
+        # One day, for this host only. After some weeks without trouble: 2592000, then 31536000. A
+        # browser that saw it refuses plain HTTP that long, whatever we change here.
+        stsSeconds: 86400
+        customResponseHeaders:
+          X-Robots-Tag: "noindex, nofollow"
+    strip-core:
+      stripPrefix:
+        prefixes: ["/api/core"]
+    strip-learning:
+      stripPrefix:
+        prefixes: ["/api/learning"]
+    strip-trading:
+      stripPrefix:
+        prefixes: ["/api/trading"]
+    auth-ratelimit:
+      rateLimit:
+        average: 30
+        period: 1m
+        burst: 10
+        sourceCriterion:
+          ipStrategy:
+            depth: 0
+    api-ratelimit:
+      rateLimit:
+        average: 50
+        period: 1s
+        burst: 100
+    security-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        contentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'"
+        # HSTS is in `staging-headers`.
+    cors:
+      headers:
+        # Traefik fills this in (a Go template); Compose passes the variable.
+        accessControlAllowOriginList: ["{{ env `HUB_CORE_PUBLIC_ORIGIN` }}"]
+        accessControlAllowCredentials: true
+        accessControlAllowMethods: [GET, POST, PUT, PATCH, DELETE]
+        accessControlAllowHeaders: [Authorization, Content-Type, X-Request-Id]
+        accessControlMaxAge: 600
+    # The SPA needs scripts and styles from itself; everything else stays closed.
+    security-headers-web:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        contentSecurityPolicy: "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+    # WATCH: Astro chèn một script nội tuyến để "đánh thức" island React nên cần 'unsafe-inline' cho
+    # script. Chấp nhận được vì trang công khai này tĩnh, không có form, cookie hay dữ liệu người dùng.
+    security-headers-landing:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
+        contentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"

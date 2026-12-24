@@ -33,7 +33,7 @@ Trạng thái 24/12/2026: **chưa chạy mục nào trên máy ảo hay VPS.** C
 |---|---|---|---|
 | File trong repo mã hoá hết | `uv run pre-commit run encrypted-secrets --all-files` | `Passed` | hook có rồi; chưa có `staging.enc.yaml` |
 | Không có bí mật trong log | trên VPS: `sudo journalctl -u hub-deploy -u hub-backup \| grep -ciE 'PRIVATE KEY\|password='` | `0` | test với Docker thật: output không chứa bí mật |
-| `core` không giữ biến dev | `sudo docker inspect personal-hub-staging-core-1 --format '{{range .Config.Env}}{{println .}}{{end}}' \| cut -d= -f1 \| grep HUB_DEV` | không có dòng nào | chờ Task 3 |
+| `core` không giữ biến dev | `sudo docker inspect personal-hub-staging-core-1 --format '{{range .Config.Env}}{{println .}}{{end}}' \| cut -d= -f1 \| grep HUB_DEV` | không có dòng nào | test cấu hình đã ghép: đúng |
 | Bản sao khoá age của Khánh | mở trình quản lý mật khẩu | có. Mất khoá này là mất **mọi** backup | chưa làm |
 
 Lệnh `docker inspect` ở trên có `cut` để chỉ in **tên** biến. Đừng bỏ phần đó: giá trị là mật khẩu thật.
@@ -42,10 +42,10 @@ Lệnh `docker inspect` ở trên có `cut` để chỉ in **tên** biến. Đ�
 
 | Kiểm | Lệnh | Phải thấy | Kết quả |
 |---|---|---|---|
-| HTTPS và header | `curl -sI https://staging.ndk-studio.tech` | 200, `strict-transport-security`, `x-robots-tag: noindex` | chờ Task 3 |
-| HTTP chuyển sang HTTPS | `curl -sI http://staging.ndk-studio.tech` | 301 hoặc 308 | chờ Task 3 |
-| Tên miền lạ không có route | `curl -sk -o /dev/null -w '%{http_code}' -H 'Host: la.example' https://staging.ndk-studio.tech` | `404` | chờ Task 3 |
-| Route nội bộ bị chặn | `curl -s -o /dev/null -w '%{http_code}' -X POST https://staging.ndk-studio.tech/api/core/v1/auth/token` | `404` hoặc `405` của nginx, không phải `401`/`422` của `core` | chờ Task 3 (test thử cả các biến thể đường dẫn) |
+| HTTPS và header | `curl -sI https://staging.ndk-studio.tech` | 200, `strict-transport-security`, `x-robots-tag: noindex` | test với Traefik thật: đúng header; chứng chỉ mới thử với máy chủ ACME giả |
+| HTTP chuyển sang HTTPS | `curl -sI http://staging.ndk-studio.tech` | 301 hoặc 308 | test với Traefik thật: đúng |
+| Tên miền lạ không có route | `curl -sk -o /dev/null -w '%{http_code}' -H 'Host: la.example' https://staging.ndk-studio.tech` | `404` | test với Traefik thật: đúng |
+| Route nội bộ bị chặn | `curl -s -o /dev/null -w '%{http_code}' -X POST https://staging.ndk-studio.tech/api/core/v1/auth/token` | `404` hoặc `405` của nginx, không phải `401`/`422` của `core` | test với Traefik thật, 26 biến thể đường dẫn: đúng, sau khi chặn `%2F` |
 | Thiếu mã 2FA thì không vào | đăng nhập chỉ bằng mật khẩu | 401 `mfa-required` | test integration của `core`: đúng |
 
 ## Dữ liệu và phục hồi

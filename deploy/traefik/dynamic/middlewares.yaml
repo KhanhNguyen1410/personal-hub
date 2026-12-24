@@ -31,7 +31,8 @@ http:
         # WATCH: không đặt stsSeconds. HSTS trên localhost ép HTTPS cho mọi cổng localhost của máy.
     cors:
       headers:
-        accessControlAllowOriginList: ["https://localhost:8443"]
+        # Traefik fills this in (a Go template); Compose passes the variable.
+        accessControlAllowOriginList: ["{{ env `HUB_CORE_PUBLIC_ORIGIN` }}"]
         accessControlAllowCredentials: true
         accessControlAllowMethods: [GET, POST, PUT, PATCH, DELETE]
         accessControlAllowHeaders: [Authorization, Content-Type, X-Request-Id]

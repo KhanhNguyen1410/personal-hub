@@ -97,19 +97,21 @@
 *(Từ đây chờ P4b xong và merge, vì cùng sửa Compose và cùng cần Docker.)*
 
 ## Task 3: Cấu hình staging
-- [ ] `deploy/compose/staging.yaml` chồng lên `compose.yaml`: dùng image theo digest thay cho `build`, project riêng, `restart: unless-stopped`, giới hạn dung lượng log, không publish cổng Postgres, Temporal, dashboard ra ngoài `127.0.0.1`.
-- [ ] Bỏ hẳn `HUB_DEV_*` và secret của service client khỏi env của `core`; tạo user bằng lệnh nhập mật khẩu từ bàn phím.
-- [ ] Traefik cho staging: tắt dashboard không mật khẩu, chứng chỉ Let's Encrypt (thử với máy chủ thử của họ trước để không dính giới hạn), chỉ nhận đúng tên miền, HSTS tăng dần và không áp cho subdomain khác, header không cho Google lập chỉ mục.
-- [ ] CORS, origin, issuer, địa chỉ landing đọc từ cấu hình thay cho `localhost:8443` đang ghi cứng; dev giữ nguyên hành vi.
-- [ ] Khoá ký JWT quyền 0400 đúng chủ sở hữu; ở staging `core` từ chối khởi động nếu file khoá cho người khác đọc. *(Đã có phần `core`: `HUB_CORE_STRICT_KEY_PERMISSIONS`. Còn lại, chờ `staging.yaml`: bật biến đó, đặt file 0400 đúng chủ.)*
-- [ ] Test: đọc cấu hình Compose đã ghép, không service nào mở cổng lạ, dùng tag thay digest, hay còn biến dev; các biến thể đường dẫn không lách được route nội bộ `/v1/auth/token`.
-- [ ] Commit `feat(deploy): add the staging configuration`.
+- [x] `deploy/compose/staging.yaml` chồng lên `compose.yaml`: dùng image theo digest thay cho `build`, project riêng, `restart: unless-stopped`, giới hạn dung lượng log, không publish cổng Postgres, Temporal, dashboard ra ngoài `127.0.0.1`.
+- [x] Bỏ hẳn `HUB_DEV_*` và secret của service client khỏi env của `core`; tạo user bằng lệnh nhập mật khẩu từ bàn phím.
+- [x] Traefik cho staging: tắt dashboard không mật khẩu, chứng chỉ Let's Encrypt (thử với máy chủ thử của họ trước để không dính giới hạn), chỉ nhận đúng tên miền, HSTS tăng dần và không áp cho subdomain khác, header không cho Google lập chỉ mục.
+- [x] CORS, origin, issuer, địa chỉ landing đọc từ cấu hình thay cho `localhost:8443` đang ghi cứng; dev giữ nguyên hành vi.
+- [x] Khoá ký JWT quyền 0400 đúng chủ sở hữu; ở staging `core` từ chối khởi động nếu file khoá cho người khác đọc.
+- [x] Test: đọc cấu hình Compose đã ghép, không service nào mở cổng lạ, dùng tag thay digest, hay còn biến dev; các biến thể đường dẫn không lách được route nội bộ `/v1/auth/token`.
+- [x] Commit `feat(deploy): add the staging configuration`.
 
 **Chi tiết**
 - Create: `deploy/compose/staging.yaml`, `deploy/traefik/traefik.staging.yaml`, `deploy/traefik/dynamic-staging/`, `tools/hub_tools/tests/integration/test_staging_compose.py`, `services/core/tests/unit/test_key_permissions.py`.
 - Modify: `deploy/traefik/dynamic/middlewares.yaml` (origin CORS đọc từ env), `core/adapters/keys/keyring.py` (`load_keyring(directory, *, strict_permissions: bool)`), `core/settings.py` (`HUB_CORE_STRICT_KEY_PERMISSIONS`), `Makefile` (`staging-config`).
 - Test (đọc `docker compose config --format json` của bộ file đã ghép): `test_only_the_gateway_publishes_public_ports`, `test_every_image_is_a_digest`, `test_no_service_is_built_on_the_host`, `test_core_has_no_dev_credentials`, `test_mfa_is_required_in_staging`, `test_every_service_restarts_and_caps_its_log`, `test_the_traefik_dashboard_is_off`, `test_no_telegram_bot_and_no_monitoring`.
 - Test Traefik thật (testcontainers): `test_internal_token_route_cannot_be_reached_by_path_tricks` (`//`, `%2F`, `..;`, hoa thường, dấu `/` cuối), `test_unknown_host_gets_no_route`, `test_dev_cors_origin_is_unchanged`. Core: `test_group_readable_key_stops_startup_when_strict`.
+
+> Thêm ngoài plan: `deploy/compose/staging.env`, `hub_tools/staging_config.py`, `test_staging_gateway.py`, `landing/nginx.conf.template`.
 
 ## Task 4: Bí mật
 - [ ] `.sops.yaml` với hai người nhận: khoá của bạn và khoá của VPS. `deploy/secrets/staging.enc.yaml` nằm trong repo ở dạng mã hoá. *(Khung `.sops.yaml` đã có; chờ hai khoá công khai mới tạo được file thật.)*
