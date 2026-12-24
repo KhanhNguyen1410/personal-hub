@@ -112,12 +112,12 @@
 - Test Traefik thật (testcontainers): `test_internal_token_route_cannot_be_reached_by_path_tricks` (`//`, `%2F`, `..;`, hoa thường, dấu `/` cuối), `test_unknown_host_gets_no_route`, `test_dev_cors_origin_is_unchanged`. Core: `test_group_readable_key_stops_startup_when_strict`.
 
 ## Task 4: Bí mật
-- [ ] `.sops.yaml` với hai người nhận: khoá của bạn và khoá của VPS. `deploy/secrets/staging.enc.yaml` nằm trong repo ở dạng mã hoá.
-- [ ] `make staging-secrets` sinh ngẫu nhiên mọi mật khẩu, khoá JWT, khoá 2FA rồi mã hoá ngay; chạy lại không đổi giá trị cũ.
-- [ ] Test và gitleaks: file trong `deploy/secrets/` phải mã hoá hết giá trị; commit file chưa mã hoá bị chặn.
-- [ ] Runbook xoay từng loại bí mật và cách xử lý khi lộ khoá. Thêm luật chặn Claude đọc khoá riêng age vào `.claude/settings.json` (hỏi bạn trước khi sửa).
-- [ ] **Việc của bạn:** tạo khoá age bằng một lệnh, cất bản sao vào trình quản lý mật khẩu.
-- [ ] Commit `feat(deploy): keep staging secrets encrypted in the repository`.
+- [ ] `.sops.yaml` với hai người nhận: khoá của bạn và khoá của VPS. `deploy/secrets/staging.enc.yaml` nằm trong repo ở dạng mã hoá. *(Khung `.sops.yaml` đã có; chờ hai khoá công khai mới tạo được file thật.)*
+- [x] `make staging-secrets` sinh ngẫu nhiên mọi mật khẩu, khoá JWT, khoá 2FA rồi mã hoá ngay; chạy lại không đổi giá trị cũ.
+- [x] Test và gitleaks: file trong `deploy/secrets/` phải mã hoá hết giá trị; commit file chưa mã hoá bị chặn.
+- [ ] Runbook xoay từng loại bí mật và cách xử lý khi lộ khoá. Thêm luật chặn Claude đọc khoá riêng age vào `.claude/settings.json` (hỏi bạn trước khi sửa). *(Hai runbook đã viết; luật chặn chờ Khánh đồng ý.)*
+- [ ] **Việc của bạn:** tạo khoá age bằng một lệnh (`make age-key`), cất bản sao vào trình quản lý mật khẩu.
+- [x] Commit `feat(deploy): keep staging secrets encrypted in the repository`.
 
 **Chi tiết**
 - Create: `.sops.yaml`, `deploy/secrets/staging.enc.yaml`, `tools/hub_tools/src/hub_tools/staging_secrets.py`, `docs/runbooks/rotate-secrets.md`, `docs/runbooks/secrets-leak.md`.

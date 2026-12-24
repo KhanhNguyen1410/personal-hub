@@ -12,6 +12,8 @@ __pycache__/
 .claude/tmp/
 .superpowers/
 var/
+deploy/secrets/*
+!deploy/secrets/*.enc.yaml
 node_modules/
 dist/
 *.tsbuildinfo
