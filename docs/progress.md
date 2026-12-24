@@ -48,6 +48,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-24 · P6 / Task 5: Ansible (chưa chạy trên máy ảo hay VPS)
+- **Đã làm** (subagent viết, phiên chính đọc các role và chạy lại kiểm tra): `deploy/ansible/` (base, ssh, tailscale, firewall, docker, hub), `hub_tools/{vm,port_scan}.py`, `make ansible-check` (trong `make check`), `server-bootstrap`, `server-apply`, `vm-up`, `vm-check`, `vm-down`; runbook `vm.md` (`6609bc7`).
+- **Bằng chứng:** RED `ImportError: cannot import name 'port_scan' from 'hub_tools'`; test đọc role `16 failed, 2 passed`. Chạy lại: tools 588 passed, 5 deselected (389.37s; 5 test cần máy ảo); lint, types (529 file), imports 12 kept 0 broken, `ansible-check` sạch.
+- **Trong container (agent chạy, phiên chính không chạy lại):** lần hai `changed=0`; quét 65535 cổng chỉ thấy 80, 443, kể cả sau khi restart Docker.
+- **CHƯA kiểm:** Tailscale, swap và boot thật, IPv6 từ ngoài, `make vm-up` và `make vm-check` (máy chưa có QEMU).
+- **Bước tiếp theo:** phần làm được của Task 8: `security-checklist.md`, `reviewer` cả nhánh.
+
 ### 2026-12-24 · P6 / Task 6: deploy tự động và rollback (chưa chạy trên máy chủ)
 - **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `deploy/host/hub_deploy.py`, `hub-deploy.{service,timer}`, `deploy/staging.json`; `make staging-status`, `rollback`, `staging-pause`, `staging-resume`; runbook `deploy-staging.md` (`3689680`).
 - **Bằng chứng:** RED `ModuleNotFoundError: No module named 'hub_deploy'`. Chạy lại trên nhánh: tools 546 passed (486.94s), gồm vòng thật với Docker: bản lỗi tự quay về, rollback tay, giả lập reboot; lint, types (523 file), imports 12 kept 0 broken.
