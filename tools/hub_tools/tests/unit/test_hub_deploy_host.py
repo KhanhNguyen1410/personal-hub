@@ -49,7 +49,7 @@ RULES: Final = {
         {"client_id": "w", "secret_env": "HUB_DB_PASSWORD_CORE", "scopes": ["a:b"]}
     ],
 }
-SERVICES: Final = {
+SERVICES: Final[dict[str, dict[str, Any]]] = {
     "postgres": {"image": f"postgres:1@{DIGEST}"},
     "core-migrate": {"image": CORE, "restart": "no", "labels": {"hub.deploy.step": "migrate"}},
     "core": {"image": CORE, "depends_on": {"postgres": {}, "core-migrate": {}}},
@@ -328,6 +328,22 @@ def test_what_needs_a_setup_job_starts_after_it(
 
 
 @pytest.mark.usefixtures("sops")
+def test_what_depends_on_somebody_else_is_started_last_and_not_waited_for(
+    host: DockerHost, release: Release, install: Install, tmp_path: Path
+) -> None:
+    host.decrypt(release)
+    prices = {"image": CORE, "labels": {"hub.deploy.optional": "true"}, "depends_on": {"core": {}}}
+    compose_model(tmp_path, install, SERVICES | {"prices": prices})
+
+    host.start(release)
+
+    ups = [line for line in calls(tmp_path).splitlines() if " up " in line]
+    assert [("prices" in line, "--wait" in line) for line in ups] == [
+        *((False, True), (False, True), (False, True), (True, False))
+    ]
+
+
+@pytest.mark.usefixtures("sops")
 def test_a_job_that_does_not_say_when_it_runs_is_refused(
     host: DockerHost, release: Release, install: Install, tmp_path: Path
 ) -> None:
@@ -560,7 +576,8 @@ def test_the_timer_does_nothing_during_maintenance(
     assert server("run") == 0
     assert server("rollback") == 1
 
-    assert not (tmp_path / "calls").exists()
+    assert " up " not in calls(tmp_path)
+    assert "docker stop c w\n" in calls(tmp_path)
 
 
 def test_status_shows_the_maintenance_although_the_state_is_damaged(
@@ -701,6 +718,79 @@ def test_a_release_is_healthy_when_it_answers_and_stays_up(  # noqa: PLR0913, PL
     host = DockerHost.from_config(replace(config, origin=origin))
 
     assert host.healthy(release) is expected
+
+
+def test_an_optional_service_that_keeps_crashing_is_reported_but_blames_no_release(  # noqa: PLR0913, PLR0917
+    config: Config,
+    release: Release,
+    site: tuple[str, dict[str, int]],
+    install: Install,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`trading-worker` stops when the exchange does not answer: going back would not help."""
+    origin, answers = site
+    answers["/hub/"] = 200
+    messages: list[str] = []
+    monkeypatch.setattr(DockerHost, "notify", lambda _self, text: messages.append(text))
+    lines = "/core running 0 healthy\\n/worker restarting N - optional"
+    install("docker", f"case \"$1\" in ps) echo id;; inspect) printf '{lines}\\n';; esac")
+
+    assert DockerHost.from_config(replace(config, origin=origin)).healthy(release)
+
+    [message] = messages
+    assert "worker" in message
+
+
+HISTORY: Final = "0002 -> 0003 (head), third\n0001 -> 0002, second\n<base> -> 0001, first\n"
+
+
+@pytest.mark.usefixtures("sops")
+@pytest.mark.parametrize(
+    ("version", "fits"), [("0003", True), ("0004", True), ("0002", False), ("", False)]
+)
+def test_an_older_schema_is_noticed_and_a_newer_one_is_fine(  # noqa: PLR0913, PLR0917
+    host: DockerHost,
+    release: Release,
+    install: Install,
+    tmp_path: Path,
+    version: str,
+    *,
+    fits: bool,
+) -> None:
+    host.decrypt(release)
+    command = ["alembic", "-c", "services/core/alembic.ini", "upgrade", "head"]
+    job = {**SERVICES["core-migrate"]} | {
+        "command": command,
+        "environment": {"HUB_DB_USER": "core_svc"},
+    }
+    model = json.dumps({"services": SERVICES | {"core-migrate": job}})
+    (tmp_path / "model.json").write_text(model, encoding="utf-8")
+    install(
+        "docker",
+        f"""case "$*" in
+          *" config "*) cat "{tmp_path}/model.json";;
+          *" history") printf '{HISTORY}';;
+          *to_regclass*) echo {"t" if version else "f"};;
+          *version_num*) echo "{version}";;
+        esac""",
+    )
+
+    with contextlib.nullcontext() if fits else pytest.raises(DeployError, match=r"core.*older"):
+        host.check_schema(release)
+
+    assert "core.alembic_version" in calls(tmp_path)
+
+
+@pytest.mark.parametrize(("found", "finished"), [("f", True), ("t", False)])
+def test_a_restore_that_did_not_finish_is_remembered_by_postgres(  # noqa: PLR0913
+    host: DockerHost, install: Install, tmp_path: Path, found: str, *, finished: bool
+) -> None:
+    install("docker", f'case "$*" in ps*) echo id;; *psql*) echo {found};; esac')
+
+    with contextlib.nullcontext() if finished else pytest.raises(DeployError, match="make restore"):
+        host.check_restore()
+
+    assert hub_backup.RESTORE_MARK in calls(tmp_path)
 
 
 def test_an_answer_that_is_not_http_is_not_healthy(

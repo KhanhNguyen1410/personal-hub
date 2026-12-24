@@ -223,6 +223,12 @@ class Host(Protocol):
     def healthy(self, release: Release) -> bool:
         """Whether it answers through the public name and stays up."""
 
+    def check_restore(self) -> None:
+        """Raises when the last restore was cut off, or when that cannot be told."""
+
+    def check_schema(self, release: Release) -> None:
+        """Raises when the database is older than `release` needs. Newer is fine."""
+
     def in_maintenance(self) -> bool:
         """Whether the database is being replaced. Raises when that cannot be told."""
 
@@ -251,6 +257,8 @@ def update(host: Host, store: StateStore, *, now: float) -> Outcome:
     """One run of the timer: finish or undo what was interrupted, then look for a new release."""
     # Before the state, which may be damaged, and before an attempt or a reboot is looked at.
     if host.in_maintenance():
+        # A power loss during `reinstall` left services that Docker starts again by itself.
+        host.stop_services()
         return Outcome.MAINTENANCE
     state = store.load()
     if state.attempt is not None and state.attempt.kind != "restore":
@@ -370,6 +378,8 @@ def reinstall(host: Host, store: StateStore, *, migrate: bool = True) -> Outcome
     if not host.in_maintenance():
         message = "the server is not in maintenance"
         raise DeployError(message)
+    # Migrations would build empty tables where the data should be, and everything would look fine.
+    host.check_restore()
     state = store.load()
     if state.current is None:
         # Not `fresh`: what was restored gets a backup before the first migration touches it.
@@ -392,6 +402,8 @@ def _reopen(host: Host, state: State, *, migrate: bool) -> bool:
     assert state.current is not None
     try:
         release = _get_ready(host, state.current, state.installed[state.current])
+        if not migrate:
+            host.check_schema(release)
     except DeployError as err:
         _log(str(err))
         return False
@@ -658,6 +670,10 @@ RULES_FILE: Final = "staging.json"
 KEYS_VARIABLE: Final = "HUB_CORE_KEYS_HOST_DIR"
 STEP_LABEL: Final = "hub.deploy.step"
 STEPS: Final = ("migrate", "setup")
+# On a service that stops when somebody else's server is away: it must not decide about a release.
+OPTIONAL_LABEL: Final = "hub.deploy.optional"
+# `<revision before> -> <revision>[ (head)], <title>`, from `alembic history`.
+REVISION: Final = re.compile(r"^\S.* -> (\w+)( \(head\))?,", re.MULTILINE)
 ACCOUNTS_TABLE: Final = "core.users"
 POSTGRES: Final = "postgres"
 CORE: Final = "core"
@@ -805,6 +821,7 @@ class Services:
     jobs: Mapping[str, tuple[str, ...]]  # step -> jobs
     first: tuple[str, ...]
     after_setup: tuple[str, ...]  # they need a `setup` job to have run
+    optional: tuple[str, ...]  # started last, and not waited for
 
     @classmethod
     def parse(cls, text: str) -> "Services":
@@ -821,14 +838,21 @@ class Services:
             )
             raise DeployError(message)
         jobs = {step: tuple(sorted(n for n, s in steps.items() if s == step)) for step in STEPS}
-        lasting = sorted(services.keys() - steps.keys())
+        optional = tuple(
+            sorted(
+                name
+                for name, service in services.items()
+                if (service.get("labels") or {}).get(OPTIONAL_LABEL) == "true"
+            )
+        )
+        lasting = sorted(services.keys() - steps.keys() - {*optional})
         later = tuple(
             name
             for name in lasting
             if set(services[name].get("depends_on") or {}) & {*jobs["setup"]}
         )
         first = tuple(name for name in lasting if name not in later)
-        return cls(jobs=jobs, first=first, after_setup=later)
+        return cls(jobs=jobs, first=first, after_setup=later, optional=optional)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1059,10 +1083,13 @@ class DockerHost:
             else:
                 return
 
-    def _is_true(self, container: str, question: str) -> bool:
+    def _query(self, container: str, sql: str, *, database: str = hub_backup.DATABASES[0]) -> str:
         psql = ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres"]
-        psql += ["-d", hub_backup.DATABASES[0], "-c", question]
-        answer = self._run(["docker", "exec", container, *psql]).strip()
+        psql += ["-d", database, "-c", sql]
+        return self._run(["docker", "exec", container, *psql]).strip()
+
+    def _is_true(self, container: str, question: str) -> bool:
+        answer = self._query(container, question)
         if answer not in {"t", "f"}:
             message = "Postgres gave an answer that is neither yes nor no"
             raise DeployError(message)
@@ -1096,6 +1123,8 @@ class DockerHost:
             self._job(release, job)
         if services.after_setup:
             self._up(release, *services.after_setup)
+        if services.optional:
+            self._up(release, *services.optional, wait=False)
 
     def _database(self, release: Release) -> None:
         """Postgres of this release, with the role passwords of this release."""
@@ -1103,8 +1132,10 @@ class DockerHost:
         script = ["-w", "/docker-entrypoint-initdb.d", POSTGRES, "bash", "provision-db.sh"]
         self._compose(release, "exec", "-T", *script)
 
-    def _up(self, release: Release, *services: str, options: Sequence[str] = ()) -> None:
-        waiting = ("--wait", "--wait-timeout", str(UP_SECONDS))
+    def _up(
+        self, release: Release, *services: str, options: Sequence[str] = (), wait: bool = True
+    ) -> None:
+        waiting = ("--wait", "--wait-timeout", str(UP_SECONDS)) if wait else ()
         flags = ("--detach", "--no-deps", "--no-build", "--pull", "never", *waiting, *options)
         self._compose(release, "up", *flags, *services, timeout=UP_SECONDS + COMMAND_SECONDS)
 
@@ -1144,9 +1175,12 @@ class DockerHost:
                     _log(f"{_short(release.commit)} is not healthy: {problem}")
                     return False
                 time.sleep(HEALTH_POLL_SECONDS)
+            unsteady = [line for line in self._runs(optional=True) if " running 0 " not in line]
         except DeployError as err:
             _log(str(err))
             return False
+        if unsteady:
+            self.notify(f"⚠️ {_short(release.commit)} runs, but not all of it: {unsteady[0]}")
         return True
 
     def _problem(self, rules: Rules) -> str | None:
@@ -1162,14 +1196,61 @@ class DockerHost:
             return f"not running: {', '.join(down) or 'anything'}"
         return "a container keeps restarting" if before != after else None
 
-    def _runs(self) -> list[str]:
-        """`<name> <status> <restarts> <health>` of every container."""
+    def _runs(self, *, optional: bool = False) -> list[str]:
+        """`<name> <status> <restarts> <health>` of the optional containers, or of the rest."""
         health = "{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}"
-        line = "{{.Name}} {{.State.Status}} {{.RestartCount}} " + health
+        mark = f'{{{{if eq (index .Config.Labels "{OPTIONAL_LABEL}") "true"}}}} optional{{{{end}}}}'
+        line = "{{.Name}} {{.State.Status}} {{.RestartCount}} " + health + mark
         containers = self._containers(jobs=False)
         if not containers:
             return []
-        return sorted(self._run(["docker", "inspect", "--format", line, *containers]).splitlines())
+        lines = self._run(["docker", "inspect", "--format", line, *containers]).splitlines()
+        chosen = [entry for entry in lines if entry.endswith(" optional") is optional]
+        return sorted(entry.removesuffix(" optional") for entry in chosen)
+
+    def check_restore(self) -> None:
+        container = f"{self.project}-{POSTGRES}-1"
+        if not self._run(["docker", "ps", "--all", "--quiet", "--filter", f"name=^/{container}$"]):
+            return  # `make restore` works only with this container
+        self._run(["docker", "start", container])
+        self._wait_for_postgres(container)
+        mark = hub_backup.RESTORE_MARK
+        # Not in `hub`: that may be the very database the restore had just dropped.
+        ask = f"SELECT EXISTS (SELECT FROM pg_database WHERE datname = '{mark}')"
+        if self._query(container, ask, database="postgres") != "f":
+            message = "the last `make restore` did not finish: run it again before `reinstall`"
+            raise DeployError(message)
+
+    def check_schema(self, release: Release) -> None:
+        # LEARN: hỏi image biết những revision nào (`alembic history` không cần database), rồi hỏi
+        # Postgres đang ở revision nào. Image không biết revision đó thì database mới hơn: chạy
+        # được, vì migration chỉ thêm (expand → contract).
+        services = json.loads(self._compose(release, "config", "--format", "json"))["services"]
+        self._database(release)
+        for name in self._services(release).jobs["migrate"]:
+            command = services[name].get("command") or []
+            if command[:1] != ["alembic"]:
+                continue  # Temporal brings its own tool
+            schema = services[name]["environment"]["HUB_DB_USER"].removesuffix("_svc")
+            ask = [*command[: command.index("upgrade")], "history"]
+            isolated = ["docker", "run", "--rm", "--network", "none", "--pull", "never"]
+            known = self._run([*isolated, services[name]["image"], *ask])
+            head = {revision: bool(mark) for revision, mark in REVISION.findall(known)}
+            if not any(head.values()):
+                message = f"{name}: cannot read the revisions of the image"
+                raise DeployError(message)
+            if not head.get(version := self._revision(schema), bool(version)):
+                message = (
+                    f"schema {schema} is older than the release: reinstall with its migrations"
+                )
+                raise DeployError(message)
+
+    def _revision(self, schema: str) -> str:
+        """The Alembic revision of a schema, empty when no migration ever ran."""
+        container, table = f"{self.project}-{POSTGRES}-1", f"{schema}.alembic_version"
+        if not self._is_true(container, f"SELECT to_regclass('{table}') IS NOT NULL"):
+            return ""
+        return self._query(container, f"SELECT version_num FROM {table}")
 
     # --- maintenance. The flag lives with the backups, because `hub_backup` must see it too.
 

@@ -13,6 +13,8 @@ COUNTED_ACTIONS: Final = (
     "login_mfa_failed",
     "login_blocked",
     "refresh_reused",
+    "reauthentication_failed",
+    "mfa_setup_rejected",
 )
 
 AUTH_EVENTS: Final = Counter(

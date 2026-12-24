@@ -16,7 +16,15 @@ import pytest
 from testcontainers.core.container import DockerContainer
 
 import hub_backup
-from hub_backup import BackupError, DirectoryTarget, DockerSource, Job, RcloneTarget, create_backup
+from hub_backup import (
+    RESTORE_MARK,
+    BackupError,
+    DirectoryTarget,
+    DockerSource,
+    Job,
+    RcloneTarget,
+    create_backup,
+)
 from hub_tools import orphan_files, restore, restore_drill
 from hub_tools.age_key import build_image, create_key
 from hub_tools.environment import Environment, RestoreError, environment, run_step
@@ -280,6 +288,31 @@ def test_restore_replaces_another_environment(
         assert later in capsys.readouterr().out
         assert orphan_files.main(["--env", name, "--delete"]) == 0
         assert set(target.files()) == {file_id.hex for file_id in FILES}
+    finally:
+        stop_environment(environment(name))
+
+
+def test_a_restore_that_was_cut_off_leaves_its_mark_until_one_succeeds(
+    source: Environment, make_backup: MakeBackup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive, name = make_backup(source), f"t7-cut-{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr("builtins.input", lambda _prompt: name)
+    marked = f"SELECT EXISTS (SELECT FROM pg_database WHERE datname = '{RESTORE_MARK}')"
+
+    def cut_off(*_args: object) -> list[str]:
+        message = "the connection is gone"
+        raise RestoreError(message)
+
+    try:
+        target, _ = start_environment(name)
+        with monkeypatch.context() as patch:
+            patch.setattr(restore, "restore_databases", cut_off)
+            assert restore.main(["--env", name, "--backup", str(archive)]) == 1
+            assert restore.main(["--env", name, "--backup", str(archive)]) == 1
+        assert target.server.query("postgres", marked) == "t"
+
+        assert restore.main(["--env", name, "--backup", str(archive)]) == 0
+        assert target.server.query("postgres", marked) == "f"
     finally:
         stop_environment(environment(name))
 

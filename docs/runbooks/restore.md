@@ -61,11 +61,12 @@ Mọi lệnh chạy lại được. Mất điện hay reboot ở bất kỳ bư�
 | Bước 2: `another deploy is running`, `another backup is still running`, `a service still runs` | đợi rồi chạy lại đúng lệnh đó |
 | Bước 4: `is not in maintenance` | làm bước 2. Lệnh cũng từ chối khi không hỏi được máy |
 | Bước 4: `postgres is not running` | VPS: `sudo docker start personal-hub-staging-postgres-1` |
-| Bước 4 lỗi giữa chừng | database đang dở, **đừng** `staging-reinstall`; chạy lại bước 4 |
+| Bước 4 lỗi giữa chừng, hoặc bước 5 báo `did not finish` | database đang dở: chạy lại bước 4 (được dùng file backup khác). Postgres giữ dấu `hub_restore_unfinished` tới khi một lần khôi phục xong trọn vẹn |
+| Bước 5: `is older than the release` | bỏ `migrate=no` |
 | Bước 5: `Can't locate revision` | backup mới hơn bản đang cài (thường là sau một lần rollback): `make staging-reinstall migrate=no` |
 | Bước 5: `does not come up` | vẫn bảo trì, service đã dừng lại, không bản nào bị đánh dấu lỗi. Xem `sudo docker logs personal-hub-staging-core-1`, sửa, chạy lại |
 | Bước 5 hỏng mãi vì chính bản hiện tại hỏng | **giữ bảo trì**, làm theo mục "Bản hiện tại hỏng" dưới đây |
-| Mất điện đúng lúc bước 5 | service có thể tự bật lại dù vẫn `maintenance: on`: chạy lại bước 5 |
+| Mất điện đúng lúc bước 5 | Docker có thể tự bật lại service; trong 2 phút timer dừng chúng. Chạy lại bước 5 |
 
 **Bản hiện tại hỏng.** Gỡ cờ bằng tay (`sudo rm /var/lib/hub/backup-work/maintenance` trên VPS) chỉ an toàn trong hai trường hợp:
 

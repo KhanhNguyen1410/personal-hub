@@ -36,6 +36,9 @@ from pathlib import Path
 from typing import IO, Any, Final, Protocol, TypeVar
 
 DATABASES: Final = ("hub", "temporal", "temporal_visibility")
+# An empty database that exists while `make restore` replaces the others. Only a restore that got to
+# its end drops it, so `hub_deploy.py reinstall` can tell half a restore from a whole one.
+RESTORE_MARK: Final = "hub_restore_unfinished"
 DOCUMENTS: Final = "documents.tar.age"
 CONTENTS: Final = "contents.json.age"  # the row counts, to compare with after a restore
 MANIFEST: Final = "manifest.json"

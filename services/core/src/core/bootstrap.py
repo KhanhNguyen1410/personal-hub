@@ -301,7 +301,11 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
     )
     app.include_router(build_me_router(users=users))
     reauthenticate = Reauthenticate(
-        users=users, passwords=passwords, gate=gate, second_factor=second_factor
+        users=users,
+        passwords=passwords,
+        gate=gate,
+        second_factor=second_factor,
+        notifier=notifier,
     )
     app.include_router(build_mfa_router(_mfa_deps(settings, reauthenticate, notifier)))
     app.include_router(

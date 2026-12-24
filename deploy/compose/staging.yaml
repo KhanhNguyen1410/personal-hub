@@ -87,6 +87,10 @@ services:
     <<: *lasting
     build: !reset null
     image: ${HUB_IMAGE_TRADING:?}
+    # It stops when the exchange does not answer. That says nothing about a release, so hub_deploy.py
+    # sends a message instead of going back.
+    labels:
+      hub.deploy.optional: "true"
     environment:
       HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_TRADING_WORKER:?}
 

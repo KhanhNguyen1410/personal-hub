@@ -39,14 +39,19 @@ IP = "10.0.0.1"
 
 
 @pytest.fixture
-def reauthenticate(
+def reauthenticate(  # noqa: PLR0913, PLR0917
     users: FakeUsers,
     passwords_spy: PasswordsSpy,
     gate: AttemptGate,
     second_factor: SecondFactor,
+    login_notifier: FakeNotifier,
 ) -> Reauthenticate:
     return Reauthenticate(
-        users=users, passwords=passwords_spy, gate=gate, second_factor=second_factor
+        users=users,
+        passwords=passwords_spy,
+        gate=gate,
+        second_factor=second_factor,
+        notifier=login_notifier,
     )
 
 
@@ -82,6 +87,27 @@ async def test_wrong_password_and_wrong_code_look_the_same(
         await reauthenticate(user.id, password, code, ip=IP)
 
     assert str(err.value) == "Wrong password or code"
+
+
+@pytest.mark.parametrize(
+    ("password", "events"),
+    [("right-password", [("login_mfa_failed", "warning")]), ("wrong", [])],
+)
+async def test_the_owner_hears_of_a_wrong_code_after_the_right_password(  # noqa: PLR0913, PLR0917
+    reauthenticate: Reauthenticate,
+    mfa: FakeMfa,
+    user: User,
+    login_notifier: FakeNotifier,
+    password: str,
+    events: list[tuple[str, str]],
+) -> None:
+    """As at the login: the backoff is per address, so many addresses can still guess."""
+    mfa.enroll(user.id)
+
+    with pytest.raises(ReauthenticationFailed):
+        await reauthenticate(user.id, password, "000000", ip=IP)
+
+    assert login_notifier.events == events
 
 
 async def test_reauthentication_shares_the_login_backoff(

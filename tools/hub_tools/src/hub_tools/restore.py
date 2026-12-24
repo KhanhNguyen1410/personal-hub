@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
-from hub_backup import DOCUMENTS
+from hub_backup import DOCUMENTS, RESTORE_MARK
 from hub_deploy import MAINTENANCE_ON
 from hub_tools.backup_pull import HOST, SSH_OPTIONS
 from hub_tools.environment import Environment, RestoreError, environment, output_of, run_step
@@ -42,12 +42,18 @@ def confirm(name: str, archive: Path) -> None:
 
 def overwrite(target: Environment, archive: Path, *, identity: Path) -> list[str]:
     """Restore into `target`, then compare what it holds now with the backup."""
+    marked = f"SELECT EXISTS (SELECT FROM pg_database WHERE datname = '{RESTORE_MARK}')"
+    if target.server.query("postgres", marked) != "t":
+        target.server.query("postgres", f"CREATE DATABASE {RESTORE_MARK}")
     with open_backup(archive, identity=identity) as backup:
         problems = restore_databases(backup, target.server)
         with backup.read(DOCUMENTS) as tar:
             target.write_documents(tar)
     with output_of(target.read_documents()) as tar:
-        return problems + compare_documents(target.server.documents(), tar)
+        problems += compare_documents(target.server.documents(), tar)
+    if not problems:
+        target.server.query("postgres", f"DROP DATABASE {RESTORE_MARK}")
+    return problems
 
 
 def require_maintenance(name: str, host: str) -> None:

@@ -31,6 +31,13 @@ Không có lỗi chặn merge; cả 8 lỗi cũ đã sửa đúng. Còn:
 |---|---|
 | Lối thoát "gỡ cờ rồi rollback" trong `restore.md` có thể cho health xanh trên schema thiếu, hoặc để staging tắt mà không báo | sửa runbook: hai trường hợp an toàn |
 | Backup ở bước 1 có thể đẩy đi đúng bản định khôi phục | thêm bước 0 |
-| Mất điện giữa `reinstall`: service tự bật lại dù còn cờ | ghi vào runbook, chạy lại là xong |
-| `reinstall` không biết `make restore` trước đó đứt giữa chừng | **chưa sửa**, runbook đã cảnh báo. Hướng: `restore` ghi dấu trước khi xoá, gỡ khi so xong |
-| Health không so revision Alembic, nên không thấy schema thiếu | **chưa sửa**, để P8 cân nhắc |
+| Mất điện giữa `reinstall`: service tự bật lại dù còn cờ | đã sửa: timer dừng service khi thấy cờ |
+| `reinstall` không biết `make restore` trước đó đứt giữa chừng | đã sửa: `restore` tạo database rỗng `hub_restore_unfinished`, xoá khi so xong; `reinstall` từ chối khi còn |
+| Health không so revision Alembic, nên không thấy schema thiếu | đã sửa cho `reinstall migrate=no`. `make rollback` **không** kiểm: đó là lối thoát lúc sự cố, không nên có thêm chỗ hỏng; runbook nói khi nào được dùng |
+
+## `/code-review high` cả nhánh (24/12/2026)
+Năm mục, cả năm đã sửa. Ba mục trùng bảng trên, thêm:
+
+- **Bybit mất mạng thì bản tốt bị đánh dấu lỗi.** `trading-worker` chủ ý thoát khi không đọc được giá, mà deploy đòi mọi container đứng yên. Giờ service có
+  label `hub.deploy.optional: "true"` được bật sau cùng, không chờ; hỏng thì bot nhắn ⚠️, không rollback.
+- **Đoán mã 2FA ở trang Bảo mật không báo cho chủ tài khoản.** Giờ gửi cùng thông báo như ở trang đăng nhập, và đếm vào metric.

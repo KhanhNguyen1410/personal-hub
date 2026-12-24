@@ -22,6 +22,7 @@ Trong bản phát hành, dưới `/deploy`:
 - Service nào `depends_on` một job `setup` thì chạy đợt sau, khi `core` đã lên và client đã đăng ký. `depends_on` khác không có tác dụng (`--no-deps`).
 - `core`: `${HUB_CORE_KEYS_HOST_DIR:?}:/keys:ro` và `HUB_CORE_STRICT_KEY_PERMISSIONS=true`. Bỏ được secret của service client khỏi env của `core`: script truyền lúc `docker exec`.
 - `postgres`: giữ tên service, volume `postgres_data`, mount `./postgres` vào `/docker-entrypoint-initdb.d` và env của `provision-db.sh`.
+- Service nào dừng khi máy chủ của người khác không trả lời thì thêm label `hub.deploy.optional: "true"`: bật sau cùng, không chờ, hỏng thì chỉ nhắn tin.
 - **Không dùng `restart: always`**, chỉ `unless-stopped` hoặc `on-failure`: `always` tự bật lại sau reboot, giữa lúc đang bảo trì để khôi phục.
 - Không đặt `container_name`: backup và deploy tìm `<project>-postgres-1`, `<project>-core-1`.
 

@@ -133,7 +133,11 @@ def test_every_job_says_when_it_runs(services: dict[str, Any]) -> None:
 def test_workers_start_after_the_namespace_exists(config: dict[str, Any]) -> None:
     sorted_out = hub_deploy.Services.parse(json.dumps(config))
 
-    assert set(sorted_out.after_setup) == WORKERS | {"temporal-ui"}
+    assert set(sorted_out.after_setup) == {"learning-worker", "temporal-ui"}
+
+
+def test_only_the_worker_that_needs_the_exchange_may_be_down(config: dict[str, Any]) -> None:
+    assert hub_deploy.Services.parse(json.dumps(config)).optional == ("trading-worker",)
 
 
 def test_the_traefik_dashboard_is_off(services: dict[str, Any]) -> None:

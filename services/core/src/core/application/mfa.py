@@ -55,6 +55,7 @@ class Reauthenticate:
     passwords: PasswordVerifier
     gate: AttemptGate
     second_factor: SecondFactor
+    notifier: Notifier
 
     async def __call__(self, user_id: uuid.UUID, password: str, code: str, *, ip: str) -> Proof:
         """Raises:
@@ -72,6 +73,12 @@ class Reauthenticate:
         if device is None:
             raise MfaNotEnrolled
         if await self.second_factor.use(device, code) is None:
+            # As at the login: backoff is per address, so many addresses can still guess.
+            await self.notifier.notify(
+                "login_mfa_failed",
+                severity="warning",
+                details={"username": user.username, "ip": ip},
+            )
             await self._refuse(user, ip)
         await self.gate.clear(ip)
         return Proof(user=user, device=device)

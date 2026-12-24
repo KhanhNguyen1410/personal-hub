@@ -69,3 +69,6 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T3): `staging.env` dùng Let's Encrypt thật, máy chủ thử chạy bằng một lệnh riêng trước lần deploy đầu — deploy kiểm chứng chỉ, chứng chỉ thử thì không qua — giá nếu sai: DNS sai lúc deploy đầu ăn vào giới hạn 5 lần hỏng mỗi giờ.
 - Ruling (T3): không khai email với Let's Encrypt — repo công khai — giá nếu sai: không có, họ đã ngừng gửi nhắc hết hạn.
 - Ruling (T3): Postgres ở staging không mở cổng nào, kể cả `127.0.0.1` — backup, restore, deploy đều dùng `docker exec` — giá nếu sai: muốn nối bằng công cụ ngoài thì thêm một dòng.
+- Ruling (T8): `trading-worker` không quyết định một bản tốt hay xấu — nó dừng khi sàn không trả lời, quay về bản cũ không giúp gì — giá nếu sai: bản làm hỏng riêng worker này vẫn ở lại, chỉ có tin ⚠️.
+- Ruling (T8): dấu "khôi phục dở" là một database rỗng trong chính Postgres đó — `make restore` chỉ có đường Docker vào máy chủ, không ghi được file ở đó — giá nếu sai: một database thừa, xoá bằng một câu SQL.
+- Ruling (T8): chỉ so revision Alembic ở `reinstall migrate=no`, không ở `rollback` — rollback là lối thoát lúc sự cố, Postgres hỏng vẫn phải chạy được — giá nếu sai: rollback ngay sau khi khôi phục một backup quá cũ thì schema thiếu, runbook đã cảnh báo.

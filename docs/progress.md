@@ -48,19 +48,31 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-24 · P6 / Task 3, nợ của Task 1, và hai lượt review
+- **Đã làm:** Khánh đồng ý sửa `deploy/compose`, `deploy/traefik`, bật stack dev, thêm luật chặn đọc khoá age. Task 3 xong (`8c93dbd`): `staging.yaml`, `staging.env`, `traefik.staging.yaml`, `dynamic-staging/`, `make staging-config`. Sửa 5 mục của `/code-review high` (`task-08-review.md`).
+- **Lỗ hổng tìm ra khi viết test:** `/api/core/v1/auth%2Ftoken` tới được route nội bộ, cả ở dev. Traefik giờ trả 400.
+- **Bằng chứng:**
+  - RED `ModuleNotFoundError: No module named 'hub_tools.staging_config'`; test đường dẫn đỏ 6 trường hợp `%2F` (staging và dev). GREEN: 101 test cấu hình và gateway.
+  - Stack staging đầy đủ, image thật, bí mật tạm, trên máy dev: 11 container lên, không restart; 5 đường dẫn health đúng; đăng nhập thiếu 2FA trả 403 `mfa-enrollment-required`; `core` không có biến dev; khoá 0400 uid 10001; chạy lại toàn bộ trình tự lần hai không lỗi. RAM khoảng 1,1 GB lúc rảnh.
+  - Chứng chỉ: xin được từ máy chủ ACME giả (Pebble) bằng đúng cấu hình staging.
+  - Stack dev, migration 0007: `make smoke` 30 passed (65.64s); `make e2e` 19 passed (1.2m), gồm 3 test 2FA. Lần e2e đầu 2 test duyệt đỏ vì chưa bật Temporal; CI luôn bật trước.
+  - `make check`: kết quả ở commit sau.
+- **Lưu ý hạ tầng dev:** stack đã `make down`, migration 0007 đã chạy trên DB dev, kill switch vẫn bật.
+- **CHƯA kiểm:** Let's Encrypt thật, máy ảo, VPS, systemd, Tailscale, GHCR, Telegram; `make obs-smoke`, `make paper-smoke` (CI chạy).
+- **Bước tiếp theo:** CI của PR; rồi các điểm nghẽn dưới đây.
+
+**Điểm nghẽn chờ Khánh:**
+1. Đọc luồng deploy, bí mật, firewall rồi mới merge (điểm dừng bắt buộc của Task 8).
+2. `make age-key`, cất bản sao, điền `.sops.yaml` → Task 4.
+3. Cài QEMU (`docs/runbooks/vm.md`) → `make vm-check`, diễn tập Task 8.
+4. `make enroll-mfa user=<tên>`, quét QR → Task 1.
+5. VPS Ubuntu 24.04, Tailscale, DNS, bot cảnh báo → Task 9. Merge trước bước này.
+
 ### 2026-12-24 · P6 / Task 8: review và sửa (phần không cần máy ảo)
 - **Đã làm:** `security-checklist.md` (`28fe813`); `reviewer` đọc Task 2–7: 2 lỗi chặn merge, 4 nên sửa, 2 gợi ý; sửa cả 8 (`a0714a6`, chi tiết `docs/notes/p6/task-08-review.md`). Mới: chế độ bảo trì, `make staging-maintenance`, `make staging-reinstall`.
 - **Lỗi lộ ra khi chạy cả bộ:** `1 failed, 2267 passed`: test của `tools` để lại umask 077 làm đỏ `test_key_permissions`. Sửa ở `9894692`.
 - **Bằng chứng (phiên chính chạy trên `a0714a6`):** `make check` exit 0: 2345 passed, 49 deselected (17 phút 12), coverage gate passed, imports 12 kept 0 broken, `ansible-check` passed, web 137, landing 12.
 - **CHƯA kiểm:** chưa có lượt `reviewer` thứ hai cho phần sửa; `/code-review high` để sau Task 3; diễn tập trên máy ảo; mọi thứ trên VPS.
-
-**Điểm nghẽn chờ Khánh (24/12/2026):**
-1. Cho phép sửa `deploy/compose`, `deploy/traefik` → làm nốt Task 3.
-2. Luật chặn Claude đọc khoá age trong `.claude/settings.json`, rồi `make age-key` và cất bản sao → xong Task 4 (cần thêm khoá VPS).
-3. Cài QEMU (`docs/runbooks/vm.md`) → `make vm-check`, diễn tập Task 8.
-4. Cho phép bật stack dev → e2e, smoke, migration 0007 của Task 1.
-5. Đồng ý push và mở PR → kiểm `images-trial`, rồi GHCR sau khi merge.
-6. VPS Ubuntu 24.04, Tailscale, DNS, bot cảnh báo → Task 9.
 
 ### 2026-12-24 · P6 / Task 5: Ansible (chưa chạy trên máy ảo hay VPS)
 - **Đã làm** (subagent viết, phiên chính đọc các role và chạy lại kiểm tra): `deploy/ansible/` (base, ssh, tailscale, firewall, docker, hub), `hub_tools/{vm,port_scan}.py`, `make ansible-check` (trong `make check`), `server-bootstrap`, `server-apply`, `vm-up`, `vm-check`, `vm-down`; runbook `vm.md` (`6609bc7`).

@@ -108,6 +108,14 @@ class FakeHost:
     def stop_services(self) -> None:
         self._step("stop")
 
+    def check_restore(self) -> None:
+        if "restore" in self.broken:
+            message = "a restore did not finish"
+            raise DeployError(message)
+
+    def check_schema(self, target: Release) -> None:
+        self._step("schema", target)
+
     def end_maintenance(self) -> None:
         self._step("end")
         self.maintenance = False
@@ -663,7 +671,8 @@ def test_nothing_is_started_during_maintenance(
 
     outcome = update(host, closed, now=NOW)
 
-    assert host.calls == []
+    # Docker starts what a power loss during `reinstall` left running.
+    assert host.calls == ["stop"]
     assert outcome.value == "maintenance, nothing is installed or started"
     assert outcome in GOOD
     assert closed.load() == before
@@ -676,7 +685,7 @@ def test_maintenance_holds_although_the_state_is_damaged(
 
     assert update(host, closed, now=NOW) in GOOD
 
-    assert host.calls == []
+    assert host.calls == ["stop"]
 
 
 def test_a_rollback_during_maintenance_is_refused(host: FakeHost, on_b: StateStore) -> None:
@@ -727,7 +736,7 @@ def test_a_power_loss_during_a_reinstall_leaves_it_to_be_repeated(
     host.reboot()
 
     assert update(host, closed, now=NOW) in GOOD
-    assert host.calls == []
+    assert host.calls == ["stop"]
     assert hub_deploy.reinstall(host, closed) is Outcome.INSTALLED
     assert not host.maintenance
 
@@ -739,6 +748,27 @@ def test_a_database_newer_than_the_current_release_is_not_migrated_on_request(
     assert hub_deploy.reinstall(host, closed, migrate=False) is Outcome.INSTALLED
 
     assert "migrate a" not in host.calls
+
+
+def test_a_database_older_than_the_current_release_must_be_migrated(
+    host: FakeHost, closed: StateStore
+) -> None:
+    host.broken = {"schema"}
+
+    assert hub_deploy.reinstall(host, closed, migrate=False) not in GOOD
+
+    assert "start a" not in host.calls
+    assert host.maintenance
+
+
+def test_a_restore_that_was_cut_off_is_not_put_online(host: FakeHost, closed: StateStore) -> None:
+    host.broken = {"restore"}
+
+    with pytest.raises(DeployError, match="did not finish"):
+        hub_deploy.reinstall(host, closed)
+
+    assert host.calls == []
+    assert host.maintenance
 
 
 def test_a_new_server_backs_up_what_was_restored_before_it_installs(
