@@ -62,9 +62,11 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 - **CHƯA kiểm:** Let's Encrypt thật, máy ảo, VPS, systemd, Tailscale, GHCR, Telegram; `make obs-smoke`, `make paper-smoke` (CI chạy).
 - **Bước tiếp theo:** CI của PR; rồi các điểm nghẽn dưới đây.
 
+- **25/12:** CI lượt 2 xanh (`check` 38m52s), PR #17 đã merge (`62e7864`). `make age-key` đã chạy, khoá công khai `khanh` đã điền; sops mã hoá thử được bằng khoá đó. Test bí mật trước đó đỏ khi khoá nằm trong dấu nháy như runbook hướng dẫn, đã sửa.
+
 **Điểm nghẽn chờ Khánh:**
-1. Đọc luồng deploy, bí mật, firewall rồi mới merge (điểm dừng bắt buộc của Task 8).
-2. `make age-key`, cất bản sao, điền `.sops.yaml` → Task 4.
+1. Đặt các package GHCR ở chế độ công khai, sau khi CI của `main` đăng image.
+2. Cất bản sao khoá age riêng vào trình quản lý mật khẩu → Task 4 (còn thiếu khoá của VPS).
 3. Cài QEMU (`docs/runbooks/vm.md`) → `make vm-check`, diễn tập Task 8.
 4. `make enroll-mfa user=<tên>`, quét QR → Task 1.
 5. VPS Ubuntu 24.04, Tailscale, DNS, bot cảnh báo → Task 9. Merge trước bước này.

@@ -45,7 +45,7 @@ class Workspace:
     def fill_recipients(self, khanh: str, vps: str) -> None:
         text = (ROOT / ".sops.yaml").read_text(encoding="utf-8")
         for name, key in (("&khanh", khanh), ("&staging_vps", vps)):
-            assert f'{name} ""' in text or f"{name} age1" in text
+            assert f'{name} ""' in text or f'{name} "age1' in text
             text = "\n".join(
                 f"{line.split(name, maxsplit=1)[0]}{name} {key}" if f"{name} " in line else line
                 for line in text.splitlines()
