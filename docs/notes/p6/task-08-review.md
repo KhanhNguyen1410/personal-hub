@@ -23,3 +23,14 @@ Cách dùng: `docs/runbooks/restore.md`, `deploy-staging.md`, `rotate-secrets.md
 ## Chưa kiểm
 - VPS, máy ảo (test `vm` mới viết, chưa chạy), SSH và `sudo` thật cho các lệnh mới, reboot thật trong lúc bảo trì, đổi khoá trên máy thật.
 - Kẻ chiếm VPS vẫn đặt được backup giả ngày hôm nay. Giới hạn 3 bản mỗi lần chỉ cho thời gian để nhận ra; `make restore-drill` hằng tháng mới phát hiện.
+
+## Lượt review thứ hai (24/12/2026, `28fe813..8c93dbd`)
+Không có lỗi chặn merge; cả 8 lỗi cũ đã sửa đúng. Còn:
+
+| Mục | Xử lý |
+|---|---|
+| Lối thoát "gỡ cờ rồi rollback" trong `restore.md` có thể cho health xanh trên schema thiếu, hoặc để staging tắt mà không báo | sửa runbook: hai trường hợp an toàn |
+| Backup ở bước 1 có thể đẩy đi đúng bản định khôi phục | thêm bước 0 |
+| Mất điện giữa `reinstall`: service tự bật lại dù còn cờ | ghi vào runbook, chạy lại là xong |
+| `reinstall` không biết `make restore` trước đó đứt giữa chừng | **chưa sửa**, runbook đã cảnh báo. Hướng: `restore` ghi dấu trước khi xoá, gỡ khi so xong |
+| Health không so revision Alembic, nên không thấy schema thiếu | **chưa sửa**, để P8 cân nhắc |

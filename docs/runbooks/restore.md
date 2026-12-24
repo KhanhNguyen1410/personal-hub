@@ -43,6 +43,7 @@ Tạm dừng (`staging-pause`) là **không đủ**: sau reboot timer vẫn bậ
 
 | Bước | Ở đâu | Lệnh | Phải thấy |
 |---|---|---|---|
+| 0. **Chép file định khôi phục ra chỗ khác.** Chỉ giữ 14 bản mỗi loại, nên bước 1 có thể xoá đúng bản cũ nhất | máy bạn | `cp ~/personal-hub-backups/<file> ~/` | dùng bản này ở bước 4 |
 | 1. Backup dữ liệu hiện tại, nếu còn đọc được | VPS | `sudo systemctl start hub-backup` | không lỗi |
 | | máy bạn | `make backup-pull host=hub-staging` | `up to date` |
 | 2. Vào bảo trì: dừng mọi thứ trừ Postgres, chặn deploy và backup | máy bạn | `make staging-maintenance` | dòng `maintenance: on` |
@@ -63,7 +64,15 @@ Mọi lệnh chạy lại được. Mất điện hay reboot ở bất kỳ bư�
 | Bước 4 lỗi giữa chừng | database đang dở, **đừng** `staging-reinstall`; chạy lại bước 4 |
 | Bước 5: `Can't locate revision` | backup mới hơn bản đang cài (thường là sau một lần rollback): `make staging-reinstall migrate=no` |
 | Bước 5: `does not come up` | vẫn bảo trì, service đã dừng lại, không bản nào bị đánh dấu lỗi. Xem `sudo docker logs personal-hub-staging-core-1`, sửa, chạy lại |
-| Bước 5 hỏng mãi vì chính bản hiện tại hỏng | trên VPS `sudo rm /var/lib/hub/backup-work/maintenance`, rồi `make rollback`, hoặc merge bản sửa để timer cài |
+| Bước 5 hỏng mãi vì chính bản hiện tại hỏng | **giữ bảo trì**, làm theo mục "Bản hiện tại hỏng" dưới đây |
+| Mất điện đúng lúc bước 5 | service có thể tự bật lại dù vẫn `maintenance: on`: chạy lại bước 5 |
+
+**Bản hiện tại hỏng.** Gỡ cờ bằng tay (`sudo rm /var/lib/hub/backup-work/maintenance` trên VPS) chỉ an toàn trong hai trường hợp:
+
+- **Đã có bản sửa:** merge, đợi job `release` trên GitHub xanh, **rồi mới** gỡ cờ. Trong 2 phút timer backup, migration và cài bản đó. Gỡ sớm hơn thì
+  timer thấy không có gì mới: mọi service vẫn dừng mà không có tin nhắn nào.
+- **Quay về bản trước:** chỉ khi backup được tạo lúc bản đó đã chạy, hoặc sau đó. Gỡ cờ rồi `make rollback` ngay. Rollback không chạy migration, nên backup cũ
+  hơn sẽ cho một schema thiếu mà health **vẫn xanh** (nó chỉ hỏi database có trả lời không).
 
 Đừng để bảo trì qua đêm: không có backup nào được tạo, và quá 26 giờ thì bot cảnh báo nhắn.
 
