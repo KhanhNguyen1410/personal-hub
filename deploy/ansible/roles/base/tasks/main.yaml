@@ -1,0 +1,46 @@
+- name: Refuse a system these roles were not written for
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution_version == "24.04"
+      - ansible_facts.architecture == "x86_64"
+    fail_msg: "Install plain Ubuntu 24.04 LTS (x86_64) on the server."
+
+- name: Install the packages of the base system
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - python3-debian # Ansible needs it to write package sources
+      - tzdata
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    # A new server often installs its first updates on its own at this moment.
+    lock_timeout: 600
+
+- name: Install security updates every day
+  ansible.builtin.copy:
+    src: 20auto-upgrades
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Restart at night when an update needs it
+  ansible.builtin.template:
+    src: unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/52hub-unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Set the clock to UTC, which the timers expect
+  ansible.builtin.file:
+    src: /usr/share/zoneinfo/Etc/UTC
+    dest: /etc/localtime
+    state: link
+
+- name: Set up what belongs to the kernel
+  ansible.builtin.include_tasks: kernel.yaml
+  when: base_manages_kernel | bool

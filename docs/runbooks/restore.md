@@ -38,10 +38,12 @@ bằng `docker rm -f -v <tên>`.
 2. Còn đọc được dữ liệu hiện tại thì backup nó trước: trên VPS `sudo systemctl start hub-backup`, rồi `make backup-pull`.
 3. Máy mới tinh: chạy stack một lần để có container, role và volume.
 4. Dừng mọi service, trừ `postgres`. Lệnh từ chối nếu còn service khác chạy.
-5. `make restore env=staging backup=<file> host=ssh://<user>@<tên máy Tailscale>`, gõ lại `staging` khi được hỏi. Lệnh tự diễn tập trước;
+5. User `ops` cố ý không ở trong nhóm `docker` (ở đó là có quyền root mà không cần mật khẩu). Trên VPS: `sudo gpasswd -a ops docker`; khôi phục xong
+   thì `sudo gpasswd -d ops docker`.
+6. `make restore env=staging backup=<file> host=ssh://ops@hub-staging`, gõ lại `staging` khi được hỏi. Lệnh tự diễn tập trước;
    diễn tập đỏ thì không đổi gì.
-6. Khởi động lại service (migration tự đưa schema lên bản hiện tại), đăng nhập thử, tải thử một tài liệu.
-7. `make orphan-files env=staging host=...`: file upload sau thời điểm backup giờ không còn dòng nào trỏ tới.
+7. Khởi động lại service (migration tự đưa schema lên bản hiện tại), đăng nhập thử, tải thử một tài liệu.
+8. `make orphan-files env=staging host=...`: file upload sau thời điểm backup giờ không còn dòng nào trỏ tới.
 
 Lệnh báo lỗi giữa chừng: database đang dở, **đừng** khởi động service; chạy lại đúng lệnh đó.
 
@@ -61,7 +63,7 @@ Lệnh báo lỗi giữa chừng: database đang dở, **đừng** khởi độn
 | `/etc/hub/backup.toml` | cấu hình, xem dưới. Phải có, kể cả khi rỗng |
 | `/etc/hub/backup-recipients.txt` | khoá age **công khai** của bạn, mỗi dòng một khoá |
 | `/etc/hub/alert_bot_token`, `alert_chat_id` | của bot cảnh báo, 0600 root |
-| `/var/lib/hub/backups` | tạo trước, `2750 root:<nhóm của user SSH>` để `backup-pull` đọc được |
+| `/var/lib/hub/backups` | tạo trước, `2750 root:<nhóm của user SSH>` để `backup-pull` đọc được. Nhóm đó là `ops` |
 
 ```toml
 # Mọi dòng đều tuỳ chọn; đây là mặc định.

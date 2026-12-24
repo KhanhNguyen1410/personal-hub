@@ -1,0 +1,25 @@
+# To replace one: delete the file on the server and run the playbook again.
+- name: "Look for {{ hub_credential.file }}"
+  ansible.builtin.stat:
+    path: "/etc/hub/{{ hub_credential.file }}"
+  register: hub_credential_stored
+
+- name: Ask for it and store it
+  when: not hub_credential_stored.stat.exists
+  block:
+    - name: "Ask for {{ hub_credential.file }}"
+      ansible.builtin.pause:
+        prompt: "{{ hub_credential.prompt }} (not shown while you type; empty: no alerts for now)"
+        echo: false
+      register: hub_answer
+      no_log: true
+
+    - name: "Store {{ hub_credential.file }}"
+      ansible.builtin.copy:
+        content: "{{ hub_answer.user_input | trim }}"
+        dest: "/etc/hub/{{ hub_credential.file }}"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      when: hub_answer.user_input | trim | length > 0

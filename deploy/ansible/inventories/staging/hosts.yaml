@@ -1,0 +1,6 @@
+# The name is the one in Tailscale (ADR-020). The public address is never written here: the first
+# run gets it from the command line (docs/runbooks/deploy-staging.md).
+all:
+  hosts:
+    hub-staging:
+      ansible_user: ops

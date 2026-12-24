@@ -60,7 +60,54 @@ Vì vậy migration xoá cột phải đi sau ít nhất một bản không còn
 Không nằm trong log, tham số lệnh hay `/var/lib/hub`. **Giới hạn cần biết:** Docker lưu env của container trong `/var/lib/docker` (chỉ root đọc được),
 nên mật khẩu DB vẫn có mặt trên đĩa ở đó. File khoá ký JWT thì không.
 
-## Cài trên VPS
+## VPS mới: chạy playbook lần đầu
+
+> Playbook đã chạy thật trong container Ubuntu 24.04. **Tailscale, VPS và khởi động lại máy thì chưa.**
+
+Chuẩn bị:
+
+1. VPS cài **Ubuntu 24.04 LTS bản trơn**, dán public key SSH của bạn lúc tạo. Cất mật khẩu root vào trình quản lý mật khẩu: nó chỉ còn dùng
+   được ở console web của Hostinger, và đó là đường vào cuối cùng khi Tailscale hỏng.
+2. Máy chạy lệnh (WSL) phải ở trong tailnet: cài Tailscale trong WSL rồi `sudo tailscale up`.
+3. Trong trang quản trị Tailscale, mục Keys: tạo auth key **dùng một lần, không ephemeral**.
+4. Key SSH có passphrase thì `ssh-add` trước: playbook tự SSH thử mà không hỏi gì.
+5. Thêm vào `~/.ssh/config`, để `make staging-status` và `make backup-pull` dùng đúng user:
+
+```
+Host hub-staging
+    User ops
+```
+
+Chạy:
+
+| Bước | Lệnh | Bị hỏi gì |
+|---|---|---|
+| 1 | `make server-bootstrap ip=<IP của VPS>` | fingerprint (so với console web), file public key, mật khẩu `sudo` mới cho user `ops` |
+| 2 | `make server-apply ip=<IP của VPS>` | mật khẩu `ops`, auth key Tailscale, token và chat id của **bot cảnh báo** |
+| 3 | dán khoá công khai `age1pq…` mà bước 2 in ra vào `staging-vps` trong `.sops.yaml`, `make staging-secrets`, commit, merge | |
+| 4 | khi CI đã đăng bản phát hành: `make server-apply` (không còn `ip=`) | mật khẩu `ops` |
+
+- Bước 2 đóng SSH công khai ở **việc cuối cùng**, chỉ khi đã SSH thử được qua Tailscale vào đúng máy đó. Không được thì playbook đỏ, SSH công khai
+  vẫn mở: sửa Tailscale rồi chạy lại. Đóng xong nó thử lần nữa; hỏng thì trên VPS có hẹn giờ tự mở lại sau 3 phút.
+- Bước 4 bật ba timer, vì tới lúc đó `.sops.yaml` mới có đủ hai khoá. Chưa bật thì chưa có deploy hay backup nào chạy.
+- Trong trang quản trị Tailscale, **tắt key expiry** cho `hub-staging` (hoặc dùng auth key có tag). Không tắt thì khoảng 180 ngày sau mất SSH.
+- Kiểm từ ngoài: `uv run python -m hub_tools.port_scan staging.ndk-studio.tech --expect 80,443`. Trước lần deploy đầu thì chưa cổng nào mở.
+- Đổi gì trong `deploy/ansible/` hay `deploy/host/`: merge rồi `make server-apply`. Xem trước trên máy ảo: `vm.md`.
+- Docker và Tailscale không tự cập nhật (chỉ bản vá của Ubuntu tự cài, máy tự khởi động lại lúc 03:30 giờ Việt Nam khi cần). Mỗi tháng:
+  `sudo apt update && sudo apt upgrade` trên VPS.
+
+**Mất SSH:** vào console web của Hostinger bằng `root`, mở lại SSH công khai rồi sửa Tailscale:
+
+```bash
+mv /etc/hub-firewall.d/public-ssh.off /etc/hub-firewall.d/public-ssh.nft
+systemctl reload hub-firewall
+```
+
+Chỉ `ops` với SSH key vào được, root thì không. Sửa xong, `make server-apply` đóng lại.
+
+**Đừng** `systemctl restart hub-firewall`: Docker phụ thuộc vào unit đó nên khởi động lại theo. Đổi luật thì `reload`.
+
+## Ansible cài gì
 
 | Thứ | Ở đâu, quyền |
 |---|---|
@@ -71,7 +118,7 @@ nên mật khẩu DB vẫn có mặt trên đĩa ở đó. File khoá ký JWT th
 | `/etc/hub/age.key` | khoá age riêng của VPS, `root:root` 0400 |
 | `/etc/hub/backup.toml`, token bot | như `restore.md`. Tên Compose project lấy từ file này |
 | `/var/lib/hub` | `root:root` 0755 để nhóm của user SSH vào được `backups` |
-| sudo | user SSH chạy được không cần mật khẩu `/usr/bin/python3 /usr/local/lib/hub/hub_deploy.py --config /etc/hub/deploy.toml` với **đúng** các đuôi `status`, `pause`, `resume`, `resume --retry`, `rollback`, `rollback --to [0-9a-f]*`. Đừng để `*` sau tên script: ai đổi được `--config` là chạy được lệnh bằng quyền root |
+| sudo | user SSH chạy được không cần mật khẩu `/usr/bin/python3 /usr/local/lib/hub/hub_deploy.py --config /etc/hub/deploy.toml` với **đúng** các đuôi `status`, `pause`, `resume`, `resume --retry`, `rollback`, `rollback --to <7 đến 40 ký tự hex>`. Đừng để `*` ở đâu cả: ai đổi được `--config` là chạy được lệnh bằng quyền root |
 
 ```toml
 # Mọi dòng đều tuỳ chọn; đây là mặc định.

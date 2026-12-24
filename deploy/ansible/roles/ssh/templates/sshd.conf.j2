@@ -1,0 +1,15 @@
+# Managed by Ansible (deploy/ansible, role ssh).
+# The first value sshd reads wins, so this file sorts before the ones a hosting company adds.
+PermitRootLogin no
+AllowUsers {{ base_admin_user }}
+AuthenticationMethods publickey
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+MaxAuthTries 3
+LoginGraceTime 30
+X11Forwarding no
+AllowAgentForwarding no
+# Tunnels from the admin's computer to the internal pages (Temporal UI), not the other way round.
+AllowTcpForwarding local

@@ -1,0 +1,114 @@
+- name: Install sops and age
+  ansible.builtin.include_tasks: programs.yaml
+
+- name: Create the settings folder, closed to everyone but root
+  ansible.builtin.file:
+    path: /etc/hub
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Create the key of this server
+  ansible.builtin.include_tasks: key.yaml
+
+- name: Create the folders of the Hub
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /usr/local/lib/hub
+    - /var/lib/hub
+
+# The files in it are encrypted. The group fetches them (`make backup-pull`); setgid hands the group
+# on to every new backup.
+- name: Create the folder of the backups
+  ansible.builtin.file:
+    path: /var/lib/hub/backups
+    state: directory
+    owner: root
+    group: "{{ base_admin_user }}"
+    mode: "2750"
+
+- name: Install the scripts
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../host/{{ item }}"
+    dest: "/usr/local/lib/hub/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ hub_scripts }}"
+
+- name: Install the units
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../host/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ hub_units }}"
+  notify: Read the units again
+
+- name: Write the settings of the scripts
+  ansible.builtin.template:
+    src: settings.toml.j2
+    dest: "/etc/hub/{{ item.name }}.toml"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - { name: deploy, settings: "{{ hub_deploy_settings }}" }
+    - { name: backup, settings: "{{ hub_backup_settings }}" }
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Encrypt the backups for their owner
+  ansible.builtin.copy:
+    content: "{{ hub_recipients[hub_owner_recipient] }}\n"
+    dest: /etc/hub/backup-recipients.txt
+    owner: root
+    group: root
+    mode: "0644"
+  when: hub_recipients[hub_owner_recipient] | length > 0
+
+- name: Store the credentials of the alert bot
+  ansible.builtin.include_tasks: alert_bot.yaml
+  loop:
+    - { file: alert_bot_token, prompt: "Token of the ALERT bot" }
+    - { file: alert_chat_id, prompt: "Chat id the alerts go to" }
+  loop_control:
+    loop_var: hub_credential
+    label: "{{ hub_credential.file }}"
+  when: hub_alerts_enabled | bool
+
+- name: Let the admin run the deploy commands without a password
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: /etc/sudoers.d/hub
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Read the units again before a timer starts
+  ansible.builtin.meta: flush_handlers
+
+# Without both keys every run would fail and send a message, so the timers wait for them.
+- name: Start the timers
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ hub_timers }}"
+  when: hub_keys_known
+
+- name: Say what is still missing
+  ansible.builtin.debug:
+    msg: >-
+      The timers are NOT running. Put the public key above into .sops.yaml as
+      `{{ hub_server_recipient }}`, make sure `{{ hub_owner_recipient }}` is filled in too, then run
+      `make staging-secrets` and this playbook again (docs/runbooks/deploy-staging.md).
+  when: not hub_keys_known

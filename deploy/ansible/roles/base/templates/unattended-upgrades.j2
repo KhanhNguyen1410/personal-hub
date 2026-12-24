@@ -1,0 +1,4 @@
+// Managed by Ansible (deploy/ansible, role base). What is updated is the default of Ubuntu: its own
+// security fixes. Docker and Tailscale come from elsewhere and are updated by hand.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ base_reboot_time }}";

@@ -126,13 +126,13 @@
 - Test: `test_second_run_keeps_existing_values`, `test_only_names_are_printed`, `test_plain_value_in_the_secrets_folder_is_refused`, `test_every_secret_the_staging_compose_reads_is_generated`, `test_file_is_encrypted_for_both_recipients` (khoá age tạm, `sops` thật).
 
 ## Task 5: Ansible và máy ảo thử
-- [ ] `make vm-up` / `vm-down`: máy ảo Ubuntu bằng QEMU trong WSL, 3 GB RAM, dùng xong xoá được.
+- [ ] `make vm-up` / `vm-down`: máy ảo Ubuntu bằng QEMU trong WSL, 3 GB RAM, dùng xong xoá được. *(Code xong; chưa chạy vì chưa có QEMU.)*
 - [ ] **Việc của bạn:** cài QEMU và thêm user vào nhóm `kvm` (cần `sudo`, tôi đưa đúng lệnh).
-- [ ] Role `base` (user, tự cập nhật bản vá, swap, giờ hệ thống), `ssh` (chỉ key, cấm root và mật khẩu), `tailscale`, `firewall`, `docker`, `hub` (thư mục, `sops`, `age`, khoá của VPS, timer).
-- [ ] **Chống tự khoá mình ở ngoài:** chỉ đóng SSH công khai sau khi đã SSH thử thành công qua Tailscale.
-- [ ] **Docker đi vòng qua ufw:** kiểm bằng cách quét cổng từ ngoài máy ảo, không chỉ đọc luật firewall. Chỉ được thấy 80 và 443.
-- [ ] Chạy playbook lần hai phải báo không đổi gì; `ansible-lint` vào `make check`.
-- [ ] Commit `feat(ansible): provision a hardened Docker host`.
+- [ ] Role `base` (user, tự cập nhật bản vá, swap, giờ hệ thống), `ssh` (chỉ key, cấm root và mật khẩu), `tailscale`, `firewall`, `docker`, `hub` (thư mục, `sops`, `age`, khoá của VPS, timer). *(Đã chạy trong container; Tailscale, swap và giờ hệ thống chưa chạy thật.)*
+- [ ] **Chống tự khoá mình ở ngoài:** chỉ đóng SSH công khai sau khi đã SSH thử thành công qua Tailscale. *(Cơ chế đã thử với mạng giả Tailscale; Tailscale thật thì chưa.)*
+- [ ] **Docker đi vòng qua ufw:** kiểm bằng cách quét cổng từ ngoài máy ảo, không chỉ đọc luật firewall. Chỉ được thấy 80 và 443. *(Đã quét đủ cổng trong container với Docker thật; chờ quét máy ảo.)*
+- [x] Chạy playbook lần hai phải báo không đổi gì; `ansible-lint` vào `make check`.
+- [x] Commit `feat(ansible): provision a hardened Docker host`.
 
 **Chi tiết**
 - Create: `deploy/ansible/{ansible.cfg,site.yaml}`, `deploy/ansible/inventories/{vm,staging}/`, `deploy/ansible/roles/{base,ssh,tailscale,firewall,docker,hub}/`, `tools/hub_tools/src/hub_tools/vm.py`, `tools/hub_tools/src/hub_tools/port_scan.py`, `docs/runbooks/vm.md`.

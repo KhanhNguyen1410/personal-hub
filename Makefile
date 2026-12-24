@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-status staging-pause staging-resume rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
+.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-status staging-pause staging-resume rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -23,7 +23,13 @@ help:
 	@echo "types      run mypy"
 	@echo "imports    check import boundaries"
 	@echo "coverage   run tests and enforce coverage thresholds"
-	@echo "check      lint, types, imports, coverage and the web checks"
+	@echo "check      lint, types, imports, ansible-check, coverage and the web checks"
+	@echo "ansible-check  ansible-lint and a syntax check of deploy/ansible"
+	@echo "server-bootstrap  first contact with a new server: create the admin account (ip=<public address>)"
+	@echo "server-apply  provision the staging server (ip=<public address> only until SSH works over Tailscale)"
+	@echo "vm-up      start a throwaway Ubuntu server on this computer (docs/runbooks/vm.md)"
+	@echo "vm-check   provision it, then check it from outside"
+	@echo "vm-down    stop and delete it"
 	@echo "web-check  biome, tsc and vitest for the web workspaces"
 	@echo "web-dev    Vite dev server for the Hub SPA (proxies /api to the gateway)"
 	@echo "test       run tests (s=<package> for one package)"
@@ -97,17 +103,41 @@ types:
 imports:
 	uv run lint-imports
 
+# LEARN: --group ops cài thêm Ansible vào .venv; `uv sync` thường không kéo theo nhóm này.
+ANSIBLE := uv run --group ops
+ansible-check server-bootstrap server-apply vm-check: export ANSIBLE_CONFIG := deploy/ansible/ansible.cfg
+ansible-check:
+	$(ANSIBLE) ansible-lint --offline --config-file deploy/ansible/.ansible-lint.yaml deploy/ansible
+	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging --syntax-check deploy/ansible/bootstrap.yaml deploy/ansible/site.yaml
+
+# Both ask for passwords and keys, and say what to do next (docs/runbooks/deploy-staging.md).
+server-bootstrap:
+	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging deploy/ansible/bootstrap.yaml -e ansible_user=root -e "ansible_host=$(or $(ip),$(error give the public address of the server as ip=<address>))"
+
+server-apply:
+	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging deploy/ansible/site.yaml --ask-become-pass --diff $(if $(ip),-e "ansible_host=$(ip)",)
+
+# A virtual server (docs/runbooks/vm.md): needs QEMU, KVM and sudo once. Never part of `check`.
+vm-up:
+	uv run python -m hub_tools.vm up
+
+vm-down:
+	uv run python -m hub_tools.vm down
+
+vm-check:
+	$(ANSIBLE) pytest -m vm tools/hub_tools/tests/vm
+
 coverage:
 	uv run pytest --cov --cov-report=json:coverage.json --cov-report=
 	uv run python -m hub_tools.coverage_gate coverage.json
 
-check: lint types imports coverage web-check
+check: lint types imports ansible-check coverage web-check
 
 test:
 	uv run pytest $(TEST_PATHS)
 
 test-unit:
-	uv run pytest -m "not integration and not smoke" $(TEST_PATHS)
+	uv run pytest -m "not integration and not smoke and not vm" $(TEST_PATHS)
 
 build:
 	$(COMPOSE_ALL) --profile "*" build

@@ -1,0 +1,8 @@
+# The network that SSH comes from once public SSH is closed, and how this computer reaches the
+# server through it. The test machine has no Tailscale and puts another network here.
+firewall_admin_interface: tailscale0
+firewall_admin_host: "{{ inventory_hostname }}"
+firewall_admin_port: 22
+# More arguments for that ssh command, such as a key that is not the usual one.
+firewall_admin_ssh_options: []
+firewall_reopen_seconds: 180

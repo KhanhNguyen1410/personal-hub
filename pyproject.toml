@@ -40,6 +40,11 @@ dev = [
     "testcontainers",
     "types-pyyaml",
 ]
+# Only for the server (deploy/ansible). `uv sync` leaves it out, `make ansible-check` installs it.
+ops = [
+    "ansible-core==2.22.1",
+    "ansible-lint==26.11.1",
+]
 
 [tool.ruff]
 line-length = 100
@@ -80,10 +85,11 @@ testpaths = ["libs", "tools", "services"]
 pythonpath = ["deploy/host", "libs/hub_common/tests/support", "services/core/tests/support", "services/learning/tests/support", "services/telegram_bot/tests/support", "services/trading/tests/support"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-p hub_tools.pytest_no_skip -q --tb=short --import-mode=importlib --strict-markers -m 'not smoke'"
+addopts = "-p hub_tools.pytest_no_skip -q --tb=short --import-mode=importlib --strict-markers -m 'not smoke and not vm'"
 markers = [
     "integration: needs Docker (testcontainers)",
     "smoke: needs the Compose stack to be running",
+    "vm: needs the virtual machine of `make vm-up`",
 ]
 
 [tool.coverage.run]

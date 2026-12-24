@@ -1,0 +1,6 @@
+base_swap_mb: 2048
+# After the daily backup (19:15 UTC), at night in Vietnam. A release that is cut off is finished by
+# the next run of hub-deploy.
+base_reboot_time: "20:30"
+# False only in a container, which shares its kernel, clock and swap with the computer it runs on.
+base_manages_kernel: true

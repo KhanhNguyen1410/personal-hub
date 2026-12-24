@@ -1,0 +1,5 @@
+# Managed by Ansible (deploy/ansible, role hub). Every key and its default:
+# docs/runbooks/deploy-staging.md and restore.md.
+{% for key, value in item.settings.items() %}
+{{ key }} = {{ value | to_json }}
+{% endfor %}

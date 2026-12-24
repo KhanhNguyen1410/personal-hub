@@ -1,0 +1,25 @@
+# WATCH: khoá riêng sinh trên server và không bao giờ rời khỏi đó. `creates` giữ khoá cũ: đổi khoá là
+# server không mở được staging.enc.yaml nữa. Muốn đổi thật: docs/runbooks/rotate-secrets.md.
+- name: Create the age key of this server
+  ansible.builtin.command:
+    argv: [age-keygen, -o, /etc/hub/age.key]
+    creates: /etc/hub/age.key
+  # It prints the public key only, which the next task shows as well.
+
+- name: Let only root read the key
+  ansible.builtin.file:
+    path: /etc/hub/age.key
+    state: file
+    owner: root
+    group: root
+    mode: "0400"
+
+- name: Work out the public key
+  ansible.builtin.command:
+    argv: [age-keygen, -y, /etc/hub/age.key]
+  changed_when: false
+  register: hub_public_key
+
+- name: Show the public key
+  ansible.builtin.debug:
+    msg: "{{ hub_public_key.stdout }}"

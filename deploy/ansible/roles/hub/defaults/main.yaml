@@ -1,0 +1,34 @@
+# The same versions as hub_tools uses on the dev machine; a test compares them.
+hub_sops_version: 3.13.3
+hub_sops_checksum: "sha256:e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b"
+hub_age_version: 1.4.0
+hub_age_checksum: "sha256:63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
+
+# Files of deploy/host. They are not part of a release: change one, run the playbook again.
+hub_scripts:
+  - hub_backup.py
+  - hub_deploy.py
+hub_units:
+  - hub-backup-check.service
+  - hub-backup-check.timer
+  - hub-backup.service
+  - hub-backup.timer
+  - hub-deploy.service
+  - hub-deploy.timer
+hub_timers:
+  - hub-backup-check.timer
+  - hub-backup.timer
+  - hub-deploy.timer
+
+# Lines of /etc/hub/deploy.toml and backup.toml that differ from the defaults of the scripts.
+hub_deploy_settings: {}
+hub_backup_settings: {}
+
+# Who may decrypt what (ADR-007): the owner reads the backups, the server reads the staging secrets.
+hub_recipients_file: "{{ playbook_dir }}/../../.sops.yaml"
+hub_recipients: "{{ (lookup('ansible.builtin.file', hub_recipients_file) | from_yaml).recipients }}"
+hub_owner_recipient: khanh
+hub_server_recipient: staging-vps
+
+# False where no alert bot is wanted, such as the test machine.
+hub_alerts_enabled: true

@@ -1,0 +1,97 @@
+# Three guards against locking ourselves out: SSH through the admin network must work before public SSH
+# is closed, it must work after, and a timer on the server opens public SSH again unless the last task
+# stops it. Lost anyway: the web console of the hosting company (docs/runbooks/deploy-staging.md).
+- name: Look whether public SSH is open
+  ansible.builtin.stat:
+    path: /etc/hub-firewall.d/public-ssh.nft
+  register: firewall_public_ssh
+
+- name: Close public SSH once the admin network has proven itself
+  when: firewall_public_ssh.stat.exists
+  vars:
+    # A connection of its own: sharing the one Ansible has open would prove nothing.
+    firewall_proof_command:
+      - ssh
+      - -o
+      - ControlPath=none
+      - -o
+      - BatchMode=yes
+      - -o
+      - ConnectTimeout=10
+      - -o
+      - StrictHostKeyChecking=accept-new
+    # Which machine answered, and which of its network cards the connection came in on.
+    firewall_proof_question: 'cat /etc/machine-id; set -- $SSH_CONNECTION; ip -o addr show to "$3"'
+    firewall_proof_target:
+      - -p
+      - "{{ firewall_admin_port | string }}"
+      - "{{ base_admin_user }}@{{ firewall_admin_host }}"
+      - "{{ firewall_proof_question }}"
+  block:
+    - name: Log in through the admin network
+      ansible.builtin.command:
+        argv: "{{ firewall_proof_command + firewall_admin_ssh_options + firewall_proof_target }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      failed_when: false
+      register: firewall_proof
+      until: firewall_proof.rc == 0
+      retries: 5
+      delay: 5
+
+    - name: Refuse to close public SSH without that proof
+      ansible.builtin.assert:
+        that:
+          - firewall_proof.rc == 0
+          - firewall_proof.stdout_lines[0] == ansible_facts.machine_id
+          - firewall_proof.stdout_lines[1].split()[1] == firewall_admin_interface
+        fail_msg: >-
+          SSH to {{ firewall_admin_host }} through {{ firewall_admin_interface }} does not work from this
+          computer, so public SSH stays open. Is Tailscale running here? Then run this again.
+          ssh said: {{ firewall_proof.stderr | default('') }} {{ firewall_proof.stdout | default('') }}
+
+    - name: Reopen public SSH by itself unless somebody stops this timer
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --collect
+          - --timer-property=AccuracySec=1s
+          - --unit=hub-firewall-reopen
+          - "--on-active={{ firewall_reopen_seconds }}"
+          - /bin/sh
+          - -c
+          - >-
+            mv /etc/hub-firewall.d/public-ssh.off /etc/hub-firewall.d/public-ssh.nft
+            && systemctl reload hub-firewall.service
+      changed_when: true
+
+    - name: Close public SSH
+      ansible.builtin.command: mv /etc/hub-firewall.d/public-ssh.nft /etc/hub-firewall.d/public-ssh.off
+      changed_when: true
+
+    - name: Load the rules without public SSH
+      ansible.builtin.systemd_service:
+        name: hub-firewall
+        state: reloaded
+
+    - name: Log in through the admin network again
+      ansible.builtin.command:
+        argv: "{{ firewall_proof_command + firewall_admin_ssh_options + firewall_proof_target }}"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      failed_when: false
+      register: firewall_proof_after
+
+    - name: Refuse to keep public SSH closed without that proof
+      ansible.builtin.assert:
+        that:
+          - firewall_proof_after.rc == 0
+          - firewall_proof_after.stdout_lines[0] == ansible_facts.machine_id
+        fail_msg: "Public SSH opens again by itself within {{ firewall_reopen_seconds }} seconds."
+
+    - name: Stop the timer that would reopen public SSH
+      ansible.builtin.systemd_service:
+        name: hub-firewall-reopen.timer
+        state: stopped

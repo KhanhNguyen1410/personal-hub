@@ -1,0 +1,10 @@
+# Managed by Ansible (deploy/ansible, role hub). What `make staging-status`, `rollback`, `staging-pause`
+# and `staging-resume` run. Exact command lines: whoever may choose --config runs anything as root.
+{% set run = '/usr/bin/python3 /usr/local/lib/hub/hub_deploy.py --config /etc/hub/deploy.toml' %}
+Cmnd_Alias HUB_DEPLOY = {{ run }} status, \
+    {{ run }} pause, \
+    {{ run }} resume, \
+    {{ run }} resume --retry, \
+    {{ run }} rollback, \
+    /usr/bin/python3 ^/usr/local/lib/hub/hub_deploy\.py --config /etc/hub/deploy\.toml rollback --to [0-9a-f]{7\,40}$
+{{ base_admin_user }} ALL=(root) NOPASSWD: HUB_DEPLOY

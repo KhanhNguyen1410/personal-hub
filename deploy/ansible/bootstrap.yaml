@@ -1,0 +1,19 @@
+# The first contact with a new server: as root, create the admin account. Everything else is in
+# site.yaml, which logs in as that account. Can be run again as the admin to change the SSH key.
+- name: Create the admin account
+  hosts: all
+  become: true
+  vars_prompt:
+    - name: base_admin_key_file
+      prompt: "Your PUBLIC SSH key, the file that ends in .pub"
+      default: ~/.ssh/id_ed25519.pub
+      private: false
+    - name: base_admin_password
+      prompt: "Password of the admin account, 12 characters or more. Only sudo asks for it, SSH never does"
+      private: true
+      confirm: true
+  tasks:
+    - name: Create the admin account
+      ansible.builtin.include_role:
+        name: base
+        tasks_from: admin

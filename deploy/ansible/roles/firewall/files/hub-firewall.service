@@ -1,0 +1,19 @@
+# Managed by Ansible (deploy/ansible, role firewall).
+[Unit]
+Description=Firewall of the Hub server
+DefaultDependencies=no
+# Before any network card is up.
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+After=local-fs.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/hub-firewall.nft
+ExecReload=/usr/sbin/nft -f /etc/hub-firewall.nft
+# Stopping it leaves the rules in place on purpose. To change them: reload.
+
+[Install]
+WantedBy=sysinit.target

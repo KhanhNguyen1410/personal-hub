@@ -1,0 +1,52 @@
+- name: Read the public SSH key
+  ansible.builtin.set_fact:
+    base_admin_public_key: "{{ lookup('ansible.builtin.file', base_admin_key_file | expanduser) | trim }}"
+
+- name: Refuse anything that is not one public key
+  ansible.builtin.assert:
+    that: base_admin_public_key is match('(ssh-ed25519|ssh-rsa|ecdsa-sha2-\S+|sk-\S+) \S+[^\n]*$')
+    fail_msg: "{{ base_admin_key_file }} is not a public SSH key"
+
+- name: Refuse a short password
+  ansible.builtin.assert:
+    that: base_admin_password | length >= 12
+    fail_msg: "The password needs 12 characters or more"
+    quiet: true
+  no_log: true
+
+- name: Create the admin
+  ansible.builtin.user:
+    name: "{{ base_admin_user }}"
+    groups: [sudo]
+    append: true
+    shell: /bin/bash
+
+- name: Create the folder of the SSH key
+  ansible.builtin.file:
+    path: "/home/{{ base_admin_user }}/.ssh"
+    state: directory
+    owner: "{{ base_admin_user }}"
+    group: "{{ base_admin_user }}"
+    mode: "0700"
+
+- name: Allow this key and no other
+  ansible.builtin.copy:
+    content: "{{ base_admin_public_key }}\n"
+    dest: "/home/{{ base_admin_user }}/.ssh/authorized_keys"
+    owner: "{{ base_admin_user }}"
+    group: "{{ base_admin_user }}"
+    mode: "0600"
+
+- name: Ask whether the admin has a password
+  ansible.builtin.command: "passwd --status {{ base_admin_user }}"
+  changed_when: false
+  register: base_admin_status
+
+# Only once: to change it later, run `passwd` on the server.
+- name: Set the password for sudo
+  ansible.builtin.command:
+    cmd: chpasswd
+    stdin: "{{ base_admin_user }}:{{ base_admin_password }}"
+  changed_when: true
+  no_log: true
+  when: base_admin_status.stdout.split()[1] != "P"

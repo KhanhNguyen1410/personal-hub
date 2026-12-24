@@ -1,0 +1,31 @@
+# Everything on the server. Running it again changes nothing.
+- name: Provision a hardened Docker host
+  hosts: all
+  become: true
+  pre_tasks:
+    # The ssh role locks root out. Whoever gets here has just proven that the admin can log in and
+    # use sudo, so that is safe.
+    - name: Ask who is logged in
+      ansible.builtin.command: id -un
+      become: false
+      changed_when: false
+      register: site_login
+    - name: Refuse to run as anybody but the admin
+      ansible.builtin.assert:
+        that: site_login.stdout == base_admin_user
+        fail_msg: "Log in as {{ base_admin_user }}. New server: run bootstrap.yaml first."
+  roles:
+    - role: base
+    - role: ssh
+    - role: tailscale
+    # Before Docker: there is no moment in which a container port is open to everyone.
+    - role: firewall
+    - role: docker
+    - role: hub
+  post_tasks:
+    # WATCH: phải là bước cuối cùng. Lần chạy đầu đi qua IP công khai; đóng sớm thì các bước sau mất
+    # kết nối, và server dừng ở trạng thái dở dang.
+    - name: Close public SSH
+      ansible.builtin.import_role:
+        name: firewall
+        tasks_from: close_public_ssh

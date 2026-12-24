@@ -7,7 +7,7 @@ File: `deploy/secrets/staging.enc.yaml` (ADR-007). Tên đọc được, giá tr
 ## Lần đầu
 
 1. `make age-key`: tạo khoá riêng ở `~/.config/sops/age/keys.txt`, in khoá công khai. **Chép file đó vào trình quản lý mật khẩu ngay.**
-2. Trên VPS: `age-keygen -o <file khoá của VPS>`, lấy khoá công khai bằng `age-keygen -y <file đó>`. Khoá riêng không rời VPS.
+2. Khoá của VPS do Ansible tạo ngay trên VPS (`/etc/hub/age.key`); `make server-apply` in khoá công khai mỗi lần chạy. Khoá riêng không rời VPS.
 3. Điền hai khoá công khai (`age1…`, dài khoảng 2000 ký tự) vào giữa hai dấu nháy ở `khanh` và `staging-vps` trong `.sops.yaml`.
 4. `make staging-secrets`, rồi commit `.sops.yaml` và `deploy/secrets/staging.enc.yaml`.
 
@@ -25,7 +25,7 @@ Thiếu khoá nào thì lệnh dừng và nói tên khoá đó. Thêm service c�
 | Secret của service client | `make staging-secrets rotate=HUB_SERVICE_SECRET_LEARNING_WORKER` | không cần gì: mỗi lần deploy đều đăng ký lại client (DB chỉ giữ hash) |
 | Khoá ký JWT | `make staging-secrets rotate=core_signing_keys` | không cần gì. Khoá mới ký, khoá trước đó vẫn được nhận. Chờ ≥ 20 phút mới xoay tiếp (`rotate-jwt-keys.md`) |
 | Khoá 2FA | `make staging-secrets rotate=HUB_CORE_MFA_KEY` | **mọi thiết bị 2FA hỏng**, đăng nhập báo 503. Chạy `reset-mfa` rồi `enroll-mfa` cho từng user (`mfa.md`). Chỉ xoay khi nghi lộ |
-| Bí mật bên thứ ba (token bot cảnh báo) | `make staging-secrets enter=<TÊN_BIẾN>`, dán giá trị khi được hỏi | thu hồi token cũ ở bên thứ ba |
+| Bí mật bên thứ ba (token bot cảnh báo) | `make staging-secrets enter=<TÊN_BIẾN>`, dán giá trị khi được hỏi | thu hồi token cũ ở bên thứ ba. Bot cảnh báo trên VPS đọc file riêng: xoá `/etc/hub/alert_bot_token` rồi `make server-apply` để nhập lại |
 
 Xoay nhiều cái một lần: `rotate="TÊN_1 TÊN_2"`.
 
@@ -43,5 +43,7 @@ ALTER ROLE postgres PASSWORD :'password';
 
 1. Sửa khoá công khai trong `.sops.yaml`.
 2. `make staging-recipients` (cần khoá age riêng đang còn mở được file), rồi commit.
+3. Đổi khoá của bạn: chạy `make server-apply` để backup mới mã hoá cho khoá mới. Đổi khoá của VPS: xoá `/etc/hub/age.key` trên VPS, chạy
+   `make server-apply` để có khoá công khai mới, rồi mới làm bước 1.
 
 Khoá cũ vẫn mở được mọi bản **cũ** trong lịch sử git. Đổi vì lộ thì làm theo `secrets-leak.md`.

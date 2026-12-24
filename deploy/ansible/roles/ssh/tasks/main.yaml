@@ -1,0 +1,25 @@
+- name: Accept only the key of the admin
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hub.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload the SSH server
+
+# What counts is what sshd makes of all its files together.
+- name: Read the settings sshd would use
+  ansible.builtin.command: /usr/sbin/sshd -T
+  changed_when: false
+  register: ssh_effective
+
+- name: Check that no other file weakens them
+  ansible.builtin.assert:
+    that:
+      - "'permitrootlogin no' in ssh_effective.stdout_lines"
+      - "'passwordauthentication no' in ssh_effective.stdout_lines"
+      - "'kbdinteractiveauthentication no' in ssh_effective.stdout_lines"
+      - "'authenticationmethods publickey' in ssh_effective.stdout_lines"
+      - "'allowusers ' ~ base_admin_user in ssh_effective.stdout_lines"
+    fail_msg: "Another file in /etc/ssh overrides 00-hub.conf"

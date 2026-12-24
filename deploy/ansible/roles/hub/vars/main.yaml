@@ -1,0 +1,3 @@
+hub_keys_known: >-
+  {{ hub_recipients[hub_owner_recipient] | length > 0
+     and hub_recipients[hub_server_recipient] == hub_public_key.stdout }}
