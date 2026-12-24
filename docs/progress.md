@@ -48,6 +48,12 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-24 · P6 / Task 3 (phần `core`) và Task 4 (phần không bị chặn)
+- **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `HUB_CORE_STRICT_KEY_PERMISSIONS` (`62de1df`); `make age-key`, `staging-secrets`, `staging-recipients`, hook `encrypted-secrets`, runbook xoay và lộ bí mật (`ddb0c5b`).
+- **Bằng chứng:** RED `TypeError: load_keyring() got an unexpected keyword argument 'strict_permissions'`, `ImportError: cannot import name 'encrypted_secrets'`. Chạy lại trên nhánh: core 357, tools 337 passed; lint, types (505 file), imports 12 kept 0 broken. `make staging-secrets` khi chưa có khoá thì dừng và nêu đúng hai ô thiếu.
+- **Bị chặn:** `staging.yaml` và Traefik staging (đang cấm sửa `deploy/compose`, `deploy/traefik`); `staging.enc.yaml` thật (cần khoá age của Khánh và của VPS); luật chặn trong `.claude/settings.json` (cần Khánh duyệt).
+- **Bước tiếp theo:** Task 7, 6, 5 (phần chạy được không cần máy ảo).
+
 ### 2026-12-24 · P6 / Task 2: build và đăng image
 - **Đã làm:** job `images-trial` (PR: build, quét, không đăng), `images` và `release` (chỉ `main`); trivy 0.77.0 ghim digest; mọi action ghim SHA; run trên `main` không bị huỷ; `release_manifest.py`; `deploy/release/Dockerfile`; `.trivyignore.yaml` (rỗng).
 - **File đã đổi:** `.github/`, `deploy/release/`, `.trivyignore.yaml`, `.gitignore`, `tools/hub_tools/`, `docs/`. Không đụng `deploy/compose`, `deploy/traefik`.
