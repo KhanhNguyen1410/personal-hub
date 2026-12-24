@@ -48,6 +48,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-24 · P6 / Task 7: backup và khôi phục (chưa chạy trên máy chủ)
+- **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `deploy/host/hub_backup.py` và 4 unit systemd; `make backup-pull`, `restore-drill`, `restore`, `orphan-files`; runbook `restore.md` (`b04a000`).
+- **Bằng chứng:** chạy lại trên nhánh: tools 409 passed (167.59s); lint, types (517 file), imports 12 kept 0 broken. Agent đo trên máy dev với dữ liệu giả: drill 32 giây cho DB 769 MB và 400 tài liệu 1 MB.
+- **Làm lại quy trình:** `hub_backup.py` viết trước test, trái TDD. Bù bằng cách phá code có chủ ý ở 8 chỗ, cả 8 test có tên trong plan đều đỏ.
+- **CHƯA kiểm:** systemd chạy thật, SSH, S3, tin Telegram, khoá age thật, schema Temporal thật. `deploy/host` chưa nằm trong cổng coverage.
+- **Bước tiếp theo:** Task 6, 5, rồi phần làm được của Task 8.
+
 ### 2026-12-24 · P6 / Task 3 (phần `core`) và Task 4 (phần không bị chặn)
 - **Đã làm** (subagent viết, phiên chính đọc code và chạy lại kiểm tra): `HUB_CORE_STRICT_KEY_PERMISSIONS` (`62de1df`); `make age-key`, `staging-secrets`, `staging-recipients`, hook `encrypted-secrets`, runbook xoay và lộ bí mật (`ddb0c5b`).
 - **Bằng chứng:** RED `TypeError: load_keyring() got an unexpected keyword argument 'strict_permissions'`, `ImportError: cannot import name 'encrypted_secrets'`. Chạy lại trên nhánh: core 357, tools 337 passed; lint, types (505 file), imports 12 kept 0 broken. `make staging-secrets` khi chưa có khoá thì dừng và nêu đúng hai ô thiếu.
