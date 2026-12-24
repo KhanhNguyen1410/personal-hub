@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import type { Account, Position, Trade, TradeDetail } from "../../src/modules/trading/api";
+import type { Account, Candle, Position, Trade, TradeDetail } from "../../src/modules/trading/api";
 import { CORE, type RegistryService, serve } from "../helpers";
 import { server } from "../setup";
 
@@ -9,12 +9,14 @@ export const TRADING: RegistryService = {
   order: 30,
   status: "available",
   menu: [
+    { label: "Biểu đồ", path: "/hub/trading/chart" },
     { label: "Nhật ký lệnh", path: "/hub/trading/journal" },
     { label: "Tài khoản", path: "/hub/trading/account" },
   ],
 };
 
 export const TRADES_URL = "*/api/trading/v1/trades";
+export const CANDLES_URL = "*/api/trading/v1/candles";
 export const ACCOUNT_URL = "*/api/trading/v1/account";
 export const KILL_URL = "*/api/trading/v1/kill-switch";
 export const RELEASE_URL = "*/api/trading/v1/kill-switch/release";
@@ -45,6 +47,18 @@ export function trade(overrides: Partial<Trade> = {}): Trade {
   };
 }
 
+export function candle(overrides: Partial<Candle> = {}): Candle {
+  return {
+    open_at: "2026-12-22T09:00:00Z",
+    open: "97450",
+    high: "97500",
+    low: "97400",
+    close: "97460.5",
+    volume: "12.3",
+    ...overrides,
+  };
+}
+
 export function detail(overrides: Partial<TradeDetail> = {}): TradeDetail {
   return { ...trade(), events: [], ...overrides };
 }
@@ -68,7 +82,7 @@ export function account(
   risk: Partial<Account["risk"]> = {},
 ): Account {
   return {
-    environment: "testnet",
+    environment: "paper",
     snapshot_at: "2026-12-22T10:00:00Z",
     equity: "10000.50000000",
     available: "9900",

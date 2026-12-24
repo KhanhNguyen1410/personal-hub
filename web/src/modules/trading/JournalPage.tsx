@@ -1,7 +1,8 @@
 import { Fragment, useState } from "react";
 import { type Trade, type TradeStatus, useTrade, useTrades } from "./api";
 import { amount, when } from "./format";
-import { EVENT_LABELS, SIDE_LABELS, STATUS_LABELS } from "./labels";
+import { EVENT_LABELS, STATUS_LABELS } from "./labels";
+import { PaperBadge, SideText } from "./PaperBadge";
 
 const COLUMNS = [
   "Thời gian",
@@ -12,7 +13,7 @@ const COLUMNS = [
   "Entry",
   "SL",
   "TP",
-  // Bybit trả closed PnL đã trừ phí và không tách phí riêng (fees luôn null).
+  // PnL ghi vào nhật ký đã trừ phí hai chiều; phí không tách riêng (fees luôn null).
   "PnL ròng (đã trừ phí)",
 ];
 
@@ -63,7 +64,9 @@ function TradeRow(props: { trade: Trade; open: boolean; onToggle: () => void }) 
           </button>
         </td>
         <td>{trade.symbol}</td>
-        <td>{SIDE_LABELS[trade.side]}</td>
+        <td>
+          <SideText side={trade.side} />
+        </td>
         <td>{trade.strategy}</td>
         <td>{STATUS_LABELS[trade.status]}</td>
         <td className="num">{amount(trade.entry_price)}</td>
@@ -96,7 +99,10 @@ export function JournalPage() {
 
   return (
     <section>
-      <h1>Nhật ký lệnh</h1>
+      <div className="page-title">
+        <h1>Nhật ký lệnh</h1>
+        <PaperBadge />
+      </div>
       <label>
         Trạng thái{" "}
         <select value={status} onChange={(e) => setStatus(e.target.value as TradeStatus | "")}>

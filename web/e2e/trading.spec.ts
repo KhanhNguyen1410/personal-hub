@@ -14,7 +14,7 @@ test.setTimeout(120_000);
 let stoppedTemporal = false;
 
 test.beforeAll(() => {
-  // WATCH: với worker thật, kill switch huỷ lệnh và đóng vị thế trên testnet.
+  // WATCH: với worker thật, kill switch huỷ lệnh và đóng vị thế giả.
   if (isRunning("trading-worker")) {
     throw new Error("stop trading-worker before the e2e tests: this one engages the kill switch");
   }
@@ -22,6 +22,49 @@ test.beforeAll(() => {
 
 test.afterAll(() => {
   if (stoppedTemporal) startService("temporal");
+});
+
+const QUARTER_MS = 15 * 60_000;
+
+/** Flat candles up to now; only the newest close differs, so it can be looked for. */
+function candles(symbol: string, interval: string, lastClose: string) {
+  const newest = Math.floor(Date.now() / QUARTER_MS) * QUARTER_MS;
+  const opens = Array.from({ length: 50 }, (_, n) => newest - (49 - n) * QUARTER_MS);
+  return {
+    symbol,
+    interval,
+    candles: opens.map((at) => ({
+      open_at: new Date(at).toISOString(),
+      open: "50000",
+      high: "50200",
+      low: "49900",
+      close: at === newest ? lastClose : "50000",
+      volume: "1",
+    })),
+  };
+}
+
+test("trading: the chart draws the candles of the chosen pair and says it is paper", async ({
+  page,
+}) => {
+  // CI must not call the exchange, and this is the one route of the API that does.
+  await page.route("**/api/trading/v1/candles?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const symbol = query.get("symbol") ?? "";
+    const close = symbol === "ETHUSDT" ? "50123.4" : "50100.5";
+    return route.fulfill({ json: candles(symbol, query.get("interval") ?? "", close) });
+  });
+  await loggedIn(page);
+  await menuItem(page, "Biểu đồ").click();
+
+  const btc = page.getByRole("figure", { name: /Nến 15m của BTCUSDT, giá mới nhất 50100\.5/ });
+  await expect(btc.locator("canvas").first()).toBeVisible();
+  await expect(page.getByText("Giả lập", { exact: true })).toBeVisible();
+
+  await page.getByRole("radio", { name: "ETHUSDT" }).check();
+  await expect(
+    page.getByRole("figure", { name: /của ETHUSDT, giá mới nhất 50123\.4/ }),
+  ).toBeVisible();
 });
 
 test("trading: journal, detail, then the kill switch without Temporal", async ({ page }) => {

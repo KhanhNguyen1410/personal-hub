@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-record-fixtures trading-resolve trading-smoke e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke obs-down obs-logs
+.PHONY: web-check web-dev help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -47,12 +47,10 @@ help:
 	@echo "morning-plan    start the morning-plan workflow now (ttl=<seconds> for its approval)"
 	@echo "temporal-history  save a finished workflow's history (wf=<id> out=<file.json>)"
 	@echo "trading-signal  hand-made signal, still approved (symbol=BTCUSDT side=buy)"
-	@echo "trading-inspect  equity and positions as JSON (worker)"
-	@echo "trading-resolve  close an unknown trade the exchange holds nothing of (id=<trade id> reason=\"...\" [without_pnl=1])"
+	@echo "trading-inspect  equity and positions of the paper account as JSON (worker)"
+	@echo "trading-resolve  close an unknown trade the account holds nothing of (id=<trade id> reason=\"...\" [without_pnl=1])"
 	@echo "trading-scan  start a scan now (worker)"
-	@echo "trading-smoke  P4 acceptance on Bybit testnet (via=telegram to approve on the phone)"
 	@echo "e2e-seed-trading  write the fixed journal rows the trading e2e test reads"
-	@echo "trading-record-fixtures  re-record the Bybit testnet fixtures (places and closes one minimal order)"
 	@echo "trading-candles  download 15m candles (symbol=BTCUSDT start=2026-11-01 end=2026-12-01 out=<file.csv>)"
 	@echo "backtest   run a strategy over a candle file (strategy=rsi_trend file=<file.csv>)"
 	@echo "backtest-golden  regenerate the golden backtest reports (review the diff!)"
@@ -60,6 +58,7 @@ help:
 	@echo "alert-test  send a test alert to Telegram (docs/runbooks/alerts.md)"
 	@echo "obs-up     P5 smoke stack with a fake exchange, its own Compose project (make down first)"
 	@echo "obs-smoke  P5 acceptance on it: alert, log, trace (via=telegram: the real alert bot)"
+	@echo "paper-smoke  P4b acceptance on it: signal, approval, position, SL/TP, kill switch"
 	@echo "obs-down   stop the smoke stack and delete its data"
 	@echo "obs-logs   last log lines of the smoke stack's worker, Alertmanager and Loki"
 	@echo "autopilot  run approved tasks unattended (p=p5 [jobs=\"task-06 task-07\"], docs/runbooks/autopilot.md)"
@@ -120,9 +119,8 @@ db-provision:
 db-reset:
 	$(COMPOSE_ALL) --profile "*" down --volumes
 
-# Places testnet orders, so only `make trading-smoke` runs it.
 smoke:
-	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py --ignore=services/trading/tests/smoke/test_testnet_round_trip.py --ignore=services/trading/tests/smoke/test_observability.py
+	uv run pytest -m smoke --ignore=services/learning/tests/smoke/test_engine.py --ignore=services/trading/tests/smoke/test_observability.py --ignore=services/trading/tests/smoke/test_paper_round_trip.py
 
 # P3 acceptance (needs profile engine): kills the worker, stops Temporal, races decisions.
 engine-smoke:
@@ -201,6 +199,9 @@ obs-up:
 obs-smoke:
 	uv run python -m hub_tools.obs_stack smoke --via $(or $(via),hub)
 
+paper-smoke:
+	uv run python -m hub_tools.obs_stack paper-smoke
+
 obs-down:
 	uv run python -m hub_tools.obs_stack down
 
@@ -215,7 +216,7 @@ autopilot:
 trading-candles:
 	uv run python -m trading.adapters.temporal.cli download-candles --symbol "$(symbol)" --start "$(start)" --end "$(end)" --out "$(out)"
 
-# Needs the worker (profile trading-worker) running: it holds the key and the Temporal address.
+# Needs the worker (profile trading-worker) running: it holds the database and Temporal addresses.
 # trading-signal still goes through the risk gate and the approval; nothing is placed unapproved.
 trading-signal:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli force-signal --symbol "$(symbol)" --side "$(side)"
@@ -223,23 +224,12 @@ trading-signal:
 trading-inspect:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli inspect
 
-# Refuses while the exchange still has a position or an unfinished entry order (see the runbook).
+# Refuses while the paper account still has a position or an unfinished entry order (see the runbook).
 trading-resolve:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli resolve-trade --trade-id "$(id)" --reason "$(reason)" $(if $(without_pnl),--without-pnl,)
 
 trading-scan:
 	$(COMPOSE) exec -T trading-worker python -m trading.adapters.temporal.cli scan-now
-
-# P4 acceptance on a stack with web, learning, engine, trading and trading-worker (+ telegram when
-# via=telegram: then someone presses the button within 5 minutes). Places real testnet orders.
-trading-smoke: export TRADING_SMOKE_VIA := $(or $(via),hub)
-trading-smoke:
-	uv run pytest services/trading/tests/smoke/test_testnet_round_trip.py -m smoke
-
-# Real testnet answers for the adapter tests. Runs in the worker image because only it may mount
-# the key files; places the smallest order with SL/TP, then cancels and closes it.
-trading-record-fixtures:
-	$(COMPOSE) --profile engine --profile trading-worker run --rm --no-deps --build -v $(CURDIR)/services/trading/tests/fixtures/bybit:/out trading-worker python -m trading.adapters.temporal.cli record-fixtures --out /out
 
 backtest:
 	uv run python -m trading.adapters.temporal.cli backtest --strategy "$(strategy)" --file "$(file)"

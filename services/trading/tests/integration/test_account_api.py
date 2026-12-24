@@ -20,7 +20,7 @@ NOW = datetime.now(UTC)
 async def test_account_api_without_snapshot_returns_empty_positions(api: TradingApi) -> None:
     body = (await api.client.get("/v1/account", headers=api.auth())).json()
 
-    assert body["environment"] == "testnet"
+    assert body["environment"] == "paper"
     assert body["snapshot_at"] is None
     assert body["positions"] == []
     assert body["equity"] is None

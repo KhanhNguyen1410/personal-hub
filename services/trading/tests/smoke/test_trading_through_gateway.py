@@ -58,7 +58,7 @@ async def test_trading_health_through_gateway(gateway: httpx.AsyncClient) -> Non
     trades = await gateway.get("/api/trading/v1/trades", headers=headers)
 
     assert account.status_code == 200
-    assert account.json()["environment"] == "testnet"
+    assert account.json()["environment"] == "paper"
     # WATCH: không đòi `False`: kill switch là trạng thái do người vận hành đặt (và e2e để nó
     # bật); test này chỉ kiểm API đọc được trạng thái đó.
     assert isinstance(account.json()["risk"]["halted"], bool)
@@ -79,6 +79,7 @@ async def test_registry_lists_trading_as_available(gateway: httpx.AsyncClient) -
 
     assert trading["status"] == "available"
     assert [m["path"] for m in trading["menu"]] == [  # type: ignore[attr-defined]
+        "/hub/trading/chart",
         "/hub/trading/journal",
         "/hub/trading/account",
     ]

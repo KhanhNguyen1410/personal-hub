@@ -23,13 +23,16 @@ from trading.domain.journal import (
 from trading.domain.market import (
     AccountBalance,
     Candle,
+    CandleInterval,
     ClosedPnl,
     EntryOrder,
     InstrumentRules,
     PlacedOrder,
     Position,
+    Quote,
     Signal,
 )
+from trading.domain.paper import PaperAccount, PaperClose, PaperPosition
 from trading.domain.risk import Rejected, RiskContext
 
 
@@ -42,6 +45,30 @@ class MarketDataReader(Protocol):
 
     async def instrument(self, symbol: str) -> InstrumentRules:
         """Exchange limits in coin units."""
+        ...
+
+
+class CandleReader(Protocol):
+    async def candles_since(self, symbol: str, *, since: datetime) -> list[Candle]:
+        """Every closed 1m candle with `open_at >= since`, oldest first, without gaps.
+
+        Raises:
+            ExchangeUnavailable: a page failed or a minute is missing; nothing is guessed.
+        """
+        ...
+
+    async def recent_candles(
+        self, symbol: str, interval: CandleInterval, *, limit: int
+    ) -> list[Candle]:
+        """For the chart: newest `limit` candles, oldest first, the forming one included."""
+        ...
+
+
+class MarketFeed(MarketDataReader, CandleReader, Protocol):
+    """All public market data: what the paper account prices and settles with."""
+
+    async def quote(self, symbol: str) -> Quote:
+        """The last price with the exchange's own time of it."""
         ...
 
 
@@ -74,6 +101,10 @@ class OrderPlacer(Protocol):
 class PositionReader(Protocol):
     async def positions(self) -> list[Position]: ...
 
+    async def held_symbols(self) -> set[str]:
+        """Pairs with an open position. Asks for no price, so a dead price source cannot fail it."""
+        ...
+
     async def equity(self) -> AccountBalance: ...
 
     async def closed_pnl(self, symbol: str, *, since: datetime) -> list[ClosedPnl]: ...
@@ -85,6 +116,44 @@ class AccountExchange(PositionReader, OrderPlacer, Protocol):
 
 class Exchange(MarketDataReader, OrderPlacer, PositionReader, Protocol):
     """All three; the adapters implement this, use cases ask only for the part they use."""
+
+
+class PaperStore(Protocol):
+    """The paper account's money, orders and positions. Every write is one atomic step.
+
+    Every method raises `ExchangeUnavailable` when the store failed and nothing was written; the
+    writes raise `OrderOutcomeUnknown` when it failed while committing.
+    """
+
+    async def account(self) -> PaperAccount:
+        """Cash and open positions, read together; the first use creates the account."""
+        ...
+
+    async def set_leverage(self, symbol: str, leverage: int) -> None: ...
+
+    async def open_position(self, order: EntryOrder, *, fill: Decimal, at: datetime) -> PlacedOrder:
+        """Record the entry and its position, or answer the earlier order with the same id.
+
+        Raises:
+            ExchangeRejected: `check_entry` refuses it, or the id belongs to another order.
+        """
+        ...
+
+    async def mark_checked(self, position: PaperPosition, *, until: datetime) -> None:
+        """Candles before `until` touched nothing; it never moves back."""
+        ...
+
+    async def close(
+        self, position: PaperPosition, closing: PaperClose, *, client_order_id: str | None = None
+    ) -> bool:
+        """Close it and book the PnL into the cash; False, and no change, if it was closed."""
+        ...
+
+    async def find_order(self, symbol: str, client_order_id: str) -> PlacedOrder | None: ...
+
+    async def closed_pnl(self, symbol: str, *, since: datetime) -> list[ClosedPnl]:
+        """Positions closed at or after `since`, oldest first."""
+        ...
 
 
 class TradeJournal(Protocol):

@@ -13,12 +13,13 @@ import re
 import subprocess
 import time
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Final
 from urllib.parse import parse_qsl, urlsplit
 
 import httpx
 import pytest
-from testnet_stack import HUB_ORIGIN, until
+from hub_stack import HUB_ORIGIN, Hub, until
 
 from hub_tools import obs_stack
 
@@ -31,6 +32,8 @@ RUNNING_KILL: Final = 'WorkflowType="KillSwitchWorkflow" AND ExecutionStatus="Ru
 COMPOSE_TIMEOUT_SECONDS: Final = 180
 WORKER_BACK_SECONDS: Final = 180
 KILL_RUN_SECONDS: Final = 240  # three scans, each with five tries, when the exchange is down
+OPEN_SECONDS: Final = 60
+WORKER_CLI: Final = ("python", "-m", "trading.adapters.temporal.cli")
 LOKI_PAGE: Final = 5000
 NANOSECONDS: Final = 1_000_000_000
 LINK: Final = re.compile(r'<a href="([^"]+)"')
@@ -43,6 +46,12 @@ VENDOR_CONSTANTS: Final = re.compile(
 )
 # Random bytes in base64: some runs of letters and digits look like a key.
 SPAN_IDS: Final = frozenset({"traceId", "spanId", "parentSpanId"})
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class OpenedTrade:
+    workflow_id: str
+    trade: dict[str, Any]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -92,12 +101,34 @@ class ObsStack:
         response = await self.http.post(f"{FAKE_URL}/__mode", json={"mode": mode})
         response.raise_for_status()
 
-    async def order_create_calls(self) -> int:
+    async def set_price(self, symbol: str, price: Decimal) -> None:
+        body = {"symbol": symbol, "price": format(price, "f")}
+        response = await self.http.post(f"{FAKE_URL}/__price", json=body)
+        response.raise_for_status()
+
+    async def last_price(self, symbol: str) -> Decimal:
+        response = await self.http.get(f"{FAKE_URL}/v5/market/tickers", params={"symbol": symbol})
+        return Decimal(response.json()["result"]["list"][0]["lastPrice"])
+
+    async def assert_only_public_prices_were_asked(self) -> None:
+        """No request but `GET /v5/market/*` ever left for the exchange, and none was signed."""
         calls = (await self.http.get(f"{FAKE_URL}/__calls")).json()
-        return int(calls["order_create"])
+        assert (calls["refused"], calls["signed"]) == ([], 0)
 
     async def messages(self) -> list[str]:
         return list((await self.http.get(f"{FAKE_URL}/__messages")).json())
+
+    # --- trading ---------------------------------------------------------------------------
+    async def worker_cli(self, *args: str) -> str:
+        done = await self.docker("exec", "-T", "trading-worker", *WORKER_CLI, *args)
+        return done.strip()
+
+    async def open_position(self, hub: Hub, symbol: str, side: str) -> OpenedTrade:
+        """A hand-made signal, approved by `hub`, up to its paper position."""
+        workflow_id = await self.worker_cli("force-signal", "--symbol", symbol, "--side", side)
+        await hub.approve(workflow_id)
+        trade = await hub.trade(workflow_id, "open", within=OPEN_SECONDS)
+        return OpenedTrade(workflow_id=workflow_id, trade=trade)
 
     # --- alerts ----------------------------------------------------------------------------
     async def alerts(self) -> list[dict[str, Any]]:

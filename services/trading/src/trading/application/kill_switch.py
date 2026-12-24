@@ -126,15 +126,16 @@ class ScanKillState:
     journal: TradeJournal
 
     async def __call__(self) -> KillScan:
-        positions = await self.exchange.positions()
+        # WATCH: không dùng `positions()`: nó cần giá của MỌI cặp, nên một cặp mất giá là kill
+        # switch không biết phải đóng cặp nào. Vị thế vừa chạm SL có thể còn trong danh sách; đóng
+        # nó thì nhận `no_position`, lần quét sau sẽ sạch.
+        held = await self.exchange.held_symbols()
         trades = await self.journal.live_trades()
         # Carried item (a): a symbol with a live trade is closed even without a visible position,
         # because its entry may land a moment later.
-        symbols = {p.symbol for p in positions} | {
-            t.symbol for t in trades if t.status in ORDER_IN_FLIGHT_STATUSES
-        }
+        symbols = held | {t.symbol for t in trades if t.status in ORDER_IN_FLIGHT_STATUSES}
         placing = any(t.status is TradeStatus.PLACING for t in trades)
-        return KillScan(symbols=tuple(sorted(symbols)), clean=not positions and not placing)
+        return KillScan(symbols=tuple(sorted(symbols)), clean=not held and not placing)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

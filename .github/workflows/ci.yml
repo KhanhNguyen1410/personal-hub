@@ -16,8 +16,9 @@ jobs:
   # WATCH: the ruleset on `main` requires this job by name; renaming it blocks every merge.
   check:
     runs-on: ubuntu-latest
-    # About 13 minutes up to the browser tests and 9 for the smoke stack after them (P5).
-    timeout-minutes: 35
+    # About 13 minutes up to the browser tests, 9 for the smoke stack after them (P5) and up to 13 for
+    # the paper round trips on it (P4b: they wait for real minutes to close).
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -42,7 +43,7 @@ jobs:
       # `learning` profile: the second service the smoke tests call through the gateway.
       # `engine` profile: Temporal and the learning worker (P3). Never `telegram`: CI has no bot token.
       # `trading` profile: the journal API and its migration only (P4). Never `trading-worker`: it
-      # needs the exchange key files, and CI never calls the exchange.
+      # reads prices from the internet, and CI never calls the exchange.
       - run: make up profile="web learning engine trading"
       - run: make seed-dev-user
       - run: make seed-service-clients
@@ -66,11 +67,13 @@ jobs:
           path: web/test-results
           if-no-files-found: ignore
       # P5 acceptance on a second Compose project: the only place CI starts `trading-worker`, against
-      # a fake exchange with fake keys (hub_tools.obs_stack refuses anything else). Same ports as the
+      # fake prices (hub_tools.obs_stack refuses anything else). Same ports as the
       # stack above, so that one goes first.
       - run: make down
       - run: make obs-up
       - run: make obs-smoke
+      # P4b acceptance on the same stack: a touched stop or target closes the trade with the exact PnL.
+      - run: make paper-smoke
       - name: smoke stack logs
         if: failure()
         run: make obs-logs

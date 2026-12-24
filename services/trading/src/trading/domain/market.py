@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Final, Literal
@@ -13,9 +13,26 @@ class Side(StrEnum):
     SELL = "sell"
 
 
+class CandleInterval(StrEnum):
+    """Candle lengths the Hub can chart; the value is Bybit's `interval` code (minutes)."""
+
+    M1 = "1"
+    M5 = "5"
+    M15 = "15"
+    H1 = "60"
+    H4 = "240"
+
+    @property
+    def length(self) -> timedelta:
+        return timedelta(minutes=int(self.value))
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Candle:
-    """One closed candle; `open_at` is when it opened (UTC)."""
+    """One candle; `open_at` is when it opened (UTC).
+
+    Closed, unless it came from `CandleReader.recent_candles`, whose last one is still forming.
+    """
 
     symbol: str
     open_at: datetime
@@ -37,6 +54,12 @@ class Signal:
     entry: Decimal
     stop_loss: Decimal
     take_profit: Decimal
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Quote:
+    price: Decimal
+    at: datetime | None  # the exchange's clock; None when its answer had no time
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

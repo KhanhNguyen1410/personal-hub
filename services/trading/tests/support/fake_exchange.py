@@ -7,25 +7,29 @@ because the journal allows only one live trade per symbol.
 
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from typing import Final
 
 from trading.domain.errors import (
     NO_POSITION_CODE,
     ExchangeError,
     ExchangeRejected,
+    ExchangeUnavailable,
     OrderOutcomeUnknown,
 )
 from trading.domain.market import (
     AccountBalance,
     Candle,
+    CandleInterval,
     ClosedPnl,
     EntryOrder,
     InstrumentRules,
     OrderStatus,
     PlacedOrder,
     Position,
+    Quote,
     Side,
     ensure_client_order_id,
 )
@@ -47,6 +51,7 @@ DEFAULT_RULES: Final = {
     ),
 }
 START_EQUITY: Final = Decimal(10000)
+MINUTE: Final = timedelta(minutes=1)
 
 
 @dataclass(slots=True)
@@ -62,7 +67,10 @@ class FakeExchange:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     prices: dict[str, Decimal] = field(default_factory=dict)
     leverage: dict[str, int] = field(default_factory=dict)
+    # Pairs whose price source is down.
+    market_down: set[str] = field(default_factory=set)
     _closed: dict[str, list[Candle]] = field(default_factory=dict)
+    _minutes: dict[str, list[Candle]] = field(default_factory=dict)
     _positions: dict[str, Position] = field(default_factory=dict)
     _orders: dict[str, PlacedOrder] = field(default_factory=dict)
     _pnl: list[ClosedPnl] = field(default_factory=list)
@@ -78,6 +86,10 @@ class FakeExchange:
     ) -> None:
         self._closed[symbol] = list(closed)
         self._open_candle = open_candle
+
+    def seed_minutes(self, symbol: str, candles: list[Candle]) -> None:
+        """The 1m candles of `symbol`; one not yet closed on `clock` is the forming one."""
+        self._minutes[symbol] = sorted(candles, key=lambda c: c.open_at)
 
     def set_price(self, symbol: str, price: Decimal) -> None:
         self.prices[symbol] = price
@@ -121,10 +133,36 @@ class FakeExchange:
         return self._closed.get(symbol, [])[-limit:]
 
     async def last_price(self, symbol: str) -> Decimal:
+        self._require_market(symbol)
         return self.prices[symbol]
+
+    async def quote(self, symbol: str) -> Quote:
+        return Quote(price=await self.last_price(symbol), at=self.clock())
 
     async def instrument(self, symbol: str) -> InstrumentRules:
         return DEFAULT_RULES[symbol]
+
+    # --- CandleReader ----------------------------------------------------------------------
+    async def candles_since(self, symbol: str, *, since: datetime) -> list[Candle]:
+        self._require_market(symbol)
+        now = self.clock()
+        found = [
+            c
+            for c in self._minutes.get(symbol, [])
+            if c.open_at >= since and c.open_at + MINUTE <= now
+        ]
+        for before, after in pairwise(found):
+            if after.open_at - before.open_at != MINUTE:
+                msg = f"{symbol}: a 1m candle is missing"
+                raise ExchangeUnavailable(msg)
+        return found
+
+    async def recent_candles(
+        self, symbol: str, interval: CandleInterval, *, limit: int
+    ) -> list[Candle]:
+        self._require_market(symbol)
+        source = self._minutes if interval is CandleInterval.M1 else self._closed
+        return source.get(symbol, [])[-limit:]
 
     # --- OrderPlacer -----------------------------------------------------------------------
     async def set_leverage(self, symbol: str, leverage: int) -> None:
@@ -186,6 +224,9 @@ class FakeExchange:
     async def positions(self) -> list[Position]:
         return [self._marked(p) for p in self._positions.values()]
 
+    async def held_symbols(self) -> set[str]:
+        return set(self._positions)
+
     async def equity(self) -> AccountBalance:
         unrealized = sum((p.unrealized_pnl for p in await self.positions()), Decimal(0))
         return AccountBalance(equity=self.cash + unrealized, available=self.cash)
@@ -194,6 +235,11 @@ class FakeExchange:
         return [p for p in self._pnl if p.symbol == symbol and p.closed_at >= since]
 
     # --- internals -------------------------------------------------------------------------
+    def _require_market(self, symbol: str) -> None:
+        if symbol in self.market_down:
+            msg = "staged price outage"
+            raise ExchangeUnavailable(msg)
+
     def _fill_entry(self, order: EntryOrder) -> PlacedOrder:
         price = self.prices[order.symbol]
         dropped, self._drop_stop = self._drop_stop, False

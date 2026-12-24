@@ -1,10 +1,12 @@
 # Laid over `compose.yaml` and `observability.yaml` by `make obs-up` (P5 Task 7), in a Compose
-# project of its own (`personal-hub-obs`): `trading-worker` runs against a fake exchange with fake
-# keys, so that it can be made to fail. Never load this file on the dev project.
+# project of its own (`personal-hub-obs`): `trading-worker` runs against fake prices, so that
+# it can be driven to a stop or a target and made to fail. Never load this file on the dev project.
 # `hub_tools.obs_stack` refuses to start unless the resolved configuration says exactly that.
 
 x-fake-exchange: &fake-exchange
-  HUB_TRADING_BYBIT_BASE_URL: http://bybit-fake:8080
+  HUB_TRADING_MARKET_BASE_URL: http://bybit-fake:8080
+  # The smokes open several trades a day, and may run more than once.
+  HUB_TRADING_MAX_TRADES_PER_DAY: "100"
 
 services:
   # Exchange and Telegram Bot API in one, standard library only, run from `tests/`.
@@ -16,7 +18,7 @@ services:
     command: ["python", "-I", "/tests/support/bybit_server.py", "/tests/fixtures/bybit"]
     mem_limit: 128m
     ports:
-      # Control of the fake (`/__mode`, `/__messages`) from the smoke test.
+      # Control of the fake (`/__mode`, `/__price`, `/__messages`) from the smoke test.
       - "127.0.0.1:18099:8080"
     volumes:
       - ../../services/trading/tests:/tests:ro
@@ -32,13 +34,14 @@ services:
 
   trading:
     environment: *fake-exchange
+    # WATCH: chốt thứ hai: kể cả khi code bỏ qua base URL, tên host thật cũng không ra khỏi máy.
+    extra_hosts: &no-real-exchange
+      - "api.bybit.com=127.0.0.1"
+      - "api-testnet.bybit.com=127.0.0.1"
 
   trading-worker:
     environment: *fake-exchange
-    # WATCH: chốt thứ hai: kể cả khi code bỏ qua base URL, tên host thật cũng không ra khỏi máy.
-    extra_hosts:
-      - "api.bybit.com=127.0.0.1"
-      - "api-testnet.bybit.com=127.0.0.1"
+    extra_hosts: *no-real-exchange
     depends_on:
       bybit-fake:
         condition: service_healthy
@@ -61,10 +64,6 @@ services:
 
 # Fake files by default, so that not even a bare `docker compose` of this overlay reads real ones.
 secrets:
-  bybit_api_key:
-    file: ../../var/obs-smoke/bybit_api_key
-  bybit_api_secret:
-    file: ../../var/obs-smoke/bybit_api_secret
   alertmanager_bot_token:
     file: ${HUB_ALERT_SECRETS_DIR:-../../var/obs-smoke}/alertmanager_bot_token
   alertmanager_chat_id:

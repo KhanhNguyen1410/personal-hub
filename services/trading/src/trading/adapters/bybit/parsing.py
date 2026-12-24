@@ -16,7 +16,7 @@ def to_ms(moment: datetime) -> int:
     return int(moment.timestamp() * MS_PER_SECOND)
 
 
-def from_ms(value: str) -> datetime:
+def from_ms(value: str | int) -> datetime:
     return datetime.fromtimestamp(int(value) / MS_PER_SECOND, tz=UTC)
 
 
@@ -33,9 +33,9 @@ def candle_from_row(symbol: str, row: list[str]) -> Candle:
     )
 
 
-def is_closed(candle: Candle, now: datetime) -> bool:
-    # WATCH: Bybit trả cả nến đang chạy và không có cờ "đã đóng"; suy ra từ giờ mở + 15 phút.
-    return candle.open_at + CANDLE_INTERVAL <= now
+def is_closed(candle: Candle, length: timedelta, now: datetime) -> bool:
+    # WATCH: Bybit trả cả nến đang chạy và không có cờ "đã đóng"; suy ra từ giờ mở + độ dài nến.
+    return candle.open_at + length <= now
 
 
 def parse_instrument(symbol: str, item: dict[str, Any]) -> InstrumentRules:

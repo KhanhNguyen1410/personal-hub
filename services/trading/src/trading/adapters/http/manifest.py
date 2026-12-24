@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from hub_common.manifest import MenuItem, ServiceManifest
 
 MENU = [
+    MenuItem(label="Biểu đồ", path="/hub/trading/chart"),
     MenuItem(label="Nhật ký lệnh", path="/hub/trading/journal"),
     MenuItem(label="Tài khoản", path="/hub/trading/account"),
 ]
