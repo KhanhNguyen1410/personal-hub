@@ -32,3 +32,15 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T7): cấu hình là `/etc/hub/backup.toml`, không phải env `HUB_*` — script chạy từ cả systemd lẫn deploy, một file cho cả hai — giá nếu sai: đổi `load_config`.
 - Ruling (T7): xoá bản cũ thất bại không làm backup thất bại — backup mới đã tốt, deploy không nên dừng vì việc dọn dẹp — giá nếu sai: đĩa đầy dần, và khi đầy hẳn thì backup đỏ.
 - Ruling (T7): thêm `restore.py`, `environment.py`, `backup_pull.py` ngoài danh sách file của plan — plan có lệnh make nhưng không nói code ở đâu — giá nếu sai: gộp file.
+- Ruling (T6): `deploy(release, host, store, *, now)` thêm `store` và `now` so với plan; `Host` có thêm `latest`, `load`, `prepared`, `has_data`, `clean` — hàm phải đọc ghi state, và test cần điều khiển giờ — giá nếu sai: đổi chữ ký.
+- Ruling (T6): `State` thêm `installed`, `attempt`, `trouble`, `fresh` — thiếu `attempt` thì mất điện giữa chừng không biết đang dở bản nào; `installed` giữ digest để rollback đúng bản đã chạy — giá nếu sai: vài trường thừa trong JSON.
+- Ruling (T6): migration hỏng cũng đánh dấu bản lỗi và khởi động lại bản cũ — Postgres và mật khẩu role đã theo bản mới, để nguyên thì service cũ mất kết nối — giá nếu sai: gián đoạn ngắn không cần thiết.
+- Ruling (T6): mất điện một lần thì làm tiếp bản đó, hai lần thì bỏ — VPS tự khởi động lại để vá không phải lỗi của bản mới — giá nếu sai: thử thừa một lần.
+- Ruling (T6): rollback tay đánh dấu bản vừa rời khỏi là lỗi — nếu không, `staging-resume` đưa nó lên lại ngay — giá nếu sai: muốn nó trở lại phải dùng `retry=1` hoặc `to=`.
+- Ruling (T6): chỉ rollback về bản từng chạy ở đây — rollback không chạy migration, nên bản chưa từng chạy có thể thiếu schema — giá nếu sai: thông báo từ chối.
+- Ruling (T6): registry lỗi thì chỉ nhắn sau 30 phút, backup lỗi thì nhắn ngay và 30 phút mới thử lại — thử mỗi 2 phút là spam tin và dump liên tục — giá nếu sai: bản mới lên chậm hơn.
+- Ruling (T6): kiểm thêm container không khởi động lại liên tục, ngoài health qua tên miền — worker không có trang nào để hỏi — giá nếu sai: mỗi deploy chậm thêm 30 giây.
+- Ruling (T6): đường dẫn health và danh sách service client nằm ở `deploy/staging.json` trong bản phát hành — chúng đổi theo code, script trên VPS thì đổi theo Ansible — giá nếu sai: thêm một file.
+- Ruling (T6): job Compose khai bước bằng label `hub.deploy.step`, script không tự đoán — đoán sai là chạy migration lúc rollback — giá nếu sai: thêm 5 label ở Task 3.
+- Ruling (T6): thêm `make staging-resume` và `hub_tools/staging.py` ngoài danh sách file của plan — có tạm dừng thì phải có bật lại — giá nếu sai: ít code thừa.
+- Ruling (T6): tên máy mặc định `hub-staging`, đổi bằng `host=`, không thêm biến vào `.env` — giống `make backup-pull`, và lệnh không cần đọc `.env` — giá nếu sai: máy tên khác thì phải gõ `host=`.

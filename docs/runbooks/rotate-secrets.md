@@ -20,9 +20,9 @@ Thiếu khoá nào thì lệnh dừng và nói tên khoá đó. Thêm service c�
 
 | Bí mật | Lệnh | Sau khi deploy |
 |---|---|---|
-| Mật khẩu DB của service, Temporal | `make staging-secrets rotate="HUB_DB_PASSWORD_CORE"` | chạy lại `provision-db.sh` trong container `postgres` (nó đặt lại mật khẩu của role), rồi khởi động lại service |
+| Mật khẩu DB của service, Temporal | `make staging-secrets rotate="HUB_DB_PASSWORD_CORE"` | không cần gì: mỗi lần deploy đều chạy lại `provision-db.sh` rồi khởi động service với mật khẩu mới (`deploy-staging.md`) |
 | Mật khẩu superuser của DB | `make staging-secrets rotate=HUB_POSTGRES_SUPERUSER_PASSWORD` | xem mục dưới |
-| Secret của service client | `make staging-secrets rotate=HUB_SERVICE_SECRET_LEARNING_WORKER` | đăng ký lại client bằng `create-client` của `core` (DB chỉ giữ hash) |
+| Secret của service client | `make staging-secrets rotate=HUB_SERVICE_SECRET_LEARNING_WORKER` | không cần gì: mỗi lần deploy đều đăng ký lại client (DB chỉ giữ hash) |
 | Khoá ký JWT | `make staging-secrets rotate=core_signing_keys` | không cần gì. Khoá mới ký, khoá trước đó vẫn được nhận. Chờ ≥ 20 phút mới xoay tiếp (`rotate-jwt-keys.md`) |
 | Khoá 2FA | `make staging-secrets rotate=HUB_CORE_MFA_KEY` | **mọi thiết bị 2FA hỏng**, đăng nhập báo 503. Chạy `reset-mfa` rồi `enroll-mfa` cho từng user (`mfa.md`). Chỉ xoay khi nghi lộ |
 | Bí mật bên thứ ba (token bot cảnh báo) | `make staging-secrets enter=<TÊN_BIẾN>`, dán giá trị khi được hỏi | thu hồi token cũ ở bên thứ ba |

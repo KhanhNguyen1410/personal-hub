@@ -1,0 +1,21 @@
+{
+  "health": [
+    { "path": "/", "status": 200 },
+    { "path": "/hub/", "status": 200 },
+    { "path": "/api/core/v1/registry", "status": 401 },
+    { "path": "/api/learning/v1/tasks", "status": 401 },
+    { "path": "/api/trading/v1/trades", "status": 401 }
+  ],
+  "service_clients": [
+    {
+      "client_id": "learning-worker",
+      "secret_env": "HUB_SERVICE_SECRET_LEARNING_WORKER",
+      "scopes": ["approval:create", "approval:read", "notify:send"]
+    },
+    {
+      "client_id": "trading-worker",
+      "secret_env": "HUB_SERVICE_SECRET_TRADING_WORKER",
+      "scopes": ["approval:create", "approval:read", "notify:send"]
+    }
+  ]
+}

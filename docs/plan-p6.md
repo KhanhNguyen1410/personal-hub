@@ -141,12 +141,12 @@
 - Test unit: `test_inventory_has_no_ip_address_or_email`, `test_public_ssh_closes_only_after_tailscale_was_proven` (thứ tự task trong role). Trên máy ảo (`make vm-check`): `test_only_80_and_443_are_open_from_outside`, `test_a_published_docker_port_is_not_reachable`, `test_root_and_password_logins_are_refused`, `test_second_run_changes_nothing`.
 
 ## Task 6: Deploy tự động và rollback
-- [ ] `deploy/host/hub_deploy.py` chỉ dùng thư viện chuẩn, chạy bằng systemd timer mỗi 2 phút, có khoá để không chạy chồng.
-- [ ] Trình tự: thấy bản mới → kéo đủ image → giải mã bí mật vào RAM (`/run`) → backup → migration → khởi động → kiểm health qua tên miền → ghi là bản hiện tại.
-- [ ] Hỏng ở bất kỳ bước nào sau khi khởi động: tự về bản trước, đánh dấu bản lỗi để không thử lại mãi, gửi tin qua **bot cảnh báo** (chỉ gửi, không nghe nên không giành tin).
-- [ ] `make staging-status`, `make rollback [to=<sha>]`, `make staging-pause`. Rollback xong thì tạm dừng tự cập nhật, nếu không 2 phút sau nó lại lên bản lỗi.
-- [ ] Test: image thiếu, migration hỏng, health hỏng, mất điện giữa chừng rồi chạy lại, hai lần deploy chồng nhau. Trên máy ảo: đẩy một bản lỗi có chủ ý và thấy nó tự quay về.
-- [ ] Commit `feat(deploy): pull releases and roll back failed ones`.
+- [ ] `deploy/host/hub_deploy.py` chỉ dùng thư viện chuẩn, chạy bằng systemd timer mỗi 2 phút, có khoá để không chạy chồng. *(Code, khoá và unit xong; systemd chưa chạy thật.)*
+- [ ] Trình tự: thấy bản mới → kéo đủ image → giải mã bí mật vào RAM (`/run`) → backup → migration → khởi động → kiểm health qua tên miền → ghi là bản hiện tại. *(Xong với Docker thật trên stack thử; chờ `staging.yaml` và VPS.)*
+- [ ] Hỏng ở bất kỳ bước nào sau khi khởi động: tự về bản trước, đánh dấu bản lỗi để không thử lại mãi, gửi tin qua **bot cảnh báo** (chỉ gửi, không nghe nên không giành tin). *(Quay về và đánh dấu: đã chạy thật trên máy dev; tin Telegram thật: chưa.)*
+- [ ] `make staging-status`, `make rollback [to=<sha>]`, `make staging-pause`. Rollback xong thì tạm dừng tự cập nhật, nếu không 2 phút sau nó lại lên bản lỗi. *(Code xong; chưa thử qua SSH.)*
+- [ ] Test: image thiếu, migration hỏng, health hỏng, mất điện giữa chừng rồi chạy lại, hai lần deploy chồng nhau. Trên máy ảo: đẩy một bản lỗi có chủ ý và thấy nó tự quay về. *(Test xong; máy ảo chờ Task 5.)*
+- [x] Commit `feat(deploy): pull releases and roll back failed ones`.
 
 **Chi tiết**
 - Create: `deploy/host/hub_deploy.py`, `deploy/host/hub-deploy.{service,timer}`, `tools/hub_tools/tests/unit/test_hub_deploy.py`, `docs/runbooks/deploy-staging.md`.
