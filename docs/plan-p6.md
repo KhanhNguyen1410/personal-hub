@@ -41,14 +41,14 @@
 - Kiểm: `git diff main -- docs/spec.md` chỉ có đúng các chỗ trên; `make test s=hub_tools` (test đọc tài liệu và cấu hình) xanh.
 
 ## Task 1: 2FA (Opus, vì là cửa bảo mật)
-- [ ] Migration `core` 0007: bảng `user_mfa` (secret đã mã hoá, `confirmed_at`, `last_used_step`) và `mfa_recovery_codes` (chỉ lưu hash, `used_at`).
-- [ ] Secret TOTP mã hoá bằng khoá `HUB_CORE_MFA_KEY`. Thiếu khoá khi 2FA đang bật thì `core` không khởi động.
-- [ ] Test đỏ trước: mã đúng, sai, quá hạn, lệch một nhịp 30 giây; **dùng lại mã vừa dùng bị từ chối**, kể cả hai request song song; mã khôi phục chỉ dùng được một lần; sai mã vẫn tính vào backoff theo IP; sai mật khẩu và sai mã không lộ thêm thông tin cho người chưa biết mật khẩu.
-- [ ] Bắt buộc 2FA mà user chưa đăng ký: đăng nhập trả 403 `mfa-enrollment-required`, refresh token cũ cũng bị từ chối.
-- [ ] Lệnh `enroll-mfa` hiện mã QR ngay trong terminal và 10 mã khôi phục; `reset-mfa` cho lúc mất điện thoại. Cả hai huỷ mọi phiên cũ và ghi audit log.
-- [ ] Hub: ô nhập mã khi đăng nhập, trang "Bảo mật" để đổi thiết bị và tạo lại mã khôi phục (phải nhập lại mật khẩu và mã hiện tại).
-- [ ] e2e: đăng nhập có 2FA; thiếu mã thì không vào được. Bạn quét thử bằng điện thoại.
-- [ ] Gọi `reviewer` riêng cho task này. Commit `feat(core): require a second factor at login`.
+- [x] Migration `core` 0007: bảng `user_mfa` (secret đã mã hoá, `confirmed_at`, `last_used_step`) và `mfa_recovery_codes` (chỉ lưu hash, `used_at`).
+- [x] Secret TOTP mã hoá bằng khoá `HUB_CORE_MFA_KEY`. Thiếu khoá khi 2FA đang bật thì `core` không khởi động.
+- [x] Test đỏ trước: mã đúng, sai, quá hạn, lệch một nhịp 30 giây; **dùng lại mã vừa dùng bị từ chối**, kể cả hai request song song; mã khôi phục chỉ dùng được một lần; sai mã vẫn tính vào backoff theo IP; sai mật khẩu và sai mã không lộ thêm thông tin cho người chưa biết mật khẩu.
+- [x] Bắt buộc 2FA mà user chưa đăng ký: đăng nhập trả 403 `mfa-enrollment-required`, refresh token cũ cũng bị từ chối.
+- [x] Lệnh `enroll-mfa` hiện mã QR ngay trong terminal và 10 mã khôi phục; `reset-mfa` cho lúc mất điện thoại. Cả hai huỷ mọi phiên cũ và ghi audit log.
+- [x] Hub: ô nhập mã khi đăng nhập, trang "Bảo mật" để đổi thiết bị và tạo lại mã khôi phục (phải nhập lại mật khẩu và mã hiện tại).
+- [ ] e2e: đăng nhập có 2FA; thiếu mã thì không vào được. Bạn quét thử bằng điện thoại. *(Test đã viết, CHƯA CHẠY: chờ stack. Quét điện thoại: chờ Khánh.)*
+- [x] Gọi `reviewer` riêng cho task này. Commit `feat(core): require a second factor at login`.
 
 **Chi tiết: file**
 - Create: `services/core/migrations/versions/0007_mfa.py`; `core/domain/mfa.py`; `core/application/second_factor.py`, `core/application/mfa.py`; `core/adapters/db/mfa.py`, `core/adapters/mfa_cipher.py`, `core/adapters/totp.py`, `core/adapters/qr.py`, `core/adapters/http/mfa.py`, `core/adapters/mfa_cli.py`.
@@ -58,11 +58,11 @@
 **Chi tiết: interface**
 - Bảng `core.user_mfa`: `id` PK, `user_id` FK, `secret_sealed bytea`, `created_at`, `confirmed_at`, `last_used_step bigint`. Hai unique index một phần: mỗi user tối đa một dòng đã xác nhận và một dòng đang chờ (đổi thiết bị không làm mất thiết bị cũ trước khi máy mới chạy được). `core.mfa_recovery_codes`: PK `(user_id, code_hash)`, `created_at`, `used_at`.
 - `MfaDevice(id, user_id, secret (repr=False), created_at)`.
-- Port `MfaRepository`: `active(user_id)`, `pending(user_id)`, `start(device)`, `activate(device, *, step, code_hashes, now) -> bool`, `consume_step(device_id, step) -> bool`, `consume_recovery(user_id, code_hash, *, now) -> bool`, `replace_recovery(user_id, code_hashes, *, now)`, `recovery_left(user_id) -> int`, `remove(user_id) -> bool`. `consume_*` là một câu `UPDATE` nguyên tử. `activate` và `remove` tăng `token_version` trong cùng transaction.
+- Port `MfaRepository`: `active(user_id)`, `pending(user_id)`, `start(device, *, proven_by) -> bool`, `cancel(user_id)`, `activate(device, activation) -> bool`, `consume_step(device_id, step) -> bool`, `consume_recovery(user_id, code_hash, *, now) -> bool`, `replace_recovery(proven_by, code_hashes, *, now) -> bool`, `summary(user_id)` (không giải mã), `remove(user_id) -> bool`. `consume_*` là một câu `UPDATE` nguyên tử. `activate` và `remove` tăng `token_version` trong cùng transaction.
 - Port `OneTimePasswords`: `new_secret()`, `uri(secret, username)`, `matching_step(secret, code, *, now) -> int | None` (nhận nhịp trước, hiện tại, sau).
 - Mã hoá: `MfaCipher` AES-256-GCM, nonce ngẫu nhiên, AAD là `user_id`. Khoá là 32 byte base64url. Chỉ repository biết cipher; use case không thấy.
 - `Login.__call__(username, password, *, ip, code=None)`. Thứ tự: giữ chỗ backoff → mật khẩu → mã. `code` là 6 số hoặc mã khôi phục.
-- Lỗi HTTP: 401 `mfa-required`, 401 `invalid-mfa-code`, 403 `mfa-enrollment-required`, 409 `mfa-not-enrolled`, 409 `mfa-setup-expired`, 503 `mfa-unavailable` (mất hoặc sai khoá: từ chối, không bỏ qua 2FA).
+- Lỗi HTTP: 401 `mfa-required`, 401 `invalid-mfa-code`, 403 `mfa-enrollment-required`, 409 `mfa-not-enrolled`, 409 `mfa-setup-expired`, 422 `setup-code-rejected`, 403 `reauthentication-failed` (trang Bảo mật; không dùng 401 vì FE sẽ refresh rồi tự gửi lại), 503 `mfa-unavailable` (mất hoặc sai khoá: từ chối, không bỏ qua 2FA).
 - API (bearer token, dưới `/v1/auth/2fa` nên đã có rate limit của gateway): `GET ""`; `POST /device` `{password, code}` → `{secret, qr}`; `POST /device/confirm` `{code}` → `{recovery_codes}`; `POST /recovery-codes` `{password, code}` → `{recovery_codes}`. Chưa đăng ký thì không đăng ký được qua web.
 - Env: `HUB_CORE_MFA_REQUIRED` (mặc định `true` trong code và trong Compose; `.env.example` đặt `false`), `HUB_CORE_MFA_KEY`.
 - User đã đăng ký thì luôn bị hỏi mã, kể cả khi `HUB_CORE_MFA_REQUIRED=false`.

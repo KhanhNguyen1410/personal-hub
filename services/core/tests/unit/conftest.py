@@ -10,13 +10,17 @@ from core_fakes import (
     FakeAttempts,
     FakeAudit,
     FakeIssuer,
+    FakeMfa,
     FakeNotifier,
+    FakeOtp,
     FakeRefreshTokens,
     FakeUsers,
     PasswordsSpy,
 )
 
+from core.application.attempts import AttemptGate
 from core.application.login import Login, LoginPolicy
+from core.application.second_factor import SecondFactor
 from core.domain.users import User
 
 
@@ -67,13 +71,30 @@ def login_notifier() -> FakeNotifier:
 
 
 @pytest.fixture
+def mfa() -> FakeMfa:
+    """Nobody has a device until a test calls `mfa.enroll`."""
+    return FakeMfa()
+
+
+@pytest.fixture
+def gate(attempts: FakeAttempts, audit: FakeAudit, clock: Clock) -> AttemptGate:
+    return AttemptGate(attempts=attempts, audit=audit, clock=clock)
+
+
+@pytest.fixture
+def second_factor(mfa: FakeMfa, clock: Clock) -> SecondFactor:
+    return SecondFactor(devices=mfa, otp=FakeOtp(), clock=clock)
+
+
+@pytest.fixture
 def login(  # noqa: PLR0913, PLR0917 - a fixture that wires every fake together
     users: FakeUsers,
     refresh_tokens: FakeRefreshTokens,
     audit: FakeAudit,
     passwords_spy: PasswordsSpy,
     clock: Clock,
-    attempts: FakeAttempts,
+    gate: AttemptGate,
+    second_factor: SecondFactor,
     login_notifier: FakeNotifier,
 ) -> Login:
     return Login(
@@ -83,7 +104,8 @@ def login(  # noqa: PLR0913, PLR0917 - a fixture that wires every fake together
         passwords=passwords_spy,
         issuer=FakeIssuer(),
         clock=clock,
-        attempts=attempts,
+        gate=gate,
+        second_factor=second_factor,
         notifier=login_notifier,
-        policy=LoginPolicy(refresh_ttl_seconds=604800, dummy_hash=DUMMY_HASH),
+        policy=LoginPolicy(refresh_ttl_seconds=604800, dummy_hash=DUMMY_HASH, mfa_required=False),
     )

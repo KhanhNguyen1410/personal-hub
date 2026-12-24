@@ -11,6 +11,19 @@ export function setSessionLostHandler(handler: () => void): void {
   onSessionLost = handler;
 }
 
+let holds = 0;
+
+/**
+ * Keep the page where it is even if the session is lost, for something shown only once. Requests
+ * still fail; the first one refused after `release` leaves the page as usual.
+ */
+export function holdPage(): () => void {
+  holds += 1;
+  return () => {
+    holds -= 1;
+  };
+}
+
 function send(path: string, init: RequestInit, token: string | null): Promise<Response> {
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -26,7 +39,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     // Hai request cùng 401: request đến sau thấy token đã đổi thì chỉ thử lại, không refresh nữa.
     const alreadyRefreshed = getAccessToken() !== tokenUsed && getAccessToken() !== null;
     if (!alreadyRefreshed && !(await refresh())) {
-      onSessionLost();
+      if (holds === 0) onSessionLost();
       throw await problemFrom(response);
     }
     response = await send(path, init, getAccessToken());

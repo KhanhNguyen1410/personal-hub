@@ -4,13 +4,14 @@
 """
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
 from core.domain.approvals import Approval, ApprovalStatus, DecisionRecord, NewApproval
 from core.domain.clients import ServiceClient
+from core.domain.mfa import Activation, MfaDevice, MfaSummary
 from core.domain.notifications import Notification
 from core.domain.users import RefreshRecord, User
 from hub_common.manifest import ServiceManifest
@@ -63,6 +64,68 @@ class LoginAttempts(Protocol):
         ...
 
     async def clear(self, ip: str) -> None: ...
+
+
+class OneTimePasswords(Protocol):
+    def new_secret(self) -> str: ...
+
+    def uri(self, secret: str, username: str) -> str:
+        """The `otpauth://` address an authenticator app scans."""
+        ...
+
+    def matching_step(self, secret: str, code: str, *, now: datetime) -> int | None:
+        """The 30-second step `code` belongs to, if it is a current one."""
+        ...
+
+
+class MfaRepository(Protocol):
+    """Devices and recovery codes. A user has at most one confirmed and one pending device."""
+
+    async def summary(self, user_id: uuid.UUID) -> MfaSummary | None:
+        """What the user may see; None without a confirmed device. Never decrypts the secret."""
+        ...
+
+    async def active(self, user_id: uuid.UUID) -> MfaDevice | None: ...
+
+    async def pending(self, user_id: uuid.UUID) -> MfaDevice | None: ...
+
+    async def start(self, device: MfaDevice, *, proven_by: uuid.UUID | None) -> bool:
+        """Store a pending device, replacing an earlier pending one.
+
+        `proven_by` is the confirmed device whose code allowed this; None means there is none yet.
+        False, and nothing stored, if that is no longer so.
+        """
+        ...
+
+    async def cancel(self, user_id: uuid.UUID) -> None:
+        """Forget the pending device, if any."""
+        ...
+
+    async def activate(self, device: MfaDevice, activation: Activation) -> bool:
+        """Make the pending `device` the only one, replace the recovery codes, and end every
+        session, in ONE transaction. False if it is no longer pending."""
+        ...
+
+    async def consume_step(self, device_id: uuid.UUID, step: int) -> bool:
+        """Record `step` as used; False if this or a later step was used already.
+
+        WATCH: một câu UPDATE có điều kiện, không đọc rồi ghi: hai request cùng mã chỉ một thắng.
+        """
+        ...
+
+    async def consume_recovery(
+        self, user_id: uuid.UUID, code_hash: bytes, *, now: datetime
+    ) -> bool: ...
+
+    async def replace_recovery(
+        self, proven_by: MfaDevice, code_hashes: Sequence[bytes], *, now: datetime
+    ) -> bool:
+        """False, and nothing changed, if `proven_by` is no longer the confirmed device."""
+        ...
+
+    async def remove(self, user_id: uuid.UUID) -> bool:
+        """Delete devices and codes and end every session. False if nothing was confirmed."""
+        ...
 
 
 class AuditLog(Protocol):

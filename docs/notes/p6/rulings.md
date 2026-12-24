@@ -4,3 +4,11 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 
 - Ruling (T0): spec P6 mang số v1.12, không phải v1.11 — v1.11 đã có ở nhánh P4b, Khánh chốt 23/12/2026 — giá nếu sai: đổi một dòng.
 - Ruling (T0): không sửa bảng môi trường ở spec §8, chỉ sửa hai gạch đầu dòng về VPS — P4b đang sửa đúng dòng staging — giá nếu sai: thêm một xung đột nhỏ khi merge.
+- Ruling (T1): user đã đăng ký thiết bị thì luôn bị hỏi mã, kể cả khi `HUB_CORE_MFA_REQUIRED=false` — biến đó nghĩa là "bắt mọi người phải có", không phải "bỏ qua" — giá nếu sai: muốn tắt hẳn phải `reset-mfa`.
+- Ruling (T1): Compose để `HUB_CORE_MFA_REQUIRED` mặc định `true`, chỉ `.env.example` đặt `false` — quên cấu hình thì khoá chặt, đúng plan — giá nếu sai: `.env` cũ phải thêm một dòng trước lần `make up` tới.
+- Ruling (T1): sai mật khẩu hoặc mã ở trang Bảo mật trả 403 `reauthentication-failed`, một thông điệp cho cả hai — 401 làm FE refresh rồi gửi lại, tức là đoán hai lần — giá nếu sai: người dùng không biết sai cái nào.
+- Ruling (T1): sai mã sau khi đúng mật khẩu trả 401 `invalid-mfa-code`, khác với sai mật khẩu — ai thấy được thì đã biết mật khẩu, và `mfa-required` đã nói điều đó — giá nếu sai: không.
+- Ruling (T1): một thiết bị đang dùng và một thiết bị chờ trong cùng bảng `user_mfa` (hai unique index một phần) — đổi máy lỗi giữa chừng không khoá mình ở ngoài — giá nếu sai: không.
+- Ruling (T1): đổi thiết bị cũng huỷ phiên đang dùng và thay luôn mã khôi phục — đơn giản và chắc hơn việc giữ riêng một phiên — giá nếu sai: phải đăng nhập lại một lần.
+- Ruling (T1): thêm `login_mfa_failed` vào metric và một biểu đồ Grafana có sẵn — sai mã sau khi đúng mật khẩu là dấu hiệu lộ mật khẩu — giá nếu sai: một chuỗi metric thừa.
+- Ruling (T1): mỗi lần đúng mật khẩu mà sai mã gửi một thông báo, không gộp — backoff theo IP đã giãn chúng ra — giá nếu sai: gõ nhầm mã cũng có tin Telegram, và nhiều IP cùng đoán thì nhiều tin.

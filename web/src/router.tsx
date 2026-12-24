@@ -9,6 +9,7 @@ import {
 import { ApprovalsPage } from "./hub/approvals/ApprovalsPage";
 import { getAccessToken, restoreSession } from "./hub/auth/session";
 import { modules } from "./hub/modules";
+import { SecurityPage } from "./hub/security/SecurityPage";
 import { LoginPage } from "./hub/shell/LoginPage";
 import { ModuleMissing } from "./hub/shell/ModuleMissing";
 import { ShellLayout } from "./hub/shell/ShellLayout";
@@ -47,6 +48,12 @@ const approvalsRoute = createRoute({
   component: ApprovalsPage,
 });
 
+const securityRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/security",
+  component: SecurityPage,
+});
+
 // Any /hub/<x> that no module claimed: the service is in the registry but has no UI yet.
 const missingRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -57,7 +64,13 @@ const missingRoute = createRoute({
 const moduleRoutes = modules.flatMap((module) => module.routes(shellRoute));
 const routeTree = rootRoute.addChildren([
   loginRoute,
-  shellRoute.addChildren([indexRoute, approvalsRoute, ...moduleRoutes, missingRoute]),
+  shellRoute.addChildren([
+    indexRoute,
+    approvalsRoute,
+    securityRoute,
+    ...moduleRoutes,
+    missingRoute,
+  ]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {

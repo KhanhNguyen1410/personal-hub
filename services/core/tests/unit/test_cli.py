@@ -125,7 +125,9 @@ def test_request_approval_defaults_to_two_minutes() -> None:
 
 async def test_request_approval_without_telegram_stores_in_the_hub_only() -> None:
     # The e2e stack runs no telegram-bot: the approval must still reach the Hub.
-    settings = CoreSettings(public_origin="https://h", issuer="https://h/api/core")
+    settings = CoreSettings(
+        public_origin="https://h", issuer="https://h/api/core", mfa_required=False
+    )
     engine = create_async_engine("postgresql+asyncpg://u:p@localhost/db")
     async with httpx.AsyncClient() as http:
         channels = alert_channels(settings, engine, http)

@@ -6,7 +6,13 @@ from prometheus_client import REGISTRY
 
 from core.adapters.metrics import MeteredAuditLog
 
-COUNTED = ("login_succeeded", "login_failed", "login_blocked", "refresh_reused")
+COUNTED = (
+    "login_succeeded",
+    "login_failed",
+    "login_mfa_failed",
+    "login_blocked",
+    "refresh_reused",
+)
 
 
 def events() -> dict[str, float]:

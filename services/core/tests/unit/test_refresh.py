@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
-from core_fakes import NOW, FakeAudit, FakeNotifier, FakeRefreshStore, FakeUsers
+from core_fakes import NOW, FakeAudit, FakeMfa, FakeNotifier, FakeRefreshStore, FakeUsers
 
 from core.application.login import hash_refresh_token
 from core.application.refresh import REUSE_GRACE, LogoutAll, RefreshSession
@@ -40,8 +40,12 @@ def notifier() -> FakeNotifier:
 
 
 @pytest.fixture
-def session(
-    users: FakeUsers, store: FakeRefreshStore, audit: FakeAudit, notifier: FakeNotifier
+def session(  # noqa: PLR0913, PLR0917 - a fixture that wires every fake together
+    users: FakeUsers,
+    store: FakeRefreshStore,
+    audit: FakeAudit,
+    notifier: FakeNotifier,
+    mfa: FakeMfa,
 ) -> RefreshSession:
     from core_fakes import FakeIssuer  # noqa: PLC0415
 
@@ -53,6 +57,8 @@ def session(
         issuer=FakeIssuer(),
         clock=lambda: NOW,
         refresh_ttl_seconds=604800,
+        devices=mfa,
+        mfa_required=False,
     )
 
 
@@ -144,3 +150,26 @@ async def test_logout_all_bumps_version_and_revokes_everything(
     assert users.versions[user.id] == user.token_version + 1
     assert all(r.revoked_at for r in store.records.values())
     assert [e.action for e in audit.entries] == ["logout_all"]
+
+
+async def test_refresh_is_rejected_for_an_unenrolled_user_when_mfa_is_required(
+    session: RefreshSession, store: FakeRefreshStore, user: User
+) -> None:
+    # The session was opened before 2FA became mandatory.
+    await store.add(record(user, "t1", family=uuid.uuid4()))
+
+    with pytest.raises(RefreshRejected):
+        await replace(session, mfa_required=True)("t1", ip=IP)
+
+    assert all(r.revoked_at for r in store.records.values())
+
+
+async def test_refresh_works_for_an_enrolled_user_when_mfa_is_required(
+    session: RefreshSession, store: FakeRefreshStore, user: User, mfa: FakeMfa
+) -> None:
+    mfa.enroll(user.id)
+    await store.add(record(user, "t1", family=uuid.uuid4()))
+
+    result = await replace(session, mfa_required=True)("t1", ip=IP)
+
+    assert result.access.token

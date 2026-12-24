@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from core.adapters.db.approvals import SqlApprovalRepository
 from core.adapters.db.audit import SqlAuditLog
 from core.adapters.db.login_attempts import SqlLoginAttempts
+from core.adapters.db.mfa import SqlMfaRepository
 from core.adapters.db.notifications import SqlNotificationRepository
 from core.adapters.db.refresh_tokens import SqlRefreshTokenRepository
 from core.adapters.db.service_clients import SqlServiceClientRepository
@@ -20,6 +21,7 @@ from core.adapters.db.users import SqlUserRepository
 from core.adapters.http.approvals import ApprovalsDeps, build_approvals_router
 from core.adapters.http.auth import CookiePolicy, build_auth_router, install_auth_problems
 from core.adapters.http.me import build_me_router
+from core.adapters.http.mfa import MfaDeps, build_mfa_router
 from core.adapters.http.notifications import NotificationsDeps, build_notifications_router
 from core.adapters.http.registry import build_registry_router
 from core.adapters.http.token import build_token_router, install_token_problems
@@ -27,6 +29,7 @@ from core.adapters.http.wellknown import build_wellknown_router
 from core.adapters.keys.issuer import RsaAccessTokenIssuer
 from core.adapters.keys.keyring import Keyring, load_keyring, static_key_source_keys
 from core.adapters.metrics import MeteredAuditLog
+from core.adapters.mfa_cipher import MfaCipher
 from core.adapters.notify.db import DbNotifier
 from core.adapters.notify.fanout import FanoutNotifier
 from core.adapters.notify.log import LogNotifier
@@ -35,13 +38,17 @@ from core.adapters.passwords import Argon2Passwords
 from core.adapters.registry.file import load_registry
 from core.adapters.registry.manifests import HttpManifestFetcher
 from core.adapters.temporal.signals import TemporalApprovalSignaler
+from core.adapters.totp import TotpCodes
 from core.application.approvals import CreateApproval, DecideApproval, ExpireApproval
+from core.application.attempts import AttemptGate
 from core.application.client_credentials import IssueServiceToken
 from core.application.login import Login, LoginPolicy
+from core.application.mfa import ConfirmDevice, IssueRecoveryCodes, Reauthenticate, StartDevice
 from core.application.notifications import MarkNotificationRead, PostNotification
 from core.application.ports import ApprovalSignaler, ManifestFetcher, Notifier
 from core.application.refresh import Logout, LogoutAll, RefreshSession
 from core.application.registry import GetRegistry
+from core.application.second_factor import SecondFactor
 from core.domain.errors import (
     ApprovalAlreadyDecided,
     ApprovalExpired,
@@ -234,6 +241,8 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
     passwords = Argon2Passwords()
     users = SqlUserRepository(engine)
     audit = MeteredAuditLog(SqlAuditLog(engine, _utc_now))
+    gate = AttemptGate(attempts=SqlLoginAttempts(engine), audit=audit, clock=_utc_now)
+    second_factor = _second_factor(settings, engine)
     login = Login(
         users=users,
         refresh_tokens=SqlRefreshTokenRepository(engine),
@@ -241,12 +250,14 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
         passwords=passwords,
         issuer=issuer,
         clock=_utc_now,
-        attempts=SqlLoginAttempts(engine),
+        gate=gate,
+        second_factor=second_factor,
         notifier=notifier,
         policy=LoginPolicy(
             refresh_ttl_seconds=settings.refresh_ttl_seconds,
             # A hash of a random password nobody knows: checking it costs as much as a real one.
             dummy_hash=_dummy_hash(passwords),
+            mfa_required=settings.mfa_required,
         ),
     )
     refresh_tokens = SqlRefreshTokenRepository(engine)
@@ -258,6 +269,8 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
         issuer=issuer,
         clock=_utc_now,
         refresh_ttl_seconds=settings.refresh_ttl_seconds,
+        devices=second_factor.devices,
+        mfa_required=settings.mfa_required,
     )
     logout = Logout(refresh_tokens=refresh_tokens, clock=_utc_now)
     logout_all = LogoutAll(users=users, refresh_tokens=refresh_tokens, audit=audit, clock=_utc_now)
@@ -287,10 +300,38 @@ def _wire_auth(app: FastAPI, shared: _Shared) -> None:
         )
     )
     app.include_router(build_me_router(users=users))
+    reauthenticate = Reauthenticate(
+        users=users, passwords=passwords, gate=gate, second_factor=second_factor
+    )
+    app.include_router(build_mfa_router(_mfa_deps(settings, reauthenticate, notifier)))
     app.include_router(
         build_wellknown_router(
             keyring=keyring, issuer=settings.issuer, internal_url=settings.internal_url
         )
+    )
+
+
+def _second_factor(settings: CoreSettings, engine: AsyncEngine) -> SecondFactor:
+    cipher = MfaCipher(settings.mfa_key.get_secret_value() if settings.mfa_key else None)
+    return SecondFactor(
+        devices=SqlMfaRepository(engine, cipher),
+        otp=TotpCodes(settings.public_host),
+        clock=_utc_now,
+    )
+
+
+def _mfa_deps(
+    settings: CoreSettings, reauthenticate: Reauthenticate, notifier: Notifier
+) -> MfaDeps:
+    gate = reauthenticate.gate
+    devices, otp = reauthenticate.second_factor.devices, reauthenticate.second_factor.otp
+    return MfaDeps(
+        devices=devices,
+        reauthenticate=reauthenticate,
+        start=StartDevice(devices=devices, otp=otp, clock=_utc_now),
+        confirm=ConfirmDevice(devices=devices, otp=otp, gate=gate, notifier=notifier),
+        recovery=IssueRecoveryCodes(devices=devices, gate=gate, notifier=notifier),
+        required=settings.mfa_required,
     )
 
 

@@ -53,8 +53,10 @@ async function postAuth(path: string, body?: unknown, token?: string): Promise<R
   });
 }
 
-export async function login(username: string, password: string): Promise<void> {
-  const response = await postAuth("login", { username, password });
+/** Throws ProblemError `mfa-required` when the password is right but a code is needed. */
+export async function login(username: string, password: string, code?: string): Promise<void> {
+  // JSON.stringify drops `code` when it is undefined.
+  const response = await postAuth("login", { username, password, code });
   if (!response.ok) throw await problemFrom(response);
   setToken(((await response.json()) as { access_token: string }).access_token, { broadcast: true });
 }

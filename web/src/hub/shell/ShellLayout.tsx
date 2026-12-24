@@ -16,6 +16,11 @@ function HubMenu() {
             {pending > 0 && <span className="badge">{pending}</span>}
           </Link>
         </li>
+        <li>
+          <Link to="/security" className="menu-item">
+            Bảo mật
+          </Link>
+        </li>
       </ul>
     </nav>
   );
