@@ -11,6 +11,15 @@ IMAGE: Final = "personal-hub-age:1.4.0"
 PRIVATE_DIRECTORY: Final = 0o700
 
 
+def build_image() -> str:
+    """Build the age image, or find it in the cache, and return its id."""
+    # An empty build context: the Dockerfile needs no file of the repository.
+    result = run_docker(
+        ["build", "--quiet", "--tag", IMAGE, "-"], stdin=DOCKERFILE.read_text(encoding="utf-8")
+    )
+    return result.stdout.strip()
+
+
 def create_key(path: Path) -> str:
     """Write a new private key to `path` (mode 0600) and return its public half.
 
@@ -20,15 +29,12 @@ def create_key(path: Path) -> str:
     if path.exists():
         message = f"{path} already exists, it is left alone"
         raise SecretsError(message)
-    # An empty build context: the Dockerfile needs no file of the repository.
-    run_docker(
-        ["build", "--quiet", "--tag", IMAGE, "-"], stdin=DOCKERFILE.read_text(encoding="utf-8")
-    )
+    image = build_image()
     path.parent.mkdir(mode=PRIVATE_DIRECTORY, parents=True, exist_ok=True)
     result = run_docker(
         [
             *("run", "--rm", "--network", "none", "--user", container_user()),
-            *("-v", f"{path.parent.absolute()}:/keys", IMAGE, "-o", f"/keys/{path.name}"),
+            *("-v", f"{path.parent.absolute()}:/keys", image, "-o", f"/keys/{path.name}"),
         ]
     )
     # The private half went to the file only; age-keygen reports the public one on stderr.

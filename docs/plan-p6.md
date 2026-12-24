@@ -155,12 +155,12 @@
 - Trên máy ảo: đẩy bản lỗi có chủ ý, ghi lại log tự quay về.
 
 ## Task 7: Backup và khôi phục
-- [ ] Hằng ngày: `pg_dump` ba database (`hub`, `temporal`, `temporal_visibility`) rồi **mới** chép file tài liệu, để mọi dòng dữ liệu đều có file đi kèm. Mã hoá bằng age, giữ 14 bản.
-- [ ] Đích lưu là cấu hình: thư mục, hoặc S3 qua `rclone`. Máy bạn kéo về bằng `make backup-pull`; backup cũ hơn 26 giờ thì bot cảnh báo nhắn.
-- [ ] `make restore-drill`: khôi phục vào Postgres tạm, so số dòng và kiểm từng file tài liệu; đo thời gian (mục tiêu dưới 2 giờ). `make restore` thật phải gõ lại tên môi trường để xác nhận.
-- [ ] Công cụ tìm file mồ côi: mặc định chỉ liệt kê, muốn xoá phải thêm cờ.
-- [ ] Test: file backup hỏng, đĩa đầy, xoá đúng bản cũ thứ 15, thiếu file tài liệu thì báo đỏ.
-- [ ] Commit `feat(ops): back up and restore the database and the documents`.
+- [ ] Hằng ngày: `pg_dump` ba database (`hub`, `temporal`, `temporal_visibility`) rồi **mới** chép file tài liệu, để mọi dòng dữ liệu đều có file đi kèm. Mã hoá bằng age, giữ 14 bản. *(Script và timer xong; chưa chạy trên VPS.)*
+- [ ] Đích lưu là cấu hình: thư mục, hoặc S3 qua `rclone`. Máy bạn kéo về bằng `make backup-pull`; backup cũ hơn 26 giờ thì bot cảnh báo nhắn. *(Code xong; chưa thử S3, SSH và bot thật.)*
+- [x] `make restore-drill`: khôi phục vào Postgres tạm, so số dòng và kiểm từng file tài liệu; đo thời gian (mục tiêu dưới 2 giờ). `make restore` thật phải gõ lại tên môi trường để xác nhận.
+- [x] Công cụ tìm file mồ côi: mặc định chỉ liệt kê, muốn xoá phải thêm cờ.
+- [x] Test: file backup hỏng, đĩa đầy, xoá đúng bản cũ thứ 15, thiếu file tài liệu thì báo đỏ.
+- [x] Commit `feat(ops): back up and restore the database and the documents`.
 
 **Chi tiết**
 - Create: `deploy/host/hub_backup.py`, `deploy/host/hub-backup.{service,timer}`, `tools/hub_tools/src/hub_tools/{restore_drill,orphan_files}.py`, `docs/runbooks/restore.md`.

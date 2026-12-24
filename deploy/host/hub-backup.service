@@ -1,0 +1,24 @@
+# Installed by Ansible (role `hub`). Settings: /etc/hub/backup.toml, docs/runbooks/restore.md.
+[Unit]
+Description=Back up the Hub databases and documents
+After=docker.service network-online.target
+Wants=network-online.target
+# Three tries in all; hub-backup-check raises the alarm when none worked.
+StartLimitIntervalSec=4h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/hub/hub_backup.py --config /etc/hub/backup.toml run
+# Longer than the wait for another backup plus a slow upload.
+TimeoutStartSec=2h
+Restart=on-failure
+RestartSec=10min
+# Runs as root because it talks to Docker. It may write only where backups live.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/hub
+ProtectHome=read-only
+PrivateTmp=true
+Nice=10
+IOSchedulingClass=idle

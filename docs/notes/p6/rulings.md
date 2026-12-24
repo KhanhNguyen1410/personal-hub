@@ -24,3 +24,11 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T4): không sinh `HUB_SERVICE_SECRET_TELEGRAM_BOT` — `telegram-bot` không chạy ở staging, bí mật không ai dùng thì không nên có — giá nếu sai: thêm một tên vào `GENERATED`.
 - Ruling (T4): thêm `rotate=`, `enter=` và `make staging-recipients` ngoài plan — runbook xoay cần lệnh không bắt người gõ hay nhìn thấy giá trị — giá nếu sai: ít code thừa.
 - Ruling (T4): thiếu một trong hai khoá công khai thì dừng, không tạo file cho một người nhận — file chỉ mình Khánh mở được thì VPS không deploy được, và ADR-007 chốt hai người nhận — giá nếu sai: phải có VPS mới tạo được file thật.
+- Ruling (T7): `create_backup(target, *, now, job)` thêm `job` (nguồn, khoá công khai, thư mục làm việc, loại) so với plan — hàm phải biết backup cái gì, và test cần thay nguồn — giá nếu sai: đổi một chữ ký.
+- Ruling (T7): hai loại backup `daily` và `deploy`, giữ 14 bản **mỗi loại** — đếm chung thì một ngày deploy nhiều lần sẽ đẩy hết bản hằng ngày, trái "giữ 14 ngày" của spec — giá nếu sai: tốn gấp đôi đĩa.
+- Ruling (T7): backup chỉ mã hoá cho khoá của Khánh, không cho khoá của VPS — VPS bị chiếm thì các bản cũ vẫn kín — giá nếu sai: khôi phục luôn cần máy của Khánh; thêm một dòng vào `backup-recipients.txt` là đổi được.
+- Ruling (T7): `make restore` chạy trên máy Khánh và đẩy qua `docker --host ssh://` — khoá riêng không lên VPS, dữ liệu rõ không nằm trên đĩa VPS — giá nếu sai: tốc độ phụ thuộc mạng nhà.
+- Ruling (T7): thêm `hub-backup-check.{service,timer}` ngoài plan — cụm giám sát không chạy ở staging, và chính timer backup hỏng thì không thể tự báo — giá nếu sai: thêm hai file.
+- Ruling (T7): cấu hình là `/etc/hub/backup.toml`, không phải env `HUB_*` — script chạy từ cả systemd lẫn deploy, một file cho cả hai — giá nếu sai: đổi `load_config`.
+- Ruling (T7): xoá bản cũ thất bại không làm backup thất bại — backup mới đã tốt, deploy không nên dừng vì việc dọn dẹp — giá nếu sai: đĩa đầy dần, và khi đầy hẳn thì backup đỏ.
+- Ruling (T7): thêm `restore.py`, `environment.py`, `backup_pull.py` ngoài danh sách file của plan — plan có lệnh make nhưng không nói code ở đâu — giá nếu sai: gộp file.

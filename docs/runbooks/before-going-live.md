@@ -9,3 +9,4 @@ Dev một người chấp nhận vài đánh đổi (xem ADR-003). Trước khi 
 - [ ] **Backup phải gồm volume `learning_files`, không chỉ `pg_dump`** (P6): dòng `documents` trong Postgres chỉ
   là bản ghi, byte của file nằm ở volume `learning_files` (`/data/documents`). Khôi phục chỉ một trong hai thì có
   dòng trỏ vào file không còn (tải về báo `stored-file-missing`) hoặc file mồ côi (ADR-008).
+  Công cụ đã có từ P6 Task 7 (`restore.md`); còn phải chạy thật trên VPS.
