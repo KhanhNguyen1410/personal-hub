@@ -1,8 +1,8 @@
 """`make vm-up`, `vm-down`: a throwaway Ubuntu server on this computer, to try Ansible on.
 
 The machine has two network cards. `admin0` is QEMU's own network: internet access, and SSH through
-127.0.0.1:2222. It plays the part of Tailscale. `public0` sits on a tap device and plays the part of
-the internet: port scans go there.
+127.0.0.1:22022. It plays the part of Tailscale. `public0` sits on a tap device and plays the part
+of the internet: port scans go there.
 """
 
 import hashlib
@@ -30,7 +30,7 @@ MEMORY_MB: Final = 3072
 SPARE_MEMORY_MB: Final = 512
 CPUS: Final = 2
 DISK_SIZE: Final = "20G"
-SSH_PORT: Final = 2222
+SSH_PORT: Final = 22022
 TAP: Final = "hub-vm0"
 HOST_ADDRESS: Final = "192.168.77.1"
 PUBLIC_ADDRESS: Final = "192.168.77.2"

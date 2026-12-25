@@ -48,6 +48,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-25 · P6 / Task 5–8: diễn tập trên máy ảo
+- **Đã làm:** Khánh cài QEMU, cất khoá age. Chạy trọn vòng trên máy ảo: cài, deploy, 2FA, bản lỗi, mất điện, rollback, backup, khôi phục. Đổi cổng SSH của máy ảo sang 22022 (2222 do container dự án khác giữ); `orphan-files` nói rõ file nào không tính.
+- **Bằng chứng:** `make vm-check` 7 passed (400.76s). Bảng từng bước với thời gian đo được: `docs/notes/p6/task-08-rehearsal.md`. Checklist bảo mật đã điền cột "máy ảo".
+- **CHƯA kiểm:** Tailscale, DNS, Let's Encrypt thật, tin Telegram, IPv6, S3, lịch backup hằng ngày, RAM sau 24 giờ.
+- **Lưu ý hạ tầng dev:** Khánh cho tắt stack dev để diễn tập; máy ảo đã xoá, stack dev chưa bật lại.
+- **Chờ Khánh:** quét QR 2FA trên máy dev; thuê VPS, Tailscale, DNS → Task 9.
+
 ### 2026-12-24 · P6 / Task 3, nợ của Task 1, và hai lượt review
 - **Đã làm:** Khánh đồng ý sửa `deploy/compose`, `deploy/traefik`, bật stack dev, thêm luật chặn đọc khoá age. Task 3 xong (`8c93dbd`): `staging.yaml`, `staging.env`, `traefik.staging.yaml`, `dynamic-staging/`, `make staging-config`. Sửa 5 mục của `/code-review high` (`task-08-review.md`).
 - **Lỗ hổng tìm ra khi viết test:** `/api/core/v1/auth%2Ftoken` tới được route nội bộ, cả ở dev. Traefik giờ trả 400.
