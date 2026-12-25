@@ -181,7 +181,7 @@
 - Kiểm: `make check`, `make vm-check`, `make restore-drill`, `make e2e`.
 
 ## Task 9: Lên VPS thật
-- [ ] **Việc của bạn:** thuê VPS, tạo SSH key và tài khoản Tailscale theo hướng dẫn, xoá bản ghi DNS cũ trỏ về VPS đã hết hạn, thêm bản ghi `A` cho `staging`.
+- [x] **Việc của bạn:** thuê VPS, tạo SSH key và tài khoản Tailscale theo hướng dẫn, xoá bản ghi DNS cũ trỏ về VPS đã hết hạn, thêm bản ghi `A` cho `staging`.
 - [ ] Merge PR; kiểm image đã lên GHCR và để công khai (bạn bấm nếu GitHub mặc định riêng tư).
 - [ ] Chạy playbook, deploy lần đầu, tạo user và 2FA. Quét cổng từ ngoài: chỉ 80 và 443; kiểm HTTPS và header.
 - [ ] Đủ bốn tiêu chí ở "Đích" trên VPS thật: một PR nhỏ tự lên staging, một lần rollback, một lần khôi phục thử, đăng nhập thiếu mã bị từ chối.
