@@ -9,7 +9,7 @@
 **Trạng thái:** Khánh cho bắt đầu 26/12/2026, theo mọi khuyến nghị bên dưới. Nhánh `ui-redesign`.
 
 - [x] Bước 1 (26/12/2026)
-- [ ] Bước 2
+- [x] Bước 2 (26/12/2026)
 - [ ] Bước 3
 - [ ] Bước 4
 - [ ] Bước 5

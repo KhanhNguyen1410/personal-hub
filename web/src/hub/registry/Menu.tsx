@@ -2,12 +2,8 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { modules } from "../modules";
 import { HexIcon, type Tone } from "../ui/HexIcon";
 import { StateMessage } from "../ui/StateMessage";
-import { ownsPath, routerPath } from "./paths";
+import { menuTarget, ownsPath } from "./paths";
 import { type RegistryService, useRegistry } from "./useRegistry";
-
-function target(service: RegistryService): string {
-  return service.menu[0]?.path ?? `/hub/${service.name}`;
-}
 
 function toneOf(service: RegistryService): Tone {
   return modules.find((module) => module.name === service.name)?.tone ?? "neutral";
@@ -19,7 +15,7 @@ function MenuItem({ service, current }: { service: RegistryService; current: boo
     <li>
       {/* WATCH: `to` là đường dẫn động lấy từ registry nên TypeScript không kiểm được; ép kiểu. */}
       <Link
-        to={routerPath(target(service)) as "/"}
+        to={menuTarget(service) as "/"}
         data-status={service.status}
         aria-disabled={down}
         aria-current={current ? "page" : undefined}

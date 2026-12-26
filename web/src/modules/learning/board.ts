@@ -1,5 +1,6 @@
 import type { InfiniteData } from "@tanstack/react-query";
 import { ProblemError } from "../../hub/auth/problem";
+import { vietnamDay } from "../../hub/time";
 import type { Page, Task, TaskStatus } from "./api";
 
 export type Column = InfiniteData<Page<Task>, unknown>;
@@ -39,12 +40,6 @@ export function withItems(column: Column | undefined, items: Task[]): Column {
   };
 }
 
-/** Local calendar day as `YYYY-MM-DD`, the same shape as the API's `due_date`. */
-export function today(now: Date = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 export function isOverdue(task: Task, now: Date = new Date()): boolean {
-  return task.status !== "done" && task.due_date !== null && task.due_date < today(now);
+  return task.status !== "done" && task.due_date !== null && task.due_date < vietnamDay(now);
 }

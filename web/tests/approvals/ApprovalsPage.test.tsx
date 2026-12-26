@@ -164,7 +164,35 @@ test("menu shows how many approvals are pending", async () => {
   serveApprovals([approval(), approval({ id: "00000000-0000-4000-8000-0000000000b3" })]);
   renderAt("/hub/core");
 
-  const link = await screen.findByRole("link", { name: /Auto engine/ });
+  const link = await within(await screen.findByRole("navigation", { name: "Hub" })).findByRole(
+    "link",
+    { name: /Auto engine/ },
+  );
 
   expect(await within(link).findByText("2 chờ")).toBeVisible();
+});
+
+test("the one who lost the race is never told that they approved it", async () => {
+  const state = serveApprovals();
+  server.use(
+    http.post(DECISION_URL, () => {
+      state.items = [approval({ status: "approved", decided_via: "hub" })];
+      return problem("approval-already-decided", 409);
+    }),
+    http.get(`${APPROVALS_URL}/:id`, async () => {
+      await delay(100);
+      return HttpResponse.json(state.items[0]);
+    }),
+  );
+  renderAt("/hub/approvals");
+  const item = await card();
+  const seen = new Set<string>();
+  const watcher = new MutationObserver(() => seen.add(item.textContent ?? ""));
+  watcher.observe(item, { childList: true, subtree: true, characterData: true });
+
+  await userEvent.setup().click(within(item).getByRole("button", { name: "Duyệt" }));
+
+  expect(await within(item).findByText("Đã được xử lý qua Hub")).toBeVisible();
+  watcher.disconnect();
+  expect([...seen].filter((text) => text.includes("Đã duyệt"))).toEqual([]);
 });

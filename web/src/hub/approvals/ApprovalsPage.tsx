@@ -1,6 +1,5 @@
 import { ApprovalCard } from "./ApprovalCard";
 import { useApprovals } from "./api";
-import "./approvals.css";
 
 export function ApprovalsPage() {
   const approvals = useApprovals();

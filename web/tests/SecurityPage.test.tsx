@@ -230,3 +230,23 @@ test("losing the session while the server prepares the codes does not lose them"
   expect(await screen.findByText(CODES[0] as string)).toBeInTheDocument();
   expect(lost).not.toHaveBeenCalled();
 });
+
+test("logs out everywhere, also when the 2FA status cannot be read", async () => {
+  let called = false;
+  server.use(
+    http.get(MFA, () => refusal(500, "boom", "x")),
+    http.post("*/api/core/v1/auth/logout-all", () => {
+      called = true;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const router = renderAt("/hub/security");
+
+  await userEvent
+    .setup()
+    .click(await screen.findByRole("button", { name: "Đăng xuất mọi thiết bị" }));
+
+  await screen.findByRole("button", { name: "Đăng nhập" });
+  expect(called).toBe(true);
+  expect(router.state.location.pathname).toBe("/login");
+});

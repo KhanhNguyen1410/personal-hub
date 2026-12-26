@@ -24,7 +24,7 @@
 | P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
-| UI: dựng lại giao diện | 🟡 Bước 1/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
+| UI: dựng lại giao diện | 🟡 Bước 2/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -48,6 +48,21 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-26 · UI / Bước 2: đăng nhập và Tổng quan
+- **Đã làm:** trang đăng nhập hai cột; Tổng quan có "Việc hôm nay" (đánh dấu xong, hoàn tác), "Cần bạn quyết định" và lưới dịch vụ dựng từ registry; "Đăng xuất mọi thiết bị" chuyển sang trang Bảo mật. Lưu ý: `docs/notes/ui/step-02-overview.md`.
+- **File đã đổi:** `web/` (chủ yếu `modules/core`, `modules/learning`, `hub/approvals`, `hub/shell`, `hub/security`), `docs/`. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make up profile="web learning engine trading"`, `make e2e-up`, `make e2e`.
+- **Bằng chứng:** RED `5 failed | 139 passed`, hai file test mới chưa chạy được vì chưa có `hub/time`. Sau khi viết: `make web-check` 154 passed, coverage 96,99%, landing 12 passed; `make e2e` `22 passed (1.6m)`, có một test mới. Ảnh: `docs/design/shots/step-2/`.
+- **Đã gặp:** e2e lượt đầu 1/22 đỏ, lộ lỗi có từ trước: hai tab cùng duyệt, tab thua thoáng hiện "Đã duyệt qua Hub". Đã viết test tái hiện (đỏ) rồi sửa `ApprovalCard`.
+- **Đổi hành vi:** "quá hạn" ở bảng việc giờ tính theo giờ Việt Nam, không theo giờ của máy.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (bước này không đụng Python).
+- **Hạ tầng dev:** stack đã `make down`, giữ volume. Kill switch vẫn **bật**.
+- **Bước tiếp theo:** Bước 3 (Learning), phiên mới. PR #20 vẫn chờ đo RAM (sau 09:50 UTC 27/12).
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-26 · UI / Bước 1: token, phông, thanh bên
 - **Đã làm:** thanh bên mới dựng từ registry, menu con thành tab trong trang, token màu và phông tự phục vụ, component chung ở `web/src/hub/ui/`, bỏ giao diện tối, `make web-shots`. Đổi nhãn menu theo design. Spec v1.13 (landing, mục 3 của plan). Lưu ý: `docs/notes/ui/step-01-shell.md`.

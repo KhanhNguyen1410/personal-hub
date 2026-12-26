@@ -102,6 +102,21 @@ pre {
   align-items: center;
   gap: 4px 16px;
 }
+.section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin-bottom: 20px;
+}
+.section__head h2 {
+  margin: 0;
+}
+.section__note {
+  color: var(--muted);
+  font-size: 15px;
+}
 .tabs {
   display: flex;
   gap: 28px;

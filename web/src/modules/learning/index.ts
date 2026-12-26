@@ -6,10 +6,15 @@ import { KanbanPage } from "./KanbanPage";
 import { NotePage } from "./NotePage";
 import { NotesPage } from "./NotesPage";
 import { TaskPage } from "./TaskPage";
+import { TileStatus } from "./TileStatus";
+import { Today } from "./Today";
+import art from "./tile.webp";
 
 const learningModule: HubModule = {
   name: "learning",
   tone: "sky",
+  tile: { art, Status: TileStatus },
+  Today,
   routes: (parent) => [
     createRoute({ getParentRoute: () => parent, path: "/learning/tasks", component: KanbanPage }),
     createRoute({

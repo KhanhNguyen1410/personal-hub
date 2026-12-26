@@ -1,3 +1,4 @@
+import "./overview.css";
 import { createRoute } from "@tanstack/react-router";
 import type { HubModule } from "../../hub/modules";
 import { OverviewPage } from "./OverviewPage";

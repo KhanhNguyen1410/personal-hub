@@ -186,23 +186,6 @@
   white-space: pre-line;
 }
 
-/* The login page keeps this until step 2 of docs/plan-ui.md rebuilds it. */
-.login {
-  display: grid;
-  gap: 16px;
-  max-width: 400px;
-  margin: 15vh auto;
-  padding: 0 20px;
-}
-.login form,
-.login label {
-  display: grid;
-  gap: 8px;
-}
-.login form {
-  gap: 22px;
-}
-
 /* Phone: brand and account on the first row, the menu scrolls sideways under them. */
 @media (max-width: 760px) {
   .shell {

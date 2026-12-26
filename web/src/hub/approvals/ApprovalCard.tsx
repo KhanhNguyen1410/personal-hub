@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ProblemError } from "../auth/problem";
+import { useNow } from "../time";
 import { Button } from "../ui/Button";
 import {
   type Approval,
@@ -9,6 +10,7 @@ import {
   readApproval,
   useDecide,
 } from "./api";
+import "./approvals.css";
 
 const CHANNEL: Record<DecisionChannel, string> = { hub: "Hub", telegram: "Telegram" };
 const DONE: Record<Exclude<ApprovalStatus, "pending">, string> = {
@@ -17,17 +19,10 @@ const DONE: Record<Exclude<ApprovalStatus, "pending">, string> = {
   expired: "Đã hết hạn",
 };
 const TICK_MS = 1000;
+const HANDLED = "Đã được xử lý";
+const CONFLICT = 409;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_MINUTE = 60;
-
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
 
 function countdown(seconds: number): string {
   const h = Math.floor(seconds / SECONDS_PER_HOUR);
@@ -42,16 +37,18 @@ function outcome(approval: Approval): string {
   return approval.status === "expired" ? DONE.expired : `${DONE[approval.status]}${via}`;
 }
 
+function isLostRace(error: unknown): error is ProblemError {
+  return error instanceof ProblemError && error.status === CONFLICT;
+}
+
 /** What a 409 means for the person who pressed: someone else (or time) got there first. */
 async function lostRace(error: ProblemError, id: string): Promise<string> {
   if (error.slug === "approval-expired") return DONE.expired;
   try {
     const winner = await readApproval(id);
-    return winner.decided_via
-      ? `Đã được xử lý qua ${CHANNEL[winner.decided_via]}`
-      : outcome(winner);
+    return winner.decided_via ? `${HANDLED} qua ${CHANNEL[winner.decided_via]}` : outcome(winner);
   } catch {
-    return "Đã được xử lý";
+    return HANDLED;
   }
 }
 
@@ -70,13 +67,26 @@ function Details({ details }: { details: Record<string, unknown> }) {
   );
 }
 
-export function ApprovalCard({ approval }: { approval: Approval }) {
+interface CardProps {
+  approval: Approval;
+  heading?: "h2" | "h3";
+  /** It no longer waits, though `approval` still says so: the list it came from dropped it. */
+  gone?: boolean;
+}
+
+export function ApprovalCard({ approval, heading: Heading = "h2", gone = false }: CardProps) {
   const now = useNow();
   const decide = useDecide();
   const [notice, setNotice] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const left = Math.max(0, Math.floor((Date.parse(approval.expires_at) - now) / TICK_MS));
-  const open = approval.status === "pending" && left > 0 && notice === null;
+  // WATCH: danh sách tải lại xong trước khi kết quả tới đây. Trong lúc còn đang gửi thì chưa kết luận
+  // gì, nếu không người thua thấy "Đã duyệt" như thể chính mình đã duyệt.
+  const lost = isLostRace(decide.error) ? HANDLED : null;
+  const elsewhere = gone && left > 0 && !decide.isPending ? `${HANDLED} ở nơi khác` : null;
+  const result = notice ?? (decide.data ? outcome(decide.data) : (lost ?? elsewhere));
+  const waiting = approval.status === "pending" || decide.isPending;
+  const open = waiting && left > 0 && result === null;
 
   async function choose(decision: Decision) {
     setFailed(false);
@@ -84,7 +94,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
       await decide.mutateAsync({ id: approval.id, decision });
     } catch (error) {
       // WATCH: 409 không phải lỗi với người bấm: bên kia (Telegram, hết hạn) đã thắng trước.
-      if (error instanceof ProblemError && error.status === 409) {
+      if (isLostRace(error)) {
         setNotice(await lostRace(error, approval.id));
       } else {
         setFailed(true);
@@ -93,8 +103,8 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
   }
 
   return (
-    <article aria-label={approval.title} className="approval" data-status={approval.status}>
-      <h2>{approval.title}</h2>
+    <article aria-label={approval.title} className="approval" data-open={open}>
+      <Heading>{approval.title}</Heading>
       <Details details={approval.details} />
       {open ? (
         <>
@@ -110,7 +120,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
           </div>
         </>
       ) : (
-        <p className="approval__outcome">{notice ?? outcome(approval)}</p>
+        <p className="approval__outcome">{result ?? outcome(approval)}</p>
       )}
       {failed && <p role="alert">Không gửi được quyết định, thử lại.</p>}
     </article>

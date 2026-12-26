@@ -13,13 +13,17 @@
   --line: #e3e5f1;
   --surface: #f4f5fb;
   --white: #fff;
+  --dashed-line: #c9cce4;
   --field-line: #8a8fb5;
   --link: #3f44cf;
   --focus: #5a5ff0;
+  --ray: #ff6a4f;
+  --halftone: #c93422;
   --saffron: #ffc02a;
   --saffron-soft: #fff3cf;
   --sky: #8fd3f2;
   --sky-soft: #ddf2fc;
+  --lavender-soft: #e6e7fd;
   --coral: #f2503b;
   --teal: #14b3a0;
   --neutral: #d9dbec;

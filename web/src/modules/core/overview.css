@@ -1,0 +1,91 @@
+.overview {
+  display: grid;
+  gap: 48px;
+}
+.overview__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 48px 64px;
+}
+.overview__now > * {
+  flex: 2 1 340px;
+  min-width: 0;
+}
+.overview__now > :first-child:not(:last-child) {
+  flex: 3 1 420px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 20px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 22px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.tile[data-tone="sky"] {
+  background: var(--sky-soft);
+}
+.tile[data-tone="saffron"] {
+  background: var(--saffron-soft);
+}
+.tile[data-tone="coral"] {
+  background: var(--lavender-soft);
+}
+.tile--down {
+  padding: 18px 20px 20px;
+  border: 2px dashed var(--dashed-line);
+  background: none;
+  color: var(--muted);
+}
+.tile__art {
+  display: grid;
+  /* WATCH: hàng `auto` cao theo ảnh, nên `height: 100%` của ảnh không bị chặn. Phải đặt hàng rõ ràng. */
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  height: 136px;
+}
+.tile__art img {
+  width: 150px;
+  height: 100%;
+  object-fit: contain;
+}
+.tile__art .hex {
+  width: 54px;
+  height: 60px;
+}
+.tile__title {
+  margin-top: 10px;
+  font-size: 19px;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .overview,
+  .overview__now {
+    gap: 40px;
+  }
+  .overview__now > *,
+  .overview__now > :first-child:not(:last-child) {
+    flex: 1 1 100%;
+  }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .tile {
+    padding: 14px 16px 18px;
+  }
+  .tile__art {
+    height: 104px;
+  }
+  .tile__art img {
+    width: 100%;
+    min-width: 0;
+  }
+}

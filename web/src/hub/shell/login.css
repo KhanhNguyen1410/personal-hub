@@ -1,0 +1,97 @@
+.login {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100dvh;
+}
+.login__main {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 40px clamp(24px, 5vw, 72px);
+}
+.login__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+.login__form {
+  display: grid;
+  gap: 22px;
+  width: 100%;
+  max-width: 400px;
+  margin: auto;
+  padding: 56px 0;
+}
+.login__form h1 {
+  margin-bottom: 10px;
+  font-size: 38px;
+  line-height: 1.2;
+}
+.login__form label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+.login__form input {
+  height: 52px;
+  padding: 0 16px;
+  font-weight: 400;
+}
+.login__form .button {
+  min-height: 54px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+.login__form [role="alert"] {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+.login__guest {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+.login__art {
+  position: relative;
+  flex: 1.2 1 420px;
+  min-height: 420px;
+  overflow: hidden;
+  background: var(--coral);
+}
+/* Tia sáng, rồi lớp chấm in báo mờ dần lên trên; cả hai chỉ là gradient, không phải ảnh. */
+.login__art::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2400px;
+  height: 2400px;
+  margin: -1200px 0 0 -1200px;
+  background: repeating-conic-gradient(var(--ray) 0deg 7.5deg, var(--coral) 7.5deg 15deg);
+}
+.login__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--halftone) 32%, transparent 34%);
+  background-size: 14px 14px;
+  mask-image: linear-gradient(to top, #000, transparent 55%);
+}
+.login__art img {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (max-width: 760px) {
+  .login__art {
+    min-height: 300px;
+  }
+}

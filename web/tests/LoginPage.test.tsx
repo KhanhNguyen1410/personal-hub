@@ -77,7 +77,7 @@ test("successful login lands on the core page", async () => {
 
   await submit("right");
 
-  expect(await screen.findByText("Xin chào, khanh.")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Cần bạn quyết định" })).toBeInTheDocument();
 });
 
 test("a reload restores the session from the refresh cookie", async () => {
@@ -91,7 +91,7 @@ test("a reload restores the session from the refresh cookie", async () => {
 
   renderAt("/hub/core");
 
-  expect(await screen.findByText("Xin chào, khanh.")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Cần bạn quyết định" })).toBeInTheDocument();
 });
 
 test("without a session the shell redirects to login", async () => {
@@ -149,7 +149,7 @@ test("right password without a code reveals the code field and sends both", asyn
   await user.type(code, "123456");
   await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
 
-  expect(await screen.findByText("Xin chào, khanh.")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Cần bạn quyết định" })).toBeInTheDocument();
   expect(bodies).toEqual([
     { username: "khanh", password: "right" },
     { username: "khanh", password: "right", code: "123456" },
@@ -186,4 +186,11 @@ test("a user without 2FA on a strict server learns what to do", async () => {
   await submit("right");
 
   expect(await screen.findByRole("alert")).toHaveTextContent("enroll-mfa");
+});
+
+test("a guest finds the way to the public page, outside the Hub", async () => {
+  renderAt("/hub/login");
+
+  expect(await screen.findByRole("heading", { name: "Vào căn cứ" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Xem trang giới thiệu" })).toHaveAttribute("href", "/");
 });
