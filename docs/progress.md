@@ -48,6 +48,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-26 · P6 / Task 9: tự cập nhật, rollback, CI tải trước image
+- **Đã làm:** PR #19 merge (`8ef2da0`), VPS tự cài. Thử `make rollback` rồi `make staging-resume retry=1` trên VPS. `backup-pull`, `restore-drill`, thử sai mã 2FA. Thêm `make pull-images` vào CI, nới `check` từ 50 lên 60 phút, viết `docs/notes/p6/ci-syntax.md`.
+- **Bằng chứng:** CI `main` xong 07:28:50 UTC, VPS cài xong 07:31:25. Rollback 81 giây, web gián đoạn khoảng 10–15 giây; cuối cùng `current: 8ef2da0`, `updates: on`. Restore-drill `596 rows and 0 documents`. `make check` exit 0: 2471 passed (18 phút 07), coverage gate passed, imports 12 kept, web 137, landing 12.
+- **CI:** PR #19 đỏ một lần vì Docker Hub trả 502 khi tải Grafana, chạy lại xanh; `check` mất 45,5 phút.
+- **CHƯA kiểm:** `make pull-images` trên máy trống (CI chạy), rollback qua một migration, RAM sau 24 giờ, lịch backup hằng ngày, IPv6 từ ngoài. Hai lần gọi `/hub/` lẻ không trả lời lúc cài lại, chưa rõ nguyên nhân.
+- **Bước tiếp theo:** sau 09:50 UTC 27/12 đo RAM, xem backup hằng ngày, gọi web liên tục một phút → PR cuối (hỏi Khánh trước khi push) → đóng phase.
+
 ### 2026-12-26 · P6 / Task 9: deploy lần đầu, checklist bảo mật
 - **Đã làm:** PR #18 merge (`7508b00`). Thử chứng chỉ, `make server-apply`, VPS tự deploy, Khánh tạo user và 2FA, chạy checklist trên VPS. `port_scan` không còn dừng khi nhà mạng chặn riêng vài cổng; `test_log_pipeline` in lỗi của Docker.
 - **Bằng chứng:** playbook `ok=62 changed=1 failed=0`; `current: 7508b00`; `/`, `/hub/` 200, API 401; Let's Encrypt thật tới 26/03/2027; 65535 cổng chỉ mở 80, 443; 11 container, RAM 1,5/7,9 GB sau 20 phút; Telegram tới điện thoại; backup đầu tiên 225 KB. Từng bước: `docs/notes/p6/task-09-deploy-vps.md`.

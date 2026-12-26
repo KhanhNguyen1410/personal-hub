@@ -24,9 +24,9 @@ jobs:
   # WATCH: the ruleset on `main` requires this job by name; renaming it blocks every merge.
   check:
     runs-on: ubuntu-latest
-    # About 13 minutes up to the browser tests, 9 for the smoke stack after them (P5) and up to 13 for
-    # the paper round trips on it (P4b: they wait for real minutes to close).
-    timeout-minutes: 50
+    # Measured on 2026-12-26: 40 to 46 minutes. The paper round trips (P4b) wait for real minutes to
+    # close, and `make pull-images` may need up to 10 more when a registry is away.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +47,8 @@ jobs:
         run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
       - run: make check
       - run: uv run python -m hub_tools.env_file
+      # `docker compose up` gives up at the first error of a registry; this one tries again.
+      - run: make pull-images
       # `web` profile: the landing router catches every unrouted path, so smoke needs it running.
       # `learning` profile: the second service the smoke tests call through the gateway.
       # `engine` profile: Temporal and the learning worker (P3). Never `telegram`: CI has no bot token.

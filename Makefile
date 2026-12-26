@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot obs-up obs-smoke paper-smoke obs-down obs-logs
+.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot pull-images obs-up obs-smoke paper-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -80,6 +80,7 @@ help:
 	@echo "backtest-golden  regenerate the golden backtest reports (review the diff!)"
 	@echo "grafana    where Grafana is and how to log in"
 	@echo "alert-test  send a test alert to Telegram (docs/runbooks/alerts.md)"
+	@echo "pull-images  get the images that are not built here, and try again when a registry fails"
 	@echo "obs-up     P5 smoke stack with a fake exchange, its own Compose project (make down first)"
 	@echo "obs-smoke  P5 acceptance on it: alert, log, trace (via=telegram: the real alert bot)"
 	@echo "paper-smoke  P4b acceptance on it: signal, approval, position, SL/TP, kill switch"
@@ -293,6 +294,9 @@ grafana:
 # Inside the container: Alertmanager publishes no port.
 alert-test:
 	$(COMPOSE_ALL) exec -T alertmanager amtool alert add alertname=ManualTest service=hub severity=warning --annotation=summary="Test alert from make alert-test" --annotation=dashboard_url=http://127.0.0.1:13000/d/hub-overview --alertmanager.url=http://127.0.0.1:9093
+
+pull-images:
+	uv run python -m hub_tools.pull_images
 
 # P5 acceptance, on Compose project `personal-hub-obs`: fake exchange, fake keys (hub_tools.obs_stack).
 obs-up:

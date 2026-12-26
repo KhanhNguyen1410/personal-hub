@@ -48,6 +48,16 @@ def test_ci_reprovisions_the_running_stack_before_smoke_testing_it() -> None:
     assert commands.index("make db-provision") < commands.index("make smoke")
 
 
+def test_ci_pulls_the_images_before_it_starts_any_stack() -> None:
+    commands = run_commands()
+    pull = commands.index("make pull-images")
+
+    # Compose reads .env, and this step writes it.
+    assert commands.index("uv run python -m hub_tools.env_file") < pull
+    assert pull < min(i for i, command in enumerate(commands) if command.startswith("make up "))
+    assert "hub_tools.pull_images" in make_recipe("pull-images")
+
+
 def test_ci_runs_the_engine_acceptance_without_telegram() -> None:
     commands = run_commands()
     up = next(command for command in commands if command.startswith("make up "))
