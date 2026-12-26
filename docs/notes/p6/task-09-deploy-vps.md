@@ -129,3 +129,14 @@ Ansible mô tả **trạng thái muốn có**, không phải danh sách lệnh; 
 - **Vì sao:** đây chính là tình huống lộ mật khẩu. 2FA chỉ có giá trị nếu lúc đó người lạ vẫn đứng ngoài **và** mình biết chuyện.
 - **Kết quả (26/12/2026):** bị từ chối, và Hub tạo thông báo "Đúng mật khẩu nhưng sai mã 2FA".
 - **Nhớ:** thấy thông báo này mà không phải mình gõ nhầm thì mật khẩu đã lộ, đổi ngay. Sai mật khẩu thì không có thông báo này, vì bot dò bừa suốt ngày.
+
+## Bước 14: để một PR tự lên staging
+- **Làm gì:** merge PR #19 rồi không đụng gì vào VPS nữa. CI trên `main` đăng bản phát hành, `hub-deploy.timer` thấy bản mới và tự cài.
+- **Vì sao:** bước 9 chỉ chứng minh cài được lên máy trống. Bước này chứng minh đường đi hằng ngày: đổi bản khi đã có bản đang chạy và có dữ liệu.
+- **Vì sao VPS tự kéo mà CI không đẩy:** CI đẩy thì GitHub phải giữ khoá vào VPS. VPS tự kéo thì không ai ngoài mạng riêng cần đường vào.
+- **Kết quả (26/12/2026, giờ UTC):** merge 06:47:37, CI trên `main` xong 07:28:50, timer chạy 07:29:30, cài xong 07:31:25. `current` là `8ef2da0`,
+  `previous` là `7508b00`. `/` và `/hub/` 200, API của `core`, `learning`, `trading` 401 khi chưa đăng nhập, route nội bộ 404, chứng chỉ hợp lệ.
+- **`previous` có giá trị từ lúc này**, nên giờ `make rollback` mới có bản để quay về.
+- **CI đỏ một lần trước đó:** Docker Hub trả `502 Bad Gateway` khi tải image Grafana. Đọc log để biết đỏ vì code hay vì hạ tầng: vì hạ tầng thì
+  `gh run rerun --failed`, vì code thì sửa.
+- **Dễ sai:** gọi một route không có cũng trả 404 y như service hỏng. Muốn biết service sống thì gọi route có thật và chờ 401.
