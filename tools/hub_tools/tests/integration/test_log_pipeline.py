@@ -58,8 +58,10 @@ def forward_message(tag: str, line: str) -> bytes:
 
 def docker(*args: str) -> str:
     done = subprocess.run(  # fixed argv, no shell
-        ["docker", *args], capture_output=True, text=True, check=True, timeout=WAIT_SECONDS
+        ["docker", *args], capture_output=True, text=True, check=False, timeout=WAIT_SECONDS
     )
+    # `check=True` would hide the reason, and in CI the log is all there is.
+    assert done.returncode == 0, f"docker {args[0]} failed: {done.stderr.strip()}"
     return done.stdout.strip()
 
 

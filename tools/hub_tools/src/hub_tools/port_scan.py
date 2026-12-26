@@ -7,6 +7,7 @@ Run it from a machine that reaches the server the way a stranger would, not over
 """
 
 import argparse
+import errno
 import socket
 import sys
 from collections.abc import Iterable, Sequence
@@ -27,18 +28,31 @@ def open_ports(host: str, ports: Iterable[int], *, timeout: float) -> frozenset[
             known about the ports.
     """
     ports = list(ports)
+    # Once: hundreds of threads asking for the same name at a time overwhelm the resolver.
+    address = str(socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)[0][4][0])
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        answers = pool.map(lambda port: _accepts(host, port, timeout), ports)
-        return frozenset(port for port, accepted in zip(ports, answers, strict=True) if accepted)
+        answers = list(pool.map(lambda port: _knock(address, port, timeout), ports))
+    found = frozenset(port for port, answer in zip(ports, answers, strict=True) if answer is True)
+    # WATCH: nhà mạng chặn vài cổng (7547, 30005) và trả "no route" riêng cho chúng. Chỉ tin đó là
+    # "đóng" khi có cổng khác nối được; không thì chính đường tới máy chủ đang hỏng.
+    unreachable = next((answer for answer in answers if isinstance(answer, OSError)), None)
+    if unreachable and not found:
+        raise unreachable
+    return found
 
 
-def _accepts(host: str, port: int, timeout: float) -> bool:
+def _knock(host: str, port: int, timeout: float) -> bool | OSError:
+    """Whether the port accepts, or the error when something on the way has no route to it."""
     # WATCH: chỉ hai lỗi này nghĩa là "cổng đóng". Bắt cả OSError thì mất mạng cũng thành "an toàn".
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return True
     except TimeoutError, ConnectionRefusedError:
         return False
+    except OSError as err:
+        if err.errno != errno.EHOSTUNREACH:
+            raise
+        return err
 
 
 def parse_ports(text: str) -> list[int]:

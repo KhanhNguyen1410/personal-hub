@@ -5,7 +5,7 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P6 CI/CD + staging. Phần code đã merge qua PR #17 (`62e7864`, 25/12/2026), CI trên `main` xanh (run `51688775008`), 6 image và bản phát hành đã lên GHCR. Đã diễn tập trên máy ảo; VPS đã cài, chưa deploy. Plan: [plan-p6.md](plan-p6.md).
+- **Phase:** P6 CI/CD + staging. Phần code đã merge qua PR #17 (`62e7864`, 25/12/2026), CI trên `main` xanh (run `51688775008`), 6 image và bản phát hành đã lên GHCR. Đã diễn tập trên máy ảo; Đã deploy lên VPS, còn nghiệm thu. Plan: [plan-p6.md](plan-p6.md).
 - **P5:** đã merge qua PR #15 (`0dcb02d`, 23/12/2026); CI của PR xanh (run `51345554265`, 20m11s) và trên `main` xanh (run `51350739159`, 18m18s), gồm lần đầu chạy bước quan sát và `make e2e` trên GitHub.
 - **P4b:** đã merge qua PR #16 (`e5d5dab`, 24/12/2026); CI của PR xanh (run `51477705871`, 35m47s), gồm `make e2e` 16 passed và `make paper-smoke` 4 passed; CI trên `main` xanh (run `51485754086`). Đã gộp vào `p6-staging`. Còn Task 6 bước 1, 2, 3, 6 của `plan-p4b.md`: chạy thật trên stack dev cùng Khánh. P4b thay cho nghiệm thu P4 trên sàn thật (ADR-019).
 - **Đang làm dở:** xem mục mới nhất bên dưới.
@@ -23,7 +23,7 @@
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên sàn được thay bằng P4b (ADR-019) | [plan-p4.md](plan-p4.md) |
 | P4b Paper trading | 🟡 Code xong, PR #16 đã merge (`e5d5dab`), CI xanh; còn chạy thật cùng Khánh (Task 6 bước 1, 2, 3, 6) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
-| P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; VPS đã cài, chưa deploy | [plan-p6.md](plan-p6.md) |
+| P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -47,6 +47,13 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-26 · P6 / Task 9: deploy lần đầu, checklist bảo mật
+- **Đã làm:** PR #18 merge (`7508b00`). Thử chứng chỉ, `make server-apply`, VPS tự deploy, Khánh tạo user và 2FA, chạy checklist trên VPS. `port_scan` không còn dừng khi nhà mạng chặn riêng vài cổng; `test_log_pipeline` in lỗi của Docker.
+- **Bằng chứng:** playbook `ok=62 changed=1 failed=0`; `current: 7508b00`; `/`, `/hub/` 200, API 401; Let's Encrypt thật tới 26/03/2027; 65535 cổng chỉ mở 80, 443; 11 container, RAM 1,5/7,9 GB sau 20 phút; Telegram tới điện thoại; backup đầu tiên 225 KB. Từng bước: `docs/notes/p6/task-09-deploy-vps.md`.
+- **CI:** `main` đỏ một lần (`docker run` mã 125 ở `test_log_pipeline`, không rõ nguyên nhân vì lỗi bị giấu), chạy lại xanh (run `51886604611`).
+- **CHƯA kiểm:** PR tự lên staging, rollback, khôi phục từ backup của VPS, RAM sau 24 giờ, IPv6 từ ngoài, lịch backup hằng ngày.
+- **Bước tiếp theo:** PR nhỏ này tự lên staging → rollback → `backup-pull` và `restore-drill` → đo RAM.
 
 ### 2026-12-25 · P6 / Task 9: cài VPS, tạo file bí mật
 - **Đã làm:** Khánh thuê VPS, trỏ DNS `staging`, chạy `make server-bootstrap` và `make server-apply`. Điền khoá công khai của VPS vào `.sops.yaml`, chạy `make staging-secrets`.
