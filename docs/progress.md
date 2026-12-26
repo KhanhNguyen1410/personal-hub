@@ -48,6 +48,14 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-26 · P6: CI chạy song song
+- **Đã làm:** tách job `check` (chạy lần lượt, 40–46 phút) thành `changes`, `static`, `tests` (2 máy), `coverage`, `stack`, `obs`, `paper`; `check` giữ tên và chỉ xét kết quả (`hub_tools/ci_verdict.py`). `paper` chạy ở PR khi đụng trading và phần nó dựa vào, luôn chạy trên `main` trước khi đăng image. Lưu ý: `docs/notes/p6/ci-parallel.md`.
+- **Bằng chứng:** RED `ModuleNotFoundError: No module named 'hub_tools.ci_verdict'`. CI PR #20, run `51957677289` (`eb162c3`): xanh, **15 phút 49 giây** (lượt PR trước 45 phút 44).
+  - `paper` 15:05, `obs` 9:06, `tests (ops)` 8:33, `tests (rest)` 7:40, `stack` 6:15, `static` 1:37, `coverage` 0:15, `check` 0:04.
+  - pytest 156 + 2330 = 2486 passed, coverage gate passed; smoke 30, engine-smoke 4, e2e 19, obs-smoke 4, paper-smoke 4.
+- **CHƯA kiểm:** một PR thật bỏ qua `paper` (dự kiến khoảng 10 phút); đường `main` → `images` → `release` với các job mới (chạy khi merge); `make check` trọn vẹn trên máy.
+- **Bước tiếp theo:** merge PR #20 sau khi đo RAM 24 giờ (sau 09:50 UTC 27/12), vì merge làm staging cài lại.
+
 ### 2026-12-26 · P4b / Task 6: chạy thật và đóng phase
 - **Đã làm:** stack dev với giá Bybit thật và bot Telegram thật. Khánh nhả kill switch cũ (`93ce333e`, "sạch"), duyệt ba tín hiệu trên điện thoại, bấm kill switch khi đang có vị thế.
 - **Bằng chứng** (tài khoản giả; PnL đã trừ phí, tính lại bằng tay khớp từng số lẻ):
