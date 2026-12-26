@@ -12,7 +12,7 @@
 
 **Việc còn chờ Khánh:** xem "Bước tiếp theo" của mục mới nhất.
 
-- **Lưu ý hạ tầng dev:** stack dev đang chạy (26/12/2026), kill switch đang **bật** (halt `fce0d4c1`, bài thử P4b); không còn vị thế, không workflow kill switch nào dở. Khánh bấm "Bật lại giao dịch" trên Hub khi muốn chạy tiếp.
+- **Lưu ý hạ tầng dev:** stack đã `make down` (26/12/2026, giữ volume), kill switch đang **bật** (halt `fce0d4c1`, bài thử P4b); không còn vị thế, không workflow kill switch nào dở. Khánh bật stack rồi bấm "Bật lại giao dịch" trên Hub khi muốn chạy tiếp.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
