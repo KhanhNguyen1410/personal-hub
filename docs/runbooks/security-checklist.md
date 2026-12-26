@@ -53,7 +53,7 @@ Lệnh `docker inspect` ở trên có `cut` để chỉ in **tên** biến. Đ�
 | Kiểm | Lệnh | Phải thấy | Kết quả |
 |---|---|---|---|
 | Backup chạy và còn mới | trên VPS: `systemctl list-timers 'hub-*'` | ba timer, có lần chạy kế tiếp | VPS 26/12: ba timer, bản đầu chạy tay xong; lịch hằng ngày chưa tới giờ |
-| Khôi phục được | `make backup-pull`, rồi `make restore-drill` | drill xanh | **máy ảo 25/12: đúng** |
+| Khôi phục được | `make backup-pull`, rồi `make restore-drill` | drill xanh | **VPS 26/12: đúng**, 596 dòng, 10 giây; chưa có tài liệu nào để so |
 | Bảo trì chặn được timer | `make staging-maintenance`, đợi 5 phút, `make staging-status`, `sudo docker ps` | `maintenance: on`, chỉ có `postgres` | **máy ảo 25/12: đúng** |
 | Rollback được | `make rollback`, `make staging-status`, `make staging-resume` | bản trước chạy, cập nhật tạm dừng, rồi bật lại | **máy ảo 25/12: đúng** |
 | Cảnh báo tới điện thoại | làm một backup hỏng có chủ đích trên **máy ảo** (đổi tên file người nhận) | có tin Telegram | VPS 26/12: Khánh nhận được tin `there is no backup at all` |

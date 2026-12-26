@@ -113,3 +113,13 @@ Ansible mô tả **trạng thái muốn có**, không phải danh sách lệnh; 
 - **Thử cảnh báo:** cho kiểm tuổi backup chạy **trước** khi có backup nào. Tin `there is no backup at all` tới điện thoại. Cảnh báo chưa thử thì coi như chưa có.
 - **Backup đầu tiên:** `hub-20261226T052945Z-daily.tar`, 225 KB, mã hoá cho khoá của Khánh. Kiểm tuổi chạy lại thì đạt.
 - **Chưa kiểm:** quét IPv6 từ ngoài, vì laptop không có IPv6.
+
+## Bước 12: kéo backup về và khôi phục thử
+- **Làm gì:** `make backup-pull host=hub-staging`, rồi `make restore-drill`.
+- **Vì sao:** backup chỉ nằm trên VPS thì mất VPS là mất cả hai. Và backup chưa khôi phục thử thì chưa biết có dùng được không: file có thể hỏng, thiếu, hoặc
+  không mở được bằng khoá đang giữ.
+- **`restore-drill` làm gì:** giải mã bằng khoá age **riêng** trên laptop, dựng một Postgres tạm không có mạng, khôi phục vào đó, so số dòng và từng
+  tài liệu với danh sách ghi lúc backup, rồi xoá Postgres tạm. Không đụng tới dữ liệu trên VPS.
+- **Kết quả (26/12/2026):** `596 rows and 0 documents restored and compared in 10 s`. Chưa có tài liệu nào vì staging còn mới, nên phần tài liệu mới chỉ được
+  chứng minh trên máy ảo. Đây cũng là lần đầu khoá age thật của Khánh mở được một backup thật.
+- **Dễ sai:** mất khoá age riêng là mất **mọi** backup. Bản sao trong trình quản lý mật khẩu chính là để phòng việc này.
