@@ -34,7 +34,10 @@ def test_orphan_files_are_only_listed_by_default(
     code = orphan_files.main(["--env", "test"])
 
     assert code == 0
-    assert ORPHAN in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert ORPHAN in output
+    # Without this, a document of a minute ago looks lost: "0 of 0 files".
+    assert "less than 60 minutes old are not counted" in output
     assert deleted == []
 
 

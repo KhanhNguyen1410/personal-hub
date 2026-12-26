@@ -6,7 +6,7 @@ import sys
 from collections.abc import Collection, Iterable, Sequence
 from typing import Final
 
-from hub_tools.environment import RestoreError, environment
+from hub_tools.environment import SETTLED_MINUTES, RestoreError, environment
 
 KEY: Final = re.compile(r"[0-9a-f]{32}")  # as `LocalStorage` names its files
 
@@ -34,7 +34,10 @@ def main(argv: Sequence[str]) -> int:
         return 1
     action = "deleted" if options.delete else "found, nothing deleted"
     sys.stdout.write("".join(f"{name}\n" for name in orphans))
-    sys.stdout.write(f"{len(orphans)} of {len(files)} files are orphans ({action})\n")
+    sys.stdout.write(
+        f"{len(orphans)} of {len(files)} files are orphans ({action}); "
+        f"files less than {SETTLED_MINUTES} minutes old are not counted\n"
+    )
     return 0
 
 

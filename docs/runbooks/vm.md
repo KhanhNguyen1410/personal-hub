@@ -2,7 +2,7 @@
 
 Một máy Ubuntu 24.04 dùng xong xoá, để chạy playbook trước khi đụng VPS. 3 GB RAM: tắt stack dev trước (`make down`).
 
-> Chưa chạy lần nào: máy dev chưa có QEMU. Playbook đã chạy thật trong container Ubuntu 24.04 (`docs/notes/p6/task-05-ansible.md`).
+> Chạy lần đầu 25/12/2026, `make vm-check` 7 passed trong 6 phút 40. Kết quả diễn tập: `docs/notes/p6/task-08-rehearsal.md`.
 
 ## Cài một lần (cần sudo)
 
@@ -39,13 +39,15 @@ Thiếu gì thì `make vm-up` dừng và in đúng lệnh cần chạy. File n�
 
 ## Hai card mạng
 
-- `admin0`: mạng riêng của QEMU, đóng vai Tailscale. SSH đi qua `127.0.0.1:2222`.
+- `admin0`: mạng riêng của QEMU, đóng vai Tailscale. SSH đi qua `127.0.0.1:22022`.
   Vì vậy container trong máy ảo **không ra được internet**: internet của máy ảo đi qua `admin0`, và luật chặn container vào mạng quản trị. VPS thì ra được.
 - `public0`: nối vào `hub-vm0`, đóng vai internet, địa chỉ `192.168.77.2`. Quét cổng phải quét vào đây: QEMU nhận kết nối trước rồi mới
   hỏi máy ảo, nên quét qua `127.0.0.1` thì cổng nào cũng "mở".
 
 ## Lỗi thường gặp
 
+- `ioctl(TUNSETIFF): Device or resource busy` khi tạo card mạng: `hub-vm0` đã có sẵn, bỏ qua lệnh đó, chạy hai lệnh sau.
+- `Could not set up host forwarding rule`: cổng 22022 đang có chương trình khác dùng (`docker ps`, `ss -ltnp`).
 - `no SSH login after 240 s`: đọc `~/.cache/personal-hub-vm/current/console.log`.
 - `failed to initialize kvm`: chưa ở trong nhóm `kvm`, hoặc Windows tắt nested virtualization (`nestedVirtualization=true` trong `.wslconfig`).
 - Tailscale thật không được thử ở đây. Lần đầu nó chạy là trên VPS (`deploy-staging.md`).
