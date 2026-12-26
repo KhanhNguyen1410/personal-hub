@@ -140,3 +140,16 @@ Ansible mô tả **trạng thái muốn có**, không phải danh sách lệnh; 
 - **CI đỏ một lần trước đó:** Docker Hub trả `502 Bad Gateway` khi tải image Grafana. Đọc log để biết đỏ vì code hay vì hạ tầng: vì hạ tầng thì
   `gh run rerun --failed`, vì code thì sửa.
 - **Dễ sai:** gọi một route không có cũng trả 404 y như service hỏng. Muốn biết service sống thì gọi route có thật và chờ 401.
+
+## Bước 15: thử rollback trên VPS
+- **Làm gì:** `make rollback`, kiểm web, rồi `make staging-resume retry=1` và chờ VPS tự cài lại bản mới. Trong lúc đó gọi web liên tục để đo gián đoạn.
+- **Vì sao:** bản mới có lỗi mà kiểm tra sức khoẻ không thấy thì phải tự tay quay về. Đường lui phải được thử lúc bình thường, không phải lúc đang có sự cố.
+- **Rollback làm gì:** đổi image về bản trước, **tạm dừng** tự cập nhật và đánh dấu bản vừa bỏ là `failed`. Không tạm dừng thì 2 phút sau timer lại cài đúng bản lỗi.
+- **Rollback không làm gì:** không lùi migration. Vì vậy migration phải tương thích với bản liền trước. Lần này hai bản không khác migration, nên việc đó
+  **chưa** được chứng minh trên VPS.
+- **Hai cách bật lại:** `make staging-resume` bỏ qua bản `failed` và chờ bản sau, dùng khi bản đó lỗi thật. Thêm `retry=1` thì cài lại chính nó, dùng khi
+  thử như lần này hoặc khi lỗi nằm ở VPS.
+- **Kết quả (26/12/2026, giờ UTC):** rollback 09:44:24 tới 09:45:45, web gián đoạn khoảng 10–15 giây (502 rồi không trả lời). Bật lại lúc 09:46:00, về
+  `8ef2da0` lúc 09:49:32, gồm chờ timer và một backup trước khi cài; lượt này chỉ thấy một nhịp 502. Có thêm hai lần gọi lẻ không trả lời
+  ở `/hub/`, chưa rõ do VPS hay mạng ở nhà.
+- **Kiểm:** sau mỗi lần đổi, `/` và `/hub/` 200, ba API 401. `make staging-status` cuối cùng: `updates: on`, không còn dòng `failed`.
