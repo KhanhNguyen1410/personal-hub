@@ -1,4 +1,4 @@
-# Personal Hub — Spec v1.12
+# Personal Hub — Spec v1.13
 
 > Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**, sửa v1.9 (22/12/2026: quay lại Bybit testnet), v1.11 (23/12/2026: trading chuyển sang paper trên giá công khai). Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
 > File này là nguồn sự thật cho mọi plan và session Claude Code. Nếu code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
@@ -249,7 +249,7 @@ Hết hạn → workflow timeout → mặc định **từ chối**
 | Engine | Temporal Server (self-host), SDK `temporalio` |
 | Gateway | Traefik v3 |
 | FE | React (mới nhất, dự kiến 19.x), TypeScript, Vite, TanStack Query, TanStack Router |
-| Landing | Build tĩnh riêng (Astro hoặc Vite SSG) + **3D: three.js qua React Three Fiber + drei** (chốt ở P1) |
+| Landing | Build tĩnh riêng bằng Astro, component React + **3D: `three` dùng trực tiếp** (sửa 26/12/2026 theo design) |
 | Telegram | `aiogram` hoặc `python-telegram-bot` (chốt ở P3) |
 | Trading | API công khai Bybit v5 (`GET /v5/market/*`, không key) qua `httpx` tự viết, không thêm dependency (ADR-013); tài khoản giả lập trong Postgres (ADR-019); chỉ báo và backtest tự viết bằng `Decimal` (ADR-014); `lightweight-charts` cho biểu đồ. Chốt ở P4b (23/12/2026). |
 | Test | pytest, pytest-asyncio, testcontainers, hypothesis, Temporal `WorkflowEnvironment`, Vitest, Testing Library, Playwright |
@@ -534,9 +534,9 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 - SSH chỉ dùng key; firewall chỉ mở 80/443 ra internet; SSH và các dashboard nội bộ chỉ vào qua Tailscale (ADR-020).
 
 ### 12.4 Landing — 3D "for fun"
-- **Ý tưởng:** trang giới thiệu bản thân dạng 3D, phong cách **siêu anh hùng / bối cảnh giả tưởng**. Ví dụ: Khánh là một "kỹ sư siêu anh hùng" trong một thành phố tương lai; mỗi khu vực trong cảnh (kỹ năng, dự án, kinh nghiệm, liên hệ) là một điểm tương tác; cuộn trang thì camera bay qua từng khu vực.
+- **Ý tưởng:** trang giới thiệu bản thân dạng 3D, phong cách **siêu anh hùng / bối cảnh giả tưởng**. Ví dụ: Khánh là một "kỹ sư siêu anh hùng" trong một thành phố tương lai; mỗi khu vực trong cảnh (kỹ năng, dự án, kinh nghiệm, liên hệ) là một điểm tương tác. *Sửa ở v1.13:* theo `docs/design/personal-hub-design`, cảnh là một nhân vật bay ở đầu trang, nghiêng theo con trỏ; camera không bay khi cuộn, các khu vực là khung truyện tranh trong HTML.
 - **Nhân vật và bối cảnh phải tự sáng tạo.** Không dùng nhân vật, logo hay trang phục của Marvel, DC hoặc thương hiệu có bản quyền. Model 3D tự dựng hoặc lấy từ nguồn có giấy phép phù hợp (CC0 / CC-BY, ghi nguồn), ghi giấy phép trong `landing/CREDITS.md`.
-- **Kỹ thuật:** React Three Fiber + drei, nhúng như một "island" trong trang tĩnh. Model dạng glTF nén (Draco/meshopt) cộng texture KTX2.
+- **Kỹ thuật:** `three` dùng trực tiếp, nhúng như một "island" trong trang tĩnh. Nhân vật dựng bằng code từ hình khối, không có file model hay texture.
 - **Hiệu năng và khả năng truy cập (bắt buộc):**
   - Nội dung chữ (tên, giới thiệu, dự án, liên hệ) **nằm trong HTML**, để SEO và trình đọc màn hình đọc được. Cảnh 3D chỉ là lớp trang trí.
   - Cảnh 3D **tải lười** (sau khi chữ đã hiện); tổng dung lượng asset 3D ≤ ~5 MB.
@@ -564,6 +564,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 ---
 
 ## 14. Nhật ký thay đổi
+- v1.13: landing theo design mới (Khánh duyệt trong `docs/plan-ui.md`, 26/12/2026): `three` dùng trực tiếp thay React Three Fiber + drei, nhân vật dựng bằng code thay glTF, bỏ camera bay khi cuộn. §6, §12.4.
 - v1.12: chốt staging ở P6 (§8, §12.3, §15 dòng 2): VPS Hostinger KVM 2 (8 GB), quản trị qua Tailscale, VPS tự kéo bản phát hành (23/12/2026, ADR-007, ADR-020, ADR-021).
 - v1.11: trading chuyển sang **paper trên giá công khai**; bỏ API key và đặt lệnh testnet (Khánh, 23/12/2026, ADR-019). §4, §4.1, §6, §8, §9, §10.5, §10.6.
 - v1.10: chốt stack quan sát ở P5 (§6, §8): thêm Tempo cho trace, cảnh báo qua bot Telegram riêng, trần RAM cụm quan sát 1,5 GB (23/12/2026, ADR-017, ADR-018).

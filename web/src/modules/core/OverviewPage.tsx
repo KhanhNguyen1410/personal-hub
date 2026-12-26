@@ -1,19 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { apiFetch } from "../../hub/auth/api";
 import { logoutAll } from "../../hub/auth/session";
-
-interface Me {
-  username: string;
-  scopes: string[];
-}
+import { useMe } from "../../hub/auth/useMe";
 
 export function OverviewPage() {
   const navigate = useNavigate();
-  const me = useQuery({
-    queryKey: ["me"],
-    queryFn: async () => (await (await apiFetch("/api/core/v1/me")).json()) as Me,
-  });
+  const me = useMe();
 
   async function onLogoutAll() {
     await logoutAll();

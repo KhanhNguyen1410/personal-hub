@@ -31,11 +31,11 @@ export const DEMO: RegistryService = {
 
 export const LEARNING: RegistryService = {
   name: "learning",
-  title: "Học tập",
+  title: "Learning",
   order: 10,
   status: "available",
   menu: [
-    { label: "Kanban", path: "/hub/learning/tasks" },
+    { label: "Bảng việc", path: "/hub/learning/tasks" },
     { label: "Ghi chú", path: "/hub/learning/notes" },
     { label: "Tài liệu", path: "/hub/learning/documents" },
   ],

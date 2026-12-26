@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { ProblemError } from "../../hub/auth/problem";
 import { createNote, deleteNote, getNote, type Note, updateNote } from "./api";
 import { errorText, noteKey, notesKey } from "./board";
+import { LearningPage } from "./LearningPage";
 
 const CONFLICT = "Ghi chú đã được sửa ở nơi khác.";
 const SAVE_FAILED = "Không lưu được.";
@@ -151,8 +152,8 @@ function Editor({ noteId, initial }: { noteId: string | null; initial: Saved }) 
   }
 
   return (
-    <section>
-      <h1>{noteId === null ? "Ghi chú mới" : "Sửa ghi chú"}</h1>
+    <LearningPage>
+      <h2>{noteId === null ? "Ghi chú mới" : "Sửa ghi chú"}</h2>
       {message && <p role="alert">{message}</p>}
       {conflict && (
         <button type="button" onClick={onShowLatest}>
@@ -186,7 +187,7 @@ function Editor({ noteId, initial }: { noteId: string | null; initial: Saved }) 
           {justSaved && <span role="status">Đã lưu</span>}
         </div>
       </form>
-    </section>
+    </LearningPage>
   );
 }
 

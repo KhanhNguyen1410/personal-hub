@@ -84,6 +84,15 @@ export function menuItem(page: Page, name: string) {
   return page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name });
 }
 
+/** A page of one service: the sidebar opens the service, a tab opens the page. */
+export async function openTab(page: Page, service: string, tab: string): Promise<void> {
+  await menuItem(page, service).click();
+  await page
+    .getByRole("navigation", { name: `Trong ${service}` })
+    .getByRole("link", { name: tab })
+    .click();
+}
+
 /** Docker Compose runs from the repository root, one level above `web/` where Playwright runs. */
 function compose(...args: string[]): void {
   execFileSync("docker", [...COMPOSE, ...args], { cwd: "..", stdio: "pipe" });

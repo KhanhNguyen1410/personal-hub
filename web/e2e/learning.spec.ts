@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loggedIn, menuItem, reload } from "./support";
+import { loggedIn, openTab, reload } from "./support";
 
 // WATCH: the dev DB is not cleaned between runs, so every record has a unique title and each test
 // deletes what it made. Every confirm() (delete, leaving an unsaved note) is accepted.
@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 
 test("kanban: add, move with the keyboard, survives reload", async ({ page }) => {
   const title = unique("card");
-  await menuItem(page, "Kanban").click();
+  await openTab(page, "Learning", "Bảng việc");
   const todo = page.getByRole("region", { name: "Cần làm" });
   const doing = page.getByRole("region", { name: "Đang làm" });
 
@@ -43,7 +43,7 @@ test("kanban: add, move with the keyboard, survives reload", async ({ page }) =>
 
 test("note: save markdown, hostile html stays inert", async ({ page }) => {
   const title = unique("note");
-  await menuItem(page, "Ghi chú").click();
+  await openTab(page, "Learning", "Ghi chú");
   await page.getByRole("link", { name: "Ghi chú mới" }).click();
 
   await page.getByLabel("Tiêu đề").fill(title);
@@ -64,7 +64,7 @@ test("note: save markdown, hostile html stays inert", async ({ page }) => {
 
 test("two tabs editing one note: the second save is told, not lost", async ({ page, context }) => {
   const title = unique("conflict");
-  await menuItem(page, "Ghi chú").click();
+  await openTab(page, "Learning", "Ghi chú");
   await page.getByRole("link", { name: "Ghi chú mới" }).click();
   await page.getByLabel("Tiêu đề").fill(title);
   await page.getByRole("button", { name: "Lưu" }).click();
@@ -94,7 +94,7 @@ test("two tabs editing one note: the second save is told, not lost", async ({ pa
 test("document: upload then download gives the same bytes", async ({ page }) => {
   const name = `Báo cáo e2e ${Date.now()}.pdf`;
   const bytes = Buffer.from(Array.from({ length: 4096 }, (_, index) => (index * 7) % 256));
-  await menuItem(page, "Tài liệu").click();
+  await openTab(page, "Learning", "Tài liệu");
 
   await page
     .getByLabel("Chọn tệp")

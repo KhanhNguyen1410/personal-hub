@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tổng quan – Personal Hub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#3F44CF}a:hover{color:#1B1F4B}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #5A5FF0;outline-offset:2px}
+@media(max-width:760px){.svc{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}.svc>*{padding:14px 16px 18px!important}.svc img{height:104px!important}}
+.row:hover{background:#F8F9FD}
+input::placeholder{color:#666A92;opacity:1}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 940px; background: #FFFFFF; color: #1B1F4B; font-family: 'Be Vietnam Pro', sans-serif; font-size: 16px; line-height: 1.55">
+  <div style="flex: 1 1 240px; background: #F4F5FB; display: flex; flex-direction: column"><dc-import name="ThanhBen" active="home" hint-size="100%,100%" style="flex: 1; display: flex"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px clamp(20px, 4vw, 64px) 56px">
+    <div style="max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px">
+
+      <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px">
+        <h1 style="margin: 0; font-size: 32px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em">Thứ Bảy, 26 tháng 12</h1>
+        <form style="flex: 0 1 440px; display: flex; align-items: center; gap: 8px; background: #F4F5FB; border-radius: 14px; padding: 4px 4px 4px 18px">
+          <label for="ask" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Hỏi trợ lý</label>
+          <input id="ask" type="text" placeholder="Hỏi ghi chú, việc hoặc quy trình" style="flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; font: inherit; color: #1B1F4B">
+          <button type="button" aria-label="Gửi câu hỏi" style="width: 44px; height: 44px; border: 0; border-radius: 11px; background: #1B1F4B; display: grid; place-items: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </form>
+      </header>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 48px 64px; align-items: flex-start">
+        <section style="flex: 3 1 420px; min-width: 0">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; margin-bottom: 20px">
+            <h2 style="margin: 0; font-size: 21px; font-weight: 700">Kế hoạch tối nay</h2>
+            <span style="color: #53577F; font-size: 15px">{{ left }}</span>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{ plan }}" as="t" hint-placeholder-count="3">
+              <button type="button" class="row" onClick="{{ t.toggle }}" aria-pressed="{{ t.done }}" style="display: grid; grid-template-columns: 56px 28px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 8px; border: 0; border-top: 1px solid #E3E5F1; background: transparent; font: inherit; color: #1B1F4B; text-align: left; cursor: pointer">
+                <span style="color: #53577F; font-variant-numeric: tabular-nums">{{ t.at }}</span>
+                <span aria-hidden="true" style="width: 24px; height: 24px; border-radius: 50%; border: 2px solid {{ t.ring }}; background: {{ t.fill }}; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></span>
+                <span><span style="display: block; font-weight: 600; font-size: 17px; text-decoration: {{ t.deco }}">{{ t.name }}</span><span style="display: block; color: #53577F; font-size: 15px">{{ t.from }}</span></span>
+                <span style="color: #53577F; font-size: 15px">{{ t.mins }} phút</span>
+              </button>
+            </sc-for>
+          </div>
+          <div style="border-top: 1px solid #E3E5F1; padding-top: 14px"><button type="button" style="min-height: 44px; padding: 0 14px 0 8px; border: 0; border-radius: 10px; background: transparent; color: #3F44CF; font: inherit; font-weight: 600; cursor: pointer">Xếp lại kế hoạch</button></div>
+        </section>
+
+        <section style="flex: 2 1 340px; min-width: 0">
+          <h2 style="margin: 0 0 20px; font-size: 21px; font-weight: 700">Cần bạn quyết định</h2>
+          <sc-if value="{{ waiting }}" hint-placeholder-val="{{ true }}">
+            <div style="background: #FFF3CF; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+              <p style="margin: 0; font-size: 18px; line-height: 1.4; font-weight: 700">Chạy migration cho core service?</p>
+              <p style="margin: 0">Quy trình triển khai đang dừng ở bước 4 trên 6. Migration thêm 2 bảng, không xoá dữ liệu.</p>
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px">
+                <button type="button" onClick="{{ approve }}" style="min-height: 44px; padding: 0 22px; border: 0; border-radius: 11px; background: #1B1F4B; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">Duyệt</button>
+                <button type="button" onClick="{{ reject }}" style="min-height: 44px; padding: 0 20px; border: 1.5px solid #1B1F4B; border-radius: 11px; background: transparent; color: #1B1F4B; font: inherit; font-weight: 600; cursor: pointer">Từ chối</button>
+                <a href="Engine.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 8px; font-weight: 600; color: #1B1F4B">Xem chi tiết</a>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ decided }}" hint-placeholder-val="{{ false }}">
+            <div style="background: #F4F5FB; border-radius: 18px; padding: 24px">
+              <p style="margin: 0; font-size: 18px; font-weight: 700">{{ result }}</p>
+              <p style="margin: 6px 0 10px">Không còn việc nào chờ bạn.</p>
+              <button type="button" onClick="{{ undo }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; color: #3F44CF; font: inherit; font-weight: 600; cursor: pointer">Hoàn tác</button>
+            </div>
+          </sc-if>
+        </section>
+      </div>
+
+      <section>
+        <h2 style="margin: 0 0 20px; font-size: 21px; font-weight: 700">Dịch vụ</h2>
+        <div class="svc" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px">
+          <a href="Learning.dc.html" style="display: flex; flex-direction: column; background: #DDF2FC; border-radius: 18px; padding: 20px 22px 22px; color: #1B1F4B; text-decoration: none">
+            <img src="../assets/img/learning.png" alt="" style="width: 100%; max-width: 150px; height: 136px; object-fit: contain; align-self: center">
+            <span style="font-size: 19px; font-weight: 700; margin-top: 10px">Learning</span><span>3 việc đang làm</span></a>
+          <a href="Trading.dc.html" style="display: flex; flex-direction: column; background: #FFF3CF; border-radius: 18px; padding: 20px 22px 22px; color: #1B1F4B; text-decoration: none">
+            <img src="../assets/img/trading.png" alt="" style="width: 100%; max-width: 150px; height: 136px; object-fit: contain; align-self: center">
+            <span style="font-size: 19px; font-weight: 700; margin-top: 10px">Trading</span><span>42 trên 100 lệnh giấy</span></a>
+          <a href="Engine.dc.html" style="display: flex; flex-direction: column; background: #E6E7FD; border-radius: 18px; padding: 20px 22px 22px; color: #1B1F4B; text-decoration: none">
+            <img src="../assets/img/engine.png" alt="" style="width: 100%; max-width: 150px; height: 136px; object-fit: contain; align-self: center">
+            <span style="font-size: 19px; font-weight: 700; margin-top: 10px">Auto engine</span><span>1 đang chạy, 1 chờ duyệt</span></a>
+          <div style="display: flex; flex-direction: column; border: 2px dashed #C9CCE4; border-radius: 18px; padding: 18px 20px 20px">
+            <img src="../assets/img/studio.png" alt="" style="width: 100%; max-width: 150px; height: 136px; object-fit: contain; align-self: center">
+            <span style="font-size: 19px; font-weight: 700; margin-top: 10px">Studio</span><span style="color: #53577F">Làm sau cùng</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { done: { 0: true }, d: null }; }
+  renderVals() {
+    const T = [['20:00', 'Đọc lại code xác thực JWT', 'Learning, từ bảng việc', 45], ['20:45', 'Viết test cho API gateway', 'Learning, từ bảng việc', 45], ['21:30', 'Xem kết quả lệnh giấy trong tuần', 'Trading, nhắc hằng tuần', 30]];
+    const done = this.state.done;
+    const left = T.reduce((s, t, i) => s + (done[i] ? 0 : t[3]), 0);
+    return {
+      plan: T.map((t, i) => ({ at: t[0], name: t[1], from: t[2], mins: t[3], done: !!done[i], ring: done[i] ? '#0B7F7A' : '#A9ADCB', fill: done[i] ? '#0B7F7A' : '#FFFFFF', deco: done[i] ? 'line-through' : 'none', toggle: () => this.setState({ done: { ...done, [i]: !done[i] } }) })),
+      left: left ? 'Còn ' + left + ' phút' : 'Xong hết rồi',
+      waiting: !this.state.d, decided: !!this.state.d, result: this.state.d,
+      approve: () => this.setState({ d: 'Đã duyệt. Migration đang chạy.' }), reject: () => this.setState({ d: 'Đã từ chối. Quy trình dừng lại.' }), undo: () => this.setState({ d: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

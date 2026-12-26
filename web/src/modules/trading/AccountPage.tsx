@@ -1,7 +1,8 @@
 import { type Account, type Position, useAccount } from "./api";
 import { amount, NONE, percent, when } from "./format";
 import { KillSwitchPanel } from "./KillSwitchPanel";
-import { PaperBadge, SideText } from "./PaperBadge";
+import { SideText } from "./PaperBadge";
+import { TradingPage } from "./TradingPage";
 
 const COLUMNS = ["Cặp", "Chiều", "Khối lượng", "Entry", "Mark", "SL", "TP", "Lãi/lỗ tạm tính"];
 
@@ -98,11 +99,7 @@ function AccountDetails({ account }: { account: Account }) {
 export function AccountPage() {
   const account = useAccount();
   return (
-    <section>
-      <div className="page-title">
-        <h1>Tài khoản</h1>
-        <PaperBadge />
-      </div>
+    <TradingPage>
       {account.isError && (
         <p role="alert">
           {account.data
@@ -116,6 +113,6 @@ export function AccountPage() {
         haltedAt={account.data?.risk.halted_at ?? null}
       />
       {account.data && <AccountDetails account={account.data} />}
-    </section>
+    </TradingPage>
   );
 }

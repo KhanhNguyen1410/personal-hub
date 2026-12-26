@@ -1,11 +1,18 @@
+import { availableParallelism } from "node:os";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+
+// WATCH: Vitest mở một worker cho mỗi nhân, mỗi worker giữ cả một jsdom. Máy 22 nhân mà ít RAM thì
+// hết bộ nhớ trước, và test đỏ ngẫu nhiên vì chờ quá một giây.
+const MAX_TEST_WORKERS = 6;
 
 // LEARN: base "/hub/" vì SPA phục vụ dưới /hub/ (gateway route PathPrefix(`/hub`)); asset cũng
 // phải nằm dưới tiền tố đó.
 export default defineConfig({
   base: "/hub/",
   plugins: [react()],
+  // WATCH: mặc định Vite nhúng file dưới 4 KB thành `data:`, mà CSP của Hub chặn phông dạng đó.
+  build: { assetsInlineLimit: 0 },
   server: {
     // Dev: gọi API qua gateway đang chạy; cert tự ký nên không verify.
     proxy: { "/api": { target: "https://localhost:8443", secure: false } },
@@ -13,6 +20,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    maxWorkers: Math.min(MAX_TEST_WORKERS, availableParallelism()),
     setupFiles: ["tests/setup.ts"],
     // e2e/*.spec.ts belong to Playwright, not Vitest.
     include: ["tests/**/*.test.{ts,tsx}"],

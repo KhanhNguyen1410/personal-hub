@@ -24,6 +24,7 @@
 | P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
+| UI: dựng lại giao diện | 🟡 Bước 1/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -47,6 +48,21 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-26 · UI / Bước 1: token, phông, thanh bên
+- **Đã làm:** thanh bên mới dựng từ registry, menu con thành tab trong trang, token màu và phông tự phục vụ, component chung ở `web/src/hub/ui/`, bỏ giao diện tối, `make web-shots`. Đổi nhãn menu theo design. Spec v1.13 (landing, mục 3 của plan). Lưu ý: `docs/notes/ui/step-01-shell.md`.
+- **File đã đổi:** `web/`, `deploy/registry*.yaml`, `manifest.py` của learning, `Makefile`, `docs/`.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; bật stack kèm Temporal rồi `make e2e`.
+- **Bằng chứng:** RED `8 failed | 10 passed` (chưa có tab, "Auto engine", chân thanh bên). Sau khi viết: vitest `143 passed` 4/4 lần, coverage 96,59%; `make e2e` `21 passed (1.5m)`, gồm hai test mới (phông qua CSP thật; đăng xuất được và không cuộn ngang ở 390px). Ảnh: `docs/design/shots/step-1/`.
+- **Đã gặp:** e2e lượt đầu 3 đỏ: một tên link chưa đổi, Temporal chưa bật, một lần chạm giới hạn đăng nhập (lượt sau xanh). Vitest đỏ ngẫu nhiên vì quá nhiều worker so với RAM, code cũ cũng bị; đã giới hạn 6 worker.
+- **Lệch so với plan:** nhánh tách từ đầu PR #20 vì PR chưa merge; `tile` và `Today` của `HubModule` để sang Bước 2.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (phần Python chỉ đổi một nhãn, đã chạy test của learning và core liên quan).
+- **Hạ tầng dev:** stack đã `make down`, giữ volume. E2e để lại dữ liệu mẫu trong DB dev, kill switch vẫn **bật** như trước.
+- **Bước tiếp theo:** Bước 2 (đăng nhập và Tổng quan), phiên mới. PR #20 vẫn chờ đo RAM (sau 09:50 UTC 27/12).
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | giới hạn worker của Vitest | Không |
 
 ### 2026-12-26 · P6: CI chạy song song
 - **Đã làm:** tách job `check` (chạy lần lượt, 40–46 phút) thành `changes`, `static`, `tests` (2 máy), `coverage`, `stack`, `obs`, `paper`; `check` giữ tên và chỉ xét kết quả (`hub_tools/ci_verdict.py`). `paper` chạy ở PR khi đụng trading và phần nó dựa vào, luôn chạy trên `main` trước khi đăng image. Lưu ý: `docs/notes/p6/ci-parallel.md`.

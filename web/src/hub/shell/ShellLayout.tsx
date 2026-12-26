@@ -1,7 +1,11 @@
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useApprovals } from "../approvals/api";
 import { logout } from "../auth/session";
+import { useMe } from "../auth/useMe";
 import { Menu } from "../registry/Menu";
+import { Button } from "../ui/Button";
+import { HexIcon } from "../ui/HexIcon";
+import { Logo } from "../ui/Logo";
 import { NotificationBell } from "./NotificationBell";
 
 /** Pages of the Hub itself, not of a service: always there, whatever the registry says. */
@@ -12,13 +16,9 @@ function HubMenu() {
       <ul>
         <li>
           <Link to="/approvals" className="menu-item">
-            Duyệt
-            {pending > 0 && <span className="badge">{pending}</span>}
-          </Link>
-        </li>
-        <li>
-          <Link to="/security" className="menu-item">
-            Bảo mật
+            <HexIcon tone="coral" />
+            <span className="menu-item__label">Auto engine</span>
+            {pending > 0 && <span className="menu-item__note">{pending} chờ</span>}
           </Link>
         </li>
       </ul>
@@ -26,8 +26,9 @@ function HubMenu() {
   );
 }
 
-export function ShellLayout() {
+function AccountFoot() {
   const navigate = useNavigate();
+  const username = useMe().data?.username;
 
   async function onLogout() {
     await logout();
@@ -35,19 +36,36 @@ export function ShellLayout() {
   }
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields, there are none here.
+    <div role="group" aria-label="Tài khoản" className="sidebar__foot">
+      <NotificationBell />
+      <Link to="/security">Bảo mật</Link>
+      <span className="sidebar__user">
+        <span className="avatar" aria-hidden="true">
+          {username?.charAt(0)}
+        </span>
+        <span className="sidebar__name">{username}</span>
+      </span>
+      <Button variant="text" onClick={onLogout}>
+        Đăng xuất
+      </Button>
+    </div>
+  );
+}
+
+export function ShellLayout() {
+  return (
     <div className="shell">
-      <header>
-        <strong>Personal Hub</strong>
-        <div className="shell__actions">
-          <NotificationBell />
-          <button type="button" onClick={onLogout}>
-            Đăng xuất
-          </button>
-        </div>
-      </header>
       <aside className="sidebar">
-        <HubMenu />
-        <Menu />
+        <Link to="/" className="sidebar__brand" activeProps={{ "aria-current": undefined }}>
+          <Logo />
+          Personal Hub
+        </Link>
+        <div className="sidebar__nav">
+          <Menu />
+          <HubMenu />
+        </div>
+        <AccountFoot />
       </aside>
       <main>
         <Outlet />

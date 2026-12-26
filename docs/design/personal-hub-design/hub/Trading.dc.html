@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trading – Personal Hub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#3F44CF}a:hover{color:#1B1F4B}
+a:focus-visible,button:focus-visible{outline:3px solid #5A5FF0;outline-offset:2px}
+.cw{overflow-x:auto;direction:rtl;scrollbar-width:none}.cw svg{direction:ltr}
+@media(max-width:760px){.cw svg{width:660px!important}}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1340px; background: #FFFFFF; color: #1B1F4B; font-family: 'Be Vietnam Pro', sans-serif; font-size: 16px; line-height: 1.5">
+  <div style="flex: 1 1 240px; background: #F4F5FB; display: flex; flex-direction: column"><dc-import name="ThanhBen" active="trading" hint-size="100%,100%" style="flex: 1; display: flex"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px clamp(20px, 4vw, 64px) 56px">
+    <div style="max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px">
+      <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px">
+        <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px"><h1 style="margin: 0; font-size: 32px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em">Trading</h1><span style="color: #53577F">Bybit, lệnh giấy. Số liệu mẫu.</span></div>
+        <button type="button" onClick="{{ toggleBot }}" aria-pressed="{{ botOn }}" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 18px; border: 1.5px solid #1B1F4B; border-radius: 12px; background: #FFFFFF; color: #1B1F4B; font: inherit; font-weight: 700; cursor: pointer"><span aria-hidden="true" style="width: 38px; height: 22px; border-radius: 11px; background: {{ swBg }}; display: flex; align-items: center; justify-content: {{ swPos }}; padding: 3px; box-sizing: border-box"><span style="width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></span>{{ botLabel }}</button>
+      </header>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 32px 40px; align-items: stretch">
+        <section style="flex: 3 1 480px; min-width: 0">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 24px; margin-bottom: 12px">
+            <div><h2 style="margin: 0; font-size: 17px; font-weight: 600">BTCUSDT, nến 1 giờ</h2><div style="font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em">96.480</div></div>
+            <p style="margin: 0; min-height: 24px; font-size: 15px; color: #53577F" aria-live="polite">{{ tip }}</p>
+          </div>
+          <div class="cw"><svg viewBox="0 0 760 400" role="img" aria-label="Biểu đồ nến BTCUSDT với hai vùng thanh lý, điểm vào 96.400, cắt lỗ 95.600 và chốt lời 97.600" style="display: block; width: 100%; height: auto; font-family: 'Be Vietnam Pro', sans-serif" onMouseLeave="{{ clear }}">
+            <sc-for list="{{ grid }}" as="g" hint-placeholder-count="5"><g><line x1="0" x2="640" y1="{{ g.y }}" y2="{{ g.y }}" stroke="#E9EBF5" stroke-width="1"/><text x="0" y="{{ g.ty }}" font-size="13" fill="#53577F">{{ g.label }}</text></g></sc-for>
+            <sc-for list="{{ zones }}" as="z" hint-placeholder-count="6"><rect x="60" width="580" y="{{ z.y }}" height="{{ z.h }}" fill="{{ z.c }}"/></sc-for>
+            <text x="632" y="{{ zt1 }}" text-anchor="end" font-size="13" font-weight="600" fill="#6B4700">Vùng thanh lý phía trên</text>
+            <text x="632" y="{{ zt2 }}" text-anchor="end" font-size="13" font-weight="600" fill="#6B4700">Vùng thanh lý phía dưới</text>
+            <sc-for list="{{ levels }}" as="l" hint-placeholder-count="3"><g><line x1="60" x2="646" y1="{{ l.y }}" y2="{{ l.y }}" stroke="#1B1F4B" stroke-width="1.500" stroke-dasharray="6 4"/><text x="654" y="{{ l.t1 }}" font-size="13" fill="#1B1F4B">{{ l.name }}</text><text x="654" y="{{ l.t2 }}" font-size="15" font-weight="700" fill="#1B1F4B">{{ l.v }}</text></g></sc-for>
+            <sc-for list="{{ candles }}" as="k" hint-placeholder-count="30"><g onMouseEnter="{{ k.enter }}"><rect x="{{ k.hx }}" y="0" width="19" height="380" fill="{{ k.hover }}"/><line x1="{{ k.x }}" x2="{{ k.x }}" y1="{{ k.hi }}" y2="{{ k.lo }}" stroke="{{ k.c }}" stroke-width="2"/><rect x="{{ k.bx }}" y="{{ k.top }}" width="11" height="{{ k.h }}" rx="2" fill="{{ k.fill }}" stroke="{{ k.c }}" stroke-width="2"/></g></sc-for>
+            <text x="70" y="398" font-size="13" fill="#53577F">25/12, 15:00</text><text x="640" y="398" text-anchor="end" font-size="13" fill="#53577F">26/12, 20:00</text>
+          </svg></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 12px; font-size: 14px; color: #53577F">
+            <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 14px; box-sizing: border-box; border: 2px solid #0B8F87; border-radius: 2px"></span>Nến tăng</span>
+            <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 14px; background: #E8563F; border-radius: 2px"></span>Nến giảm</span>
+            <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 22px; height: 12px; background: linear-gradient(90deg, #FFF0C2, #FFC02A)"></span>Khối lượng chờ thanh lý, đậm là nhiều</span>
+          </div>
+        </section>
+
+        <aside style="flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+          <div style="background: #FFF3CF; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+            <h2 style="margin: 0; font-size: 20px; line-height: 1.35; font-weight: 700">Tín hiệu mua BTCUSDT</h2>
+            <p style="margin: 0">Giá vừa quét đáy 95.620 rồi quay lại vùng thanh lý. OI giảm, funding về gần&nbsp;0.</p>
+            <dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; font-variant-numeric: tabular-nums"><dt>Vào lệnh</dt><dd style="margin: 0; font-weight: 700">96.400</dd><dt>Cắt lỗ</dt><dd style="margin: 0; font-weight: 700">95.600</dd><dt>Chốt lời 1,5R</dt><dd style="margin: 0; font-weight: 700">97.600</dd></dl>
+            <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 10px"><button type="button" onClick="{{ take }}" style="min-height: 46px; padding: 0 20px; border: 0; border-radius: 11px; background: #1B1F4B; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">Vào lệnh giấy</button><button type="button" onClick="{{ skip }}" style="min-height: 46px; padding: 0 18px; border: 1.5px solid #1B1F4B; border-radius: 11px; background: transparent; color: #1B1F4B; font: inherit; font-weight: 600; cursor: pointer">Bỏ qua</button></div></sc-if>
+            <sc-if value="{{ act }}" hint-placeholder-val="{{ false }}"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><strong>{{ act }}</strong><button type="button" onClick="{{ undo }}" style="min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #1B1F4B; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer">Hoàn tác</button></div></sc-if>
+          </div>
+          <div><div style="display: flex; justify-content: space-between; align-items: baseline"><h3 style="margin: 0; font-size: 16px; font-weight: 600">OI, 24 giờ</h3><strong style="font-size: 20px">−3,2%</strong></div>
+            <svg viewBox="0 0 290 64" role="img" aria-label="OI giảm 3,2% trong 24 giờ" style="display: block; width: 100%; margin-top: 8px"><path d="M2 14L26 12 50 17 74 11 98 15 122 13 146 20 170 24 194 22 218 36 242 48 266 52 284 50V64H2z" fill="#5A5FF0" fill-opacity=".1"/><path d="M2 14L26 12 50 17 74 11 98 15 122 13 146 20 170 24 194 22 218 36 242 48 266 52 284 50" fill="none" stroke="#5A5FF0" stroke-width="2" stroke-linejoin="round"/><circle cx="284" cy="50" r="4" fill="#5A5FF0" stroke="#FFFFFF" stroke-width="2"/></svg></div>
+          <div><div style="display: flex; justify-content: space-between; align-items: baseline"><h3 style="margin: 0; font-size: 16px; font-weight: 600">Funding, 8 giờ một lần</h3><strong style="font-size: 20px">0,001%</strong></div>
+            <svg viewBox="0 0 290 64" role="img" aria-label="Funding giảm từ 0,011% về 0,001%" style="display: block; width: 100%; margin-top: 8px"><line x1="0" x2="290" y1="62" y2="62" stroke="#C9CCE4"/><g fill="#5A5FF0"><path d="M4 62V12a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v50zM41 62V18a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v44zM78 62V16a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v46zM115 62V26a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v36zM152 62V32a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v30zM189 62V44a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v18zM226 62V52a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v10zM263 62v-4h22v4z"/></g></svg></div>
+        </aside>
+      </div>
+
+      <section>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 24px; margin-bottom: 20px"><h2 style="margin: 0; font-size: 21px; font-weight: 700">Đã đủ điều kiện dùng tiền thật chưa?</h2><span style="font-weight: 600">Chưa, đạt 2 trên 4</span></div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px 36px">
+          <sc-for list="{{ gates }}" as="g" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 8px"><span style="display: flex; align-items: center; gap: 8px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="{{ g.dot }}" stroke="{{ g.ring }}" stroke-width="2"/><path d="{{ g.tick }}" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ g.name }}</span>
+              <span style="font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em">{{ g.v }}</span>
+              <span aria-hidden="true" style="height: 8px; border-radius: 4px; background: #E3E5F1; overflow: hidden"><span style="display: block; width: {{ g.w }}; height: 100%; border-radius: 4px; background: {{ g.bar }}"></span></span>
+              <span style="font-size: 15px; color: #53577F">{{ g.goal }}</span></div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin: 0 0 12px; font-size: 21px; font-weight: 700">Lệnh giấy gần đây</h2>
+        <div style="overflow-x: auto">
+        <table class="t" style="width: 100%; min-width: 640px; text-align: left">
+          <thead><tr><th scope="col" style="width: 24%; padding: 10px 8px; font-size: 14px; font-weight: 600; color: #53577F">Cặp</th><th scope="col" style="width: 26%; padding: 10px 8px; font-size: 14px; font-weight: 600; color: #53577F">Chiến lược</th><th scope="col" style="width: 16%; padding: 10px 8px; font-size: 14px; font-weight: 600; color: #53577F; text-align: right">Vào</th><th scope="col" style="width: 16%; padding: 10px 8px; font-size: 14px; font-weight: 600; color: #53577F; text-align: right">Ra</th><th scope="col" style="width: 18%; padding: 10px 8px; font-size: 14px; font-weight: 600; color: #53577F; text-align: right">Kết quả</th></tr></thead>
+          <tbody>
+          <tr><th scope="row" style="padding: 14px 8px; border-top: 1px solid #E3E5F1; font-weight: 600">BTCUSDT, mua</th><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1">Vùng thanh lý</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right">95.150</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right">96.050</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right; font-weight: 700; color: #0A6F69">+1,5R</td></tr>
+          <tr><th scope="row" style="padding: 14px 8px; border-top: 1px solid #E3E5F1; font-weight: 600">ETHUSDT, bán</th><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1">RSI</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right">3.420</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right">3.445</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right; font-weight: 700; color: #B93220">−1R</td></tr>
+          <tr><th scope="row" style="padding: 14px 8px; border-top: 1px solid #E3E5F1; font-weight: 600">BTCUSDT, mua</th><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1">Price action</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right">94.300</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right">95.050</td><td style="padding: 14px 8px; border-top: 1px solid #E3E5F1; text-align: right; font-weight: 700; color: #0A6F69">+1,5R</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1340}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { bot: true, act: null, h: -1 }; }
+  renderVals() {
+    const S = this.state, Y = (p) => +(370 - (p - 95200) / 2800 * 350).toFixed(1), f = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const C = [97180, 97060, 97250, 97340, 97210, 97290, 97120, 97160, 97010, 97090, 96940, 96870, 96960, 96810, 96720, 96790, 96640, 96700, 96530, 96420, 96480, 96290, 96110, 96180, 95960, 95820, 96050, 96260, 96330, 96480];
+    let prev = 97100;
+    const candles = C.map((c, i) => {
+      const o = prev; prev = c; const up = c >= o, hi = Math.max(o, c) + 40 + (i * 37 % 60), lo = i === 25 ? 95620 : Math.min(o, c) - 35 - (i * 53 % 55), x = 76 + i * 19, t = (15 + i) % 24;
+      return { x, hx: x - 9.5, bx: x - 5.5, hi: Y(hi), lo: Y(lo), top: Y(Math.max(o, c)), h: Math.max(3, +(Y(Math.min(o, c)) - Y(Math.max(o, c))).toFixed(1)), c: up ? '#0B8F87' : '#E8563F', fill: up ? '#FFFFFF' : '#E8563F', hover: S.h === i ? 'rgba(27,31,75,.07)' : 'transparent', enter: () => this.setState({ h: i }), text: t + ':00  mở ' + f(o) + ', cao ' + f(hi) + ', thấp ' + f(lo) + ', đóng ' + f(c) };
+    });
+    const Z = (a, b, c) => ({ y: Y(b), h: +(Y(a) - Y(b)).toFixed(1), c });
+    const L = (name, p) => ({ name, v: f(p), y: Y(p), t1: Y(p) - 3, t2: Y(p) + 14 });
+    const G = (name, v, w, goal, ok) => ({ name, v, w, goal, dot: ok ? '#0B7F7A' : '#FFFFFF', ring: ok ? '#0B7F7A' : '#8A8FB5', tick: ok ? 'M7.5 12.500l3 3L16.500 9' : 'M0 0', bar: ok ? '#0B7F7A' : '#1B1F4B' });
+    return {
+      candles, tip: S.h >= 0 ? candles[S.h].text : 'Chọn một nến để xem giá', clear: () => this.setState({ h: -1 }),
+      grid: [95500, 96000, 96500, 97000, 97500].map((p) => ({ y: Y(p), ty: Y(p) - 5, label: f(p) })),
+      zones: [Z(97500, 97560, '#FFF0C2'), Z(97560, 97680, '#FFD36B'), Z(97680, 97740, '#FFF0C2'), Z(95640, 95700, '#FFF0C2'), Z(95700, 95860, '#FFC02A'), Z(95860, 95940, '#FFE193')],
+      zt1: Y(97780), zt2: Y(95450),
+      levels: [L('Chốt lời', 97600), L('Vào lệnh', 96400), L('Cắt lỗ', 95600)],
+      gates: [G('Số lệnh giấy', '42', '42%', 'Cần ít nhất 100', false), G('Tỷ lệ thắng', '69%', '69%', 'Cần từ 75%', false), G('Profit factor', '1,62', '100%', 'Cần trên 1,3', true), G('Sụt vốn tối đa', '6,4%', '64%', 'Phải dưới 10%', true)],
+      botOn: S.bot, botLabel: S.bot ? 'Bot đang chạy' : 'Bot đang nghỉ', swBg: S.bot ? '#0B7F7A' : '#8A8FB5', swPos: S.bot ? 'flex-end' : 'flex-start', toggleBot: () => this.setState({ bot: !S.bot }),
+      open: !S.act, act: S.act, take: () => this.setState({ act: 'Đã vào lệnh giấy' }), skip: () => this.setState({ act: 'Đã bỏ qua' }), undo: () => this.setState({ act: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

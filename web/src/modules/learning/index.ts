@@ -1,3 +1,4 @@
+import "./learning.css";
 import { createRoute } from "@tanstack/react-router";
 import type { HubModule } from "../../hub/modules";
 import { DocumentsPage } from "./DocumentsPage";
@@ -8,6 +9,7 @@ import { TaskPage } from "./TaskPage";
 
 const learningModule: HubModule = {
   name: "learning",
+  tone: "sky",
   routes: (parent) => [
     createRoute({ getParentRoute: () => parent, path: "/learning/tasks", component: KanbanPage }),
     createRoute({

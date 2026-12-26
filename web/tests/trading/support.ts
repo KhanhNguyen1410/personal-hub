@@ -5,7 +5,7 @@ import { server } from "../setup";
 
 export const TRADING: RegistryService = {
   name: "trading",
-  title: "Giao dịch",
+  title: "Trading",
   order: 30,
   status: "available",
   menu: [

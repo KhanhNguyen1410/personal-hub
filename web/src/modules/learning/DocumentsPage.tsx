@@ -10,6 +10,7 @@ import {
   uploadDocument,
 } from "./api";
 import { documentsKey, errorText } from "./board";
+import { LearningPage } from "./LearningPage";
 
 const TOO_BIG = "Tệp lớn hơn 20 MB.";
 const EMPTY_FILE = "Tệp rỗng.";
@@ -83,8 +84,7 @@ export function DocumentsPage() {
   }
 
   return (
-    <section>
-      <h1>Tài liệu</h1>
+    <LearningPage>
       <label>
         Chọn tệp
         <input type="file" disabled={uploading} onChange={onPick} />
@@ -141,6 +141,6 @@ export function DocumentsPage() {
           Tải thêm
         </button>
       )}
-    </section>
+    </LearningPage>
   );
 }

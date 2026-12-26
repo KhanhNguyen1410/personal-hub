@@ -11,6 +11,7 @@ import {
   useNewRecoveryCodes,
   useStartDevice,
 } from "./api";
+import "./security.css";
 
 const MESSAGES: Record<string, string> = {
   "reauthentication-failed": "Sai mật khẩu hoặc mã. Mỗi mã chỉ dùng một lần, hãy chờ mã mới.",

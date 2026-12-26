@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Auto engine – Personal Hub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#3F44CF}a:hover{color:#1B1F4B}
+a:focus-visible,button:focus-visible{outline:3px solid #5A5FF0;outline-offset:2px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 980px; background: #FFFFFF; color: #1B1F4B; font-family: 'Be Vietnam Pro', sans-serif; font-size: 16px; line-height: 1.5">
+  <div style="flex: 1 1 240px; background: #F4F5FB; display: flex; flex-direction: column"><dc-import name="ThanhBen" active="engine" hint-size="100%,100%" style="flex: 1; display: flex"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px clamp(20px, 4vw, 64px) 56px">
+    <div style="max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px">
+      <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px">
+        <h1 style="margin: 0; font-size: 32px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em">Auto engine</h1>
+        <button type="button" style="min-height: 46px; padding: 0 22px; border: 0; border-radius: 12px; background: #1B1F4B; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">Chạy quy trình</button>
+      </header>
+      <div style="display: flex; flex-wrap: wrap; gap: 40px 56px; align-items: flex-start">
+        <section style="flex: 2 1 300px; min-width: 0">
+          <h2 style="margin: 0 0 14px; font-size: 19px; font-weight: 700">Quy trình</h2>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <sc-for list="{{ flows }}" as="w" hint-placeholder-count="5">
+              <button type="button" onClick="{{ w.pick }}" aria-pressed="{{ w.on }}" style="display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 14px 16px; border: 0; border-radius: 14px; background: {{ w.bg }}; color: #1B1F4B; font: inherit; text-align: left; cursor: pointer">
+                <span style="font-weight: 600">{{ w.name }}</span>
+                <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #4A4E78"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="{{ w.icon }}" fill="none" stroke="{{ w.ic }}" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ w.state }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="flex: 5 1 480px; min-width: 0">
+          <h2 style="margin: 0; font-size: 26px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em">{{ cur.name }}</h2>
+          <p style="margin: 6px 0 28px; color: #53577F">{{ cur.info }}</p>
+          <ol style="margin: 0; padding: 0; list-style: none">
+            <sc-for list="{{ steps }}" as="s" hint-placeholder-count="6">
+              <li style="display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 18px">
+                <span aria-hidden="true" style="display: flex; flex-direction: column; align-items: center"><span style="flex: none; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{ s.ring }}; background: {{ s.fill }}; color: {{ s.num }}; display: grid; place-items: center; font-size: 15px; font-weight: 700">{{ s.mark }}</span><span style="flex: 1; width: 2px; background: {{ s.line }}"></span></span>
+                <div style="padding: 3px 0 26px; min-width: 0">
+                  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px"><h3 style="margin: 0; font-size: 17px; font-weight: 600">{{ s.name }}</h3><span style="font-size: 15px; color: #53577F">{{ s.time }}</span></div>
+                  <p style="margin: 2px 0 0; font-size: 15px; color: #53577F">{{ s.by }}</p>
+                  <sc-if value="{{ s.gate }}" hint-placeholder-val="{{ false }}">
+                    <div style="margin-top: 14px; background: #FFF3CF; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+                      <p style="margin: 0; font-size: 17px; font-weight: 600">Thêm 2 bảng vào schema core. Không xoá dữ liệu.</p>
+                      <pre style="margin: 0; padding: 14px 16px; border-radius: 12px; background: #1B1F4B; color: #F1F2FC; font-family: 'JetBrains Mono', monospace; font-size: 14px; line-height: 1.7; overflow-x: auto">+ core.refresh_tokens
++ core.audit_events</pre>
+                      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px">
+                        <button type="button" onClick="{{ approve }}" style="min-height: 46px; padding: 0 22px; border: 0; border-radius: 11px; background: #1B1F4B; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">Duyệt</button>
+                        <button type="button" onClick="{{ reject }}" style="min-height: 46px; padding: 0 20px; border: 1.5px solid #1B1F4B; border-radius: 11px; background: transparent; color: #1B1F4B; font: inherit; font-weight: 600; cursor: pointer">Từ chối</button>
+                        <span style="font-size: 15px">Duyệt trên Telegram cũng được</span>
+                      </div>
+                    </div>
+                  </sc-if>
+                </div>
+              </li>
+            </sc-for>
+          </ol>
+          <sc-if value="{{ canUndo }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ undo }}" style="min-height: 44px; padding: 0; border: 0; background: transparent; color: #3F44CF; font: inherit; font-weight: 600; cursor: pointer">Hoàn tác quyết định</button></sc-if>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 0, d: null }; }
+  renderVals() {
+    const S = this.state, d = S.d;
+    const I = { wait: ['M7 3.500V7.500M7 10.500V10.600', '#8A5A00'], run: ['M7 1.500A5.500 5.500 0 1 1 1.500 7', '#4A4FE0'], ok: ['M2 7.500l3.500 3.500L12 3.500', '#0B7F7A'], bad: ['M3 3l8 8M11 3l-8 8', '#B93220'] };
+    // mỗi bước: tên, công cụ, thời gian; at = bước đang chạy (null: xong hết, hoặc hỏng ở bước bad)
+    const F = [
+      { name: 'Triển khai core service', state: d === 'ok' ? 'Đang chạy, bước 4/6' : d === 'no' ? 'Đã dừng theo yêu cầu' : 'Chờ bạn duyệt', k: d === 'ok' ? 'run' : d === 'no' ? 'bad' : 'wait', info: 'Bắt đầu lúc 19:52, chạy từ nhánh main', at: 3, bad: d === 'no', steps: [['Chạy test', 'Temporal', '2 phút 10 giây'], ['Đóng gói image', 'Temporal', '1 phút 32 giây'], ['Sao lưu cơ sở dữ liệu', 'Ansible', '24 giây'], ['Chạy migration', 'Ansible', d === 'ok' ? 'Đang chạy' : d === 'no' ? 'Đã từ chối' : 'Chờ 14 phút'], ['Khởi động lại service', 'Ansible', ''], ['Kiểm tra sức khoẻ và báo Telegram', 'Temporal', '']] },
+      { name: 'Quét dữ liệu Bybit', state: 'Đang chạy', k: 'run', info: 'Chạy mỗi 5 phút, lần này bắt đầu lúc 20:45', at: 1, steps: [['Lấy nến và funding', 'Temporal', '3 giây'], ['Lấy OI và vùng thanh lý', 'Temporal', 'Đang chạy'], ['Tính tín hiệu', 'Temporal', '']] },
+      { name: 'Lên kế hoạch buổi tối', state: 'Xong lúc 19:30', k: 'ok', info: 'Chạy lúc 19:30 mỗi ngày', at: 9, steps: [['Đọc bảng việc', 'Temporal', '1 giây'], ['Xếp việc vừa 2 giờ', 'Claude', '12 giây'], ['Gửi kế hoạch qua Telegram', 'Temporal', '1 giây']] },
+      { name: 'Tóm tắt tài liệu mới', state: 'Hỏng ở bước 2', k: 'bad', info: 'Chạy khi có tài liệu tải lên, lần cuối lúc 18:12', at: 1, bad: true, steps: [['Tách chữ từ PDF', 'Temporal', '6 giây'], ['Tóm tắt nội dung', 'Claude', 'Quá thời gian chờ, đã thử 3 lần'], ['Lưu thành ghi chú', 'Temporal', '']] },
+      { name: 'Sao lưu hằng đêm', state: 'Xong lúc 02:00', k: 'ok', info: 'Chạy lúc 02:00 mỗi ngày', at: 9, steps: [['Xuất cơ sở dữ liệu', 'Ansible', '41 giây'], ['Nén và kiểm tra bản sao', 'Ansible', '18 giây']] }];
+    const c = F[S.i];
+    return {
+      flows: F.map((w, k) => ({ name: w.name, state: w.state, icon: I[w.k][0], ic: I[w.k][1], on: k === S.i, bg: k === S.i ? '#E6E7FD' : 'transparent', pick: () => this.setState({ i: k }) })),
+      cur: c,
+      steps: c.steps.map((s, k) => {
+        const done = k < c.at, now = k === c.at, bad = now && c.bad, gate = S.i === 0 && now && !d;
+        return { name: s[0], by: s[1], time: s[2], gate, mark: done ? '✓' : bad ? '✕' : k + 1, ring: done ? '#0B7F7A' : bad ? '#B93220' : now ? '#1B1F4B' : '#A9ADCB', fill: done ? '#0B7F7A' : bad ? '#B93220' : gate ? '#FFC02A' : '#FFFFFF', num: done || bad ? '#FFFFFF' : now ? '#1B1F4B' : '#53577F', line: k === c.steps.length - 1 ? 'transparent' : done ? '#0B7F7A' : '#E3E5F1' };
+      }),
+      approve: () => this.setState({ d: 'ok' }), reject: () => this.setState({ d: 'no' }), undo: () => this.setState({ d: null }), canUndo: S.i === 0 && !!d
+    };
+  }
+}
+</script>
+</body>
+</html>

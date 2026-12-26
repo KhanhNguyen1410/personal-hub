@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { listNotes } from "./api";
 import { errorText, notesKey } from "./board";
+import { LearningPage } from "./LearningPage";
 
 export function NotesPage() {
   const query = useInfiniteQuery({
@@ -13,8 +14,7 @@ export function NotesPage() {
   const notes = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <section>
-      <h1>Ghi chú</h1>
+    <LearningPage>
       <Link to={"/learning/notes/new" as "/"}>Ghi chú mới</Link>
       {query.isError && <p role="alert">{errorText(query.error, "Không tải được ghi chú.")}</p>}
       <ul className="note-list">
@@ -36,6 +36,6 @@ export function NotesPage() {
           Tải thêm
         </button>
       )}
-    </section>
+    </LearningPage>
   );
 }

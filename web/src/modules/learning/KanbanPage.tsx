@@ -5,6 +5,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { createTask, listTasks, type Task, type TaskStatus } from "./api";
 import { COLUMNS, type Column, columnKey, errorText, isOverdue, itemsOf, withItems } from "./board";
 import { dropCard } from "./drop";
+import { LearningPage } from "./LearningPage";
 
 const MOVE_FAILED = "Không chuyển được, đã tải lại bảng.";
 const ADD_FAILED = "Không thêm được task.";
@@ -134,8 +135,7 @@ export function KanbanPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
-    <section>
-      <h1>Kanban</h1>
+    <LearningPage>
       {notice && <p role="alert">{notice}</p>}
       <DragDropContext onDragEnd={(result) => handleDrop(client, result, setNotice)}>
         <div className="board">
@@ -144,6 +144,6 @@ export function KanbanPage() {
           ))}
         </div>
       </DragDropContext>
-    </section>
+    </LearningPage>
   );
 }

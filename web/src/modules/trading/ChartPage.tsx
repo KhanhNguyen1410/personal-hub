@@ -12,7 +12,8 @@ import { CandleChart } from "./CandleChart";
 import { candlePoints, positionLines, priceDecimals, tradeMarkers } from "./chartData";
 import { amount, when } from "./format";
 import { INTERVAL_LABELS } from "./labels";
-import { PaperBadge, SideText } from "./PaperBadge";
+import { SideText } from "./PaperBadge";
+import { TradingPage } from "./TradingPage";
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT"] as const;
 type Pair = (typeof SYMBOLS)[number];
@@ -104,11 +105,7 @@ export function ChartPage() {
   const lastPrice = loaded?.at(-1)?.close;
 
   return (
-    <section>
-      <div className="page-title">
-        <h1>Biểu đồ</h1>
-        <PaperBadge />
-      </div>
+    <TradingPage>
       <div className="chart-bar">
         <Choice legend="Cặp" options={SYMBOLS} value={symbol} onChange={setSymbol} />
         <Choice
@@ -147,6 +144,6 @@ export function ChartPage() {
       <p className="chart-note">
         Giá công khai của Bybit, giờ Việt Nam. Vị thế và tiền là giả lập.
       </p>
-    </section>
+    </TradingPage>
   );
 }

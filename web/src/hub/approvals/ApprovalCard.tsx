@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ProblemError } from "../auth/problem";
+import { Button } from "../ui/Button";
 import {
   type Approval,
   type ApprovalStatus,
@@ -100,12 +101,12 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
           <p className="approval__countdown">Còn {countdown(left)}</p>
           <div className="approval__actions">
             {/* Khoá cả hai nút tới khi có kết quả: chặn bấm đúp (bài học P2). */}
-            <button type="button" disabled={decide.isPending} onClick={() => choose("approve")}>
+            <Button variant="primary" disabled={decide.isPending} onClick={() => choose("approve")}>
               Duyệt
-            </button>
-            <button type="button" disabled={decide.isPending} onClick={() => choose("reject")}>
+            </Button>
+            <Button disabled={decide.isPending} onClick={() => choose("reject")}>
               Từ chối
-            </button>
+            </Button>
           </div>
         </>
       ) : (

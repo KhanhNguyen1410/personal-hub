@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { isRunning, loggedIn, menuItem, startService, stopService } from "./support";
+import { isRunning, loggedIn, openTab, startService, stopService } from "./support";
 
 // Needs `make e2e-seed-trading`. No trading-worker: the kill switch records the halt and, with
 // Temporal stopped, the API must say that closing positions has NOT started (503).
@@ -55,7 +55,7 @@ test("trading: the chart draws the candles of the chosen pair and says it is pap
     return route.fulfill({ json: candles(symbol, query.get("interval") ?? "", close) });
   });
   await loggedIn(page);
-  await menuItem(page, "Biểu đồ").click();
+  await openTab(page, "Trading", "Biểu đồ");
 
   const btc = page.getByRole("figure", { name: /Nến 15m của BTCUSDT, giá mới nhất 50100\.5/ });
   await expect(btc.locator("canvas").first()).toBeVisible();
@@ -69,7 +69,7 @@ test("trading: the chart draws the candles of the chosen pair and says it is pap
 
 test("trading: journal, detail, then the kill switch without Temporal", async ({ page }) => {
   await loggedIn(page);
-  await menuItem(page, "Nhật ký lệnh").click();
+  await openTab(page, "Trading", "Nhật ký lệnh");
 
   const closed = page
     .getByRole("row")
@@ -81,7 +81,7 @@ test("trading: journal, detail, then the kill switch without Temporal", async ({
   await expect(steps).toContainText("Đã thấy stop-loss");
   await expect(steps).toContainText("Đóng vị thế");
 
-  await menuItem(page, "Tài khoản").click();
+  await openTab(page, "Trading", "Tài khoản");
   if (isRunning("temporal")) {
     stoppedTemporal = true;
     stopService("temporal");

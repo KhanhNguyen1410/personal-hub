@@ -164,7 +164,7 @@ test("menu shows how many approvals are pending", async () => {
   serveApprovals([approval(), approval({ id: "00000000-0000-4000-8000-0000000000b3" })]);
   renderAt("/hub/core");
 
-  const link = await screen.findByRole("link", { name: /Duyệt/ });
+  const link = await screen.findByRole("link", { name: /Auto engine/ });
 
-  expect(await within(link).findByText("2")).toBeVisible();
+  expect(await within(link).findByText("2 chờ")).toBeVisible();
 });

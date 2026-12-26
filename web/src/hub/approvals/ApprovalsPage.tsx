@@ -1,5 +1,6 @@
 import { ApprovalCard } from "./ApprovalCard";
 import { useApprovals } from "./api";
+import "./approvals.css";
 
 export function ApprovalsPage() {
   const approvals = useApprovals();
@@ -12,7 +13,7 @@ export function ApprovalsPage() {
   );
   return (
     <section className="approvals">
-      <h1>Duyệt</h1>
+      <h1>Auto engine</h1>
       {approvals.isSuccess && items.length === 0 && <p>Không có yêu cầu nào.</p>}
       {items.map((approval) => (
         <ApprovalCard key={approval.id} approval={approval} />

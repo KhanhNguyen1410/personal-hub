@@ -10,9 +10,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "shots": "playwright test --config playwright.visual.config.ts"
   },
   "dependencies": {
+    "@fontsource/be-vietnam-pro": "^6.0.0",
+    "@fontsource/jetbrains-mono": "^6.0.0",
     "@hello-pangea/dnd": "^18.0.1",
     "@tanstack/react-query": "^5.108.8",
     "@tanstack/react-router": "^1.171.0",

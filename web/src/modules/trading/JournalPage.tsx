@@ -2,7 +2,8 @@ import { Fragment, useState } from "react";
 import { type Trade, type TradeStatus, useTrade, useTrades } from "./api";
 import { amount, when } from "./format";
 import { EVENT_LABELS, STATUS_LABELS } from "./labels";
-import { PaperBadge, SideText } from "./PaperBadge";
+import { SideText } from "./PaperBadge";
+import { TradingPage } from "./TradingPage";
 
 const COLUMNS = [
   "Thời gian",
@@ -98,11 +99,7 @@ export function JournalPage() {
     : [...pinned, ...listed.filter((trade) => !pinned.some((p) => p.id === trade.id))];
 
   return (
-    <section>
-      <div className="page-title">
-        <h1>Nhật ký lệnh</h1>
-        <PaperBadge />
-      </div>
+    <TradingPage>
       <label>
         Trạng thái{" "}
         <select value={status} onChange={(e) => setStatus(e.target.value as TradeStatus | "")}>
@@ -150,6 +147,6 @@ export function JournalPage() {
           Tải thêm
         </button>
       )}
-    </section>
+    </TradingPage>
   );
 }

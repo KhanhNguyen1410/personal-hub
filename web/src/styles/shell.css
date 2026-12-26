@@ -1,0 +1,260 @@
+.shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.shell > main {
+  width: 100%;
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: 40px clamp(20px, 4vw, 64px) 56px;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  height: 100dvh;
+  padding: 24px 16px;
+  background: var(--surface);
+  font-size: 15px;
+}
+.sidebar a {
+  color: var(--ink);
+}
+.sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+}
+/* WATCH: chỉ phần menu được cuộn. Đặt overflow lên cả .sidebar thì bảng thông báo bị cắt mất. */
+.sidebar__nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sidebar__nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: 10px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.menu-item:focus-visible {
+  outline-offset: -3px;
+}
+.menu-item[aria-current="page"] {
+  background: var(--white);
+  font-weight: 700;
+}
+.menu-item--down {
+  color: var(--muted);
+  cursor: default;
+}
+.menu-item__label {
+  flex: 1;
+}
+.menu-item__note {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sidebar__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 10px;
+}
+.sidebar__foot > a {
+  padding: 0 4px;
+}
+.sidebar__foot > a,
+.sidebar__foot .button--text {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  text-decoration: underline;
+  justify-self: end;
+}
+.sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-weight: 600;
+}
+.sidebar__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--teal);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.bell {
+  position: relative;
+}
+.bell__button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.badge {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--saffron);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.bell__panel {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  width: 22rem;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+}
+.bell__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bell__panel li button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  text-align: left;
+  font-weight: 400;
+}
+.bell__panel li[data-unread="true"] button {
+  background: var(--sky-soft);
+}
+.bell__panel li span {
+  color: var(--muted);
+  font-size: 0.9em;
+  white-space: pre-line;
+}
+
+/* The login page keeps this until step 2 of docs/plan-ui.md rebuilds it. */
+.login {
+  display: grid;
+  gap: 16px;
+  max-width: 400px;
+  margin: 15vh auto;
+  padding: 0 20px;
+}
+.login form,
+.login label {
+  display: grid;
+  gap: 8px;
+}
+.login form {
+  gap: 22px;
+}
+
+/* Phone: brand and account on the first row, the menu scrolls sideways under them. */
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .sidebar {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    height: auto;
+    padding: 12px 16px;
+  }
+  .sidebar__brand {
+    gap: 8px;
+    padding: 0;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .sidebar__nav {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sidebar__nav ul {
+    flex-direction: row;
+    margin: 0;
+  }
+  .menu-item {
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .sidebar__foot {
+    display: flex;
+    gap: 6px;
+    padding: 0;
+  }
+  .sidebar__user {
+    display: none;
+  }
+  .bell {
+    position: static;
+  }
+  .bell__panel {
+    top: 64px;
+    right: 16px;
+    bottom: auto;
+    left: 16px;
+    width: auto;
+  }
+}

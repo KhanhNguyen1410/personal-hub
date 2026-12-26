@@ -1,0 +1,41 @@
+.approvals {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+.approval {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.approval[data-status="pending"] {
+  border-color: var(--saffron);
+}
+.approval h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+.approval__details {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.5rem;
+}
+.approval__details dt {
+  font-weight: 600;
+  display: inline;
+}
+.approval__details dt::after {
+  content: ": ";
+}
+.approval__details dd {
+  display: inline;
+  margin: 0;
+}
+.approval__countdown {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.approval__actions {
+  display: flex;
+  gap: 0.5rem;
+}

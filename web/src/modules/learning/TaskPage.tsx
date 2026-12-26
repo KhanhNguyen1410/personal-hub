@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ProblemError } from "../../hub/auth/problem";
 import { deleteTask, getTask, type Task, updateTask } from "./api";
 import { errorText, taskKey } from "./board";
+import { LearningPage } from "./LearningPage";
 
 const CONFLICT = "Task đã được sửa ở nơi khác.";
 const SAVE_FAILED = "Không lưu được.";
@@ -118,8 +119,8 @@ function TaskEditor({ taskId }: { taskId: string }) {
   }
 
   return (
-    <section>
-      <h1>Sửa task</h1>
+    <LearningPage>
+      <h2>Sửa việc</h2>
       {message && <p role="alert">{message}</p>}
       {conflict && (
         <button type="button" onClick={onShowLatest}>
@@ -155,6 +156,6 @@ function TaskEditor({ taskId }: { taskId: string }) {
           {saved && <span role="status">Đã lưu</span>}
         </div>
       </form>
-    </section>
+    </LearningPage>
   );
 }

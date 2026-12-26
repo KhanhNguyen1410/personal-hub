@@ -1,36 +1,20 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { modules } from "../modules";
+import { HexIcon, type Tone } from "../ui/HexIcon";
+import { StateMessage } from "../ui/StateMessage";
+import { ownsPath, routerPath } from "./paths";
 import { type RegistryService, useRegistry } from "./useRegistry";
 
-const HUB_PREFIX = "/hub";
-const MIN_ENTRIES_FOR_SUBMENU = 2;
-
-/** Menu paths come from the manifest and include `/hub`; the router's basepath already adds it. */
-function routerPath(path: string): string {
-  return path.startsWith(HUB_PREFIX) ? path.slice(HUB_PREFIX.length) || "/" : path;
-}
-
 function target(service: RegistryService): string {
-  return service.menu[0]?.path ?? `${HUB_PREFIX}/${service.name}`;
+  return service.menu[0]?.path ?? `/hub/${service.name}`;
 }
 
-/** A service with several pages lists them under its title; with one page the title is enough. */
-function SubMenu({ service }: { service: RegistryService }) {
-  return (
-    <ul aria-label={service.title} className="submenu">
-      {service.menu.map((entry) => (
-        <li key={entry.path}>
-          <Link to={routerPath(entry.path) as "/"} className="menu-item menu-item--sub">
-            {entry.label}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
+function toneOf(service: RegistryService): Tone {
+  return modules.find((module) => module.name === service.name)?.tone ?? "neutral";
 }
 
-function MenuItem({ service }: { service: RegistryService }) {
+function MenuItem({ service, current }: { service: RegistryService; current: boolean }) {
   const down = service.status === "unavailable";
-  const hasSubMenu = !down && service.menu.length >= MIN_ENTRIES_FOR_SUBMENU;
   return (
     <li>
       {/* WATCH: `to` là đường dẫn động lấy từ registry nên TypeScript không kiểm được; ép kiểu. */}
@@ -38,30 +22,34 @@ function MenuItem({ service }: { service: RegistryService }) {
         to={routerPath(target(service)) as "/"}
         data-status={service.status}
         aria-disabled={down}
+        aria-current={current ? "page" : undefined}
         tabIndex={down ? -1 : undefined}
         onClick={(event) => {
           if (down) event.preventDefault();
         }}
         className={down ? "menu-item menu-item--down" : "menu-item"}
       >
-        {service.title}
-        {down && <span className="badge">unavailable</span>}
+        <HexIcon tone={toneOf(service)} />
+        <span className="menu-item__label">{service.title}</span>
+        {down && <span className="menu-item__note">Không phản hồi</span>}
       </Link>
-      {hasSubMenu && <SubMenu service={service} />}
     </li>
   );
 }
 
 export function Menu() {
   const registry = useRegistry();
+  // LEARN: `select` khiến component chỉ render lại khi pathname đổi, không phải mỗi lần router đổi
+  // trạng thái (đang tải, search param...). Selector của Redux/Zustand cũng theo ý này.
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   if (registry.isError && !registry.data) {
-    return <p role="alert">Không tải được menu.</p>;
+    return <StateMessage kind="error">Không tải được menu.</StateMessage>;
   }
   return (
     <nav aria-label="Menu">
       <ul>
         {registry.data?.map((service) => (
-          <MenuItem key={service.name} service={service} />
+          <MenuItem key={service.name} service={service} current={ownsPath(service, pathname)} />
         ))}
       </ul>
     </nav>

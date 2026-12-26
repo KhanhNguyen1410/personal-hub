@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ProblemError } from "../../hub/auth/problem";
+import { Button } from "../../hub/ui/Button";
 import { useKillSwitch, useReleaseKillSwitch } from "./api";
 import { when } from "./format";
 
@@ -58,14 +59,9 @@ export function KillSwitchPanel({
         </p>
       )}
       <div className="kill-switch__actions">
-        <button
-          type="button"
-          className="danger"
-          disabled={kill.isPending}
-          onClick={() => setConfirming(true)}
-        >
+        <Button variant="danger" disabled={kill.isPending} onClick={() => setConfirming(true)}>
           Bật kill switch
-        </button>
+        </Button>
         {halted && (
           <button type="button" disabled={release.isPending} onClick={onRelease}>
             Bật lại giao dịch
@@ -75,9 +71,9 @@ export function KillSwitchPanel({
       {confirming && (
         <div role="alertdialog" aria-label="Xác nhận kill switch" className="kill-switch__confirm">
           <p>Huỷ mọi lệnh chờ, đóng mọi vị thế theo giá thị trường và chặn lệnh mới?</p>
-          <button type="button" className="danger" onClick={onConfirm}>
+          <Button variant="danger" onClick={onConfirm}>
             Xác nhận dừng giao dịch
-          </button>
+          </Button>
           <button type="button" onClick={() => setConfirming(false)}>
             Huỷ
           </button>

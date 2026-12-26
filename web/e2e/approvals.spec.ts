@@ -14,7 +14,10 @@ test("approve from the Hub: the card leaves the pending state", async ({ page })
   requestApproval(title);
   await loggedIn(page);
 
-  await page.getByRole("navigation", { name: "Hub" }).getByRole("link", { name: /Duyệt/ }).click();
+  await page
+    .getByRole("navigation", { name: "Hub" })
+    .getByRole("link", { name: /Auto engine/ })
+    .click();
   const item = card(page, title);
   await item.getByRole("button", { name: "Duyệt" }).click();
 
