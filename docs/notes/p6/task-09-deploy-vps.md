@@ -123,3 +123,9 @@ Ansible mô tả **trạng thái muốn có**, không phải danh sách lệnh; 
 - **Kết quả (26/12/2026):** `596 rows and 0 documents restored and compared in 10 s`. Chưa có tài liệu nào vì staging còn mới, nên phần tài liệu mới chỉ được
   chứng minh trên máy ảo. Đây cũng là lần đầu khoá age thật của Khánh mở được một backup thật.
 - **Dễ sai:** mất khoá age riêng là mất **mọi** backup. Bản sao trong trình quản lý mật khẩu chính là để phòng việc này.
+
+## Bước 13: thử đăng nhập khi thiếu yếu tố thứ hai
+- **Làm gì:** nhập đúng mật khẩu nhưng sai mã 6 số.
+- **Vì sao:** đây chính là tình huống lộ mật khẩu. 2FA chỉ có giá trị nếu lúc đó người lạ vẫn đứng ngoài **và** mình biết chuyện.
+- **Kết quả (26/12/2026):** bị từ chối, và Hub tạo thông báo "Đúng mật khẩu nhưng sai mã 2FA".
+- **Nhớ:** thấy thông báo này mà không phải mình gõ nhầm thì mật khẩu đã lộ, đổi ngay. Sai mật khẩu thì không có thông báo này, vì bot dò bừa suốt ngày.

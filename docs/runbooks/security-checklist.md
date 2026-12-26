@@ -46,7 +46,7 @@ Lệnh `docker inspect` ở trên có `cut` để chỉ in **tên** biến. Đ�
 | HTTP chuyển sang HTTPS | `curl -sI http://staging.ndk-studio.tech` | 301 hoặc 308 | **VPS 26/12: đúng** |
 | Tên miền lạ không có route | `curl -sk -o /dev/null -w '%{http_code}' -H 'Host: la.example' https://staging.ndk-studio.tech` | `404` | **VPS 26/12: đúng** |
 | Route nội bộ bị chặn | `curl -s -o /dev/null -w '%{http_code}' -X POST https://staging.ndk-studio.tech/api/core/v1/auth/token` | `404` hoặc `405` của nginx, không phải `401`/`422` của `core` | **VPS 26/12: đúng** |
-| Thiếu mã 2FA thì không vào | đăng nhập chỉ bằng mật khẩu | 401 `mfa-required` | **máy ảo 25/12: đúng** |
+| Thiếu mã 2FA thì không vào | đăng nhập chỉ bằng mật khẩu | 401 `mfa-required` | VPS 26/12: đúng mật khẩu, sai mã thì bị từ chối (Khánh thử trên trình duyệt) |
 
 ## Dữ liệu và phục hồi
 
