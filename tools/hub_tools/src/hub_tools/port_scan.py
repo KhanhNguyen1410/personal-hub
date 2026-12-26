@@ -28,8 +28,10 @@ def open_ports(host: str, ports: Iterable[int], *, timeout: float) -> frozenset[
             known about the ports.
     """
     ports = list(ports)
+    # Once: hundreds of threads asking for the same name at a time overwhelm the resolver.
+    address = str(socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)[0][4][0])
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        answers = list(pool.map(lambda port: _knock(host, port, timeout), ports))
+        answers = list(pool.map(lambda port: _knock(address, port, timeout), ports))
     found = frozenset(port for port, answer in zip(ports, answers, strict=True) if answer is True)
     # WATCH: nhà mạng chặn vài cổng (7547, 30005) và trả "no route" riêng cho chúng. Chỉ tin đó là
     # "đóng" khi có cổng khác nối được; không thì chính đường tới máy chủ đang hỏng.

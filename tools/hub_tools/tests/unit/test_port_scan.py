@@ -3,6 +3,7 @@
 import errno
 import socket
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
@@ -41,6 +42,23 @@ def test_a_port_that_never_answers_is_closed(monkeypatch: pytest.MonkeyPatch) ->
 def test_an_unknown_name_is_an_error_and_not_a_closed_host() -> None:
     with pytest.raises(socket.gaierror):
         open_ports("no-such-host.invalid", [80], timeout=2)
+
+
+def test_the_name_is_looked_up_once_and_not_for_every_port(
+    listener: int, closed_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    names: list[object] = []
+    look_up = socket.getaddrinfo
+
+    def counted(host: str, *rest: Any, **options: Any) -> Any:
+        if host == "localhost":
+            names.append(host)
+        return look_up(LOCAL if host == "localhost" else host, *rest, **options)
+
+    monkeypatch.setattr(socket, "getaddrinfo", counted)
+
+    assert open_ports("localhost", [listener, closed_port], timeout=2) == frozenset({listener})
+    assert len(names) == 1
 
 
 def test_a_failure_of_this_machine_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
