@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage check test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot pull-images obs-up obs-smoke paper-smoke obs-down obs-logs
+.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage coverage-part coverage-merge check check-static test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot pull-images obs-up obs-smoke paper-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -24,6 +24,8 @@ help:
 	@echo "imports    check import boundaries"
 	@echo "coverage   run tests and enforce coverage thresholds"
 	@echo "check      lint, types, imports, ansible-check, coverage and the web checks"
+	@echo "check-static  the part of check that runs no Python test (its own CI job)"
+	@echo "coverage-part  half of the tests, for CI (part=ops|rest); coverage-merge judges both halves"
 	@echo "ansible-check  ansible-lint and a syntax check of deploy/ansible"
 	@echo "server-bootstrap  first contact with a new server: create the admin account (ip=<public address>)"
 	@echo "server-apply  provision the staging server (ip=<public address> only until SSH works over Tailscale)"
@@ -136,7 +138,22 @@ coverage:
 	uv run pytest --cov --cov-report=json:coverage.json --cov-report=
 	uv run python -m hub_tools.coverage_gate coverage.json
 
+# CI runs the tests on two machines. OPS_TESTS deploy and restore for real: a few slow tests that
+# take as long as all the others together.
+OPS_TESTS := tools/hub_tools/tests/integration
+coverage-part: export COVERAGE_FILE := .coverage.$(part)
+coverage-part:
+	uv run pytest --cov --cov-report= $(if $(filter ops,$(part)),$(OPS_TESTS),$(if $(filter rest,$(part)),--ignore=$(OPS_TESTS),$(error part must be ops or rest)))
+
+coverage-merge:
+	uv run coverage combine
+	uv run coverage json -o coverage.json
+	uv run python -m hub_tools.coverage_gate coverage.json
+
 check: lint types imports ansible-check coverage web-check
+
+# `make check` without the Python tests.
+check-static: lint types imports ansible-check web-check
 
 test:
 	uv run pytest $(TEST_PATHS)

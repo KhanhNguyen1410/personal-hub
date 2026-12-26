@@ -17,8 +17,8 @@ workflow (cả file)            chạy khi có event: push, pull_request
 Hai đường chạy của file này:
 
 ```text
-Pull request:   check          images-trial (build + quét, không đăng)     ← chạy song song
-Merge vào main: check → images (build + quét + đăng) → release (dời nhãn staging) → VPS tự kéo về
+Pull request:   7 job kiểm tra → check      images-trial (build + quét, không đăng)   ← chạy song song
+Merge vào main: 7 job kiểm tra → check → images (build + quét + đăng) → release (dời nhãn staging) → VPS tự kéo về
 ```
 
 | Trong `ci.yml` | JAVA≈ |
@@ -97,14 +97,20 @@ Có thể đặt `env` ở ba mức: cả file, một job, một step. Mức h�
 - `$REGISTRY`: trong lệnh shell, do bash thay lúc chạy.
 - `${{ env.REGISTRY }}`: trong YAML, ví dụ sau `with:`, do GitHub thay **trước** khi chạy.
 
-## 4. Job `check`: kiểm tra mọi thứ
+## 4. Các job kiểm tra, và `check` ở cuối
+
+Việc kiểm tra chia cho `changes`, `static`, `tests`, `coverage`, `stack`, `obs`, `paper`, mỗi job một máy. Vì sao chia như vậy: [ci-parallel.md](ci-parallel.md).
 
 ```yaml
 check:
+  needs: [changes, static, tests, coverage, stack, obs, paper]
+  if: always()
   runs-on: ubuntu-latest
-  timeout-minutes: 60
+  timeout-minutes: 5
 ```
 - `check` là tên job. Quy tắc bảo vệ `main` đòi đúng tên này, đổi tên là không merge được PR nào.
+- `if: always()`: chạy cả khi có job đỏ, để báo đỏ. Không có nó thì `check` bị skip, và GitHub coi skip là đạt.
+- `toJSON(needs)`: kết quả của mọi job thành một chuỗi JSON, `ci_verdict.py` đọc chuỗi đó.
 - `runs-on`: loại máy ảo. Máy trống, dùng xong bị xoá.
 - `timeout-minutes`: quá giờ thì huỷ, tránh lệnh bị treo.
 
@@ -124,20 +130,21 @@ check:
 | `setup-node` | cài Node theo số ghi trong `.nvmrc`, có cache npm |
 | `upload-artifact` | giữ lại file sau khi máy bị xoá, tải về được từ trang của lượt chạy |
 
-### Các bước `run`, theo thứ tự
+### Các bước `run`, qua các job
 
 | Bước | Làm gì |
 |---|---|
 | `npm ci`, `uv sync --locked` | cài đúng bản trong file lock; lock lệch thì báo lỗi, không tự sửa |
 | `pre-commit run --all-files` | chạy lại các hook, phòng khi ai đó commit mà bỏ qua hook |
 | scan history for secrets | gitleaks tìm bí mật trong cả lịch sử git |
-| `make check` | lint, type, ranh giới import, test, coverage, phần web |
+| `make check-static` | lint, type, ranh giới import, Ansible, phần web |
+| `make coverage-part`, `make coverage-merge` | hai nửa của test Python, rồi gộp coverage và so ngưỡng |
 | `hub_tools.env_file` | tạo `.env` cho máy CI, vì `.env` không nằm trong git |
 | **`make pull-images`** | **mới:** tải trước image từ ngoài, hỏng thì thử lại (mục 8) |
 | `make up`, `seed-*`, `db-provision` | dựng stack thật và nạp dữ liệu mẫu |
 | `make smoke`, `make engine-smoke` | gọi stack thật qua gateway; giết worker giữa chừng để thử Temporal |
 | `make e2e-up`, `make e2e` | dựng cấu hình cho e2e rồi lái trình duyệt thật bằng Playwright |
-| `make down`, `obs-up`, `obs-smoke`, `paper-smoke` | đổi sang stack quan sát với sàn giả, thử cảnh báo và lệnh giả lập |
+| `obs-up`, rồi `obs-smoke` hoặc `paper-smoke` | stack quan sát với sàn giả, thử cảnh báo (job `obs`) và lệnh giả lập (job `paper`) |
 
 ### `if: failure()`: chỉ chạy khi có bước hỏng
 ```yaml
@@ -229,10 +236,12 @@ trang của lượt chạy.
   nên lần thử sau không tải lại từ đầu.
 - **Vì sao nằm sau `env_file`:** Compose phải đọc `.env` mới hiểu được file cấu hình.
 - **Vì sao logic nằm ở `hub_tools/pull_images.py`:** YAML không có unit test. Để trong Python thì thử được trường hợp registry hỏng 2 lần rồi sống lại mà không cần registry hỏng thật.
-- **Nới `timeout-minutes` từ 50 lên 60:** lượt gần nhất của `check` mất 45,5 phút. Thêm tối đa 10 phút thử lại là chạm trần cũ.
-- **Chưa che được:** image nền trong Dockerfile (`FROM python`, `FROM node`) và image mà test trong `make check` tự tải. Docker Hub hỏng đúng lúc đó thì CI vẫn đỏ, chạy lại bằng tay.
+- **`timeout-minutes` của `stack`, `obs`, `paper`** có chừa tối đa 10 phút cho các lần thử lại.
+- **Chưa che được:** image nền trong Dockerfile (`FROM python`, `FROM node`) và image mà test Python tự tải. Docker Hub hỏng đúng lúc đó thì CI vẫn đỏ, chạy lại bằng tay.
 
-## 9. File thứ hai: `.github/actions/build-image/action.yml`
+## 9. Hai action trong repo
+
+`.github/actions/setup` cài Python, và Node nếu `node: "true"`; các job kiểm tra dùng chung. Dưới đây là `.github/actions/build-image`.
 
 `images-trial` và `images` cùng cần build rồi quét, nên phần chung tách ra đây, giống tách một private method.
 ```yaml
