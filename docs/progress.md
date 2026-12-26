@@ -7,12 +7,12 @@
 
 - **Phase:** P6 CI/CD + staging. Phần code đã merge qua PR #17 (`62e7864`, 25/12/2026), CI trên `main` xanh (run `51688775008`), 6 image và bản phát hành đã lên GHCR. Đã diễn tập trên máy ảo; Đã deploy lên VPS, còn nghiệm thu. Plan: [plan-p6.md](plan-p6.md).
 - **P5:** đã merge qua PR #15 (`0dcb02d`, 23/12/2026); CI của PR xanh (run `51345554265`, 20m11s) và trên `main` xanh (run `51350739159`, 18m18s), gồm lần đầu chạy bước quan sát và `make e2e` trên GitHub.
-- **P4b:** đã merge qua PR #16 (`e5d5dab`, 24/12/2026); CI của PR xanh (run `51477705871`, 35m47s), gồm `make e2e` 16 passed và `make paper-smoke` 4 passed; CI trên `main` xanh (run `51485754086`). Đã gộp vào `p6-staging`. Còn Task 6 bước 1, 2, 3, 6 của `plan-p4b.md`: chạy thật trên stack dev cùng Khánh. P4b thay cho nghiệm thu P4 trên sàn thật (ADR-019).
+- **P4b:** đã merge qua PR #16 (`e5d5dab`, 24/12/2026); CI của PR xanh (run `51477705871`, 35m47s), gồm `make e2e` 16 passed và `make paper-smoke` 4 passed; CI trên `main` xanh (run `51485754086`). Đã gộp vào `p6-staging`. Chạy thật cùng Khánh xong 26/12/2026, phase đã đóng. P4b thay cho nghiệm thu P4 trên sàn thật (ADR-019).
 - **Đang làm dở:** xem mục mới nhất bên dưới.
 
 **Việc còn chờ Khánh:** xem "Bước tiếp theo" của mục mới nhất.
 
-- **Lưu ý hạ tầng dev:** stack đã `make down`. Kill switch đang **bật** (halt `93ce333e`), workflow `trading.kill-switch.93ce333e-…` đang Running, chờ worker: khi worker chạy nó đóng vị thế trên tài khoản giả lập; sau snapshot sạch thì "Bật lại giao dịch" trên Hub. Nhật ký dev có 2 dòng `e2e_seed`.
+- **Lưu ý hạ tầng dev:** stack dev đang chạy (26/12/2026), kill switch đang **bật** (halt `fce0d4c1`, bài thử P4b); không còn vị thế, không workflow kill switch nào dở. Khánh bấm "Bật lại giao dịch" trên Hub khi muốn chạy tiếp.
 
 | Phase | Trạng thái | Plan |
 |---|---|---|
@@ -21,7 +21,7 @@
 | P2 Learning | ✅ Xong, PR #7 đã merge (`bf7646d`) | [plan-p2.md](plan-p2.md) |
 | P3 Engine + Telegram | ✅ Xong, PR #12 đã merge (`ed3e55e`) | [plan-p3.md](plan-p3.md) |
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên sàn được thay bằng P4b (ADR-019) | [plan-p4.md](plan-p4.md) |
-| P4b Paper trading | 🟡 Code xong, PR #16 đã merge (`e5d5dab`), CI xanh; còn chạy thật cùng Khánh (Task 6 bước 1, 2, 3, 6) | [plan-p4b.md](plan-p4b.md) |
+| P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
@@ -47,6 +47,23 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-26 · P4b / Task 6: chạy thật và đóng phase
+- **Đã làm:** stack dev với giá Bybit thật và bot Telegram thật. Khánh nhả kill switch cũ (`93ce333e`, "sạch"), duyệt ba tín hiệu trên điện thoại, bấm kill switch khi đang có vị thế.
+- **Bằng chứng** (tài khoản giả; PnL đã trừ phí, tính lại bằng tay khớp từng số lẻ):
+
+| Lệnh | Vào | Đóng | Lý do | PnL |
+|---|---|---|---|---|
+| long BTC 0.120 | 49807.359480 | 49251.30, 25/12 15:10 UTC | `stop_loss` | -73.26500912568 |
+| short ETH 3.77 | 1590.191898 | 1558.45, 26/12 03:56 UTC | `take_profit` | +113.138246484497 |
+| long BTC 0.121 | 49397.077440 | 49365.125, 26/12 13:24:23 UTC | `manual` (kill switch, dưới 1 giây) | -10.438869812382 |
+
+- **Quét bù:** worker tắt 25/12 14:34 → 26/12 13:22 UTC, trước cả hai lần chạm. Bật lại thì nó đóng cả hai trong vài giây; giờ đóng khớp với nến 1 phút công khai dò độc lập. Số dư cuối 10029.434367546435.
+- **Chạy liên tục 10,6 giờ (25/12):** 0 restart, 0 OOM, không cảnh báo nào `firing`, tuổi sync lớn nhất 48 giây (mẫu 30 giây). RAM worker 88–118/192 MiB; `telegram-bot` 140–167/192 MiB, trong đó cache khoảng 18 MiB. Giữ `mem_limit`. Phần lớn thời gian này đang `halted`, chưa có vị thế.
+- **`10006` vẫn có:** các lần xem được đều ở giây 10 của mốc 15 phút (`scan_market`, `/v5/market/kline`); một lượt 13:30 UTC phải retry cả activity. Lệnh và sync không ảnh hưởng. Giả thuyết: nhiều client gọi cùng lúc nến đóng; chưa chứng minh. Nếu khó chịu thì dời giờ quét.
+- **CHƯA kiểm:** nhìn tận mắt vị thế thật trên trang Biểu đồ trong lần chạy này (đã có e2e và ảnh chụp ngày 23/12).
+- **Chờ Khánh:** xoá key testnet và hai file `bybit_api_*` trong `var/secrets/`.
+- **Bước tiếp theo:** nghiệm thu nốt P6.
 
 ### 2026-12-26 · P6 / Task 9: tự cập nhật, rollback, CI tải trước image
 - **Đã làm:** PR #19 merge (`8ef2da0`), VPS tự cài. Thử `make rollback` rồi `make staging-resume retry=1` trên VPS. `backup-pull`, `restore-drill`, thử sai mã 2FA. Thêm `make pull-images` vào CI, nới `check` từ 50 lên 60 phút, viết `docs/notes/p6/ci-syntax.md`.
