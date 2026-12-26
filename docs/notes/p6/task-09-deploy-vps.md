@@ -87,7 +87,7 @@ Ansible mô tả **trạng thái muốn có**, không phải danh sách lệnh; 
 - **Kết quả thật (26/12/2026):** playbook `ok=62 changed=1 failed=0` (chỉ đổi timer, vì mọi thứ khác đã đúng từ bước 5). Deploy từ 05:07:42 tới trước
   05:09:48 UTC, khoảng 2 phút. `/` và `/hub/` trả 200, ba API trả 401 khi chưa đăng nhập, route nội bộ 404, chứng chỉ Let's Encrypt thật tới 26/03/2027.
 - **Quét đủ 65535 cổng từ laptop:** chỉ 80 và 443 mở. Hai cổng 7547 và 30005 trả "No route to host" thay vì hết giờ; đây là cổng quản trị router, nhiều khả
-  năng nhà mạng chặn dọc đường. `hub_tools.port_scan` dừng khi gặp trả lời này, nên lần đó phải quét bằng script tạm.
+  năng nhà mạng chặn dọc đường. `hub_tools.port_scan` khi đó dừng ở trả lời này nên phải quét bằng script tạm; đã sửa sau đó.
 
 ## Bước 10: tạo user và bật 2FA trên VPS
 - **Làm gì:** trong container `core`, chạy `create-user` rồi `enroll-mfa`.
@@ -95,3 +95,21 @@ Ansible mô tả **trạng thái muốn có**, không phải danh sách lệnh; 
 - **2FA là bắt buộc trên VPS** (`HUB_CORE_MFA_REQUIRED`): user chưa đăng ký thì đúng mật khẩu vẫn không vào được.
 - **Kiểm:** đăng nhập bằng mật khẩu + mã thì vào được; chỉ mật khẩu thì bị từ chối.
 - **Dễ sai:** không cất 10 mã khôi phục. Mất điện thoại mà không có chúng thì phải SSH vào VPS để đặt lại.
+- **Kết quả (26/12/2026):** Khánh đăng nhập được.
+
+## Bước 11: checklist bảo mật trên VPS
+- **Làm gì:** thử phá từ ngoài (SSH bằng root, bằng mật khẩu, qua IP công khai), rồi chạy một script `sudo` kiểm những thứ chỉ root thấy.
+- **Vì sao:** đọc cấu hình chỉ cho biết ta **định** làm gì. Gõ cửa thật mới biết máy **đang** làm gì.
+- **Các mục và ý nghĩa:**
+
+| Mục | Nếu sai thì sao |
+|---|---|
+| `age.key` là `400 root` | chương trình khác trên máy đọc được khoá, mở được mọi bí mật |
+| `/run/hub` là `tmpfs` (RAM) | bí mật đã giải mã nằm lại trên ổ đĩa, kể cả khi trả VPS |
+| log không có bí mật | ai đọc được log là có mật khẩu |
+| container **không** với tới laptop qua Tailscale, còn VPS thì có | một container bị chiếm thành cửa vào mạng riêng của mình |
+| bảng firewall họ `inet` | chỉ chặn IPv4, còn IPv6 mở toang |
+
+- **Thử cảnh báo:** cho kiểm tuổi backup chạy **trước** khi có backup nào. Tin `there is no backup at all` tới điện thoại. Cảnh báo chưa thử thì coi như chưa có.
+- **Backup đầu tiên:** `hub-20261226T052945Z-daily.tar`, 225 KB, mã hoá cho khoá của Khánh. Kiểm tuổi chạy lại thì đạt.
+- **Chưa kiểm:** quét IPv6 từ ngoài, vì laptop không có IPv6.

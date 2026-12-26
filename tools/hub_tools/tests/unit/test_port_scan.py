@@ -1,5 +1,6 @@
 """The scan must never call a port closed because the scan itself did not work."""
 
+import errno
 import socket
 from collections.abc import Iterator
 
@@ -50,6 +51,32 @@ def test_a_failure_of_this_machine_is_an_error(monkeypatch: pytest.MonkeyPatch) 
 
     with pytest.raises(OSError, match="Too many open files"):
         open_ports(LOCAL, [80], timeout=1)
+
+
+def unreachable_except(monkeypatch: pytest.MonkeyPatch, reachable: int | None) -> None:
+    connect = socket.create_connection
+
+    def filtered(address: tuple[str, int], timeout: float) -> socket.socket:
+        if address[1] != reachable:
+            raise OSError(errno.EHOSTUNREACH, "No route to host")
+        return connect(address, timeout=timeout)
+
+    monkeypatch.setattr(socket, "create_connection", filtered)
+
+
+def test_a_port_that_the_provider_blocks_does_not_stop_the_scan(
+    listener: int, closed_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    unreachable_except(monkeypatch, listener)
+
+    assert open_ports(LOCAL, [closed_port, listener], timeout=2) == frozenset({listener})
+
+
+def test_a_host_without_a_route_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    unreachable_except(monkeypatch, None)
+
+    with pytest.raises(OSError, match="No route to host"):
+        open_ports(LOCAL, [80, 443], timeout=1)
 
 
 @pytest.mark.parametrize(
