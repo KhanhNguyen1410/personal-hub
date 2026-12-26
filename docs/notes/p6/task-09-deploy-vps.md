@@ -113,3 +113,43 @@ Ansible mô tả **trạng thái muốn có**, không phải danh sách lệnh; 
 - **Thử cảnh báo:** cho kiểm tuổi backup chạy **trước** khi có backup nào. Tin `there is no backup at all` tới điện thoại. Cảnh báo chưa thử thì coi như chưa có.
 - **Backup đầu tiên:** `hub-20261226T052945Z-daily.tar`, 225 KB, mã hoá cho khoá của Khánh. Kiểm tuổi chạy lại thì đạt.
 - **Chưa kiểm:** quét IPv6 từ ngoài, vì laptop không có IPv6.
+
+## Bước 12: kéo backup về và khôi phục thử
+- **Làm gì:** `make backup-pull host=hub-staging`, rồi `make restore-drill`.
+- **Vì sao:** backup chỉ nằm trên VPS thì mất VPS là mất cả hai. Và backup chưa khôi phục thử thì chưa biết có dùng được không: file có thể hỏng, thiếu, hoặc
+  không mở được bằng khoá đang giữ.
+- **`restore-drill` làm gì:** giải mã bằng khoá age **riêng** trên laptop, dựng một Postgres tạm không có mạng, khôi phục vào đó, so số dòng và từng
+  tài liệu với danh sách ghi lúc backup, rồi xoá Postgres tạm. Không đụng tới dữ liệu trên VPS.
+- **Kết quả (26/12/2026):** `596 rows and 0 documents restored and compared in 10 s`. Chưa có tài liệu nào vì staging còn mới, nên phần tài liệu mới chỉ được
+  chứng minh trên máy ảo. Đây cũng là lần đầu khoá age thật của Khánh mở được một backup thật.
+- **Dễ sai:** mất khoá age riêng là mất **mọi** backup. Bản sao trong trình quản lý mật khẩu chính là để phòng việc này.
+
+## Bước 13: thử đăng nhập khi thiếu yếu tố thứ hai
+- **Làm gì:** nhập đúng mật khẩu nhưng sai mã 6 số.
+- **Vì sao:** đây chính là tình huống lộ mật khẩu. 2FA chỉ có giá trị nếu lúc đó người lạ vẫn đứng ngoài **và** mình biết chuyện.
+- **Kết quả (26/12/2026):** bị từ chối, và Hub tạo thông báo "Đúng mật khẩu nhưng sai mã 2FA".
+- **Nhớ:** thấy thông báo này mà không phải mình gõ nhầm thì mật khẩu đã lộ, đổi ngay. Sai mật khẩu thì không có thông báo này, vì bot dò bừa suốt ngày.
+
+## Bước 14: để một PR tự lên staging
+- **Làm gì:** merge PR #19 rồi không đụng gì vào VPS nữa. CI trên `main` đăng bản phát hành, `hub-deploy.timer` thấy bản mới và tự cài.
+- **Vì sao:** bước 9 chỉ chứng minh cài được lên máy trống. Bước này chứng minh đường đi hằng ngày: đổi bản khi đã có bản đang chạy và có dữ liệu.
+- **Vì sao VPS tự kéo mà CI không đẩy:** CI đẩy thì GitHub phải giữ khoá vào VPS. VPS tự kéo thì không ai ngoài mạng riêng cần đường vào.
+- **Kết quả (26/12/2026, giờ UTC):** merge 06:47:37, CI trên `main` xong 07:28:50, timer chạy 07:29:30, cài xong 07:31:25. `current` là `8ef2da0`,
+  `previous` là `7508b00`. `/` và `/hub/` 200, API của `core`, `learning`, `trading` 401 khi chưa đăng nhập, route nội bộ 404, chứng chỉ hợp lệ.
+- **`previous` có giá trị từ lúc này**, nên giờ `make rollback` mới có bản để quay về.
+- **CI đỏ một lần trước đó:** Docker Hub trả `502 Bad Gateway` khi tải image Grafana. Đọc log để biết đỏ vì code hay vì hạ tầng: vì hạ tầng thì
+  `gh run rerun --failed`, vì code thì sửa.
+- **Dễ sai:** gọi một route không có cũng trả 404 y như service hỏng. Muốn biết service sống thì gọi route có thật và chờ 401.
+
+## Bước 15: thử rollback trên VPS
+- **Làm gì:** `make rollback`, kiểm web, rồi `make staging-resume retry=1` và chờ VPS tự cài lại bản mới. Trong lúc đó gọi web liên tục để đo gián đoạn.
+- **Vì sao:** bản mới có lỗi mà kiểm tra sức khoẻ không thấy thì phải tự tay quay về. Đường lui phải được thử lúc bình thường, không phải lúc đang có sự cố.
+- **Rollback làm gì:** đổi image về bản trước, **tạm dừng** tự cập nhật và đánh dấu bản vừa bỏ là `failed`. Không tạm dừng thì 2 phút sau timer lại cài đúng bản lỗi.
+- **Rollback không làm gì:** không lùi migration. Vì vậy migration phải tương thích với bản liền trước. Lần này hai bản không khác migration, nên việc đó
+  **chưa** được chứng minh trên VPS.
+- **Hai cách bật lại:** `make staging-resume` bỏ qua bản `failed` và chờ bản sau, dùng khi bản đó lỗi thật. Thêm `retry=1` thì cài lại chính nó, dùng khi
+  thử như lần này hoặc khi lỗi nằm ở VPS.
+- **Kết quả (26/12/2026, giờ UTC):** rollback 09:44:24 tới 09:45:45, web gián đoạn khoảng 10–15 giây (502 rồi không trả lời). Bật lại lúc 09:46:00, về
+  `8ef2da0` lúc 09:49:32, gồm chờ timer và một backup trước khi cài; lượt này chỉ thấy một nhịp 502. Có thêm hai lần gọi lẻ không trả lời
+  ở `/hub/`, chưa rõ do VPS hay mạng ở nhà.
+- **Kiểm:** sau mỗi lần đổi, `/` và `/hub/` 200, ba API 401. `make staging-status` cuối cùng: `updates: on`, không còn dòng `failed`.

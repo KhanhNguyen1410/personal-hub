@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 from hub_tools.release_manifest import IMAGES, REGISTRY
@@ -12,6 +13,9 @@ REPO_ROOT = Path(__file__).parents[4]
 BUILD_ACTION = REPO_ROOT / ".github/actions/build-image/action.yml"
 PINNED = re.compile(r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
 PUBLISHING = {"images", "release"}
+# What `check` waits for: everything a pull request must pass.
+CHECKED = {"changes", "static", "tests", "coverage", "stack", "obs", "paper"}
+SMOKE_STACK = {"obs": "make obs-smoke", "paper": "make paper-smoke"}
 ONLY_MAIN = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 
 
@@ -28,8 +32,8 @@ def script(job: dict[str, Any]) -> str:
     return "\n".join(step["run"] for step in job["steps"] if "run" in step)
 
 
-def run_commands() -> list[str]:
-    return [step["run"] for step in ci()["jobs"]["check"]["steps"] if "run" in step]
+def run_commands(job: str) -> list[str]:
+    return [step["run"] for step in ci()["jobs"][job]["steps"] if "run" in step]
 
 
 def make_recipe(target: str) -> str:
@@ -39,7 +43,7 @@ def make_recipe(target: str) -> str:
 
 
 def test_ci_reprovisions_the_running_stack_before_smoke_testing_it() -> None:
-    commands = run_commands()
+    commands = run_commands("stack")
     # `profile=web` keeps the landing running, so unrouted paths answer 404 instead of 502.
     up = 'make up profile="web learning engine trading"'
 
@@ -48,8 +52,19 @@ def test_ci_reprovisions_the_running_stack_before_smoke_testing_it() -> None:
     assert commands.index("make db-provision") < commands.index("make smoke")
 
 
+@pytest.mark.parametrize("job", ["stack", *SMOKE_STACK])
+def test_ci_pulls_the_images_before_it_starts_any_stack(job: str) -> None:
+    commands = run_commands(job)
+    pull = commands.index("make pull-images")
+    starts = [i for i, c in enumerate(commands) if c.startswith(("make up ", "make obs-up"))]
+
+    # Compose reads .env, and this step writes it.
+    assert commands.index("uv run python -m hub_tools.env_file") < pull < min(starts)
+    assert "hub_tools.pull_images" in make_recipe("pull-images")
+
+
 def test_ci_runs_the_engine_acceptance_without_telegram() -> None:
-    commands = run_commands()
+    commands = run_commands("stack")
     up = next(command for command in commands if command.startswith("make up "))
 
     # The worker needs its client in core before a workflow asks for a token.
@@ -60,7 +75,7 @@ def test_ci_runs_the_engine_acceptance_without_telegram() -> None:
 
 
 def test_ci_starts_the_trading_api_without_the_worker() -> None:
-    commands = run_commands()
+    commands = run_commands("stack")
     ups = [command for command in commands if command.startswith("make up ")]
 
     assert ups == ['make up profile="web learning engine trading"']
@@ -68,7 +83,7 @@ def test_ci_starts_the_trading_api_without_the_worker() -> None:
 
 
 def test_ci_seeds_the_trading_journal_before_the_browser_tests() -> None:
-    commands = run_commands()
+    commands = run_commands("stack")
 
     assert commands.index("make e2e-up") < commands.index("make e2e-seed-trading")
     assert commands.index("make e2e-seed-trading") < commands.index("make e2e")
@@ -78,33 +93,63 @@ def test_the_e2e_stack_includes_the_trading_api() -> None:
     assert "--profile trading " in make_recipe("e2e-up")
 
 
-def test_ci_proves_the_alert_chain_on_the_smoke_stack_after_the_browser_tests() -> None:
-    commands = run_commands()
+@pytest.mark.parametrize(("job", "smoke"), SMOKE_STACK.items())
+def test_each_acceptance_has_a_smoke_stack_of_its_own(job: str, smoke: str) -> None:
+    steps = ci()["jobs"][job]["steps"]
+    commands = run_commands(job)
 
-    order = [
-        "make e2e",
-        "make down",
-        "make obs-up",
-        "make obs-smoke",
-        "make paper-smoke",
-        "make obs-logs",
-    ]
-    assert [command for command in commands if command in order] == order
-
-
-def test_ci_prints_the_smoke_logs_only_when_it_fails() -> None:
-    steps = ci()["jobs"]["check"]["steps"]
-    logs = next(step for step in steps if step.get("run") == "make obs-logs")
-
-    assert logs["if"] == "failure()"
+    # Never beside the dev stack: both publish the same ports.
+    assert not any(command.startswith("make up") for command in commands)
+    assert commands[-3:] == ["make obs-up", smoke, "make obs-logs"]
+    assert steps[-1]["if"] == "failure()"
 
 
 def test_only_the_smoke_stack_ever_starts_the_worker() -> None:
     # `obs-up` is the one way in: it refuses any exchange host but the fake one.
-    commands = run_commands()
-
-    assert not any("trading-worker" in command for command in commands)
+    assert not any("trading-worker" in script(job) for job in ci()["jobs"].values())
     assert "hub_tools.obs_stack up" in make_recipe("obs-up")
+
+
+def test_check_waits_for_every_job_and_judges_them_even_after_a_failure() -> None:
+    check = ci()["jobs"]["check"]
+
+    assert set(check["needs"]) == CHECKED
+    # GitHub counts a skipped required check as passed: without this, a red job would allow a merge.
+    assert check["if"] == "always()"
+    verdict = check["steps"][-1]
+    assert verdict["env"] == {"NEEDS": "${{ toJSON(needs) }}"}
+    assert verdict["run"].endswith("hub_tools/ci_verdict.py")
+
+
+def test_only_the_paper_acceptance_can_be_left_out() -> None:
+    jobs = ci()["jobs"]
+
+    assert [name for name in CHECKED if "if" in jobs[name]] == ["paper"]
+    assert jobs["paper"]["if"] == "needs.changes.outputs.paper == 'true'"
+    assert jobs["paper"]["needs"] == "changes"
+
+
+def test_the_two_halves_of_the_tests_share_one_coverage_gate() -> None:
+    jobs = ci()["jobs"]
+
+    assert jobs["tests"]["strategy"]["matrix"]["part"] == ["ops", "rest"]
+    assert run_commands("tests") == ["make coverage-part part=${{ matrix.part }}"]
+    assert jobs["coverage"]["needs"] == "tests"
+    assert run_commands("coverage") == ["make coverage-merge"]
+    upload = jobs["tests"]["steps"][-1]["with"]
+    # The data file starts with a dot, and the action leaves such files out by default.
+    assert upload["include-hidden-files"] is True
+    assert upload["if-no-files-found"] == "error"
+
+
+def test_every_local_check_runs_in_ci() -> None:
+    everything = set(make_recipe("check").split())
+    static = set(make_recipe("check-static").split())
+
+    # `coverage` runs in the jobs `tests` and `coverage`.
+    assert everything - static == {"coverage"}
+    assert static <= everything
+    assert "make check-static" in run_commands("static")
 
 
 def test_make_smoke_leaves_the_tests_of_the_smoke_stack_to_their_own_targets() -> None:
