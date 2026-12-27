@@ -1,18 +1,19 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useBlocker, useNavigate, useParams } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useBlocker, useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { ProblemError } from "../../hub/auth/problem";
+import { Button } from "../../hub/ui/Button";
+import { StateMessage } from "../../hub/ui/StateMessage";
 import { createNote, deleteNote, getNote, type Note, updateNote } from "./api";
 import { errorText, noteKey, notesKey } from "./board";
 import { LearningPage } from "./LearningPage";
+import { NoteBody } from "./NoteBody";
+import { noteErrorText, useNote } from "./useNote";
 
 const CONFLICT = "Ghi chú đã được sửa ở nơi khác.";
 const SAVE_FAILED = "Không lưu được.";
 const LOAD_FAILED = "Không tải được bản mới.";
 const DELETE_FAILED = "Không xoá được.";
-const NOT_FOUND = "Không tìm thấy ghi chú.";
 const CONFIRM_DELETE = "Xoá ghi chú này?";
 const CONFIRM_LEAVE = "Ghi chú chưa lưu. Rời trang và bỏ phần đã sửa?";
 const VERSION_CONFLICT = "version-conflict";
@@ -43,18 +44,18 @@ export function NotePage() {
 }
 
 function NoteEditor({ noteId }: { noteId: string | null }) {
-  const note = useQuery({
-    queryKey: noteKey(noteId ?? ""),
-    queryFn: () => getNote(noteId as string),
-    enabled: noteId !== null,
-  });
-  if (note.isError) {
-    const gone = note.error instanceof ProblemError && note.error.status === 404;
+  const note = useNote(noteId);
+  if (note.isError || (noteId !== null && !note.data)) {
     return (
-      <p role="alert">{gone ? NOT_FOUND : errorText(note.error, "Không tải được ghi chú.")}</p>
+      <LearningPage>
+        {note.isError ? (
+          <StateMessage kind="error">{noteErrorText(note.error)}</StateMessage>
+        ) : (
+          <StateMessage kind="loading">Đang tải…</StateMessage>
+        )}
+      </LearningPage>
     );
   }
-  if (noteId !== null && !note.data) return <p>Đang tải…</p>;
   return <Editor noteId={noteId} initial={note.data ? savedOf(note.data) : EMPTY} />;
 }
 
@@ -154,12 +155,8 @@ function Editor({ noteId, initial }: { noteId: string | null; initial: Saved }) 
   return (
     <LearningPage>
       <h2>{noteId === null ? "Ghi chú mới" : "Sửa ghi chú"}</h2>
-      {message && <p role="alert">{message}</p>}
-      {conflict && (
-        <button type="button" onClick={onShowLatest}>
-          Xem bản mới
-        </button>
-      )}
+      {message && <StateMessage kind="error">{message}</StateMessage>}
+      {conflict && <Button onClick={onShowLatest}>Xem bản mới</Button>}
       <form onSubmit={onSave} className="note-editor">
         <label className="note-editor__title">
           Tiêu đề
@@ -174,36 +171,24 @@ function Editor({ noteId, initial }: { noteId: string | null; initial: Saved }) 
           />
         </label>
         <section aria-labelledby="note-preview" className="note-preview">
-          <h2 id="note-preview">Xem trước</h2>
-          <Preview text={draft.body} />
+          <h3 id="note-preview">Xem trước</h3>
+          <NoteBody text={draft.body} />
         </section>
-        <div className="task-form__actions">
-          <button type="submit">Lưu</button>
+        <div className="form-actions">
+          <Button type="submit" variant="primary">
+            Lưu
+          </Button>
           {noteId !== null && (
-            <button type="button" onClick={onDelete}>
-              Xoá
-            </button>
+            <>
+              <Link to={`/learning/notes/${noteId}` as "/"} className="button button--outline">
+                Về trang đọc
+              </Link>
+              <Button onClick={onDelete}>Xoá</Button>
+            </>
           )}
           {justSaved && <span role="status">Đã lưu</span>}
         </div>
       </form>
     </LearningPage>
-  );
-}
-
-// WATCH: không thêm `rehype-raw`: nó biến HTML thô trong note thành DOM thật (`<img onerror>`).
-// Không có nó, react-markdown coi HTML là chữ, và chặn `javascript:` ở href.
-function Preview({ text }: { text: string }) {
-  return (
-    <div className="note-preview__body">
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
-        }}
-      >
-        {text}
-      </Markdown>
-    </div>
   );
 }

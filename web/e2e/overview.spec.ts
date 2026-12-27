@@ -8,8 +8,8 @@ test("a task due today is finished and undone from the overview", async ({ page 
   page.on("dialog", (dialog) => void dialog.accept());
   await loggedIn(page);
   await openTab(page, "Learning", "Bảng việc");
-  await page.getByRole("textbox", { name: "Thêm task" }).fill(title);
-  await page.getByRole("textbox", { name: "Thêm task" }).press("Enter");
+  await page.getByRole("textbox", { name: "Việc mới" }).fill(title);
+  await page.getByRole("textbox", { name: "Việc mới" }).press("Enter");
   await page.getByRole("link", { name: title }).click();
   // The day in Vietnam, which is what the overview goes by.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format();

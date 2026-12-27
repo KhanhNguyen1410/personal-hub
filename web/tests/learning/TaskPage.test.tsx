@@ -97,7 +97,7 @@ test("conflict keeps what I typed and offers the new version", async () => {
 
   await user.click(screen.getByRole("button", { name: "Lưu" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Task đã được sửa ở nơi khác.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Việc đã được sửa ở nơi khác.");
   expect(box).toHaveValue("bản của tôi");
 
   await user.click(screen.getByRole("button", { name: "Xem bản mới" }));
@@ -144,7 +144,7 @@ test("an unknown task says so", async () => {
   server.use(http.get(URL_OF_TASK, () => problem("not-found", 404)));
   renderAt(`/hub/learning/tasks/${ID}`);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy task.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy việc này.");
 });
 
 test("moving from one task to another shows the other task, not the old form", async () => {

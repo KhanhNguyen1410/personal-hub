@@ -27,6 +27,11 @@ const learningModule: HubModule = {
     createRoute({
       getParentRoute: () => parent,
       path: "/learning/notes/$noteId",
+      component: NotesPage,
+    }),
+    createRoute({
+      getParentRoute: () => parent,
+      path: "/learning/notes/$noteId/edit",
       component: NotePage,
     }),
     createRoute({

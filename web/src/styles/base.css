@@ -68,6 +68,12 @@ pre {
   color: var(--white);
   font-weight: 700;
 }
+a.button {
+  text-decoration: none;
+}
+a.button--primary:hover {
+  color: var(--white);
+}
 .button--danger {
   border-color: var(--danger);
   background: var(--danger);
@@ -95,6 +101,8 @@ pre {
   align-items: center;
   justify-content: space-between;
   gap: 16px 32px;
+  /* Trang không có nút vẫn cao bằng trang có nút, để tab đứng yên khi chuyển trang. */
+  min-height: var(--tap);
 }
 .page-header__title {
   display: flex;

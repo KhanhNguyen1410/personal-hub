@@ -80,7 +80,60 @@ const TASKS = [
   task("t2", "Viết test cho API gateway", "doing", "2026-12-26"),
   task("t3", "Dựng worker Temporal đầu tiên bằng Python", "doing", null),
   task("t4", "Đọc về retry và idempotency trong workflow", "todo", "2026-12-26"),
+  task("t5", "So sánh Temporal với cron cho lịch quét dữ liệu", "todo", null),
+  task("t6", "Viết playbook Ansible cài Docker lên VPS", "todo", "2027-01-04"),
+  task("t7", "Tách schema riêng cho từng service trong PostgreSQL", "done", null),
+  task("t8", "Kết nối Telegram để nhận thông báo", "done", "2026-12-20"),
 ];
+const BODY = `Workflow phải cho cùng kết quả mỗi lần chạy lại, vì Temporal phát lại lịch sử để khôi phục trạng thái sau khi worker chết.
+
+### Đặt việc gì vào activity
+
+- Gọi API ra ngoài, ví dụ lấy giá từ sàn
+- Đọc và ghi cơ sở dữ liệu
+- Bất cứ thứ gì phụ thuộc giờ hệ thống hoặc số ngẫu nhiên
+
+\`\`\`python
+@activity.defn
+async def fetch_price(symbol: str) -> float:
+    return await exchange.last_price(symbol)
+\`\`\`
+
+> Nhớ: không gọi \`datetime.now()\` trực tiếp trong workflow.
+`;
+const note = (id: string, title: string, updated_at: string) => ({
+  id,
+  title,
+  body: BODY,
+  version: 1,
+  created_at: updated_at,
+  updated_at,
+});
+const NOTES = [
+  note("n1", "Workflow và activity trong Temporal", "2026-12-26T12:40:00Z"),
+  note("n2", "Retry và idempotency", "2026-12-26T11:05:00Z"),
+  note("n3", "Cấu trúc playbook Ansible", "2026-12-25T09:00:00Z"),
+  note("n4", "JWT: access token và refresh token", "2026-12-23T09:00:00Z"),
+  note("n5", "Mỗi service một schema", "2026-12-21T09:00:00Z"),
+];
+const file = (id: string, name: string, size_bytes: number, created_at: string) => ({
+  id,
+  name,
+  content_type: "application/pdf",
+  size_bytes,
+  sha256: "",
+  created_at,
+});
+ANSWERS["/api/learning/v1/tasks/t2"] = TASKS[1];
+ANSWERS["/api/learning/v1/notes"] = { items: NOTES, next_cursor: null };
+ANSWERS["/api/learning/v1/notes/n1"] = NOTES[0];
+ANSWERS["/api/learning/v1/documents"] = {
+  items: [
+    file("d1", "Temporal trong thực tế.pdf", 2_457_600, "2026-12-26T09:00:00Z"),
+    file("d2", "So do he thong.png", 184_320, "2026-12-21T09:00:00Z"),
+  ],
+  next_cursor: null,
+};
 ANSWERS["/api/core/v1/auth/2fa"] = {
   enabled: true,
   required: true,

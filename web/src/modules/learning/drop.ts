@@ -6,51 +6,41 @@ import { afterIdAt } from "./ordering";
 
 export type DropOutcome = "ignored" | "moved" | "failed";
 
-function moved(result: DropResult): boolean {
-  const { source, destination } = result;
-  return (
-    destination !== null &&
-    (destination.droppableId !== source.droppableId || destination.index !== source.index)
-  );
+/** Put card `id` at `index` of column `to` (which may be the one it is in). */
+export interface Move {
+  id: string;
+  from: TaskStatus;
+  to: TaskStatus;
+  index: number;
 }
 
-/** Take the card out of its column and put it at `index` of the target (same column is fine). */
-function applyLocally(client: QueryClient, result: DropResult, to: TaskStatus, index: number) {
-  const from = result.source.droppableId as TaskStatus;
-  const card = itemsOf(client.getQueryData<Column>(columnKey(from))).find(
-    (task) => task.id === result.draggableId,
-  );
+function applyLocally(client: QueryClient, { id, from, to, index }: Move) {
+  const card = itemsOf(client.getQueryData<Column>(columnKey(from))).find((task) => task.id === id);
   if (!card) return;
   client.setQueryData<Column>(columnKey(from), (old) =>
     withItems(
       old,
-      itemsOf(old).filter((task) => task.id !== card.id),
+      itemsOf(old).filter((task) => task.id !== id),
     ),
   );
   client.setQueryData<Column>(columnKey(to), (old) => {
-    const items = itemsOf(old).filter((task) => task.id !== card.id);
+    const items = itemsOf(old).filter((task) => task.id !== id);
     items.splice(index, 0, { ...card, status: to });
     return withItems(old, items);
   });
 }
 
 /**
- * What happens when a card is dropped: the board changes at once, then the server is told.
+ * Move a card, by drag or by its button: the board changes at once, then the server is told.
  * LEARN: cập nhật cache trước (optimistic) để thẻ không giật về chỗ cũ trong lúc chờ mạng; nếu
  * server từ chối, tải lại cả hai cột để bảng khớp lại với sự thật.
  */
-export async function dropCard(client: QueryClient, result: DropResult): Promise<DropOutcome> {
-  if (!moved(result) || !result.destination) return "ignored";
-  const from = result.source.droppableId as TaskStatus;
-  const to = result.destination.droppableId as TaskStatus;
-  const anchor = afterIdAt(
-    itemsOf(client.getQueryData<Column>(columnKey(to))),
-    result.destination.index,
-    result.draggableId,
-  );
-  applyLocally(client, result, to, result.destination.index);
+export async function moveCard(client: QueryClient, move: Move): Promise<DropOutcome> {
+  const { id, from, to, index } = move;
+  const anchor = afterIdAt(itemsOf(client.getQueryData<Column>(columnKey(to))), index, id);
+  applyLocally(client, move);
   try {
-    await moveTask(result.draggableId, { status: to, after_id: anchor });
+    await moveTask(id, { status: to, after_id: anchor });
     return "moved";
   } catch {
     await Promise.all([
@@ -59,4 +49,21 @@ export async function dropCard(client: QueryClient, result: DropResult): Promise
     ]);
     return "failed";
   }
+}
+
+/** What the drag library reports, as a move; nothing when the card was dropped where it was. */
+export async function dropCard(client: QueryClient, result: DropResult): Promise<DropOutcome> {
+  const { source, destination } = result;
+  if (
+    !destination ||
+    (destination.droppableId === source.droppableId && destination.index === source.index)
+  ) {
+    return "ignored";
+  }
+  return moveCard(client, {
+    id: result.draggableId,
+    from: source.droppableId as TaskStatus,
+    to: destination.droppableId as TaskStatus,
+    index: destination.index,
+  });
 }

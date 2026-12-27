@@ -106,7 +106,7 @@ test("conflict keeps my text and offers the other version", async () => {
     http.get(NOTE_URL, () => HttpResponse.json(state.current)),
     http.put(NOTE_URL, () => problem("version-conflict", 409)),
   );
-  renderAt(`/hub/learning/notes/${ID}`);
+  renderAt(`/hub/learning/notes/${ID}/edit`);
   const body = await screen.findByLabelText("Nội dung");
   await waitFor(() => expect(body).toHaveValue("v1"));
   const user = userEvent.setup();
@@ -136,7 +136,7 @@ test("save sends the version that was loaded", async () => {
       return HttpResponse.json(note({ id: ID, ...body, version: 6 }));
     }),
   );
-  renderAt(`/hub/learning/notes/${ID}`);
+  renderAt(`/hub/learning/notes/${ID}/edit`);
   const body = await screen.findByLabelText("Nội dung");
   await waitFor(() => expect(body).toHaveValue("a"));
   const user = userEvent.setup();
@@ -161,7 +161,7 @@ test("delete asks first, then returns to the list", async () => {
     }),
   );
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  const router = renderAt(`/hub/learning/notes/${ID}`);
+  const router = renderAt(`/hub/learning/notes/${ID}/edit`);
   await screen.findByDisplayValue("Ghi chú SQL");
   const user = userEvent.setup();
 
@@ -178,7 +178,7 @@ test("delete asks first, then returns to the list", async () => {
 test("an unknown note says so", async () => {
   serve([CORE, LEARNING]);
   server.use(http.get(NOTE_URL, () => problem("not-found", 404)));
-  renderAt(`/hub/learning/notes/${ID}`);
+  renderAt(`/hub/learning/notes/${ID}/edit`);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy ghi chú.");
 });
@@ -196,13 +196,14 @@ test("a double click on save creates one note", async () => {
     http.get(NOTE_URL, () => HttpResponse.json(note({ id: ID, title: "T", body: "x" }))),
     http.get(NOTES_URL, () => HttpResponse.json({ items: [], next_cursor: null })),
   );
-  renderAt("/hub/learning/notes/new");
+  const router = renderAt("/hub/learning/notes/new");
   const user = await fill("Tiêu đề", "T");
   const save = screen.getByRole("button", { name: "Lưu" });
 
   await user.dblClick(save);
 
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã lưu"));
+  // A new note, once saved, is shown for reading.
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/learning/notes/${ID}`));
   expect(posts).toBe(1);
 });
 
@@ -218,7 +219,7 @@ test("showing the latest version tells me when it cannot be loaded", async () =>
     }),
     http.put(NOTE_URL, () => problem("version-conflict", 409)),
   );
-  renderAt(`/hub/learning/notes/${ID}`);
+  renderAt(`/hub/learning/notes/${ID}/edit`);
   const body = await screen.findByLabelText("Nội dung");
   await waitFor(() => expect(body).toHaveValue("v1"));
   const user = userEvent.setup();

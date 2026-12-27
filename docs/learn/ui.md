@@ -17,3 +17,11 @@
 - **State tối thiểu.** Cái gì tính được từ dữ liệu có sẵn thì đừng lưu thêm. "Đã xong" suy từ cache nên không bao giờ lệch.
 - **Giao diện đổi chỗ dưới con trỏ là lỗi**, nhất là với nút không rút lại được. Để người dùng tự bấm sang mục kế.
 - **`aria-pressed`** cho nút bật/tắt: tên nút giữ nguyên, trạng thái đọc riêng.
+
+## Bước 3: Learning
+
+- **`useRef` và `useState`.** Ref đổi ngay và không render lại, hợp với cờ khoá. State đổi ở lần render sau, hợp với thứ cần hiện lên. JAVA≈: ref giống một field thường của object.
+- **`key` quyết định danh tính.** Cùng cha, cùng `key` thì React giữ component và state của nó. Khác cha thì huỷ và dựng lại, mất cả focus.
+- **State ở URL** khi người dùng muốn gửi link, bấm Back hoặc tải lại mà vẫn đúng chỗ.
+- **`grid-template-columns: minmax(0, 1fr)`.** `1fr` trần có bề rộng tối thiểu bằng nội dung, nên một chuỗi dài làm tràn cả lưới.
+- **Optimistic UI làm giao diện dịch chuyển ngay**, nên phải nghĩ tới cú bấm thứ hai rơi vào đâu.

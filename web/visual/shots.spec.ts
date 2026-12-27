@@ -1,29 +1,25 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { sampleHub, WIDTHS } from "./hub";
 
 // One folder a step: change it when a step of docs/plan-ui.md starts, and the earlier pictures stay.
-const SHOTS = "../docs/design/shots/step-2";
+const SHOTS = "../docs/design/shots/step-3";
 
-async function finishFirstTask(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /^Xong: Đọc lại/ }).click();
-  await expect(page.getByText("Còn 2 việc")).toBeVisible();
-}
-
-const PAGES: { name: string; path: string; ready: string; prepare?: typeof finishFirstTask }[] = [
-  { name: "login", path: "/hub/login", ready: "Vào căn cứ" },
-  { name: "overview", path: "/hub/core", ready: "Còn 3 việc", prepare: finishFirstTask },
-  { name: "engine", path: "/hub/approvals", ready: "Từ chối" },
-  { name: "security", path: "/hub/security", ready: "Phiên đăng nhập" },
+const PAGES = [
+  { name: "learning", path: "/hub/learning/tasks", ready: "So sánh Temporal với cron" },
+  { name: "task", path: "/hub/learning/tasks/t2", ready: "Sửa việc" },
+  { name: "notes", path: "/hub/learning/notes", ready: "Mỗi service một schema" },
+  { name: "note", path: "/hub/learning/notes/n1", ready: "Đặt việc gì vào activity" },
+  { name: "note-edit", path: "/hub/learning/notes/n1/edit", ready: "Đặt việc gì vào activity" },
+  { name: "documents", path: "/hub/learning/documents", ready: "So do he thong.png" },
 ];
 
 for (const [width, viewport] of Object.entries(WIDTHS)) {
-  for (const { name, path, ready, prepare } of PAGES) {
+  for (const { name, path, ready } of PAGES) {
     test(`${name} ${width}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await sampleHub(page);
       await page.goto(path);
-      await expect(page.getByText(ready)).toBeVisible();
-      await prepare?.(page);
+      await expect(page.getByText(ready).last()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await page.waitForLoadState("networkidle");
 

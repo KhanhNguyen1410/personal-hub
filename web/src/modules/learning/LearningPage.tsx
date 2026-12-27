@@ -3,12 +3,12 @@ import { ServiceTabs } from "../../hub/registry/ServiceTabs";
 import { PageHeader } from "../../hub/ui/PageHeader";
 
 /** The frame every Learning page shares: title, then the tabs. */
-export function LearningPage({ children }: { children: ReactNode }) {
+export function LearningPage(props: { actions?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <PageHeader title="Learning" />
+      <PageHeader title="Learning" actions={props.actions} />
       <ServiceTabs service="learning" />
-      {children}
+      {props.children}
     </section>
   );
 }

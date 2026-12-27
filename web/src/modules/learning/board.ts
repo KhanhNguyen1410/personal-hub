@@ -1,6 +1,5 @@
 import type { InfiniteData } from "@tanstack/react-query";
 import { ProblemError } from "../../hub/auth/problem";
-import { vietnamDay } from "../../hub/time";
 import type { Page, Task, TaskStatus } from "./api";
 
 export type Column = InfiniteData<Page<Task>, unknown>;
@@ -10,6 +9,13 @@ export const COLUMNS: { status: TaskStatus; title: string }[] = [
   { status: "doing", title: "Đang làm" },
   { status: "done", title: "Xong" },
 ];
+
+/** Where the button on a card sends it. A finished task has none. */
+export const NEXT_STEP: Record<TaskStatus, { to: TaskStatus; label: string } | null> = {
+  todo: { to: "doing", label: "Bắt đầu" },
+  doing: { to: "done", label: "Xong" },
+  done: null,
+};
 
 export const NO_PERMISSION = "Tài khoản chưa có quyền, hãy đăng nhập lại.";
 const INSUFFICIENT_SCOPE = "insufficient-scope";
@@ -40,6 +46,15 @@ export function withItems(column: Column | undefined, items: Task[]): Column {
   };
 }
 
-export function isOverdue(task: Task, now: Date = new Date()): boolean {
-  return task.status !== "done" && task.due_date !== null && task.due_date < vietnamDay(now);
+export function isOverdue(task: Task, day: string): boolean {
+  return task.status !== "done" && task.due_date !== null && task.due_date < day;
+}
+
+/** When a task is due, as seen on `day` (`YYYY-MM-DD`); null when it has no date. */
+export function dueText(task: Task, day: string): string | null {
+  if (task.due_date === null) return null;
+  if (task.due_date === day && task.status !== "done") return "Hạn hôm nay";
+  const [year, month, date] = task.due_date.split("-");
+  const when = day.startsWith(`${year}-`) ? `${date}/${month}` : `${date}/${month}/${year}`;
+  return isOverdue(task, day) ? `Quá hạn từ ${when}` : `Hạn ${when}`;
 }

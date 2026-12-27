@@ -85,7 +85,7 @@ test("adding a task clears the box and shows the card on top", async () => {
   const todo = await column("Cần làm");
   await within(todo).findByRole("link", { name: "Cũ" });
 
-  const box = within(todo).getByRole("textbox", { name: "Thêm task" });
+  const box = within(todo).getByRole("textbox", { name: "Việc mới" });
   await userEvent.setup().type(box, "Học Redis{Enter}");
 
   await waitFor(() => expect(box).toHaveValue(""));
@@ -108,7 +108,7 @@ test("pressing Enter twice while the first add is in flight creates one task", a
   );
   renderAt(BOARD);
 
-  const box = within(await column("Cần làm")).getByRole("textbox", { name: "Thêm task" });
+  const box = within(await column("Cần làm")).getByRole("textbox", { name: "Việc mới" });
   await userEvent.setup().type(box, "Một lần{Enter}{Enter}");
 
   await waitFor(() => expect(box).toHaveValue(""));
@@ -126,7 +126,7 @@ test("a blank title is not sent", async () => {
   );
   renderAt(BOARD);
 
-  const box = within(await column("Cần làm")).getByRole("textbox", { name: "Thêm task" });
+  const box = within(await column("Cần làm")).getByRole("textbox", { name: "Việc mới" });
   await userEvent.setup().type(box, "   {Enter}");
 
   expect(posted).toBe(false);
@@ -181,10 +181,10 @@ test("overdue task is labelled in text, done task is not", async () => {
   });
   renderAt(BOARD);
 
-  expect(await within(await column("Cần làm")).findByText("Quá hạn")).toBeVisible();
-  expect(within(await column("Đang làm")).queryByText("Quá hạn")).toBeNull();
+  expect(await within(await column("Cần làm")).findByText(/^Quá hạn/)).toBeVisible();
+  expect(within(await column("Đang làm")).queryByText(/^Quá hạn/)).toBeNull();
   await within(await column("Xong")).findByRole("link", { name: "Xong rồi" });
-  expect(within(await column("Xong")).queryByText("Quá hạn")).toBeNull();
+  expect(within(await column("Xong")).queryByText(/^Quá hạn/)).toBeNull();
 });
 
 test("a successful move shows the card in the new column and sends its anchor", async () => {
@@ -256,10 +256,85 @@ test("missing scope on adding says to log in again", async () => {
   server.use(http.post(TASKS_URL, () => problem("insufficient-scope", 403)));
   renderAt(BOARD);
 
-  const box = within(await column("Cần làm")).getByRole("textbox", { name: "Thêm task" });
+  const box = within(await column("Cần làm")).getByRole("textbox", { name: "Việc mới" });
   await userEvent.setup().type(box, "Việc{Enter}");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Tài khoản chưa có quyền, hãy đăng nhập lại.",
   );
+});
+
+/** A board whose moves are counted; the server is slow enough for a second press to come first. */
+function serveMoves(titles: { [id: string]: string }) {
+  const items = Object.entries(titles).map(([id, title]) => task({ id, title }));
+  serveBoard({ todo: { items, next_cursor: null } });
+  const moves: unknown[] = [];
+  server.use(
+    http.post(`${TASKS_URL}/:id/move`, async ({ request, params }) => {
+      moves.push({ id: params.id, ...((await request.json()) as object) });
+      await delay(50);
+      return HttpResponse.json(task({ id: String(params.id), status: "doing" }));
+    }),
+  );
+  return moves;
+}
+
+test("the button on a card moves it to the top of the next column, and focus follows", async () => {
+  const moves = serveMoves({ [ID_A]: "Học SQL" });
+  renderAt(BOARD);
+
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Bắt đầu: Học SQL" }));
+
+  const doing = within(await column("Đang làm"));
+  expect(await doing.findByRole("link", { name: "Học SQL" })).toHaveFocus();
+  expect(doing.getByRole("button", { name: "Xong: Học SQL" })).toBeVisible();
+  await waitFor(() => expect(moves).toEqual([{ id: ID_A, status: "doing", after_id: null }]));
+});
+
+test("a double click moves one card, not the one that slides into its place", async () => {
+  const moves = serveMoves({ [ID_A]: "Học SQL", [ID_B]: "Đọc sách" });
+  renderAt(BOARD);
+  const first = await screen.findByRole("button", { name: "Bắt đầu: Học SQL" });
+  const second = screen.getByRole("button", { name: "Bắt đầu: Đọc sách" });
+  const user = userEvent.setup();
+
+  await user.click(first);
+  await user.click(second);
+
+  await waitFor(() => expect(moves).toHaveLength(1));
+  expect(within(await column("Cần làm")).getByRole("link", { name: "Đọc sách" })).toBeVisible();
+});
+
+test("a card whose move is refused goes back, and the page says so", async () => {
+  serveMoves({ [ID_A]: "Học SQL" });
+  server.use(http.post(`${TASKS_URL}/${ID_A}/move`, () => problem("boom", 500)));
+  renderAt(BOARD);
+
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Bắt đầu: Học SQL" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Không chuyển được");
+  expect(
+    await within(await column("Cần làm")).findByRole("link", { name: "Học SQL" }),
+  ).toBeVisible();
+});
+
+test("a column says how many tasks it has, and '+' when there are more to load", async () => {
+  serveBoard({
+    todo: { items: [task({ id: ID_A })], next_cursor: "c2" },
+    doing: { items: [task({ id: ID_B, status: "doing" })], next_cursor: null },
+  });
+  renderAt(BOARD);
+
+  expect(await within(await column("Cần làm")).findByText("1+")).toBeVisible();
+  expect(await within(await column("Đang làm")).findByText("1")).toBeVisible();
+  expect(await within(await column("Xong")).findByText("Không có việc nào ở đây.")).toBeVisible();
+});
+
+test("the button in the header takes me to the box for a new task", async () => {
+  serveBoard({});
+  renderAt(BOARD);
+
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Thêm việc" }));
+
+  expect(screen.getByRole("textbox", { name: "Việc mới" })).toHaveFocus();
 });

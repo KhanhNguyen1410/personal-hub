@@ -3,7 +3,7 @@ import { useDay, vietnamDay } from "../../hub/time";
 import { Section } from "../../hub/ui/Section";
 import { StateMessage } from "../../hub/ui/StateMessage";
 import type { Task } from "./api";
-import { errorText } from "./board";
+import { dueText, errorText } from "./board";
 import { cardsAbove, type Finished, useFinished, useOpenTasks, useToggleDone } from "./openTasks";
 
 const isDue = (day: string) => (task: Task) => task.due_date !== null && task.due_date <= day;
@@ -13,12 +13,6 @@ function byDueDate(a: Task, b: Task): number {
   return `${a.due_date} ${a.created_at} ${a.id}`.localeCompare(
     `${b.due_date} ${b.created_at} ${b.id}`,
   );
-}
-
-function dueText(due: string, day: string): string {
-  if (due === day) return "Hạn hôm nay";
-  const [, month, date] = due.split("-");
-  return `Quá hạn từ ${date}/${month}`;
 }
 
 interface RowProps {
@@ -56,7 +50,7 @@ function TodayRow({ task, day, finished, open, remember }: RowProps) {
         <Link to="/learning/tasks/$taskId" params={{ taskId: task.id }} className="today__title">
           {task.title}
         </Link>
-        <span className="today__due">{dueText(task.due_date ?? day, day)}</span>
+        <span className="today__due">{dueText(task, day)}</span>
         {toggle.isError && (
           <span role="alert" className="state--error">
             {errorText(toggle.error, "Không lưu được, thử lại.")}

@@ -77,7 +77,7 @@ test("today lists what is due, the overdue first, from every page of both column
   const titles = (await within(today).findAllByRole("link")).map((link) => link.textContent);
 
   expect(titles).toEqual(["Quá hạn", "Hạn hôm nay"]);
-  expect(within(today).getByText("Quá hạn từ 02/01")).toBeVisible();
+  expect(within(today).getByText(/^Quá hạn từ 02\/01/)).toBeVisible();
 });
 
 test("pressing the circle finishes a task, pressing again puts it back where it was", async () => {

@@ -1,5 +1,8 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { type ChangeEvent, useState } from "react";
+import { whenText } from "../../hub/time";
+import { Button } from "../../hub/ui/Button";
+import { StateMessage } from "../../hub/ui/StateMessage";
 import {
   type Document,
   deleteDocument,
@@ -38,6 +41,8 @@ export function DocumentsPage() {
     getNextPageParam: (last) => last.next_cursor,
   });
   const documents = query.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const now = new Date();
 
   /** Run one action; any failure becomes the message, so no handler leaves a rejected promise. */
   async function attempt(action: () => Promise<unknown>, failure: string) {
@@ -84,62 +89,77 @@ export function DocumentsPage() {
   }
 
   return (
-    <LearningPage>
-      <label>
-        Chọn tệp
-        <input type="file" disabled={uploading} onChange={onPick} />
-      </label>
-      {uploading && <p role="status">Đang tải lên…</p>}
-      {message && <p role="alert">{message}</p>}
-      {query.isError && <p role="alert">{errorText(query.error, "Không tải được danh sách.")}</p>}
-      <table className="documents">
-        <thead>
-          <tr>
-            <th scope="col">Tên</th>
-            <th scope="col">Cỡ</th>
-            <th scope="col">Ngày</th>
-            <th scope="col">
-              <span className="visually-hidden">Thao tác</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {documents.map((doc) => (
-            <tr key={doc.id}>
-              <td>{doc.name}</td>
-              <td>{formatSize(doc.size_bytes)}</td>
-              <td>{new Date(doc.created_at).toLocaleDateString("vi-VN")}</td>
-              <td className="documents__actions">
-                <button
-                  type="button"
-                  aria-label={`Tải về ${doc.name}`}
-                  onClick={() => attempt(() => downloadDocument(doc), DOWNLOAD_FAILED)}
-                >
-                  Tải về
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Đổi tên ${doc.name}`}
-                  onClick={() => onRename(doc)}
-                >
-                  Đổi tên
-                </button>
-                <button type="button" aria-label={`Xoá ${doc.name}`} onClick={() => onDelete(doc)}>
-                  Xoá
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <LearningPage
+      actions={
+        <label className="button button--primary file-button">
+          Chọn tệp
+          <input type="file" className="visually-hidden" disabled={uploading} onChange={onPick} />
+        </label>
+      }
+    >
+      {uploading && <StateMessage kind="loading">Đang tải lên…</StateMessage>}
+      {message && <StateMessage kind="error">{message}</StateMessage>}
+      {query.isPending && <StateMessage kind="loading">Đang tải…</StateMessage>}
+      {query.isError && (
+        <StateMessage kind="error">
+          {errorText(query.error, "Không tải được danh sách.")}
+        </StateMessage>
+      )}
+      {query.data && documents.length === 0 && (
+        <StateMessage kind="empty">Chưa có tài liệu nào. Mỗi tệp tối đa 20 MB.</StateMessage>
+      )}
+      {documents.length > 0 && (
+        <div className="table-scroll">
+          <table className="data-table documents">
+            <thead>
+              <tr>
+                <th scope="col">Tên</th>
+                <th scope="col">Cỡ</th>
+                <th scope="col">Tải lên</th>
+                <th scope="col">
+                  <span className="visually-hidden">Thao tác</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {documents.map((doc) => (
+                <tr key={doc.id}>
+                  <td className="documents__name">{doc.name}</td>
+                  <td>{formatSize(doc.size_bytes)}</td>
+                  <td>{whenText(doc.created_at, now)}</td>
+                  <td className="documents__actions">
+                    <Button
+                      variant="text"
+                      aria-label={`Tải về ${doc.name}`}
+                      onClick={() => attempt(() => downloadDocument(doc), DOWNLOAD_FAILED)}
+                    >
+                      Tải về
+                    </Button>
+                    <Button
+                      variant="text"
+                      aria-label={`Đổi tên ${doc.name}`}
+                      onClick={() => onRename(doc)}
+                    >
+                      Đổi tên
+                    </Button>
+                    <Button
+                      variant="text"
+                      aria-label={`Xoá ${doc.name}`}
+                      onClick={() => onDelete(doc)}
+                    >
+                      Xoá
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {query.hasNextPage && (
-        <button
-          type="button"
-          disabled={query.isFetchingNextPage}
-          onClick={() => query.fetchNextPage()}
-        >
+        <Button disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
           Tải thêm
-        </button>
+        </Button>
       )}
     </LearningPage>
   );

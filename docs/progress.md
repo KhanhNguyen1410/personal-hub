@@ -24,7 +24,7 @@
 | P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
-| UI: dựng lại giao diện | 🟡 Bước 2/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
+| UI: dựng lại giao diện | 🟡 Bước 3/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -48,6 +48,20 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-27 · UI / Bước 3: Learning
+- **Đã làm:** bảng việc ba cột màu có số lượng, nút "Bắt đầu"/"Xong" trên thẻ, "Thêm việc"; ghi chú có danh sách bên trái và trang đọc bên phải, trình soạn chuyển sang `/edit`; trang việc và Tài liệu thay giao diện. Lưu ý: `docs/notes/ui/step-03-learning.md`.
+- **File đã đổi:** `web/` (chủ yếu `modules/learning`, `hub/time.ts`), `docs/`. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make up profile="web learning engine trading"`, `make e2e-up`, `make e2e`.
+- **Bằng chứng:** RED `31 failed | 41 passed`. Sau khi viết: `make web-check` 173 passed, coverage 96,98%, landing 12 passed; `make e2e` `24 passed (1.5m)`, có hai test mới (bấm đúp chỉ chuyển một thẻ; tiêu đề 200 ký tự ở 390px). Bỏ khoá bấm đúp thì test tương ứng đỏ. Ảnh: `docs/design/shots/step-3/`.
+- **Đổi hành vi:** `/learning/notes/<id>` là trang đọc; lưu ghi chú mới xong thì mở trang đọc.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (bước này không đụng Python).
+- **Hạ tầng dev:** stack đang chạy để Khánh xem (`make down` để tắt). Kill switch vẫn **bật**.
+- **Bước tiếp theo:** Bước 4 (Trading). PR #20 vẫn chờ đo RAM (sau 09:50 UTC 27/12).
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
 
 ### 2026-12-26 · UI / Bước 2: đăng nhập và Tổng quan
 - **Đã làm:** trang đăng nhập hai cột; Tổng quan có "Việc hôm nay" (đánh dấu xong, hoàn tác), "Cần bạn quyết định" và lưới dịch vụ dựng từ registry; "Đăng xuất mọi thiết bị" chuyển sang trang Bảo mật. Lưu ý: `docs/notes/ui/step-02-overview.md`.
