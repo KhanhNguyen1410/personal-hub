@@ -48,6 +48,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-27 · P6 / Task 9: đo RAM trên VPS
+- **Đã làm:** đo RAM từng container, xem backup hằng ngày, gọi web một phút. Chỉ đọc, không đổi gì trên VPS.
+- **Bằng chứng:** sau **17 giờ** (VPS tự khởi động lại 20:30 UTC 26/12 để cài bản vá, mọi container tự lên lại): 1414/7940 MB, swap 209 MB, 0 OOM. Backup hằng ngày `hub-20261226T191510Z-daily.tar` 1,6 MB. Web 64/64 lần 200, chậm nhất 0,97 giây. `current: 8ef2da0`, `updates: on`.
+- **Phát hiện:** `core`, `learning`, `trading` chạm `mem_limit` vì cache của kernel và bị đẩy 66–74 MB ra swap; chưa ảnh hưởng thấy được. Số đo và giả thuyết: `docs/learn/harness.md`.
+- **CHƯA kiểm:** RAM đủ 24 giờ liền, nguyên nhân của phần cache, IPv6 từ ngoài, rollback qua một migration. Hai lần gọi web không trả lời hôm 26/12 không lặp lại, vẫn chưa rõ nguyên nhân.
+- **Bước tiếp theo:** Khánh đồng ý thì push, CI xanh thì merge PR #20, chờ staging tự cài, đóng phase.
+
 ### 2026-12-26 · P6: CI chạy song song
 - **Đã làm:** tách job `check` (chạy lần lượt, 40–46 phút) thành `changes`, `static`, `tests` (2 máy), `coverage`, `stack`, `obs`, `paper`; `check` giữ tên và chỉ xét kết quả (`hub_tools/ci_verdict.py`). `paper` chạy ở PR khi đụng trading và phần nó dựa vào, luôn chạy trên `main` trước khi đăng image. Lưu ý: `docs/notes/p6/ci-parallel.md`.
 - **Bằng chứng:** RED `ModuleNotFoundError: No module named 'hub_tools.ci_verdict'`. CI PR #20, run `51957677289` (`eb162c3`): xanh, **15 phút 49 giây** (lượt PR trước 45 phút 44).

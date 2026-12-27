@@ -153,3 +153,15 @@ Ansible mô tả **trạng thái muốn có**, không phải danh sách lệnh; 
   `8ef2da0` lúc 09:49:32, gồm chờ timer và một backup trước khi cài; lượt này chỉ thấy một nhịp 502. Có thêm hai lần gọi lẻ không trả lời
   ở `/hub/`, chưa rõ do VPS hay mạng ở nhà.
 - **Kiểm:** sau mỗi lần đổi, `/` và `/hub/` 200, ba API 401. `make staging-status` cuối cùng: `updates: on`, không còn dòng `failed`.
+
+## Bước 16: đo RAM và xem máy tự sống qua một đêm
+- **Làm gì:** đọc `free -m` cho cả máy và `/sys/fs/cgroup/.../memory.stat` cho từng container, xem backup hằng ngày, gọi web liên tục một phút.
+- **Vì sao phải chờ:** ngay sau khi khởi động chưa có cache, chưa có rò rỉ, nên số đo luôn đẹp. Chạy lâu mới thấy số thật.
+- **Đọc số thế nào:** `memory.current` gồm cả cache mà kernel lấy lại được. Muốn biết chương trình thật sự cần bao nhiêu thì xem `anon` cộng `swap`.
+  `memory.events` dòng `max` đếm số lần chạm trần; `oom_kill` khác 0 mới là có tiến trình bị giết.
+- **Kết quả (27/12/2026):** cả máy dùng 1,4 / 7,9 GB, 0 OOM. Backup hằng ngày đầu tiên tự chạy lúc 19:15 UTC, 1,6 MB. Web 64 lần gọi trong một phút, không lỗi.
+  Bảng đủ và phần ba API bị đẩy ra swap: `docs/learn/harness.md`.
+- **Ngoài dự kiến:** VPS tự khởi động lại lúc 20:30 UTC để cài bản vá, đúng như Ansible cấu hình. Mọi thứ tự lên lại mà không ai đụng vào. Đây là lần thử reboot thật
+  đầu tiên, và cũng là lý do số đo chỉ có 17 giờ.
+- **Dễ sai:** WSL khởi động lại thì ghi đè `/etc/resolv.conf`, nên `ssh hub-staging` báo không tìm thấy tên dù Tailscale vẫn chạy. `tailscale status`
+  thấy máy là mạng còn tốt, chỉ hỏng phần tra tên.
