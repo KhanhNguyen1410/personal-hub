@@ -1,0 +1,54 @@
+---
+import { Image } from "astro:assets";
+import { profile } from "../content/profile";
+import antenna from "../images/antenna.png";
+import robot from "../images/robot.png";
+import services from "../images/services.png";
+
+const [graduation, backend, ai] = profile.origin;
+const WIDTH = 760;
+---
+<section id="nguon-goc" class="chapter">
+  <h2>Nguồn gốc</h2>
+  <div class="panels">
+    <article class="panel panel--sky">
+      <p class="caption caption--top">{graduation.text}</p>
+      <Image src={antenna} width={WIDTH} alt="Tháp ăng-ten đang phát sóng" />
+    </article>
+    <article class="panel panel--dots">
+      <Image src={services} width={WIDTH} alt="Năm khối dịch vụ nối với nhau" />
+      <p class="caption caption--bottom">{backend.text}</p>
+    </article>
+    <article class="panel panel--wide">
+      <Image src={robot} width={WIDTH} alt="Robot trợ lý đang vẫy tay" />
+      <div class="bubble">
+        <svg class="bubble__tail" width="52" height="44" viewBox="0 0 52 44" aria-hidden="true"><path d="M50 2L4 38l46-10" fill="#fff" stroke="#1B1F4B" stroke-width="4"/></svg>
+        <p>{ai.text}</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<style>
+  h2 { margin: 0 0 40px; }
+  .panels { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; }
+  .panel { position: relative; min-height: 480px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; border: 5px solid var(--ink); }
+  .panel img { display: block; width: 100%; height: 360px; object-fit: contain; }
+  .panel--sky { grid-column: span 5; background: var(--sky); }
+  .panel--sky img { object-position: center bottom; }
+  .panel--dots { grid-column: span 7; background: radial-gradient(var(--saffron) 30%, transparent 32%) 0 0 / 16px 16px; }
+  .panel--dots img { height: 370px; }
+  .caption { margin: 0; padding: 14px 18px; background: var(--white); font-weight: 600; }
+  .caption--top { align-self: flex-start; max-width: 320px; border: solid var(--ink); border-width: 0 4px 4px 0; }
+  .caption--bottom { align-self: flex-end; max-width: 440px; border: solid var(--ink); border-width: 4px 0 0 4px; }
+  .panel--wide { grid-column: 1 / -1; min-height: 400px; flex-flow: row wrap; align-items: center; justify-content: center; gap: 24px 64px; padding: 24px; background: var(--indigo); }
+  .panel--wide img { flex: 0 1 380px; min-width: 0; height: 350px; }
+  .bubble { flex: 0 1 560px; position: relative; padding: 28px 34px; border: 4px solid var(--ink); border-radius: 36px; background: var(--white); }
+  .bubble__tail { position: absolute; left: -45px; top: 50%; }
+  .bubble p { margin: 0; font-size: clamp(20px, 2.2vw, 28px); line-height: 1.4; font-weight: 700; }
+
+  @media (max-width: 760px) {
+    .panel { grid-column: 1 / -1; }
+    .bubble__tail { display: none; }
+  }
+</style>

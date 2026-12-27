@@ -1,0 +1,85 @@
+---
+import { getImage } from "astro:assets";
+import { profile } from "../content/profile";
+import hero from "../images/hero.png";
+import HeroScene from "./HeroScene";
+
+const still = await getImage({ src: hero, format: "webp" });
+const picture = { src: still.src, width: hero.width, height: hero.height };
+---
+<header class="cover">
+  <div class="cover__rays" aria-hidden="true"></div>
+  <div class="cover__dots" aria-hidden="true"></div>
+  <svg class="cover__city" viewBox="0 0 1440 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path fill="#8E2350" d="M0 260V120h70V80h80v60h60V40h90v90h50V96h70v60h80V60h100v80h60V100h90v50h60V30h80v100h70V84h90v70h60V54h100v90h60V110h80v50h70V70h90v190z"/>
+    <path fill="#1B1F4B" d="M0 260v-80h60v-34h90v50h70v-80h50v-24h12v24h48v70h90v-40h80v60h110v-90h80v80h80v-46h100v56h90v-96h36v-30h10v30h44v80h90v-44h80v60h70v-90h100v70h150v90z"/>
+    <path fill="#FFC02A" d="M84 170h12v14H84zM112 170h12v14h-12zM240 140h12v14h-12zM264 140h12v14h-12zM240 168h12v14h-12zM420 188h12v14h-12zM610 134h12v14h-12zM636 134h12v14h-12zM610 162h12v14h-12zM850 190h12v14h-12zM976 132h12v14h-12zM976 160h12v14h-12zM1002 160h12v14h-12zM1130 180h12v14h-12zM1290 142h12v14h-12zM1316 142h12v14h-12zM1316 170h12v14h-12z"/>
+  </svg>
+
+  <nav class="cover__nav" aria-label="Chính">
+    <a class="plate cover__brand" href="/">
+      <svg width="28" height="31" viewBox="0 0 38 42" aria-hidden="true"><path d="M19 2l16 9.5v19L19 40 3 30.5v-19z" fill="#FFC02A" stroke="#1B1F4B" stroke-width="3"/><g stroke="#1B1F4B" stroke-width="3" fill="#1B1F4B"><path d="M19 21V12M19 21l8 5M19 21l-8 5"/><circle cx="19" cy="21" r="3"/><circle cx="19" cy="11.5" r="2"/><circle cx="27.5" cy="26" r="2"/><circle cx="10.5" cy="26" r="2"/></g></svg>
+      Personal Hub
+    </a>
+    <div class="cover__links">
+      <a class="plate cover__section" href="#nguon-goc">Nguồn gốc</a>
+      <a class="plate cover__section" href="#nang-luc">Năng lực</a>
+      <a class="plate plate--go pressable" href="/hub/">Vào Hub</a>
+    </div>
+  </nav>
+
+  <h1 class="cover__name">{profile.name}</h1>
+  <HeroScene client:idle still={picture} />
+
+  <div class="cover__foot">
+    <div class="cover__pitch">
+      <p>{profile.tagline}</p>
+      <a class="pressable" href="#nang-luc">Xem năng lực</a>
+    </div>
+    <div class="cover__issue">
+      <strong>Tập 1</strong>
+      <span>Một người, một hub</span>
+    </div>
+  </div>
+</header>
+
+<style>
+  .cover { position: relative; min-height: 900px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; background: var(--coral); border-bottom: 5px solid var(--ink); }
+  .cover__rays { position: absolute; left: 50%; top: 46%; width: 2600px; height: 2600px; margin: -1300px 0 0 -1300px; background: repeating-conic-gradient(var(--ray) 0deg 7.5deg, var(--coral) 7.5deg 15deg); }
+  .cover__dots { position: absolute; inset: 0; background: radial-gradient(var(--halftone) 32%, transparent 34%) 0 0 / 14px 14px; mask-image: linear-gradient(to top, #000 0%, transparent 62%); }
+  .cover__city { position: absolute; left: 0; bottom: 0; width: 100%; height: 260px; }
+
+  .cover__nav { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 24px var(--gutter); }
+  .cover__links { display: flex; align-items: center; gap: 12px; }
+  .plate { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border: 3px solid var(--ink); background: var(--white); font-weight: 700; font-size: 16px; text-decoration: none; }
+  .cover__brand { gap: 12px; padding: 0 16px 0 10px; font-weight: 800; font-size: 18px; }
+  .plate--go { padding: 0 20px; background: var(--saffron); font-weight: 800; box-shadow: 5px 5px 0 var(--ink); }
+
+  .cover__name { position: absolute; z-index: 1; left: 0; right: 0; top: 104px; margin: 0; text-align: center; text-transform: uppercase; font-size: clamp(66px, 18.8vw, 340px); line-height: 1; letter-spacing: -0.02em; color: var(--white); -webkit-text-stroke: .022em var(--ink); paint-order: stroke fill; text-shadow: .012em .012em 0 var(--ink), .024em .024em 0 var(--ink), .036em .036em 0 var(--ink), .048em .048em 0 var(--ink), .06em .06em 0 var(--ink); }
+
+  .cover__foot { position: relative; z-index: 3; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 0 var(--gutter) 48px; }
+  .cover__pitch { flex: 0 1 400px; display: flex; flex-direction: column; gap: 20px; padding: 24px; border: 4px solid var(--ink); background: var(--white); box-shadow: 8px 8px 0 var(--ink); }
+  .cover__pitch p { margin: 0; font-size: 22px; line-height: 1.4; font-weight: 700; }
+  .cover__pitch a { align-self: flex-start; display: flex; align-items: center; min-height: 48px; padding: 0 22px; background: var(--ink); color: var(--white); font-weight: 700; text-decoration: none; }
+  .cover__issue { padding: 14px 20px; border: 4px solid var(--ink); background: var(--saffron); transform: rotate(3deg); text-align: center; }
+  .cover__issue strong { display: block; font: 400 34px/1.15 var(--display); }
+  .cover__issue span { font-weight: 600; font-size: 15px; }
+
+  @media (max-width: 760px) {
+    .cover { min-height: 800px; }
+    .cover__section, .cover__issue { display: none; }
+  }
+</style>
+<style is:global>
+  /* The island renders these, so Astro's scoped styles do not reach them. */
+  .cover astro-island { display: contents; }
+  .stage { position: absolute; z-index: 2; top: 40px; left: 50%; width: min(100%, 980px); height: 860px; transform: translateX(-50%); }
+  .stage img, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage img { object-fit: contain; }
+  .stage canvas { opacity: 0; }
+  .stage[data-live="true"] img { opacity: 0; }
+  .stage[data-live="true"] canvas { opacity: 1; }
+  @media (max-width: 760px) {
+    .stage { top: 70px; height: 560px; }
+  }
+</style>

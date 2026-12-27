@@ -41,3 +41,11 @@
 - **`enabled` thay cho `if` quanh hook.** Hook phải gọi đủ và đúng thứ tự ở mọi lần render, vì React nhận ra state theo thứ tự gọi.
 - **Retry chỉ dành cho lỗi tạm thời.** Lỗi 4xx thử lại vẫn hỏng, chỉ làm người dùng chờ.
 - **`position: sticky`** giữ phần chi tiết trước mắt khi cuộn danh sách, không cần JavaScript. Trong grid phải có `align-items: start`, nếu không ô cao bằng cả hàng và không còn chỗ để dính.
+
+## Bước 6: Landing
+
+- **Island:** trang là HTML tĩnh, chỉ vài ô có JavaScript. `client:idle` và `client:visible` quyết định lúc nào ô đó "sống" (hydrate).
+- **`import()` động** tách `three` thành file riêng. Người không cần thì không tải.
+- **Dọn dẹp của `useEffect`** phải tính cả trường hợp việc bất đồng bộ chưa xong.
+- **Tài nguyên GPU nằm ngoài tầm GC.** Tạo thì phải `dispose()`.
+- **Vòng vẽ:** `requestAnimationFrame` chạy theo nhịp màn hình; tự dừng khi không ai nhìn.

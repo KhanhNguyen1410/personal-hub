@@ -24,7 +24,7 @@
 | P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
-| UI: dựng lại giao diện | 🟡 Bước 5/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
+| UI: dựng lại giao diện | 🟡 6/6 bước xong, chờ PR, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -48,6 +48,17 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-27 · UI / Bước 6: Landing và nhân vật 3D
+- **Đã làm:** trang giới thiệu mới kiểu truyện tranh, nhân vật 3D dựng bằng `three` trực tiếp (bỏ `@react-three/fiber`), `og.png` và favicon mới cho cả landing và Hub. Lưu ý: `docs/notes/ui/step-06-landing.md`.
+- **File đã đổi:** `landing/`, `web/` (e2e, ảnh chụp, favicon, hạn chờ của test), `docs/`. Package: landing thêm `@fontsource/be-vietnam-pro` (có trong plan).
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make build`, `make e2e-up`, `make e2e`; Lighthouse như ở `plan-p1.md` Task 13.
+- **Bằng chứng:** `make web-check` web 222 passed (97,46%), landing 29 passed (98,46%); `make e2e` `28 passed (2.8m)`; sau khi thêm favicon chạy lại landing và shell: `7 passed`. Ảnh: `docs/design/shots/step-6/`, cao 3994px và 5724px (design 4040 và 5720).
+- **Lighthouse mobile, không WebGL:** ba lượt liền Performance 99, 100, 100; Accessibility 100; SEO 100 (mục tiêu 80/90/90). Đo lúc máy đang bận thì sai lệch lớn (có lượt Performance 27, hết giờ khi tải `robots.txt`).
+- **Lighthouse mobile, có 3D:** Performance **68–71, chưa đạt 80**; Accessibility 100, SEO 100. Máy này không có GPU trong WSL nên WebGL do CPU vẽ, và phần chậm nằm ở đó. Riêng JavaScript của cảnh: dựng 16–56 ms, mỗi khung hình 0,74 ms. Cần đo lại trên máy có GPU.
+- **Lỗi gặp:** một test Biểu đồ đỏ khi chạy cùng lúc với `make build`: hạn chờ mặc định 1 giây không đủ để nạp thư viện vẽ. Nâng `asyncUtilTimeout` lên 4 giây cho cả bộ. `make web-shots` giới hạn 4 worker vì WebGL bằng CPU rất nặng.
+- **CHƯA kiểm:** nhân vật 3D trên điện thoại thật; điểm Performance có GPU.
+- **Bước tiếp theo:** review cả nhánh, mở PR.
 
 ### 2026-12-27 · UI / Bước 5: Auto engine
 - **Đã làm:** trang `/engine` thay trang Duyệt: danh sách yêu cầu bên trái, chi tiết và dòng thời gian hai mốc bên phải; `/approvals` chuyển hướng sang; chuông mở đúng yêu cầu; tên trường trong `details` bằng tiếng Việt. Lưu ý: `docs/notes/ui/step-05-engine.md`.

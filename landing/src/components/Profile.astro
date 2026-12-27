@@ -1,0 +1,47 @@
+---
+import { Image } from "astro:assets";
+import { profile } from "../content/profile";
+import bust from "../images/bust.png";
+---
+<section class="chapter profile">
+  <div class="card">
+    <div class="card__photo">
+      <Image src={bust} width={800} alt={`Chân dung siêu anh hùng ${profile.name}`} />
+    </div>
+    <div class="card__name">
+      <strong>{profile.name}</strong>
+      <span>{profile.role}</span>
+    </div>
+  </div>
+  <div class="profile__facts">
+    <h2>Hồ sơ nhân vật</h2>
+    <dl>
+      {profile.traits.map(({ label, text }) => (
+        <>
+          <dt>{label}</dt>
+          <dd>{text}</dd>
+        </>
+      ))}
+    </dl>
+  </div>
+</section>
+
+<style>
+  .profile { display: flex; flex-wrap: wrap; align-items: center; gap: 48px 88px; padding-bottom: 120px; }
+  .card { flex: 0 1 440px; min-width: 0; padding: 16px; border: 5px solid var(--ink); border-radius: 22px; background: var(--saffron); box-shadow: 14px 14px 0 var(--teal), 14px 14px 0 5px var(--ink); transform: rotate(-2.5deg); }
+  .card__photo { overflow: hidden; border: 4px solid var(--ink); border-radius: 10px; background: repeating-conic-gradient(from 0deg at 50% 60%, var(--ray) 0deg 9deg, var(--coral) 9deg 18deg); }
+  .card__photo img { display: block; width: 100%; height: auto; }
+  .card__name { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 8px 6px; }
+  .card__name strong { font: 400 34px/1.2 var(--display); }
+  .card__name span { font-weight: 700; font-size: 16px; }
+  .profile__facts { flex: 1 1 460px; min-width: 0; }
+  h2 { margin: 0 0 28px; font-size: clamp(34px, 4.2vw, 56px); line-height: 1.2; }
+  dl { margin: 0; display: grid; grid-template-columns: minmax(110px, 170px) minmax(0, 1fr); font-size: 19px; border-bottom: 3px solid var(--ink); }
+  dt, dd { margin: 0; padding: 16px 0; border-top: 3px solid var(--ink); }
+  dt { font-weight: 700; }
+
+  @media (max-width: 760px) {
+    .card { margin-right: 18px; }
+    .profile__facts { flex-basis: 100%; }
+  }
+</style>
