@@ -336,3 +336,29 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
 - **Plan yêu cầu sửa `.claude/` trong phiên tự động:** luật phiên tự động cấm, nên bước sửa skill `/new-service` phải làm ở phiên quản lý. Plan
   phase sau nên để việc sửa `.claude/` ngoài task chạy tự động.
 - **Số đo P5:** 9 task, `make check` cuối 1747 test Python, FE 106 + 12; CI chưa chạy.
+
+## P6: số đo RAM trên VPS (2026-12-27, đầu vào cho P8)
+
+- **Đo sau 17 giờ, không phải 24:** VPS tự khởi động lại lúc 20:30 UTC 26/12 (`Unattended-Upgrade::Automatic-Reboot`), nên bộ đếm về 0. Mọi
+  container tự lên lại, 0 OOM, không unit nào hỏng.
+- **Cả máy:** dùng 1414 / 7940 MB, còn trống 6526 MB, swap 209 MB, áp lực bộ nhớ lúc đo bằng 0, đĩa 8%.
+- **Từng container** (MB, đọc cgroup; `anon` là bộ nhớ thật của tiến trình, phần còn lại chủ yếu là cache):
+
+| Container | Đang dùng | anon | swap | slab | Trần | Số lần chạm trần |
+|---|---|---|---|---|---|---|
+| core | 203 | 43 | 67 | 160 | 256 | 224 |
+| learning | 132 | 36 | 74 | 93 | 192 | 270 |
+| trading | 92 | 45 | 66 | 42 | 192 | 302 |
+| learning-worker | 191 | 111 | 0 | 8 | 192 | 1 |
+| trading-worker | 174 | 116 | 0 | 7 | 192 | 0 |
+| temporal | 279 | 171 | 0 | – | 384 | 0 |
+| postgres | 335 | 38 | 0 | – | 512 | 0 |
+| traefik | 91 | 24 | 0 | 1 | 96 | 796 |
+| temporal-ui, web, landing | 45 | 9 | 0 | – | 128 + 32 + 32 | 0 |
+
+- **Phát hiện:** ba API tích `slab` (cache của kernel) tới khi chạm trần, rồi kernel đẩy bộ nhớ của chính chúng ra swap. Tổng thời gian bị đứng vì chờ
+  bộ nhớ là 2,7 / 3,8 / 4,4 giây trong 17 giờ, nên người dùng khó thấy, và API vẫn trả lời khoảng 0,4 giây từ nhà.
+- **Giả thuyết, chưa chứng minh:** healthcheck mỗi 5 giây khởi động một tiến trình Python mới trong container. Hai worker không có healthcheck
+  kiểu đó và gần như không có `slab`. Cách thử: giãn `interval` ở staging rồi so `slab_reclaimable` sau vài giờ. Nâng `mem_limit` chỉ làm
+  chậm việc chạm trần nếu giả thuyết đúng.
+- **Cho P8:** máy còn khoảng 6,5 GB, đủ cho ước tính 4 GB của prod. Xử lý chuyện `slab` trước khi chốt `mem_limit` của prod.

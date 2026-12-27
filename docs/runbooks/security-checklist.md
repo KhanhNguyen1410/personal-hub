@@ -9,7 +9,7 @@ Trạng thái 25/12/2026: đã làm trên máy ảo. 26/12/2026: đã làm trên
 | Kiểm | Lệnh | Phải thấy | Kết quả |
 |---|---|---|---|
 | Cổng mở ra internet | từ máy **ngoài** tailnet: `uv run python -m hub_tools.port_scan staging.ndk-studio.tech --ports 1-65535 --expect 80,443` | chỉ 80, 443 | **VPS 26/12: đúng** |
-| Sau khi khởi động lại máy | `sudo reboot`, đợi, quét lại | như trên | **máy ảo 25/12: đúng** |
+| Sau khi khởi động lại máy | `sudo reboot`, đợi, quét lại | như trên | máy ảo 25/12: đúng; VPS tự khởi động lại 26/12 để cài bản vá: 80, 443 mở; 22, 2222, 5432, 7233, 8080, 8233 đóng (chưa quét lại đủ 65535 cổng) |
 | IPv6 | quét địa chỉ IPv6 của VPS, nếu có | không cổng nào | chưa quét từ ngoài (laptop không có IPv6). Luật là bảng `inet`, `policy drop` cho cả IPv4 và IPv6 |
 | Root không SSH được | `ssh root@hub-staging true` | `Permission denied (publickey)` | **VPS 26/12: đúng** |
 | Mật khẩu không SSH được | `ssh -o PubkeyAuthentication=no ops@hub-staging true` | `Permission denied (publickey)` | **VPS 26/12: đúng** |
@@ -46,16 +46,16 @@ Lệnh `docker inspect` ở trên có `cut` để chỉ in **tên** biến. Đ�
 | HTTP chuyển sang HTTPS | `curl -sI http://staging.ndk-studio.tech` | 301 hoặc 308 | **VPS 26/12: đúng** |
 | Tên miền lạ không có route | `curl -sk -o /dev/null -w '%{http_code}' -H 'Host: la.example' https://staging.ndk-studio.tech` | `404` | **VPS 26/12: đúng** |
 | Route nội bộ bị chặn | `curl -s -o /dev/null -w '%{http_code}' -X POST https://staging.ndk-studio.tech/api/core/v1/auth/token` | `404` hoặc `405` của nginx, không phải `401`/`422` của `core` | **VPS 26/12: đúng** |
-| Thiếu mã 2FA thì không vào | đăng nhập chỉ bằng mật khẩu | 401 `mfa-required` | **máy ảo 25/12: đúng** |
+| Thiếu mã 2FA thì không vào | đăng nhập chỉ bằng mật khẩu | 401 `mfa-required` | VPS 26/12: đúng mật khẩu, sai mã thì bị từ chối (Khánh thử trên trình duyệt) |
 
 ## Dữ liệu và phục hồi
 
 | Kiểm | Lệnh | Phải thấy | Kết quả |
 |---|---|---|---|
-| Backup chạy và còn mới | trên VPS: `systemctl list-timers 'hub-*'` | ba timer, có lần chạy kế tiếp | VPS 26/12: ba timer, bản đầu chạy tay xong; lịch hằng ngày chưa tới giờ |
-| Khôi phục được | `make backup-pull`, rồi `make restore-drill` | drill xanh | **máy ảo 25/12: đúng** |
+| Backup chạy và còn mới | trên VPS: `systemctl list-timers 'hub-*'` | ba timer, có lần chạy kế tiếp | **VPS 27/12: đúng**, bản hằng ngày đầu tiên tự chạy lúc 19:15 UTC 26/12, 1,6 MB |
+| Khôi phục được | `make backup-pull`, rồi `make restore-drill` | drill xanh | **VPS 26/12: đúng**, 596 dòng, 10 giây; chưa có tài liệu nào để so |
 | Bảo trì chặn được timer | `make staging-maintenance`, đợi 5 phút, `make staging-status`, `sudo docker ps` | `maintenance: on`, chỉ có `postgres` | **máy ảo 25/12: đúng** |
-| Rollback được | `make rollback`, `make staging-status`, `make staging-resume` | bản trước chạy, cập nhật tạm dừng, rồi bật lại | **máy ảo 25/12: đúng** |
+| Rollback được | `make rollback`, `make staging-status`, `make staging-resume` | bản trước chạy, cập nhật tạm dừng, rồi bật lại | máy ảo 25/12: đúng; **VPS 26/12: đúng** |
 | Cảnh báo tới điện thoại | làm một backup hỏng có chủ đích trên **máy ảo** (đổi tên file người nhận) | có tin Telegram | VPS 26/12: Khánh nhận được tin `there is no backup at all` |
 
 ## Còn lại
