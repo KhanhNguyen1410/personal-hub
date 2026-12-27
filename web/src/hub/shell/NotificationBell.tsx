@@ -32,7 +32,7 @@ export function NotificationBell() {
     if (!item.read_at) markRead.mutate(item.id);
     if (item.approval_id) {
       setOpen(false);
-      await navigate({ to: "/approvals" });
+      await navigate({ to: "/engine", search: { approval: item.approval_id } });
     }
   }
 

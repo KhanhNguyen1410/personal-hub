@@ -19,7 +19,7 @@ export function NextDecision() {
       {shown && others.length > 0 && (
         <p className="next-decision__more">
           {settled && <Button onClick={showNext}>Xem yêu cầu tiếp theo</Button>}
-          <Link to="/approvals">Còn {others.length} yêu cầu khác</Link>
+          <Link to="/engine">Còn {others.length} yêu cầu khác</Link>
         </p>
       )}
     </Section>

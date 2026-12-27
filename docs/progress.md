@@ -24,7 +24,7 @@
 | P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
-| UI: dựng lại giao diện | 🟡 Bước 4/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
+| UI: dựng lại giao diện | 🟡 Bước 5/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -48,6 +48,17 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-27 · UI / Bước 5: Auto engine
+- **Đã làm:** trang `/engine` thay trang Duyệt: danh sách yêu cầu bên trái, chi tiết và dòng thời gian hai mốc bên phải; `/approvals` chuyển hướng sang; chuông mở đúng yêu cầu; tên trường trong `details` bằng tiếng Việt. Lưu ý: `docs/notes/ui/step-05-engine.md`.
+- **File đã đổi:** `web/` (chủ yếu `hub/approvals`, `router.tsx`), `docs/`. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make build`, `make e2e-up`, `make seed-dev-user`, `make e2e-seed-trading`, `make e2e`.
+- **Bằng chứng:** RED `28 failed | 10 passed (38)`. Sau khi viết: `make web-check` 222 passed, coverage 97,46%, landing 12 passed; `make e2e` `25 passed (1.5m)`. Sau đó sửa một luật CSS cho điện thoại, build lại và chạy lại ba spec liên quan: `6 passed`. Phá code ba chỗ (luôn mở mục đầu, không hỏi theo id, bỏ kiểm UUID) thì test tương ứng đỏ. Ảnh: `docs/design/shots/step-5/`.
+- **Khác plan:** id không có trong danh sách thì hỏi API theo id trước, rồi mới báo; yêu cầu chờ duyệt xếp theo hạn gần nhất; trên điện thoại hiện danh sách hoặc chi tiết, như trang Ghi chú.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (bước này không đụng Python); một quyết định thật từ Telegram (chỉ có test với API giả).
+- **Lưu ý:** `make web-shots` chạy cùng lúc với e2e thì có thể quá giờ chờ (một ảnh đỏ, chạy riêng 6 passed).
+- **Hạ tầng dev:** stack đang chạy để Khánh xem (`make down` để tắt), không có `trading-worker`. Kill switch vẫn **bật**.
+- **Bước tiếp theo:** Bước 6, landing với nhân vật 3D.
 
 ### 2026-12-27 · UI / Bước 4: Trading
 - **Đã làm:** trang Biểu đồ có giá lớn, giá của nến dưới con trỏ, thẻ tín hiệu ("Vào lệnh giấy"/"Bỏ qua"), vị thế, năm lệnh gần nhất; nhãn trạng thái bot; Nhật ký và Tài khoản thay giao diện. Lưu ý: `docs/notes/ui/step-04-trading.md`.

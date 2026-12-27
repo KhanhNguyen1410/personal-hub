@@ -56,7 +56,7 @@ function ServiceTile({ service }: { service: RegistryService }) {
 function EngineTile() {
   const pending = useApprovals("pending");
   return (
-    <Tile title="Auto engine" tone="coral" art={engineArt} to="/approvals">
+    <Tile title="Auto engine" tone="coral" art={engineArt} to="/engine">
       {pending.data &&
         (pending.data.length > 0 ? `${pending.data.length} chờ duyệt` : "Không có gì chờ duyệt")}
       {pending.isError && !pending.data && "Không đọc được số liệu"}

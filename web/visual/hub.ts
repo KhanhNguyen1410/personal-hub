@@ -61,11 +61,29 @@ const SIGNAL = {
   expires_at: "2026-12-26T13:08:20Z",
 };
 
+const decided = (n: number, title: string, status: string, via: string | null, at: string) => ({
+  ...APPROVAL,
+  id: `8c4f2a5e-9d7b-4c3a-a1e0-00000000000${n}`,
+  title,
+  status,
+  decided_via: via,
+  decided_at: at,
+  created_at: new Date(Date.parse(at) - 14 * 60_000).toISOString(),
+  expires_at: at,
+});
+export const REJECTED_ID = "8c4f2a5e-9d7b-4c3a-a1e0-000000000002";
+const APPROVALS = [
+  { ...APPROVAL, workflow_id: "learning.morning-plan.manual-20261226T124500Z" },
+  SIGNAL,
+  decided(1, "Dời 1 task quá hạn sang hôm nay", "approved", "telegram", "2026-12-26T00:45:00Z"),
+  decided(2, "Dời 3 task quá hạn sang hôm nay", "rejected", "hub", "2026-12-25T01:10:00Z"),
+  decided(3, "Dời 2 task quá hạn sang hôm nay", "expired", null, "2026-12-23T02:00:00Z"),
+];
+
 const ANSWERS: Record<string, unknown> = {
   "/api/core/v1/auth/refresh": { access_token: "sample", expires_in: 900 },
   "/api/core/v1/me": { username: "khanh", scopes: [] },
   "/api/core/v1/registry": { services: SERVICES },
-  "/api/core/v1/approvals": { items: [APPROVAL, SIGNAL], next_cursor: null },
 };
 const ACCOUNT = {
   environment: "paper",
@@ -135,24 +153,6 @@ const TRADES = [
   trade("tr3", "sell", "closed", "96800", "-1.07"),
   trade("tr4", "buy", "declined", "94300", null),
 ];
-const POSITION = {
-  symbol: "BTCUSDT",
-  side: "buy",
-  size: "0.002",
-  entry_price: "96400",
-  mark_price: "96480",
-  stop_loss: "95600",
-  take_profit: "97600",
-  unrealized_pnl: "0.16",
-};
-/** The account while two positions are open, one of them without its stop, and trading is halted. */
-export const TROUBLED = {
-  "/api/trading/v1/account": {
-    ...ACCOUNT,
-    positions: [POSITION, { ...POSITION, symbol: "ETHUSDT", side: "sell", stop_loss: null }],
-    risk: { ...ACCOUNT.risk, halted: true, halted_at: "2026-12-26T12:30:00Z" },
-  },
-};
 const task = (id: string, title: string, status: string, due_date: string | null) => ({
   id,
   title,
@@ -237,6 +237,10 @@ function answer({ pathname, searchParams }: URL, finished: Set<string>): unknown
     finished.add(moved);
     return TASKS.find((item) => item.id === moved);
   }
+  if (pathname === "/api/core/v1/approvals") {
+    const status = searchParams.get("status");
+    return { items: APPROVALS.filter((a) => !status || a.status === status), next_cursor: null };
+  }
   if (pathname === "/api/trading/v1/trades") {
     const status = searchParams.get("status");
     return { items: TRADES.filter((t) => !status || t.status === status), next_cursor: null };
@@ -251,11 +255,11 @@ function answer({ pathname, searchParams }: URL, finished: Set<string>): unknown
 }
 
 /** Freeze the clock and answer the whole API from memory: no stack, the same picture every time. */
-export async function sampleHub(page: Page, changed: Record<string, unknown> = {}): Promise<void> {
+export async function sampleHub(page: Page): Promise<void> {
   await page.clock.setFixedTime(NOW);
   const finished = new Set<string>();
   await page.route("**/api/**", (route: Route) => {
     const url = new URL(route.request().url());
-    return route.fulfill({ json: changed[url.pathname] ?? answer(url, finished) });
+    return route.fulfill({ json: answer(url, finished) });
   });
 }

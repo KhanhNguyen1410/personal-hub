@@ -15,7 +15,7 @@ function HubMenu() {
     <nav aria-label="Hub">
       <ul>
         <li>
-          <Link to="/approvals" className="menu-item">
+          <Link to="/engine" className="menu-item">
             <HexIcon tone="coral" />
             <span className="menu-item__label">Auto engine</span>
             {pending > 0 && <span className="menu-item__note">{pending} chờ</span>}

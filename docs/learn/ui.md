@@ -33,3 +33,11 @@
 - **State nhỏ nhất:** lưu khoá (giờ của nến) rồi tra dữ liệu, đừng chép dữ liệu vào state. JAVA≈: giữ id, không giữ bản sao của entity.
 - **`key` để đặt lại state:** đổi `key` là React bỏ component cũ và dựng cái mới. Gọn hơn `useEffect` xoá từng state.
 - **"Không lỗi" khác "đang chạy".** Muốn nói một tiến trình đang sống thì cần dấu hiệu mới gần đây (heartbeat), không phải một cờ.
+
+## Bước 5: Auto engine
+
+- **Search param có kiểu.** `validateSearch` là ranh giới giữa query string và code. Bên trong chỉ thấy kiểu đã khai báo.
+- **Cache là ảnh chụp cũ.** Không thấy trong cache thì hỏi nguồn thật rồi mới kết luận.
+- **`enabled` thay cho `if` quanh hook.** Hook phải gọi đủ và đúng thứ tự ở mọi lần render, vì React nhận ra state theo thứ tự gọi.
+- **Retry chỉ dành cho lỗi tạm thời.** Lỗi 4xx thử lại vẫn hỏng, chỉ làm người dùng chờ.
+- **`position: sticky`** giữ phần chi tiết trước mắt khi cuộn danh sách, không cần JavaScript. Trong grid phải có `align-items: start`, nếu không ô cao bằng cả hàng và không còn chỗ để dính.

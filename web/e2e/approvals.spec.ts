@@ -9,6 +9,12 @@ function card(page: import("@playwright/test").Page, title: string) {
   return page.getByRole("article", { name: title });
 }
 
+function row(page: import("@playwright/test").Page, title: string) {
+  return page
+    .getByRole("navigation", { name: "Danh sách yêu cầu" })
+    .getByRole("link", { name: title });
+}
+
 test("approve from the Hub: the card leaves the pending state", async ({ page }) => {
   const title = unique("duyet");
   requestApproval(title);
@@ -18,21 +24,24 @@ test("approve from the Hub: the card leaves the pending state", async ({ page })
     .getByRole("navigation", { name: "Hub" })
     .getByRole("link", { name: /Auto engine/ })
     .click();
+  await row(page, title).click();
   const item = card(page, title);
   await item.getByRole("button", { name: "Duyệt" }).click();
 
   await expect(item.getByText("Đã duyệt qua Hub")).toBeVisible();
   await expect(item.getByRole("button")).toHaveCount(0);
+  await expect(row(page, title)).toContainText("Đã duyệt");
 });
 
 test("two tabs press at once: one wins, the other says it was handled", async ({ page }) => {
   const title = unique("hai-tab");
-  requestApproval(title);
+  const id = requestApproval(title);
   await loggedIn(page);
+  // The second tab takes the address the page had before: it must lead to the same request.
   // Same browser context: the second tab gets its session from the refresh cookie.
   const other = await page.context().newPage();
-  await page.goto("/hub/approvals");
-  await other.goto("/hub/approvals");
+  await page.goto(`/hub/engine?approval=${id}`);
+  await other.goto(`/hub/approvals?approval=${id}`);
   const mine = card(page, title).getByRole("button", { name: "Duyệt" });
   const theirs = card(other, title).getByRole("button", { name: "Duyệt" });
   await expect(mine).toBeEnabled();
@@ -48,4 +57,28 @@ test("two tabs press at once: one wins, the other says it was handled", async ({
   }
   const texts = await Promise.all(outcomes.map((outcome) => outcome.textContent()));
   expect(texts.sort()).toEqual(["Đã duyệt qua Hub", "Đã được xử lý qua Hub"]);
+});
+
+test("on a phone: the list, then the request alone, then back", async ({ page }) => {
+  const title = unique("dien-thoai");
+  requestApproval(title);
+  await loggedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/hub/engine");
+  await expect(card(page, title)).toBeHidden();
+
+  await row(page, title).click();
+
+  await expect(card(page, title).getByRole("button", { name: "Duyệt" })).toBeInViewport();
+  await expect(row(page, title)).toBeHidden();
+  const overflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  expect(await overflow()).toBe(0);
+
+  await page.getByRole("link", { name: "Tất cả yêu cầu" }).click();
+
+  await expect(row(page, title)).toBeVisible();
+  expect(await overflow()).toBe(0);
 });

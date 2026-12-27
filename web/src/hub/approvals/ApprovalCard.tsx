@@ -10,6 +10,7 @@ import {
   readApproval,
   useDecide,
 } from "./api";
+import { Details } from "./Details";
 import "./approvals.css";
 
 const CHANNEL: Record<DecisionChannel, string> = { hub: "Hub", telegram: "Telegram" };
@@ -52,21 +53,6 @@ async function lostRace(error: ProblemError, id: string): Promise<string> {
   }
 }
 
-function Details({ details }: { details: Record<string, unknown> }) {
-  const entries = Object.entries(details);
-  if (entries.length === 0) return null;
-  return (
-    <dl className="approval__details">
-      {entries.map(([key, value]) => (
-        <div key={key}>
-          <dt>{key}</dt>
-          <dd>{typeof value === "string" ? value : JSON.stringify(value)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 const LABELS: Record<Decision, string> = { approve: "Duyệt", reject: "Từ chối" };
 
 interface CardProps {
@@ -76,14 +62,15 @@ interface CardProps {
   labels?: Record<Decision, string>;
   /** In place of the bare list of `details`. */
   children?: ReactNode;
-  heading?: "h2" | "h3";
+  /** null: the title already stands above the card, so only screen readers get it here. */
+  heading?: "h2" | "h3" | null;
   /** It no longer waits, though `approval` still says so: the list it came from dropped it. */
   gone?: boolean;
 }
 
 export function ApprovalCard(props: CardProps) {
   const { approval, title = approval.title, labels = LABELS, gone = false } = props;
-  const Heading = props.heading ?? "h2";
+  const { heading: Heading = "h2" } = props;
   const now = useNow();
   const decide = useDecide();
   const [notice, setNotice] = useState<string | null>(null);
@@ -113,7 +100,7 @@ export function ApprovalCard(props: CardProps) {
 
   return (
     <article aria-label={title} className="approval" data-open={open}>
-      <Heading>{title}</Heading>
+      {Heading && <Heading>{title}</Heading>}
       {props.children ?? <Details details={approval.details} />}
       {open ? (
         <>

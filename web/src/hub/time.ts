@@ -48,6 +48,13 @@ export function whenText(at: string, now: Date): string {
   return (sameYear ? DATE : DATE_WITH_YEAR).format(then);
 }
 
+/** Like `whenText`, but always with the hour: "Hôm qua, 19:40". */
+export function momentText(at: string, now: Date): string {
+  const text = whenText(at, now);
+  const clock = CLOCK.format(new Date(at));
+  return text.endsWith(clock) ? text : `${text}, ${clock}`;
+}
+
 /** The time, renewed every second. */
 export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());

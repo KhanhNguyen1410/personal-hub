@@ -151,7 +151,7 @@ test("shows the request that expires first and how many others wait", async () =
   expect(within(decision).getAllByRole("article")).toHaveLength(1);
   expect(within(decision).getByRole("link", { name: "Còn 1 yêu cầu khác" })).toHaveAttribute(
     "href",
-    "/hub/approvals",
+    "/hub/engine",
   );
 });
 

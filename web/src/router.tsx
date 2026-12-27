@@ -6,7 +6,7 @@ import {
   type RouterHistory,
   redirect,
 } from "@tanstack/react-router";
-import { ApprovalsPage } from "./hub/approvals/ApprovalsPage";
+import { EnginePage } from "./hub/approvals/EnginePage";
 import { getAccessToken, restoreSession } from "./hub/auth/session";
 import { modules } from "./hub/modules";
 import { SecurityPage } from "./hub/security/SecurityPage";
@@ -42,10 +42,25 @@ const indexRoute = createRoute({
   },
 });
 
+/** `?approval=<id>`: the request to open. The router reads `?approval=12` as a number. */
+const approvalSearch = (search: Record<string, unknown>): { approval?: string } =>
+  search.approval === undefined ? {} : { approval: String(search.approval) };
+
+const engineRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/engine",
+  validateSearch: approvalSearch,
+  component: EnginePage,
+});
+
+// The page lived here until the redesign, and old links still point to it.
 const approvalsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/approvals",
-  component: ApprovalsPage,
+  validateSearch: approvalSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/engine", search, replace: true });
+  },
 });
 
 const securityRoute = createRoute({
@@ -66,6 +81,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   shellRoute.addChildren([
     indexRoute,
+    engineRoute,
     approvalsRoute,
     securityRoute,
     ...moduleRoutes,
