@@ -12,7 +12,12 @@ export function useNote(id: string | null) {
   });
 }
 
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ProblemError && error.status === 404;
+}
+
 export function noteErrorText(error: unknown): string {
-  const gone = error instanceof ProblemError && error.status === 404;
-  return gone ? "Không tìm thấy ghi chú." : errorText(error, "Không tải được ghi chú.");
+  return isNotFound(error)
+    ? "Không tìm thấy ghi chú."
+    : errorText(error, "Không tải được ghi chú.");
 }

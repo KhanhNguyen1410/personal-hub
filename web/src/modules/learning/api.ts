@@ -1,4 +1,6 @@
 import { apiFetch } from "../../hub/auth/api";
+import { ProblemError } from "../../hub/auth/problem";
+import { isUuid } from "../../hub/ids";
 
 export type TaskStatus = "todo" | "doing" | "done";
 
@@ -68,6 +70,17 @@ function send(method: string, body: unknown): RequestInit {
   return { method, body: JSON.stringify(body) };
 }
 
+/** The path of one item. Its id may come from the address bar; one that is no id names nothing. */
+async function pathOf(kind: "tasks" | "notes", id: string): Promise<string> {
+  if (isUuid(id)) return `/${kind}/${id}`;
+  throw new ProblemError({
+    type: "urn:hub:problem:not-found",
+    title: "Not found",
+    status: 404,
+    detail: "not an id",
+  });
+}
+
 export function listTasks(status: TaskStatus, cursor: string | null = null): Promise<Page<Task>> {
   const query = new URLSearchParams({ status });
   if (cursor) query.set("cursor", cursor);
@@ -78,12 +91,15 @@ export function createTask(input: { title: string; status: TaskStatus }): Promis
   return apiJson("/tasks", send("POST", input));
 }
 
-export function getTask(id: string): Promise<Task> {
-  return apiJson(`/tasks/${id}`);
+export async function getTask(id: string): Promise<Task> {
+  return apiJson(await pathOf("tasks", id));
 }
 
-export function updateTask(id: string, input: TaskInput & { version: number }): Promise<Task> {
-  return apiJson(`/tasks/${id}`, send("PUT", input));
+export async function updateTask(
+  id: string,
+  input: TaskInput & { version: number },
+): Promise<Task> {
+  return apiJson(await pathOf("tasks", id), send("PUT", input));
 }
 
 export function moveTask(
@@ -93,8 +109,8 @@ export function moveTask(
   return apiJson(`/tasks/${id}/move`, send("POST", target));
 }
 
-export function deleteTask(id: string): Promise<void> {
-  return apiJson(`/tasks/${id}`, { method: "DELETE" });
+export async function deleteTask(id: string): Promise<void> {
+  return apiJson(await pathOf("tasks", id), { method: "DELETE" });
 }
 
 function pageOf(path: string, cursor: string | null): string {
@@ -105,20 +121,23 @@ export function listNotes(cursor: string | null = null): Promise<Page<NoteSummar
   return apiJson(pageOf("/notes", cursor));
 }
 
-export function getNote(id: string): Promise<Note> {
-  return apiJson(`/notes/${id}`);
+export async function getNote(id: string): Promise<Note> {
+  return apiJson(await pathOf("notes", id));
 }
 
 export function createNote(input: NoteInput): Promise<Note> {
   return apiJson("/notes", send("POST", input));
 }
 
-export function updateNote(id: string, input: NoteInput & { version: number }): Promise<Note> {
-  return apiJson(`/notes/${id}`, send("PUT", input));
+export async function updateNote(
+  id: string,
+  input: NoteInput & { version: number },
+): Promise<Note> {
+  return apiJson(await pathOf("notes", id), send("PUT", input));
 }
 
-export function deleteNote(id: string): Promise<void> {
-  return apiJson(`/notes/${id}`, { method: "DELETE" });
+export async function deleteNote(id: string): Promise<void> {
+  return apiJson(await pathOf("notes", id), { method: "DELETE" });
 }
 
 export function listDocuments(cursor: string | null = null): Promise<Page<Document>> {
@@ -130,6 +149,7 @@ export async function uploadDocument(file: File): Promise<Document> {
   const response = await apiFetch(`${BASE}/documents?name=${encodeURIComponent(file.name)}`, {
     method: "POST",
     body: file,
+    signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
     headers: { "Content-Type": "application/octet-stream" },
   });
   return (await response.json()) as Document;
@@ -143,13 +163,17 @@ export function deleteDocument(id: string): Promise<void> {
   return apiJson(`/documents/${id}`, { method: "DELETE" });
 }
 
+// 20 MiB over a slow line takes far longer than an ordinary request may.
+const TRANSFER_TIMEOUT_MS = 600_000;
 const REVOKE_DELAY_MS = 1000;
 
 // LEARN: không dùng `<a href>` thẳng tới /content: access token chỉ nằm trong bộ nhớ, trình duyệt
 // không tự gắn header Authorization. Nên tải blob qua `apiFetch` rồi cho trình duyệt "lưu" blob đó.
 // WATCH: `Content-Disposition` từ server chỉ có `filename="document"`; tên thật lấy từ `doc.name`.
 export async function downloadDocument(doc: Document): Promise<void> {
-  const response = await apiFetch(`${BASE}/documents/${doc.id}/content`);
+  const response = await apiFetch(`${BASE}/documents/${doc.id}/content`, {
+    signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
+  });
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;

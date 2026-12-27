@@ -82,3 +82,23 @@ test("on a phone: the list, then the request alone, then back", async ({ page })
   await expect(row(page, title)).toBeVisible();
   expect(await overflow()).toBe(0);
 });
+
+test("a double click on the next request opens it, and decides nothing", async ({ page }) => {
+  requestApproval(unique("mot"));
+  requestApproval(unique("hai"));
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/decision")) sent.push(request.url());
+  });
+  await loggedIn(page);
+  await page.goto("/hub/core");
+  const section = page.getByRole("region", { name: "Cần bạn quyết định" });
+  await section.getByRole("button", { name: "Duyệt" }).click();
+  await expect(section.getByText("Đã duyệt qua Hub")).toBeVisible();
+
+  await section.getByRole("button", { name: "Xem yêu cầu tiếp theo" }).dblclick();
+
+  // Ready again, so a press that was going to count has counted by now.
+  await expect(section.getByRole("button", { name: "Duyệt" })).toBeEnabled();
+  expect(sent).toHaveLength(1);
+});

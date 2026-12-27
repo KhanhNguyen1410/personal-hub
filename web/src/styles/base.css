@@ -63,6 +63,11 @@ pre {
   opacity: 0.6;
   cursor: default;
 }
+/* Khoá vài trăm ms thì không ai cần thấy; khoá lâu hơn mới mờ đi, để nút không nháy sau mỗi cú bấm. */
+.button[aria-disabled="true"] {
+  opacity: 0.55;
+  transition: opacity 0s 0.6s;
+}
 .button--primary {
   background: var(--ink);
   color: var(--white);

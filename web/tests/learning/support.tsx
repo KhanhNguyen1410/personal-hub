@@ -26,8 +26,10 @@ export function problem(slug: string, status: number, detail = "x") {
 
 export const TASKS_URL = "*/api/learning/v1/tasks";
 
+export type Columns = Partial<Record<TaskStatus, Page<Task>>>;
+
 /** A logged-in Hub whose `learning` service answers `columns` page by page. */
-export function serveBoard(columns: Partial<Record<TaskStatus, Page<Task>>>) {
+export function serveBoard(columns: Columns) {
   serve([CORE, LEARNING]);
   const calls: string[] = [];
   server.use(

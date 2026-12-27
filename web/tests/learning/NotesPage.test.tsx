@@ -38,11 +38,15 @@ test("notes list shows titles and loads more", async () => {
   );
 });
 
+const TEMPORAL = "00000000-0000-4000-8000-0000000000c1";
+const ANSIBLE = "00000000-0000-4000-8000-0000000000c2";
+const GONE = "00000000-0000-4000-8000-0000000000c9";
+
 function serveNotes() {
   serve([CORE, LEARNING]);
   const notes = [
-    note({ id: "1", title: "Temporal", body: "**đậm**\n\n<img src=x onerror=alert(1)>" }),
-    note({ id: "2", title: "Ansible", body: "playbook" }),
+    note({ id: TEMPORAL, title: "Temporal", body: "**đậm**\n\n<img src=x onerror=alert(1)>" }),
+    note({ id: ANSIBLE, title: "Ansible", body: "playbook" }),
   ];
   server.use(
     http.get(NOTES_URL, () => HttpResponse.json({ items: notes, next_cursor: null })),
@@ -55,7 +59,7 @@ function serveNotes() {
 
 test("the address of a note opens it beside the list, and the list marks it", async () => {
   serveNotes();
-  renderAt("/hub/learning/notes/1");
+  renderAt(`/hub/learning/notes/${TEMPORAL}`);
 
   const article = await screen.findByRole("article", { name: "Temporal" });
 
@@ -63,7 +67,7 @@ test("the address of a note opens it beside the list, and the list marks it", as
   expect(article.querySelector("img")).toBeNull();
   expect(within(article).getByRole("link", { name: "Sửa" })).toHaveAttribute(
     "href",
-    "/hub/learning/notes/1/edit",
+    `/hub/learning/notes/${TEMPORAL}/edit`,
   );
   const list = within(screen.getByRole("navigation", { name: "Danh sách ghi chú" }));
   expect(await list.findByRole("link", { name: /Temporal/ })).toHaveAttribute(
@@ -75,7 +79,7 @@ test("the address of a note opens it beside the list, and the list marks it", as
 
 test("choosing another note shows that one", async () => {
   serveNotes();
-  renderAt("/hub/learning/notes/1");
+  renderAt(`/hub/learning/notes/${TEMPORAL}`);
   await screen.findByRole("article", { name: "Temporal" });
 
   await userEvent.setup().click(await screen.findByRole("link", { name: /Ansible/ }));
@@ -85,7 +89,7 @@ test("choosing another note shows that one", async () => {
 
 test("a deleted note says so, and the list stays", async () => {
   serveNotes();
-  renderAt("/hub/learning/notes/gone");
+  renderAt(`/hub/learning/notes/${GONE}`);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy ghi chú.");
   expect(await screen.findByRole("link", { name: /Temporal/ })).toBeVisible();

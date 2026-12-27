@@ -1,6 +1,7 @@
 import { ApprovalCard } from "../../hub/approvals/ApprovalCard";
-import { useNextPending } from "../../hub/approvals/useNextPending";
+import type { NextPending } from "../../hub/approvals/useNextPending";
 import { Button } from "../../hub/ui/Button";
+import { StaleNote } from "../../hub/ui/Stale";
 import { StateMessage } from "../../hub/ui/StateMessage";
 import { amount } from "./format";
 import { SIDE_LABELS } from "./labels";
@@ -33,9 +34,8 @@ function SignalLevels({ signal }: { signal: Signal }) {
   );
 }
 
-/** The signal of one pair that waits for a decision. Give it `key={symbol}`: it keeps what it shows. */
-export function SignalPanel({ symbol }: { symbol: string }) {
-  const next = useNextPending((approval) => signalOf(approval)?.symbol === symbol);
+/** The signal of one pair that waits for a decision. */
+export function SignalPanel({ symbol, next }: { symbol: string; next: NextPending }) {
   const signal = next.shown && signalOf(next.shown);
 
   if (next.isLoading) return <StateMessage kind="loading">Đang tải tín hiệu…</StateMessage>;
@@ -43,10 +43,12 @@ export function SignalPanel({ symbol }: { symbol: string }) {
     return <StateMessage kind="error">Không tải được tín hiệu chờ duyệt.</StateMessage>;
   }
   if (!next.shown || !signal) {
+    if (next.isStale) return <StaleNote />;
     return <StateMessage kind="empty">Chưa có tín hiệu {symbol} nào chờ bạn.</StateMessage>;
   }
   return (
     <div className="signal">
+      {next.isStale && <StaleNote />}
       <ApprovalCard
         key={next.shown.id}
         approval={next.shown}

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ProblemError } from "../auth/problem";
 import { useNow } from "../time";
 import { Button } from "../ui/Button";
@@ -20,6 +20,8 @@ const DONE: Record<Exclude<ApprovalStatus, "pending">, string> = {
   expired: "Đã hết hạn",
 };
 const TICK_MS = 1000;
+// Longer than the double click of most people.
+const ARRIVAL_MS = 500;
 const HANDLED = "Đã được xử lý";
 const CONFLICT = 409;
 const SECONDS_PER_HOUR = 3600;
@@ -53,6 +55,20 @@ async function lostRace(error: ProblemError, id: string): Promise<string> {
   }
 }
 
+/**
+ * False for a moment after the card appears.
+ * WATCH: thẻ mới hiện ra đúng chỗ con trỏ đang bấm (nút "Xem yêu cầu tiếp theo", một dòng danh sách),
+ * nên nửa sau của cú bấm đúp rơi vào "Duyệt" của một yêu cầu chưa ai đọc.
+ */
+function useArrived(): boolean {
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setArrived(true), ARRIVAL_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return arrived;
+}
+
 const LABELS: Record<Decision, string> = { approve: "Duyệt", reject: "Từ chối" };
 
 interface CardProps {
@@ -72,6 +88,9 @@ export function ApprovalCard(props: CardProps) {
   const { approval, title = approval.title, labels = LABELS, gone = false } = props;
   const { heading: Heading = "h2" } = props;
   const now = useNow();
+  const arrived = useArrived();
+  const card = useRef<HTMLElement>(null);
+  const status = useRef<HTMLParagraphElement>(null);
   const decide = useDecide();
   const [notice, setNotice] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -85,6 +104,7 @@ export function ApprovalCard(props: CardProps) {
   const open = waiting && left > 0 && result === null;
 
   async function choose(decision: Decision) {
+    if (!arrived) return;
     setFailed(false);
     try {
       await decide.mutateAsync({ id: approval.id, decision });
@@ -93,32 +113,55 @@ export function ApprovalCard(props: CardProps) {
       if (isLostRace(error)) {
         setNotice(await lostRace(error, approval.id));
       } else {
-        setFailed(true);
+        // The answer may be all that was lost: ask what became of the request.
+        const now = await readApproval(approval.id).catch(() => null);
+        if (now === null || now.status === "pending") {
+          setFailed(true);
+          return;
+        }
+        setNotice(outcome(now));
       }
+    }
+    // The button that had the focus is gone. Whoever has moved on is left where they are.
+    const at = document.activeElement;
+    if (at === document.body || card.current?.contains(at)) {
+      status.current?.focus({ preventScroll: true });
     }
   }
 
   return (
-    <article aria-label={title} className="approval" data-open={open}>
+    <article ref={card} aria-label={title} className="approval" data-open={open}>
       {Heading && <Heading>{title}</Heading>}
       {props.children ?? <Details details={approval.details} />}
-      {open ? (
+      {open && (
         <>
           <p className="approval__countdown">Còn {countdown(left)}</p>
           <div className="approval__actions">
             {/* Khoá cả hai nút tới khi có kết quả: chặn bấm đúp (bài học P2). */}
-            <Button variant="primary" disabled={decide.isPending} onClick={() => choose("approve")}>
+            <Button
+              variant="primary"
+              aria-disabled={!arrived}
+              disabled={decide.isPending}
+              onClick={() => choose("approve")}
+            >
               {labels.approve}
             </Button>
-            <Button disabled={decide.isPending} onClick={() => choose("reject")}>
+            <Button
+              aria-disabled={!arrived}
+              disabled={decide.isPending}
+              onClick={() => choose("reject")}
+            >
               {labels.reject}
             </Button>
           </div>
         </>
-      ) : (
-        <p className="approval__outcome">{result ?? outcome(approval)}</p>
       )}
-      {failed && <p role="alert">Không gửi được quyết định, thử lại.</p>}
+      {/* LEARN: vùng `status` phải có sẵn trong trang từ trước; trình đọc màn hình chỉ đọc thay đổi bên
+          trong nó, không đọc một vùng vừa được thêm vào. */}
+      <p ref={status} role="status" tabIndex={-1} className="approval__outcome">
+        {!open && (result ?? outcome(approval))}
+      </p>
+      {open && failed && <p role="alert">Không gửi được quyết định, thử lại.</p>}
     </article>
   );
 }

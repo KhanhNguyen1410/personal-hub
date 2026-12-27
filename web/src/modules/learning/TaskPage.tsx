@@ -55,7 +55,8 @@ function TaskEditor({ taskId }: { taskId: string }) {
     if (task.data && draft === null) setDraft(draftOf(task.data));
   }, [task.data, draft]);
 
-  if (task.isError) {
+  // Only while there is nothing to edit: a reload that fails must not take the form away.
+  if (task.isError && !draft) {
     const gone = task.error instanceof ProblemError && task.error.status === 404;
     return (
       <LearningPage>

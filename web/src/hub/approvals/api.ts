@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../auth/api";
 import { ProblemError } from "../auth/problem";
+import { isUuid } from "../ids";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired";
 export type DecisionChannel = "hub" | "telegram";
@@ -73,7 +74,6 @@ export function readApproval(id: string): Promise<Approval> {
   return json<Approval>(`${BASE}/approvals/${id}`);
 }
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SERVER_ERROR = 500;
 const MAX_RETRIES = 3;
 
@@ -82,7 +82,7 @@ export function useApproval(id: string, enabled: boolean) {
   return useQuery({
     queryKey: ["approvals", "one", id],
     queryFn: () => {
-      if (!UUID.test(id)) throw new NotAnId();
+      if (!isUuid(id)) throw new NotAnId();
       return readApproval(id);
     },
     enabled,
@@ -93,6 +93,7 @@ export function useApproval(id: string, enabled: boolean) {
       return !final && failures < MAX_RETRIES;
     },
     ...POLLING,
+    refetchInterval: ({ state }) => (state.status === "error" ? false : POLL_MS),
   });
 }
 

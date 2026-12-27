@@ -2,6 +2,7 @@ import { Link, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useNow } from "../time";
 import { PageHeader } from "../ui/PageHeader";
+import { StaleNote } from "../ui/Stale";
 import { StateMessage } from "../ui/StateMessage";
 import { useApproval, useApprovals } from "./api";
 import { RequestDetail } from "./RequestDetail";
@@ -24,15 +25,25 @@ function useRequests(wanted: string | undefined) {
   const [first, setFirst] = useState<string | null>(null);
   if (first === null && items[0]) setFirst(items[0].id);
 
-  const named = items.find((approval) => approval.id === wanted);
-  const looking = missing && single.isPending;
+  // WATCH: nhớ rằng liên kết đã hỏng, đừng suy lại từ query mỗi lần render. Query lỗi mà tải lại thì
+  // quay về "pending", thẻ đang hiện thay thế sẽ bị gỡ giữa chừng; còn nếu lần sau tải được thì yêu cầu
+  // kia nhảy vào đúng chỗ con trỏ.
+  const [broken, setBroken] = useState<string | null>(null);
+  if (missing && single.isFetched && !single.data && broken !== wanted) setBroken(wanted);
+  if (broken !== null && broken !== wanted) setBroken(null);
+  const isUnknown = wanted !== undefined && broken === wanted;
+
+  const named = isUnknown ? undefined : items.find((approval) => approval.id === wanted);
+  const looking = missing && !single.isFetched;
   const fallback = items.find((approval) => approval.id === first) ?? items[0];
   return {
     now,
     list,
     items,
     looking,
-    isUnknown: missing && single.isError && !named,
+    isUnknown,
+    /** Someone chose a row: if it is the one the link named, open it after all. */
+    onChoose: () => setBroken(null),
     named: named !== undefined,
     open: named ?? (looking ? undefined : fallback),
   };
@@ -41,7 +52,7 @@ function useRequests(wanted: string | undefined) {
 /** Everything the workflows asked, and the open one beside it. On a phone, one or the other. */
 export function EnginePage() {
   const { approval: wanted } = useSearch({ from: "/shell/engine" });
-  const { now, list, items, looking, isUnknown, named, open } = useRequests(wanted);
+  const { now, list, items, looking, isUnknown, onChoose, named, open } = useRequests(wanted);
   return (
     <>
       <PageHeader title="Auto engine" />
@@ -49,6 +60,7 @@ export function EnginePage() {
       {list.isError && !list.data && (
         <StateMessage kind="error">Không tải được danh sách duyệt.</StateMessage>
       )}
+      {list.isError && list.data && <StaleNote />}
       {isUnknown && (
         <StateMessage kind="error">
           Không mở được yêu cầu trong liên kết{open && ", đang hiện yêu cầu đầu danh sách"}.
@@ -58,7 +70,9 @@ export function EnginePage() {
         <StateMessage kind="empty">Không có yêu cầu nào.</StateMessage>
       )}
       <div className="engine" data-reading={named || looking}>
-        {items.length > 0 && <RequestList items={items} openId={open?.id} now={now} />}
+        {items.length > 0 && (
+          <RequestList items={items} openId={open?.id} now={now} onChoose={onChoose} />
+        )}
         <div className="engine__detail">
           <Link to="/engine" className="engine__back">
             Tất cả yêu cầu

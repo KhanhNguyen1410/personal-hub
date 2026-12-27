@@ -45,7 +45,9 @@ export function NotePage() {
 
 function NoteEditor({ noteId }: { noteId: string | null }) {
   const note = useNote(noteId);
-  if (note.isError || (noteId !== null && !note.data)) {
+  // WATCH: chỉ xét lỗi khi chưa có gì để sửa. Một lượt tải lại ngầm bị lỗi mà gỡ `Editor` ra thì phần
+  // đang gõ mất theo.
+  if (noteId !== null && !note.data) {
     return (
       <LearningPage>
         {note.isError ? (

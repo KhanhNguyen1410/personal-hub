@@ -1,11 +1,11 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse, http } from "msw";
 import { afterEach, expect, test, vi } from "vitest";
 import { CORE, renderAt, serve } from "../helpers";
 import { problem } from "../learning/support";
 import { server } from "../setup";
-import { APPROVAL_ID, APPROVALS_URL, approval, DECISION_URL } from "./support";
+import { APPROVAL_ID, APPROVALS_URL, approval, DECISION_URL, press } from "./support";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -70,7 +70,7 @@ test("disables both buttons while a decision is in flight", async () => {
   renderAt("/hub/engine");
   const item = await card();
 
-  await userEvent.setup().click(within(item).getByRole("button", { name: "Duyệt" }));
+  await press("Duyệt", item);
 
   expect(within(item).getByRole("button", { name: "Duyệt" })).toBeDisabled();
   expect(within(item).getByRole("button", { name: "Từ chối" })).toBeDisabled();
@@ -88,7 +88,7 @@ test("sends the decision the user chose", async () => {
   );
   renderAt("/hub/engine");
 
-  await userEvent.setup().click(within(await card()).getByRole("button", { name: "Từ chối" }));
+  await press("Từ chối", await card());
 
   await vi.waitFor(() => expect(sent).toEqual([{ decision: "reject" }]));
 });
@@ -103,7 +103,7 @@ test("shows 'already decided' instead of an error on 409", async () => {
   );
   renderAt("/hub/engine");
 
-  await userEvent.setup().click(within(await card()).getByRole("button", { name: "Duyệt" }));
+  await press("Duyệt", await card());
 
   expect(await screen.findByText("Đã được xử lý qua Telegram")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
@@ -119,7 +119,7 @@ test("409 expired says it expired", async () => {
   );
   renderAt("/hub/engine");
 
-  await userEvent.setup().click(within(await card()).getByRole("button", { name: "Duyệt" }));
+  await press("Duyệt", await card());
 
   expect(await within(await card()).findByText("Đã hết hạn")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
@@ -151,7 +151,7 @@ test("other failures show an error and keep the buttons", async () => {
   server.use(http.post(DECISION_URL, () => problem("internal", 500)));
   renderAt("/hub/engine");
 
-  await userEvent.setup().click(within(await card()).getByRole("button", { name: "Duyệt" }));
+  await press("Duyệt", await card());
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Không gửi được quyết định");
   expect(within(await card()).getByRole("button", { name: "Duyệt" })).toBeEnabled();
@@ -209,7 +209,7 @@ test("the one who lost the race is never told that they approved it", async () =
   const watcher = new MutationObserver(() => seen.add(item.textContent ?? ""));
   watcher.observe(item, { childList: true, subtree: true, characterData: true });
 
-  await userEvent.setup().click(within(item).getByRole("button", { name: "Duyệt" }));
+  await press("Duyệt", item);
 
   expect(await within(item).findByText("Đã được xử lý qua Hub")).toBeVisible();
   watcher.disconnect();
@@ -310,7 +310,7 @@ test("the open request stays after a decision, so a second press cannot approve 
   );
   renderAt("/hub/engine");
 
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Duyệt" }));
+  await press("Duyệt");
 
   await vi.waitFor(async () =>
     expect(await rows()).toEqual({
@@ -425,4 +425,141 @@ test("a full list says that older requests are left out", async () => {
   renderAt("/hub/engine");
 
   expect(await screen.findByText("Chỉ hiện 50 yêu cầu gần nhất.")).toBeVisible();
+});
+
+test("a card that has just appeared takes no press: it may be meant for what stood there", async () => {
+  const sent = vi.fn();
+  serveApprovals();
+  server.use(
+    http.post(DECISION_URL, () => {
+      sent();
+      return HttpResponse.json(approval({ status: "approved", decided_via: "hub" }));
+    }),
+  );
+  renderAt("/hub/engine");
+  const item = await card();
+
+  await userEvent.setup().click(within(item).getByRole("button", { name: "Duyệt" }));
+  expect(within(item).getByRole("button", { name: "Duyệt" })).toBeEnabled();
+  expect(sent).not.toHaveBeenCalled();
+
+  await press("Duyệt", item);
+  expect(await within(item).findByText("Đã duyệt qua Hub")).toBeVisible();
+  expect(sent).toHaveBeenCalledOnce();
+});
+
+test("the result of a decision is announced and takes the focus the button had", async () => {
+  serveApprovals();
+  server.use(
+    http.post(DECISION_URL, () =>
+      HttpResponse.json(approval({ status: "approved", decided_via: "hub" })),
+    ),
+  );
+  renderAt("/hub/engine");
+  const item = await card();
+  const result = within(item).getByRole("status");
+
+  await press("Duyệt", item);
+
+  await waitFor(() => expect(result).toHaveTextContent("Đã duyệt qua Hub"));
+  await waitFor(() => expect(result).toHaveFocus());
+});
+
+test("a decision that was stored but whose answer was lost is not called a failure", async () => {
+  const state = serveApprovals();
+  server.use(
+    http.post(DECISION_URL, () => {
+      state.items = [approval({ status: "approved", decided_via: "hub" })];
+      return problem("upstream", 502);
+    }),
+  );
+  renderAt("/hub/engine");
+  const item = await card();
+
+  await press("Duyệt", item);
+
+  expect(await within(item).findByText("Đã duyệt qua Hub")).toBeVisible();
+  await waitFor(() => expect(within(item).getByRole("status")).toHaveFocus());
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+/** A link to a request the service answers with `answer`; the list has only the usual one. */
+function serveBrokenLink(answer: () => Response | Promise<Response>) {
+  const state = serveApprovals();
+  server.use(http.get(`${APPROVALS_URL}/${OTHER_ID}`, answer));
+  renderAt(`/hub/engine?approval=${OTHER_ID}`);
+  return state;
+}
+
+test("after a broken link, the request shown instead is not rebuilt when the page asks again", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serveBrokenLink(async () => {
+    await delay(300);
+    return problem("approval-not-found", 404);
+  });
+  const item = await card();
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  await pass(29_500);
+  // Every moment of the next question, not only its end.
+  for (let i = 0; i < 20; i += 1) {
+    await pass(100);
+    expect(item).toBeInTheDocument();
+  }
+
+  expect(screen.getByText(/Không mở được yêu cầu trong liên kết/)).toBeVisible();
+});
+
+test("after a broken link, a decision keeps its result on the page", async () => {
+  serveBrokenLink(() => problem("approval-not-found", 404));
+  server.use(
+    http.post(DECISION_URL, () =>
+      HttpResponse.json(approval({ status: "approved", decided_via: "hub" })),
+    ),
+  );
+  const item = await card();
+
+  await press("Duyệt", item);
+
+  await waitFor(() => expect(within(item).getByRole("status")).toHaveFocus());
+  expect(item).toBeInTheDocument();
+});
+
+test("the request of a link that failed never replaces the open one, unless I choose it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const state = serveBrokenLink(() => problem("internal", 500));
+  // A service in trouble is asked a few more times before the page gives up on the link.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10_000);
+  });
+  const item = await card();
+  const late = approval({ id: OTHER_ID, title: "Yêu cầu khác", expires_at: inHours(1) });
+  server.use(http.get(`${APPROVALS_URL}/${OTHER_ID}`, () => HttpResponse.json(late)));
+  state.items = [approval(), late];
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+  });
+  const row = await within(await list()).findByRole("link", { name: /Yêu cầu khác/ });
+  expect(item).toBeInTheDocument();
+  expect(screen.queryByRole("article", { name: "Yêu cầu khác" })).toBeNull();
+
+  await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(row);
+
+  expect(await screen.findByRole("article", { name: "Yêu cầu khác" })).toBeVisible();
+  expect(screen.queryByText(/Không mở được/)).toBeNull();
+});
+
+test("a list that stops updating says that it may be old", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serveApprovals();
+  renderAt("/hub/engine");
+  await card();
+  server.use(http.get(APPROVALS_URL, () => problem("internal", 500)));
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+  });
+
+  expect(await screen.findByText(/có thể đã cũ/)).toBeVisible();
 });

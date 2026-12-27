@@ -231,3 +231,55 @@ test("showing the latest version tells me when it cannot be loaded", async () =>
   expect(await screen.findByRole("alert")).not.toHaveTextContent("đã được sửa ở nơi khác");
   expect(body).toHaveValue("v1!");
 });
+
+/** The gateway stops answering, and the browser comes back to this tab. */
+async function returnToDeadService() {
+  let asked = 0;
+  server.use(
+    http.get(NOTE_URL, () => {
+      asked += 1;
+      return problem("upstream", 502);
+    }),
+  );
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+  await waitFor(() => expect(asked).toBe(1));
+  await act(() => delay(50));
+}
+
+test("a reload that fails in the background does not throw away what I am typing", async () => {
+  serveNewNote();
+  renderAt(`/hub/learning/notes/${ID}/edit`);
+  await fill("Nội dung", " và phần vừa gõ");
+
+  await returnToDeadService();
+
+  expect(screen.getByLabelText("Nội dung")).toHaveValue("x và phần vừa gõ");
+});
+
+test("a reload that fails in the background leaves the note I am reading", async () => {
+  serveNewNote();
+  renderAt(`/hub/learning/notes/${ID}`);
+  await screen.findByRole("article", { name: "Ghi chú mới" });
+
+  await returnToDeadService();
+
+  expect(screen.getByRole("article", { name: "Ghi chú mới" })).toBeVisible();
+  expect(screen.getByRole("alert")).toHaveTextContent(/có thể đã cũ/);
+});
+
+test("an address that climbs out of the notes reaches no other resource", async () => {
+  serve([CORE, LEARNING]);
+  const reached: string[] = [];
+  server.use(
+    http.all("*/api/learning/v1/tasks/:id", ({ request }) => {
+      reached.push(request.method);
+      return HttpResponse.json(note());
+    }),
+  );
+  renderAt(`/hub/learning/notes/..%2Ftasks%2F${ID}/edit`);
+
+  expect(await screen.findByText("Không tìm thấy ghi chú.")).toBeVisible();
+  expect(reached).toEqual([]);
+});

@@ -1,5 +1,4 @@
 import type { Approval } from "../../hub/approvals/api";
-import { byDeadline } from "../../hub/approvals/useNextPending";
 import type { Side } from "./api";
 import type { Levels } from "./chartData";
 
@@ -36,14 +35,4 @@ export function signalOf({ kind, details }: Approval): Signal | null {
     qty: String(qty),
     risk: String(risk),
   };
-}
-
-/** The signal of this pair that expires first. */
-export function firstSignal(approvals: Approval[] | undefined, symbol: string): Signal | undefined {
-  return (
-    [...(approvals ?? [])]
-      .sort(byDeadline)
-      .map(signalOf)
-      .find((signal) => signal?.symbol === symbol) ?? undefined
-  );
 }

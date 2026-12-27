@@ -49,6 +49,15 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-27 · UI / Kết thúc: review cả nhánh
+- **Đã làm:** agent `reviewer` tìm ra 11 lỗi, đã sửa hết. Nặng nhất: bấm đúp "Xem yêu cầu tiếp theo" có thể duyệt luôn yêu cầu kế; lỗi mạng ngầm làm mất ghi chú đang gõ. Chi tiết: `docs/notes/ui/step-07-review.md`.
+- **File đã đổi:** `web/src` (approvals, learning, trading, `hub/auth/api.ts`), `landing/src/components`, test. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make build`, `make e2e-up`, `make e2e-seed-trading`, `make e2e`; `make web-shots`.
+- **Bằng chứng:** RED `18 failed | 89 passed (107)`, landing `2 failed | 5 passed`. Sau khi sửa: web 241 passed (97,27%), landing 30 passed (98,5%); `make e2e` `29 passed (4.5m)`, có test bấm đúp trên trình duyệt thật; `make web-shots` 10 passed, ảnh Hub không đổi.
+- **`make check` trên máy:** `make lint` đỏ vì `docs/plan-p7.md` (chưa commit, không thuộc nhánh này) chưa format; 714 file còn lại sạch. Phần test Python chưa chạy hết ở máy, CI chạy đủ trước khi merge.
+- **CHƯA kiểm:** nhân vật 3D trên điện thoại thật; duyệt tín hiệu thật từ `trading-worker`; quyết định thật từ Telegram.
+- **Bước tiếp theo:** CI của PR xanh thì merge; staging tự cập nhật giao diện mới.
+
 ### 2026-12-27 · UI / Bước 6: Landing và nhân vật 3D
 - **Đã làm:** trang giới thiệu mới kiểu truyện tranh, nhân vật 3D dựng bằng `three` trực tiếp (bỏ `@react-three/fiber`), `og.png` và favicon mới cho cả landing và Hub. Lưu ý: `docs/notes/ui/step-06-landing.md`.
 - **File đã đổi:** `landing/`, `web/` (e2e, ảnh chụp, favicon, hạn chờ của test), `docs/`. Package: landing thêm `@fontsource/be-vietnam-pro` (có trong plan).

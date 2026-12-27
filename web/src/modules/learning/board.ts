@@ -20,7 +20,8 @@ export const NEXT_STEP: Record<TaskStatus, { to: TaskStatus; label: string } | n
 export const NO_PERMISSION = "Tài khoản chưa có quyền, hãy đăng nhập lại.";
 const INSUFFICIENT_SCOPE = "insufficient-scope";
 
-export const columnKey = (status: TaskStatus) => ["learning", "tasks", status] as const;
+export const tasksKey = ["learning", "tasks"] as const;
+export const columnKey = (status: TaskStatus) => [...tasksKey, status] as const;
 export const notesKey = ["learning", "notes"] as const;
 export const noteKey = (id: string) => ["learning", "note", id] as const;
 export const documentsKey = ["learning", "documents"] as const;
@@ -37,13 +38,30 @@ export function itemsOf(column: Column | undefined): Task[] {
   return column?.pages.flatMap((page) => page.items) ?? [];
 }
 
-/** Rebuild a column around `items`, keeping the cursor of the last page it had loaded. */
-export function withItems(column: Column | undefined, items: Task[]): Column {
-  const last = column?.pages.at(-1);
-  return {
-    pages: [{ items, next_cursor: last?.next_cursor ?? null }],
-    pageParams: [column?.pageParams[0] ?? null],
-  };
+// LEARN: hai hàm dưới giữ nguyên cách chia trang. React Query tải lại đúng số trang đang có trong cache,
+// nên gộp hết vào một trang thì lần tải lại sau làm mất phần đã bấm "Tải thêm".
+export function withoutTask(column: Column, id: string): Column {
+  const pages = column.pages.map((page) => ({
+    ...page,
+    items: page.items.filter((task) => task.id !== id),
+  }));
+  return { ...column, pages };
+}
+
+/** Put a task at `index`, counted over all the pages that are loaded. */
+export function withTask(column: Column, task: Task, index: number): Column {
+  let before = index;
+  let placed = false;
+  const pages = column.pages.map((page, at) => {
+    const isLast = at === column.pages.length - 1;
+    if (placed || (before > page.items.length && !isLast)) {
+      before -= page.items.length;
+      return page;
+    }
+    placed = true;
+    return { ...page, items: page.items.toSpliced(before, 0, task) };
+  });
+  return { ...column, pages };
 }
 
 export function isOverdue(task: Task, day: string): boolean {

@@ -15,7 +15,8 @@ import {
   isOverdue,
   itemsOf,
   NEXT_STEP,
-  withItems,
+  tasksKey,
+  withTask,
 } from "./board";
 import { type DropOutcome, dropCard, moveCard } from "./drop";
 import { LearningPage } from "./LearningPage";
@@ -27,6 +28,8 @@ const DOUBLE_CLICK_MS = 400;
 /** What the columns and the cards share with the page. */
 interface Board {
   day: string;
+  /** A card is on its way: the others wait. */
+  busy: boolean;
   /** Move a card one column on, by its button. */
   onAdvance: (task: Task, to: TaskStatus) => void;
   /** The card its button has just moved: it takes the focus where it lands. */
@@ -45,6 +48,7 @@ function CardFoot({ task, board }: { task: Task; board: Board }) {
       {next && (
         <Button
           variant="text"
+          aria-disabled={board.busy}
           aria-label={`${next.label}: ${task.title}`}
           onClick={() => board.onAdvance(task, next.to)}
         >
@@ -104,9 +108,9 @@ function AddTask({ box, onFailure }: { box: Board["newTask"]; onFailure: Board["
     sending.current = true;
     try {
       const created = await createTask({ title, status: "todo" });
-      client.setQueryData<Column>(columnKey("todo"), (old) =>
-        withItems(old, [created, ...itemsOf(old)]),
-      );
+      void client.cancelQueries({ queryKey: columnKey("todo") });
+      client.setQueryData<Column>(columnKey("todo"), (old) => old && withTask(old, created, 0));
+      void client.invalidateQueries({ queryKey: tasksKey });
       setTitle("");
     } catch (error) {
       onFailure(errorText(error, ADD_FAILED));
@@ -177,14 +181,19 @@ function BoardColumn(props: { status: TaskStatus; title: string; board: Board })
  * bằng một lần bấm đúp.
  */
 function useOneAtATime() {
-  const busy = useRef(false);
-  return async (action: () => Promise<void>) => {
-    if (busy.current) return;
-    busy.current = true;
+  // The ref decides, at once; the state only tells the buttons.
+  const locked = useRef(false);
+  const [busy, setBusy] = useState(false);
+  async function run(action: () => Promise<void>) {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
     const pause = new Promise((resolve) => setTimeout(resolve, DOUBLE_CLICK_MS));
     await Promise.all([action(), pause]);
-    busy.current = false;
-  };
+    locked.current = false;
+    setBusy(false);
+  }
+  return { busy, run };
 }
 
 export function KanbanPage() {
@@ -193,7 +202,7 @@ export function KanbanPage() {
   const day = useDay(vietnamDay);
   const landing = useRef<string | null>(null);
   const newTask = useRef<HTMLInputElement>(null);
-  const oneAtATime = useOneAtATime();
+  const { busy, run } = useOneAtATime();
 
   async function report(moving: Promise<DropOutcome>) {
     setNotice(null);
@@ -201,13 +210,13 @@ export function KanbanPage() {
   }
 
   function onAdvance(task: Task, to: TaskStatus) {
-    void oneAtATime(() => {
+    void run(() => {
       landing.current = task.id;
       return report(moveCard(client, { id: task.id, from: task.status, to, index: 0 }));
     });
   }
 
-  const board: Board = { day, onAdvance, landing, newTask, onFailure: setNotice };
+  const board: Board = { day, busy, onAdvance, landing, newTask, onFailure: setNotice };
   return (
     <LearningPage
       actions={

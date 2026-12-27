@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { CandleChartProps } from "../../src/modules/trading/CandleChart";
-import { APPROVALS_URL, approval, DECISION_URL } from "../approvals/support";
+import { APPROVALS_URL, approval, DECISION_URL, press } from "../approvals/support";
 import { renderAt } from "../helpers";
 import { server } from "../setup";
 import {
@@ -176,7 +176,7 @@ it("takes the paper trade once, and says so", async () => {
   renderAt(PATH);
   const card = await screen.findByRole("article", SIGNAL);
 
-  await userEvent.click(within(card).getByRole("button", { name: "Vào lệnh giấy" }));
+  await press("Vào lệnh giấy", card);
 
   expect(await within(card).findByText("Đã duyệt qua Hub")).toBeInTheDocument();
   expect(within(card).queryByRole("button")).not.toBeInTheDocument();
@@ -189,7 +189,7 @@ it("skips the signal by rejecting it", async () => {
   renderAt(PATH);
   const card = await screen.findByRole("article", SIGNAL);
 
-  await userEvent.click(within(card).getByRole("button", { name: "Bỏ qua" }));
+  await press("Bỏ qua", card);
 
   await waitFor(() => expect(state.sent).toEqual([{ decision: "reject" }]));
 });
@@ -232,7 +232,7 @@ it("says that a signal was handled on Telegram, without buttons", async () => {
   renderAt(PATH);
   const card = await screen.findByRole("article", SIGNAL);
 
-  await userEvent.click(within(card).getByRole("button", { name: "Vào lệnh giấy" }));
+  await press("Vào lệnh giấy", card);
 
   expect(await within(card).findByText("Đã được xử lý qua Telegram")).toBeInTheDocument();
   expect(within(card).queryByRole("button")).not.toBeInTheDocument();
@@ -315,4 +315,48 @@ it("lists the five newest trades of the pair and leads to the journal", async ()
     "href",
     "/hub/trading/journal",
   );
+});
+
+it("draws the levels of the signal on the card, never those of the next one", async () => {
+  serveChart();
+  const state = serveSignals(signal());
+  const next = signal(
+    { entry: "90000" },
+    { id: "next", expires_at: new Date(Date.now() + 3 * 3600_000).toISOString() },
+  );
+  server.use(
+    http.post(DECISION_URL, () => {
+      state.items = [next];
+      return HttpResponse.json(signal({}, { status: "approved", decided_via: "hub" }));
+    }),
+  );
+  renderAt(PATH);
+  await press("Vào lệnh giấy", await screen.findByRole("article", SIGNAL));
+  await screen.findByText("Đã duyệt qua Hub");
+
+  const more = await screen.findByRole("button", { name: "Xem tín hiệu tiếp theo" });
+  await waitFor(() => expect(drawn.at(-1)?.lines).toEqual([]));
+
+  await userEvent.click(more);
+
+  await waitFor(() => expect(drawn.at(-1)?.lines[0]?.price).toBe(90000));
+});
+
+it("does not say that no signal waits when it can no longer know", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    serveChart();
+    renderAt(PATH);
+    await screen.findByText(/Chưa có tín hiệu BTCUSDT/);
+    server.use(http.get(APPROVALS_URL, () => problem("internal", 500)));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31_000);
+    });
+
+    expect(await screen.findByText(/có thể đã cũ/)).toBeInTheDocument();
+    expect(screen.queryByText(/Chưa có tín hiệu/)).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

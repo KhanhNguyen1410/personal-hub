@@ -206,3 +206,24 @@ test("showing the latest version tells me when it cannot be loaded", async () =>
   );
   expect(box).toHaveValue("Học SQL!");
 });
+
+test("a reload that fails in the background leaves the form as I typed it", async () => {
+  serveTask();
+  renderAt(`/hub/learning/tasks/${ID}`);
+  await userEvent.setup().type(await titleBox(), " nâng cao");
+  let refused = 0;
+  server.use(
+    http.get(URL_OF_TASK, () => {
+      refused += 1;
+      return problem("upstream", 502);
+    }),
+  );
+
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+  await waitFor(() => expect(refused).toBe(1));
+  await act(() => delay(50));
+
+  expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Học SQL nâng cao");
+});

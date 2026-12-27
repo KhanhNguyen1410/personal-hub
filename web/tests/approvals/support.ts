@@ -1,3 +1,6 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect } from "vitest";
 import type { Approval, HubNotification } from "../../src/hub/approvals/api";
 
 export const APPROVAL_ID = "8c4f2a5e-9d7b-4c3a-a1e0-f6b2d3c4e5f6";
@@ -33,4 +36,11 @@ export function notification(overrides: Partial<HubNotification> = {}): HubNotif
     read_at: null,
     ...overrides,
   };
+}
+
+/** Press a button of a card, once the card has been on the page long enough to take it. */
+export async function press(name: string, card?: HTMLElement): Promise<void> {
+  const button = await (card ? within(card) : screen).findByRole("button", { name });
+  await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled", "true"));
+  await userEvent.setup().click(button);
 }

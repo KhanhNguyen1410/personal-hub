@@ -115,5 +115,6 @@
 
 ## Kết thúc
 
-- [ ] `make check` và `make e2e` xanh; agent `reviewer` xem diff cả nhánh; mở một PR, CI xanh thì merge.
+- [x] Agent `reviewer` xem diff cả nhánh: 11 lỗi, đã sửa hết ([ghi chú](notes/ui/step-07-review.md)); `make e2e` xanh.
+- [ ] Mở một PR, CI xanh (gồm toàn bộ `make check`) thì merge.
 - Lưu ý: merge vào `main` thì staging tự cập nhật giao diện mới.

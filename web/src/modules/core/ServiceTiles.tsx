@@ -7,6 +7,7 @@ import { menuTarget } from "../../hub/registry/paths";
 import type { RegistryService } from "../../hub/registry/useRegistry";
 import { HexIcon, type Tone } from "../../hub/ui/HexIcon";
 import { Section } from "../../hub/ui/Section";
+import { markStale } from "../../hub/ui/Stale";
 
 const THIS_PAGE = "core";
 
@@ -58,7 +59,10 @@ function EngineTile() {
   return (
     <Tile title="Auto engine" tone="coral" art={engineArt} to="/engine">
       {pending.data &&
-        (pending.data.length > 0 ? `${pending.data.length} chờ duyệt` : "Không có gì chờ duyệt")}
+        markStale(
+          pending.data.length > 0 ? `${pending.data.length} chờ duyệt` : "Không có gì chờ duyệt",
+          pending.isError,
+        )}
       {pending.isError && !pending.data && "Không đọc được số liệu"}
     </Tile>
   );

@@ -1,11 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Approval } from "../src/hub/approvals/api";
 import { vietnamDay } from "../src/hub/time";
 import type { Task, TaskStatus } from "../src/modules/learning/api";
-import { APPROVALS_URL, approval } from "./approvals/support";
+import { APPROVALS_URL, approval, press } from "./approvals/support";
 import { CORE, DEMO, LEARNING, renderAt, serve } from "./helpers";
 import { problem, TASKS_URL, task } from "./learning/support";
 import { server } from "./setup";
@@ -57,6 +57,10 @@ function serveApprovals(items: Approval[]) {
 }
 
 const section = (name: string) => screen.findByRole("region", { name });
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   serve([CORE, LEARNING, TRADING]);
@@ -132,7 +136,7 @@ test("a dead learning service leaves the decision usable", async () => {
 
   expect(await within(await section("Việc hôm nay")).findByRole("alert")).toBeVisible();
   const decision = await section("Cần bạn quyết định");
-  await userEvent.setup().click(await within(decision).findByRole("button", { name: "Duyệt" }));
+  await press("Duyệt", decision);
 
   expect(await within(decision).findByText("Đã duyệt qua Hub")).toBeVisible();
 });
@@ -164,13 +168,17 @@ test("the next request comes only when asked, so a second press cannot approve i
   const user = userEvent.setup();
   const decision = await section("Cần bạn quyết định");
 
-  await user.click(await within(decision).findByRole("button", { name: "Duyệt" }));
+  await press("Duyệt", decision);
   expect(await within(decision).findByText("Đã duyệt qua Hub")).toBeVisible();
   expect(within(decision).queryByRole("button", { name: "Duyệt" })).not.toBeInTheDocument();
 
   await user.click(await within(decision).findByRole("button", { name: "Xem yêu cầu tiếp theo" }));
 
-  expect(within(decision).getByRole("article", { name: "Yêu cầu hai" })).toBeVisible();
+  const second = within(decision).getByRole("article", { name: "Yêu cầu hai" });
+  expect(second).toBeVisible();
+  // The other half of a double click lands on what has taken the place of the button.
+  await user.click(within(second).getByRole("button", { name: "Duyệt" }));
+  expect(within(second).getByRole("button", { name: "Duyệt" })).toBeEnabled();
 });
 
 test("nothing to do and nothing to decide are said in words", async () => {
@@ -202,4 +210,30 @@ test("a tile for every service, with the number its module gives", async () => {
   expect(within(services).getByText("Demo")).toBeVisible();
   expect(within(services).queryByRole("link", { name: /Demo/ })).not.toBeInTheDocument();
   expect(within(services).queryByText("Tổng quan")).not.toBeInTheDocument();
+});
+
+test("when the services stop answering, old numbers are marked and nothing is called empty", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serveTasks([task({ id: "a", title: "Ôn SQL", due_date: TODAY, status: "doing" })]);
+  renderAt("/hub/core");
+  await screen.findByText("Không có gì chờ bạn quyết định.");
+  await screen.findByText("1 việc đang làm");
+  await screen.findByText("0 vị thế giả lập đang mở");
+  for (const url of [TASKS_URL, APPROVALS_URL, ACCOUNT_URL]) {
+    server.use(http.get(url, () => problem("upstream", 502)));
+  }
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(31_000);
+    window.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1_000);
+  });
+
+  expect(await screen.findByText("1 việc đang làm, có thể đã cũ")).toBeVisible();
+  expect(await screen.findByText("0 vị thế giả lập đang mở, có thể đã cũ")).toBeVisible();
+  expect(await screen.findByText("Không có gì chờ duyệt, có thể đã cũ")).toBeVisible();
+  expect(screen.queryByText("Không có gì chờ bạn quyết định.")).toBeNull();
+  for (const name of ["Cần bạn quyết định", "Việc hôm nay"]) {
+    expect(within(await section(name)).getByRole("alert")).toHaveTextContent(/có thể đã cũ/);
+  }
 });

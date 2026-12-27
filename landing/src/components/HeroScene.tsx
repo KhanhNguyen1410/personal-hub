@@ -16,12 +16,7 @@ export default function HeroScene({ still }: { still: Picture }) {
   useEffect(() => {
     if (!canvas.current) return;
     const environment = readEnvironment(window, navigator);
-    return startHero(
-      canvas.current,
-      environment,
-      () => import("../scene/mount"),
-      () => setLive(true),
-    );
+    return startHero(canvas.current, environment, () => import("../scene/mount"), setLive);
   }, []);
 
   return (

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useDay, vietnamDay } from "../../hub/time";
 import { Section } from "../../hub/ui/Section";
+import { StaleNote } from "../../hub/ui/Stale";
 import { StateMessage } from "../../hub/ui/StateMessage";
 import type { Task } from "./api";
 import { dueText, errorText } from "./board";
@@ -61,7 +62,7 @@ function TodayRow({ task, day, finished, open, remember }: RowProps) {
   );
 }
 
-function TodayList({ open }: { open: Task[] }) {
+function TodayList({ open, isStale }: { open: Task[]; isStale: boolean }) {
   const day = useDay(vietnamDay);
   const { finished, remember } = useFinished();
   const openIds = new Set(open.map((task) => task.id));
@@ -71,7 +72,10 @@ function TodayList({ open }: { open: Task[] }) {
 
   return (
     <Section title="Việc hôm nay" note={rows.length > 0 && leftText(due.length)}>
-      {rows.length === 0 && <StateMessage kind="empty">Không có việc nào tới hạn.</StateMessage>}
+      {isStale && <StaleNote />}
+      {rows.length === 0 && !isStale && (
+        <StateMessage kind="empty">Không có việc nào tới hạn.</StateMessage>
+      )}
       <ul className="today">
         {rows.map((task) => (
           <TodayRow
@@ -95,7 +99,7 @@ function leftText(count: number): string {
 /** Open tasks due today or earlier, the longest overdue first. */
 export function Today() {
   const open = useOpenTasks();
-  if (open.data) return <TodayList open={open.data} />;
+  if (open.data) return <TodayList open={open.data} isStale={open.isError} />;
   return (
     <Section title="Việc hôm nay">
       {open.isError ? (

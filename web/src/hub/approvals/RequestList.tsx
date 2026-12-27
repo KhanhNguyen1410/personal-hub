@@ -10,7 +10,14 @@ const STATES: Record<RequestState, { label: string; icon: string }> = {
   expired: { label: "Đã hết hạn", icon: "M7 1.5a5.5 5.5 0 1 0 .01 0M7 4v3.2l2 1.3" },
 };
 
-function RequestRow({ approval, open, now }: { approval: Approval; open: boolean; now: number }) {
+interface RowProps {
+  approval: Approval;
+  open: boolean;
+  now: number;
+  onChoose: () => void;
+}
+
+function RequestRow({ approval, open, now, onChoose }: RowProps) {
   const state = stateOf(approval, now);
   const { label, icon } = STATES[state];
   const at = reachedAt(approval, state);
@@ -22,6 +29,7 @@ function RequestRow({ approval, open, now }: { approval: Approval; open: boolean
         to="/engine"
         search={{ approval: approval.id }}
         resetScroll={false}
+        onClick={onChoose}
         aria-current={open ? "page" : undefined}
       >
         <span className="request-list__title">{approval.title}</span>
@@ -37,7 +45,14 @@ function RequestRow({ approval, open, now }: { approval: Approval; open: boolean
   );
 }
 
-export function RequestList(props: { items: Approval[]; openId?: string; now: number }) {
+interface ListProps {
+  items: Approval[];
+  openId?: string;
+  now: number;
+  onChoose: () => void;
+}
+
+export function RequestList(props: ListProps) {
   return (
     <nav aria-label="Danh sách yêu cầu" className="request-list">
       <h2>Yêu cầu</h2>
@@ -48,6 +63,7 @@ export function RequestList(props: { items: Approval[]; openId?: string; now: nu
             approval={approval}
             open={approval.id === props.openId}
             now={props.now}
+            onChoose={props.onChoose}
           />
         ))}
       </ul>

@@ -3,7 +3,7 @@ import type { SceneEnvironment } from "../src/components/scene-gate";
 import { startHero } from "../src/components/start-hero";
 
 const STRONG: SceneEnvironment = { webgl: true, reducedMotion: false, deviceMemory: 8 };
-const canvas = {} as HTMLCanvasElement;
+const canvas = new EventTarget() as HTMLCanvasElement;
 
 function scene(running: { stop(): void } | null = { stop: vi.fn() }) {
   const mount = vi.fn(() => running);
@@ -15,7 +15,7 @@ test("draws the scene, then says it is live", async () => {
 
   startHero(canvas, STRONG, load, onLive);
 
-  await vi.waitFor(() => expect(onLive).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(onLive).toHaveBeenCalledExactlyOnceWith(true));
   expect(mount).toHaveBeenCalledWith(canvas);
 });
 
@@ -67,4 +67,20 @@ test("leaving while three still loads draws nothing", async () => {
   await Promise.resolve();
 
   expect(mount).not.toHaveBeenCalled();
+});
+
+test("the picture comes back while the graphics card has dropped the drawing", async () => {
+  const { load, onLive } = scene();
+  const stop = startHero(canvas, STRONG, load, onLive);
+  await vi.waitFor(() => expect(onLive).toHaveBeenCalled());
+
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  expect(onLive).toHaveBeenLastCalledWith(false);
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  expect(onLive).toHaveBeenLastCalledWith(true);
+
+  stop();
+  onLive.mockClear();
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  expect(onLive).not.toHaveBeenCalled();
 });

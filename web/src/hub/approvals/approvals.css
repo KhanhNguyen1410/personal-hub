@@ -41,6 +41,9 @@
 .approval > :last-child {
   margin-bottom: 0;
 }
+.approval__outcome:empty {
+  margin: 0;
+}
 .next-decision__more {
   display: flex;
   flex-wrap: wrap;

@@ -1,8 +1,8 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { listTasks, moveTask, type Task, type TaskStatus } from "./api";
+import { tasksKey } from "./board";
 
-const tasksKey = ["learning", "tasks"] as const;
 const openKey = [...tasksKey, "open"] as const;
 
 async function wholeColumn(status: TaskStatus): Promise<Task[]> {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useApprovals } from "../../hub/approvals/api";
+import { useNextPending } from "../../hub/approvals/useNextPending";
 import { StateMessage } from "../../hub/ui/StateMessage";
 import {
   CANDLE_INTERVALS,
@@ -17,7 +17,7 @@ import { INTERVAL_LABELS } from "./labels";
 import { PositionPanel } from "./PositionPanel";
 import { RecentTrades } from "./RecentTrades";
 import { SignalPanel } from "./SignalPanel";
-import { firstSignal } from "./signal";
+import { type Signal, signalOf } from "./signal";
 import { TradingPage } from "./TradingPage";
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT"] as const;
@@ -71,18 +71,22 @@ function ChartLegend() {
   );
 }
 
-function ChartPanel({ symbol, frame }: { symbol: Pair; frame: CandleInterval }) {
+interface PanelProps {
+  symbol: Pair;
+  frame: CandleInterval;
+  signal: Signal | null;
+}
+
+function ChartPanel({ symbol, frame, signal }: PanelProps) {
   const candles = useCandles(symbol, frame);
   const account = useAccount(ACCOUNT_POLL_MS);
   const trades = useTrades({ symbol });
-  const approvals = useApprovals("pending");
   // Chỉ nhớ GIỜ của nến, không nhớ cả nến: nến cuối còn chạy, và dòng chữ phải chạy theo nó.
   const [hovered, setHovered] = useState<number | null>(null);
 
   const loaded = candles.data?.candles;
   const position = account.data?.positions.find((p) => p.symbol === symbol);
   const pages = trades.data?.pages;
-  const waiting = approvals.data;
   // LEARN: di chuột đổi `hovered`, nên trang render lại; `useMemo` giữ nguyên object, `memo` ở
   // CandleChart thấy props y như cũ và bỏ qua. Thiếu một trong hai thì mỗi pixel chuột là một lần vẽ.
   const drawn = useMemo(() => {
@@ -92,10 +96,10 @@ function ChartPanel({ symbol, frame }: { symbol: Pair; frame: CandleInterval }) 
     return {
       points,
       decimals: priceDecimals(loaded),
-      lines: levelLines(position ?? firstSignal(waiting, symbol)),
+      lines: levelLines(position ?? signal ?? undefined),
       markers: tradeMarkers(listed, { symbol, intervalMinutes: Number(frame), points }),
     };
-  }, [loaded, position, pages, waiting, symbol, frame]);
+  }, [loaded, position, pages, signal, symbol, frame]);
   const lastPrice = loaded?.at(-1)?.close;
 
   return (
@@ -141,6 +145,10 @@ export function ChartPage() {
   const [frame, setFrame] = useState<CandleInterval>("15");
   const account = useAccount(ACCOUNT_POLL_MS);
   const trades = useTrades({ symbol });
+  // One choice for the card and the chart: the lines are always those of the signal on the card.
+  const next = useNextPending((approval) => signalOf(approval)?.symbol === symbol);
+  const waiting = next.settled ? null : next.shown;
+  const signal = useMemo(() => waiting && signalOf(waiting), [waiting]);
 
   return (
     <TradingPage actions={<BotStatus />}>
@@ -155,9 +163,9 @@ export function ChartPage() {
         />
       </div>
       <div className="chart-layout">
-        <ChartPanel symbol={symbol} frame={frame} />
+        <ChartPanel symbol={symbol} frame={frame} signal={signal} />
         <div className="chart-aside">
-          <SignalPanel key={symbol} symbol={symbol} />
+          <SignalPanel symbol={symbol} next={next} />
           <PositionPanel symbol={symbol} account={account.data} failed={account.isError} />
         </div>
       </div>

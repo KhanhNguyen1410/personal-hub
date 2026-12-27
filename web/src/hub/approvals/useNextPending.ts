@@ -8,6 +8,8 @@ export function byDeadline(a: Approval, b: Approval): number {
 
 const ANY = () => true;
 
+export type NextPending = ReturnType<typeof useNextPending>;
+
 /** One request to decide on now: of those that wait and match, the one that expires first. */
 export function useNextPending(matches: (approval: Approval) => boolean = ANY) {
   const pending = useApprovals("pending");
@@ -21,13 +23,16 @@ export function useNextPending(matches: (approval: Approval) => boolean = ANY) {
   const [shown, setShown] = useState<Approval | null>(null);
   // LEARN: setState ngay trong lúc render (có điều kiện dừng) là cách React khuyên dùng để suy state
   // từ dữ liệu mới; dùng useEffect thì trình duyệt vẽ thừa một khung hình rỗng.
-  if (shown === null && open[0]) setShown(open[0]);
+  // Đổi điều kiện (sang cặp khác) thì thẻ cũ không còn thuộc về đây nữa.
+  if (shown === null ? open[0] : !matches(shown)) setShown(open[0] ?? null);
 
   const others = open.filter((approval) => approval.id !== shown?.id);
   return {
     isLoading: pending.isPending,
     /** Nothing to show and no way to know; an old list still counts as knowing. */
     isUnknown: pending.isError && !pending.data,
+    /** What is said here is from an earlier answer; the last question got none. */
+    isStale: pending.isError && pending.data !== undefined,
     shown,
     others,
     /** `shown` no longer waits: decided here or elsewhere, or past its deadline. */
