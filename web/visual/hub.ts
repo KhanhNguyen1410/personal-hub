@@ -42,11 +42,30 @@ const APPROVAL = {
   decided_via: null,
 };
 
+const SIGNAL = {
+  ...APPROVAL,
+  id: "8c4f2a5e-9d7b-4c3a-a1e0-f6b2d3c4e5f7",
+  kind: "trading.entry",
+  title: "Long BTCUSDT 0.002 @ 96400 · SL 95600 · TP 97600 · rsi_trend · rủi ro 1.61 USDT",
+  details: {
+    trade_id: "tr0",
+    symbol: "BTCUSDT",
+    side: "buy",
+    strategy: "rsi_trend",
+    entry: "96400.00",
+    stop_loss: "95600.00",
+    take_profit: "97600.00",
+    qty: "0.002",
+    risk: "1.601",
+  },
+  expires_at: "2026-12-26T13:08:20Z",
+};
+
 const ANSWERS: Record<string, unknown> = {
   "/api/core/v1/auth/refresh": { access_token: "sample", expires_in: 900 },
   "/api/core/v1/me": { username: "khanh", scopes: [] },
   "/api/core/v1/registry": { services: SERVICES },
-  "/api/core/v1/approvals": { items: [APPROVAL], next_cursor: null },
+  "/api/core/v1/approvals": { items: [APPROVAL, SIGNAL], next_cursor: null },
 };
 const ACCOUNT = {
   environment: "paper",
@@ -61,10 +80,79 @@ const ACCOUNT = {
     day_start_equity: "10100",
     day_loss_pct: "0",
     trades_today: 1,
-    limits: {},
+    limits: { max_daily_loss: "0.03", max_trades_per_day: "5" },
   },
 };
 ANSWERS["/api/trading/v1/account"] = ACCOUNT;
+const HOUR_MS = 3_600_000;
+const CLOSES = [
+  97180, 97060, 97250, 97340, 97210, 97290, 97120, 97160, 97010, 97090, 96940, 96870, 96960, 96810,
+  96720, 96790, 96640, 96700, 96530, 96420, 96480, 96290, 96110, 96180, 95960, 95820, 96050, 96260,
+  96330, 96480,
+];
+const SWEEP = 25; // the candle that swept the low, as in the design
+ANSWERS["/api/trading/v1/candles"] = {
+  symbol: "BTCUSDT",
+  interval: "15",
+  candles: CLOSES.map((close, n) => {
+    const open = CLOSES[n - 1] ?? 97100;
+    const low = n === SWEEP ? 95620 : Math.min(open, close) - 35 - ((n * 53) % 55);
+    return {
+      open_at: new Date(NOW.getTime() - (CLOSES.length - 1 - n) * (HOUR_MS / 4)).toISOString(),
+      open: `${open}`,
+      high: `${Math.max(open, close) + 40 + ((n * 37) % 60)}`,
+      low: `${low}`,
+      close: `${close}`,
+      volume: "1",
+    };
+  }),
+};
+const trade = (id: string, side: string, status: string, entry: string, pnl: string | null) => ({
+  id,
+  symbol: "BTCUSDT",
+  side,
+  strategy: "rsi_trend",
+  status,
+  candle_open_at: "2026-12-25T09:00:00Z",
+  entry_price: entry,
+  stop_loss: "94550",
+  take_profit: "96050",
+  qty: "0.002",
+  leverage: 2,
+  client_order_id: `hub-${id}`,
+  exchange_order_id: null,
+  approval_id: null,
+  reject_reason: null,
+  realized_pnl: pnl,
+  fees: null,
+  opened_at: null,
+  closed_at: null,
+  created_at: "2026-12-25T09:15:00Z",
+});
+const TRADES = [
+  trade("tr1", "buy", "closed", "95150", "1.62"),
+  trade("tr2", "sell", "unknown", "96420", null),
+  trade("tr3", "sell", "closed", "96800", "-1.07"),
+  trade("tr4", "buy", "declined", "94300", null),
+];
+const POSITION = {
+  symbol: "BTCUSDT",
+  side: "buy",
+  size: "0.002",
+  entry_price: "96400",
+  mark_price: "96480",
+  stop_loss: "95600",
+  take_profit: "97600",
+  unrealized_pnl: "0.16",
+};
+/** The account while two positions are open, one of them without its stop, and trading is halted. */
+export const TROUBLED = {
+  "/api/trading/v1/account": {
+    ...ACCOUNT,
+    positions: [POSITION, { ...POSITION, symbol: "ETHUSDT", side: "sell", stop_loss: null }],
+    risk: { ...ACCOUNT.risk, halted: true, halted_at: "2026-12-26T12:30:00Z" },
+  },
+};
 const task = (id: string, title: string, status: string, due_date: string | null) => ({
   id,
   title,
@@ -149,6 +237,10 @@ function answer({ pathname, searchParams }: URL, finished: Set<string>): unknown
     finished.add(moved);
     return TASKS.find((item) => item.id === moved);
   }
+  if (pathname === "/api/trading/v1/trades") {
+    const status = searchParams.get("status");
+    return { items: TRADES.filter((t) => !status || t.status === status), next_cursor: null };
+  }
   if (pathname === "/api/learning/v1/tasks") {
     const items = TASKS.filter(
       (item) => item.status === searchParams.get("status") && !finished.has(item.id),
@@ -159,11 +251,11 @@ function answer({ pathname, searchParams }: URL, finished: Set<string>): unknown
 }
 
 /** Freeze the clock and answer the whole API from memory: no stack, the same picture every time. */
-export async function sampleHub(page: Page): Promise<void> {
+export async function sampleHub(page: Page, changed: Record<string, unknown> = {}): Promise<void> {
   await page.clock.setFixedTime(NOW);
   const finished = new Set<string>();
   await page.route("**/api/**", (route: Route) => {
     const url = new URL(route.request().url());
-    return route.fulfill({ json: answer(url, finished) });
+    return route.fulfill({ json: changed[url.pathname] ?? answer(url, finished) });
   });
 }

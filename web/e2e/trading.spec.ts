@@ -61,6 +61,15 @@ test("trading: the chart draws the candles of the chosen pair and says it is pap
   await expect(btc.locator("canvas").first()).toBeVisible();
   await expect(page.getByText("Giả lập", { exact: true })).toBeVisible();
 
+  // The real library, a real pointer: the candle under it is read out as the service wrote it.
+  await expect(page.getByText("Chọn một nến để xem giá")).toBeVisible();
+  const box = await btc.boundingBox();
+  if (!box) throw new Error("the chart has no size");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByText(/mở 50000, cao 50200, thấp 49900, đóng 50000/)).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page.getByText("Chọn một nến để xem giá")).toBeVisible();
+
   await page.getByRole("radio", { name: "ETHUSDT" }).check();
   await expect(
     page.getByRole("figure", { name: /của ETHUSDT, giá mới nhất 50123\.4/ }),
@@ -78,7 +87,7 @@ test("trading: journal, detail, then the kill switch without Temporal", async ({
   await expect(closed).toContainText("12.5");
   await closed.getByRole("button").click();
   const steps = page.getByRole("list", { name: "Các bước của lệnh" });
-  await expect(steps).toContainText("Đã thấy stop-loss");
+  await expect(steps).toContainText("Đã thấy lệnh cắt lỗ");
   await expect(steps).toContainText("Đóng vị thế");
 
   await openTab(page, "Trading", "Tài khoản");

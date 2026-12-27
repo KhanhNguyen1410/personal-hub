@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ProblemError } from "../auth/problem";
 import { useNow } from "../time";
 import { Button } from "../ui/Button";
@@ -67,14 +67,23 @@ function Details({ details }: { details: Record<string, unknown> }) {
   );
 }
 
+const LABELS: Record<Decision, string> = { approve: "Duyệt", reject: "Từ chối" };
+
 interface CardProps {
   approval: Approval;
+  /** A service that knows what its requests mean may say it in its own words. */
+  title?: string;
+  labels?: Record<Decision, string>;
+  /** In place of the bare list of `details`. */
+  children?: ReactNode;
   heading?: "h2" | "h3";
   /** It no longer waits, though `approval` still says so: the list it came from dropped it. */
   gone?: boolean;
 }
 
-export function ApprovalCard({ approval, heading: Heading = "h2", gone = false }: CardProps) {
+export function ApprovalCard(props: CardProps) {
+  const { approval, title = approval.title, labels = LABELS, gone = false } = props;
+  const Heading = props.heading ?? "h2";
   const now = useNow();
   const decide = useDecide();
   const [notice, setNotice] = useState<string | null>(null);
@@ -103,19 +112,19 @@ export function ApprovalCard({ approval, heading: Heading = "h2", gone = false }
   }
 
   return (
-    <article aria-label={approval.title} className="approval" data-open={open}>
-      <Heading>{approval.title}</Heading>
-      <Details details={approval.details} />
+    <article aria-label={title} className="approval" data-open={open}>
+      <Heading>{title}</Heading>
+      {props.children ?? <Details details={approval.details} />}
       {open ? (
         <>
           <p className="approval__countdown">Còn {countdown(left)}</p>
           <div className="approval__actions">
             {/* Khoá cả hai nút tới khi có kết quả: chặn bấm đúp (bài học P2). */}
             <Button variant="primary" disabled={decide.isPending} onClick={() => choose("approve")}>
-              Duyệt
+              {labels.approve}
             </Button>
             <Button disabled={decide.isPending} onClick={() => choose("reject")}>
-              Từ chối
+              {labels.reject}
             </Button>
           </div>
         </>

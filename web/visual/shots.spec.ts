@@ -1,23 +1,27 @@
 import { expect, test } from "@playwright/test";
-import { sampleHub, WIDTHS } from "./hub";
+import { sampleHub, TROUBLED, WIDTHS } from "./hub";
 
 // One folder a step: change it when a step of docs/plan-ui.md starts, and the earlier pictures stay.
-const SHOTS = "../docs/design/shots/step-3";
+const SHOTS = "../docs/design/shots/step-4";
 
 const PAGES = [
-  { name: "learning", path: "/hub/learning/tasks", ready: "So sánh Temporal với cron" },
-  { name: "task", path: "/hub/learning/tasks/t2", ready: "Sửa việc" },
-  { name: "notes", path: "/hub/learning/notes", ready: "Mỗi service một schema" },
-  { name: "note", path: "/hub/learning/notes/n1", ready: "Đặt việc gì vào activity" },
-  { name: "note-edit", path: "/hub/learning/notes/n1/edit", ready: "Đặt việc gì vào activity" },
-  { name: "documents", path: "/hub/learning/documents", ready: "So do he thong.png" },
+  { name: "trading", path: "/hub/trading/chart", ready: "Vào lệnh giấy" },
+  {
+    name: "trading-troubled",
+    path: "/hub/trading/chart",
+    ready: "Lãi/lỗ tạm tính",
+    changed: TROUBLED,
+  },
+  { name: "journal", path: "/hub/trading/journal", ready: "Không được duyệt" },
+  { name: "account", path: "/hub/trading/account", ready: "Lệnh hôm nay" },
+  { name: "account-troubled", path: "/hub/trading/account", ready: "Thiếu", changed: TROUBLED },
 ];
 
 for (const [width, viewport] of Object.entries(WIDTHS)) {
-  for (const { name, path, ready } of PAGES) {
+  for (const { name, path, ready, changed } of PAGES) {
     test(`${name} ${width}`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await sampleHub(page);
+      await sampleHub(page, changed);
       await page.goto(path);
       await expect(page.getByText(ready).last()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);

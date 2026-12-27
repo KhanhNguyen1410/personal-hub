@@ -24,7 +24,7 @@
 | P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
-| UI: dựng lại giao diện | 🟡 Bước 3/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
+| UI: dựng lại giao diện | 🟡 Bước 4/6 xong, nhánh `ui-redesign` | [plan-ui.md](plan-ui.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -48,6 +48,21 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-27 · UI / Bước 4: Trading
+- **Đã làm:** trang Biểu đồ có giá lớn, giá của nến dưới con trỏ, thẻ tín hiệu ("Vào lệnh giấy"/"Bỏ qua"), vị thế, năm lệnh gần nhất; nhãn trạng thái bot; Nhật ký và Tài khoản thay giao diện. Lưu ý: `docs/notes/ui/step-04-trading.md`.
+- **File đã đổi:** `web/` (chủ yếu `modules/trading`, `hub/approvals`), `docs/`. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make up profile="web learning engine trading"`, `make e2e-up`, `make seed-dev-user`, `make e2e-seed-trading`, `make e2e`.
+- **Bằng chứng:** RED `28 failed | 28 passed (56)`. Sau khi viết: `make web-check` 202 passed, coverage 97,09%, landing 12 passed; `make e2e` `24 passed (1.6m)`. Cố ý phá `onHover` và phép lọc cặp tiền thì hai test tương ứng đỏ. Ảnh: `docs/design/shots/step-4/`.
+- **Khác plan:** thêm trạng thái "Bot không phản hồi" khi quá 5 phút không đối soát (cùng ngưỡng `SyncStale`), vì worker chết thì cờ halted vẫn tắt; thẻ tín hiệu có thêm khối lượng và rủi ro; mức giá của tín hiệu được vẽ lên biểu đồ như design.
+- **Lỗi gặp trong e2e:** lượt đầu `1 failed | 23 passed`, test mã khôi phục 2FA. Hub chặn theo địa chỉ sau ba lần sai (429), helper bấm lại nhưng ô mã đã bị trang xoá. Sửa `web/e2e/support.ts`; ép ra 429 bằng một spec tạm thì helper cũ đỏ, helper mới xanh.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (bước này không đụng Python); duyệt một tín hiệu thật từ `trading-worker` (e2e không chạy worker, chỉ có test với API giả).
+- **Hạ tầng dev:** stack đang chạy để Khánh xem (`make down` để tắt), không có `trading-worker` nên nhãn không hiện "Bot đang chạy". Kill switch vẫn **bật**.
+- **Bước tiếp theo:** Bước 5 (Auto engine). PR #20 vẫn chờ đo RAM.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | Helper đăng nhập của e2e | Không |
 
 ### 2026-12-27 · UI / Bước 3: Learning
 - **Đã làm:** bảng việc ba cột màu có số lượng, nút "Bắt đầu"/"Xong" trên thẻ, "Thêm việc"; ghi chú có danh sách bên trái và trang đọc bên phải, trình soạn chuyển sang `/edit`; trang việc và Tài liệu thay giao diện. Lưu ý: `docs/notes/ui/step-03-learning.md`.

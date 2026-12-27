@@ -26,6 +26,36 @@ export function percent(fraction: string): string {
   return `${sign}${whole}${rest ? `.${rest}` : ""}%`;
 }
 
+/** "+1.23", "-0.5", "0": the sign is written, so that a colour is never the only hint. */
+export function signed(value: string | null): string {
+  const text = amount(value);
+  if (value === null || Number(text) === 0) return value === null ? text : "0";
+  return text.startsWith("-") ? text : `+${text}`;
+}
+
+const ZONE = "Asia/Ho_Chi_Minh";
+const MOMENT = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: ZONE,
+  dateStyle: "short",
+  timeStyle: "medium",
+});
+const CANDLE = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  day: "2-digit",
+  month: "2-digit",
+  hourCycle: "h23",
+});
+
 export function when(iso: string): string {
-  return new Date(iso).toLocaleString("vi-VN");
+  return MOMENT.format(new Date(iso));
+}
+
+/** "16:00 22/12", in Vietnam, as the axis of the chart reads. */
+export function candleTime(iso: string): string {
+  const parts = Object.fromEntries(
+    CANDLE.formatToParts(new Date(iso)).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}`;
 }

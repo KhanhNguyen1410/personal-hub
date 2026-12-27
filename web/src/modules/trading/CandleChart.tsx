@@ -20,6 +20,7 @@ import type { CandlePoint, PriceLine, TradeMarker } from "./chartData";
 const COLORS = {
   text: "#53577f",
   grid: "#e9ebf5",
+  axis: "#e3e5f1",
   up: "#0b8f87",
   down: "#e8563f",
   entry: "#1b1f4b",
@@ -36,6 +37,7 @@ const CHART_OPTIONS: DeepPartial<ChartOptions> = {
     attributionLogo: true, // the library's licence asks for this link to TradingView
   },
   grid: { vertLines: { visible: false }, horzLines: { color: COLORS.grid } },
+  rightPriceScale: { borderColor: COLORS.axis },
 };
 
 // Nến tăng rỗng, nến giảm đặc: đọc được mà không cần phân biệt xanh với đỏ.
@@ -46,6 +48,8 @@ const CANDLE_OPTIONS = {
   downColor: COLORS.down,
   borderDownColor: COLORS.down,
   wickDownColor: COLORS.down,
+  // Without it the tag of the newest price takes the fill of an up candle: transparent, drawn black.
+  priceLineColor: COLORS.text,
 };
 
 const LINE_COLOR = { entry: "entry", stop: "down", target: "up" } as const;
@@ -84,6 +88,8 @@ export interface CandleChartProps {
   lines: PriceLine[];
   markers: TradeMarker[];
   label: string;
+  /** The `time` of the candle under the pointer or the finger; null when there is none. */
+  onHover: (time: number | null) => void;
 }
 
 function showCandles(drawn: Drawn, { seriesKey, points }: CandleChartProps) {
@@ -134,7 +140,12 @@ export const CandleChart = memo(function CandleChart(props: CandleChartProps) {
     if (!box.current) return;
     const chart = createChart(box.current, {
       autoSize: true,
-      timeScale: { timeVisible: true, secondsVisible: false, rightOffset: RIGHT_GAP_BARS },
+      timeScale: {
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: RIGHT_GAP_BARS,
+        borderColor: COLORS.axis,
+      },
       localization: { locale: "vi-VN" },
       ...CHART_OPTIONS,
     });
@@ -142,6 +153,12 @@ export const CandleChart = memo(function CandleChart(props: CandleChartProps) {
     const markers = createSeriesMarkers<Time>(series, []);
     const drawn: Drawn = { chart, series, markers, lines: [], shows: "", lastTime: 0 };
     drawnRef.current = drawn;
+    // WATCH: đọc `onHover` qua ref, vì hàm đăng ký ở đây chỉ một lần và giữ mãi props của lần đầu.
+    const report = ({ time }: { time?: Time }) => {
+      latest.current.onHover(typeof time === "number" ? time : null);
+    };
+    chart.subscribeCrosshairMove(report);
+    chart.subscribeClick(report); // a tap moves no crosshair
 
     return () => {
       drawnRef.current = null;

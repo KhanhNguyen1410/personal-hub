@@ -4,12 +4,12 @@ import { PageHeader } from "../../hub/ui/PageHeader";
 import { PaperBadge } from "./PaperBadge";
 
 /** The frame every Trading page shares. The badge is here so that no page can forget it. */
-export function TradingPage({ children }: { children: ReactNode }) {
+export function TradingPage(props: { actions?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <PageHeader title="Trading" note={<PaperBadge />} />
+      <PageHeader title="Trading" note={<PaperBadge />} actions={props.actions} />
       <ServiceTabs service="trading" />
-      {children}
+      {props.children}
     </section>
   );
 }

@@ -59,7 +59,9 @@ export function serve(initial: RegistryService[]) {
     http.get("*/api/core/v1/approvals", () => HttpResponse.json({ items: [], next_cursor: null })),
     // The overview reads these for "Việc hôm nay" and the tiles.
     http.get("*/api/learning/v1/tasks", () => HttpResponse.json({ items: [], next_cursor: null })),
-    http.get("*/api/trading/v1/account", () => HttpResponse.json({ positions: [] })),
+    http.get("*/api/trading/v1/account", () =>
+      HttpResponse.json({ positions: [], snapshot_at: null, risk: { halted: false } }),
+    ),
   );
   return state;
 }

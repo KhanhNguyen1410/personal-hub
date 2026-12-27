@@ -63,9 +63,9 @@ export function KillSwitchPanel({
           Bật kill switch
         </Button>
         {halted && (
-          <button type="button" disabled={release.isPending} onClick={onRelease}>
+          <Button disabled={release.isPending} onClick={onRelease}>
             Bật lại giao dịch
-          </button>
+          </Button>
         )}
       </div>
       {confirming && (
@@ -74,9 +74,7 @@ export function KillSwitchPanel({
           <Button variant="danger" onClick={onConfirm}>
             Xác nhận dừng giao dịch
           </Button>
-          <button type="button" onClick={() => setConfirming(false)}>
-            Huỷ
-          </button>
+          <Button onClick={() => setConfirming(false)}>Huỷ</Button>
         </div>
       )}
       {kill.isSuccess && <p role="status">Đã chặn lệnh mới, đã khởi động việc đóng vị thế.</p>}
