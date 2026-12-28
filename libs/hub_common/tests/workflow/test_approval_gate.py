@@ -5,12 +5,17 @@ from collections.abc import AsyncIterator
 
 import pytest
 import pytest_asyncio
-from approval_probe import APPROVAL_ID, ApprovalProbeWorkflow, FakeCore
+from approval_probe import (
+    APPROVAL_ID,
+    ApprovalProbeWorkflow,
+    ApprovalResultProbeWorkflow,
+    FakeCore,
+)
 from temporalio.client import WorkflowHandle
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
-from hub_common.temporal.approval import SIGNAL, ApprovalOutcome
+from hub_common.temporal.approval import SIGNAL, ApprovalOutcome, ApprovalResult
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -119,3 +124,31 @@ async def test_malformed_signal_is_ignored_instead_of_failing_the_workflow(
     await probe.signal(SIGNAL, APPROVAL_ID)
 
     assert await probe.result() == ApprovalOutcome.APPROVED
+
+
+async def test_the_result_names_the_approval_core_created(
+    time_skipping_env: WorkflowEnvironment, core: FakeCore
+) -> None:
+    core.expire_status = "approved"
+    client = time_skipping_env.client
+    async with Worker(
+        client,
+        task_queue=TASK_QUEUE,
+        workflows=[ApprovalResultProbeWorkflow],
+        activities=core.activities(),
+    ):
+        result = await client.execute_workflow(
+            ApprovalResultProbeWorkflow.run,
+            id=f"test.probe.{uuid.uuid4()}",
+            task_queue=TASK_QUEUE,
+        )
+
+    assert result == ApprovalResult(id=APPROVAL_ID, outcome=ApprovalOutcome.APPROVED)
+
+
+async def test_request_approval_still_returns_only_the_outcome(
+    probe: WorkflowHandle[ApprovalProbeWorkflow, ApprovalOutcome], core: FakeCore
+) -> None:
+    core.expire_status = "approved"
+
+    assert await probe.result() is ApprovalOutcome.APPROVED

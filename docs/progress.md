@@ -50,6 +50,15 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-28 · P7 / Task 1: Luồng duyệt trả về cả id (xong)
+- **Đã làm:** `ask_approval` trả `ApprovalResult(id, outcome)`; `request_approval` giữ nguyên chữ ký.
+- **File đã đổi:** `libs/hub_common/src/hub_common/temporal/approval.py`, test và probe của nó
+- **Lệnh để chạy / kiểm tra:** `uv run pytest libs/hub_common/tests/workflow/test_approval_gate.py services/trading/tests/workflow services/learning/tests/workflow/test_replay.py`
+- **Bằng chứng:** RED: lỗi import `ask_approval`. GREEN: gate `10 passed`; `hub_common` (không integration) `200 passed`; replay `16 passed`; workflow của `trading` `136 passed`; mypy `no issues found in 537 source files`.
+- **Lệch so với plan:** không. Không file history nào đổi.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2
+
 ### 2026-12-28 · P7 / Task 0: Quyết định, ADR, spec (xong)
 - **Đã làm:** Khánh duyệt plan, Q1–Q9 theo khuyến nghị; ADR-022, 023, 024; spec v1.14; `CLAUDE.md` ghi P7 và P8 Khánh viết `domain/`; skill `python-tutor`.
 - **File đã đổi:** `docs/`, `CLAUDE.md`, `.claude/skills/python-tutor/`

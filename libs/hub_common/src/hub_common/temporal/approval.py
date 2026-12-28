@@ -1,9 +1,10 @@
 """A human approval step for workflows (spec §4.4, ADR-012).
 
-`request_approval` runs inside a workflow. The truth is the row in `core.approvals`: the
-`approval_decided` signal only wakes the workflow, which then reads the row. A lost signal costs
-nothing but time: at the deadline the workflow calls `expire`, which returns the decision that won
-if there was one. `ApprovalActivities` are the HTTP calls to core, with a service token.
+`request_approval` and `ask_approval` run inside a workflow. The truth is the row in
+`core.approvals`: the `approval_decided` signal only wakes the workflow, which then reads the row.
+A lost signal costs nothing but time: at the deadline the workflow calls `expire`, which returns the
+decision that won if there was one. `ApprovalActivities` are the HTTP calls to core, with a service
+token.
 """
 
 import uuid
@@ -38,6 +39,14 @@ class ApprovalSpec:
     title: str
     details: dict[str, str]
     ttl: timedelta
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ApprovalResult:
+    """The final decision and which row of `core.approvals` holds it."""
+
+    id: str
+    outcome: ApprovalOutcome
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -95,6 +104,11 @@ class _Wakeup:
 
 
 async def request_approval(spec: ApprovalSpec) -> ApprovalOutcome:
+    """`ask_approval`, for callers that need only the decision."""
+    return (await ask_approval(spec)).outcome
+
+
+async def ask_approval(spec: ApprovalSpec) -> ApprovalResult:
     """Ask a human; return what the database says once it is final. Call only in a workflow."""
     info = workflow.info()
     wakeup = _Wakeup()
@@ -119,7 +133,7 @@ async def request_approval(spec: ApprovalSpec) -> ApprovalOutcome:
     wakeup.approval_id = uuid.UUID(state.id)
     while (outcome := _outcome(state.status)) is None:
         state = await _next_state(wakeup, state)
-    return outcome
+    return ApprovalResult(id=state.id, outcome=outcome)
 
 
 async def _next_state(wakeup: _Wakeup, state: ApprovalState) -> ApprovalState:
