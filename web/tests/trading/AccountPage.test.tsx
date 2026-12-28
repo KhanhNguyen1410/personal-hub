@@ -13,8 +13,8 @@ it("warns when a position has no stop loss", async () => {
   renderAt(PATH);
 
   const row = (await screen.findByText("ETHUSDT")).closest("tr") as HTMLElement;
-  expect(within(row).getByText("Thiếu stop-loss")).toBeInTheDocument();
-  expect(screen.getAllByText("Thiếu stop-loss")).toHaveLength(1);
+  expect(within(row).getByText("Thiếu cắt lỗ")).toBeInTheDocument();
+  expect(screen.getAllByText("Thiếu cắt lỗ")).toHaveLength(1);
 });
 
 it("shows equity and today's risk against the limits from the decimal strings", async () => {

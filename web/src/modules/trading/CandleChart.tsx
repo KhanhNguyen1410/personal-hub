@@ -16,55 +16,58 @@ import {
 import { memo, useEffect, useRef } from "react";
 import type { CandlePoint, PriceLine, TradeMarker } from "./chartData";
 
-// Canvas không đọc được biến CSS, nên hai bộ màu nằm ở đây.
-const LIGHT = { text: "#3f4654", grid: "#8882", up: "#0b7a53", down: "#b3372c", entry: "#3f4654" };
-const DARK = { text: "#c3c8d4", grid: "#8883", up: "#3fbf8f", down: "#f07f73", entry: "#c3c8d4" };
-type Palette = typeof LIGHT;
-const DARK_QUERY = "(prefers-color-scheme: dark)";
+// Canvas không đọc được biến CSS, nên màu phải chép lại ở đây (xem styles/tokens.css).
+const COLORS = {
+  text: "#53577f",
+  grid: "#e9ebf5",
+  axis: "#e3e5f1",
+  up: "#0b8f87",
+  down: "#e8563f",
+  entry: "#1b1f4b",
+} as const;
 
 // Room right of the newest candle, or the tags of a fresh position hide it.
 const RIGHT_GAP_BARS = 8;
 
-function chartOptions(palette: Palette): DeepPartial<ChartOptions> {
-  return {
-    layout: {
-      background: { color: "transparent" },
-      textColor: palette.text,
-      fontFamily: "system-ui, sans-serif",
-      attributionLogo: true, // the library's licence asks for this link to TradingView
-    },
-    grid: { vertLines: { visible: false }, horzLines: { color: palette.grid } },
-  };
-}
+const CHART_OPTIONS: DeepPartial<ChartOptions> = {
+  layout: {
+    background: { color: "transparent" },
+    textColor: COLORS.text,
+    fontFamily: "'Be Vietnam Pro', system-ui, sans-serif",
+    attributionLogo: true, // the library's licence asks for this link to TradingView
+  },
+  grid: { vertLines: { visible: false }, horzLines: { color: COLORS.grid } },
+  rightPriceScale: { borderColor: COLORS.axis },
+};
 
 // Nến tăng rỗng, nến giảm đặc: đọc được mà không cần phân biệt xanh với đỏ.
-function candleOptions(palette: Palette) {
-  return {
-    upColor: "transparent",
-    borderUpColor: palette.up,
-    wickUpColor: palette.up,
-    downColor: palette.down,
-    borderDownColor: palette.down,
-    wickDownColor: palette.down,
-  };
-}
+const CANDLE_OPTIONS = {
+  upColor: "transparent",
+  borderUpColor: COLORS.up,
+  wickUpColor: COLORS.up,
+  downColor: COLORS.down,
+  borderDownColor: COLORS.down,
+  wickDownColor: COLORS.down,
+  // Without it the tag of the newest price takes the fill of an up candle: transparent, drawn black.
+  priceLineColor: COLORS.text,
+};
 
 const LINE_COLOR = { entry: "entry", stop: "down", target: "up" } as const;
 
-function markerShape(marker: TradeMarker, palette: Palette): SeriesMarker<Time> {
+function markerShape(marker: TradeMarker): SeriesMarker<Time> {
   const long = marker.side === "buy";
   const base = { time: marker.time as UTCTimestamp, text: marker.label };
   if (marker.kind === "close") {
     return {
       ...base,
-      color: palette.entry,
+      color: COLORS.entry,
       position: long ? "aboveBar" : "belowBar",
       shape: "square",
     };
   }
   return long
-    ? { ...base, color: palette.up, position: "belowBar", shape: "arrowUp" }
-    : { ...base, color: palette.down, position: "aboveBar", shape: "arrowDown" };
+    ? { ...base, color: COLORS.up, position: "belowBar", shape: "arrowUp" }
+    : { ...base, color: COLORS.down, position: "aboveBar", shape: "arrowDown" };
 }
 
 interface Drawn {
@@ -72,7 +75,6 @@ interface Drawn {
   series: ISeriesApi<"Candlestick">;
   markers: ISeriesMarkersPluginApi<Time>;
   lines: IPriceLine[];
-  palette: Palette;
   /** Which candles the series holds, and the newest one. */
   shows: string;
   lastTime: number;
@@ -86,6 +88,8 @@ export interface CandleChartProps {
   lines: PriceLine[];
   markers: TradeMarker[];
   label: string;
+  /** The `time` of the candle under the pointer or the finger; null when there is none. */
+  onHover: (time: number | null) => void;
 }
 
 function showCandles(drawn: Drawn, { seriesKey, points }: CandleChartProps) {
@@ -114,13 +118,13 @@ function showTrades(drawn: Drawn, { lines, markers }: CandleChartProps) {
     drawn.series.createPriceLine({
       price,
       title: label,
-      color: drawn.palette[LINE_COLOR[kind]],
+      color: COLORS[LINE_COLOR[kind]],
       lineWidth: 1,
       lineStyle: kind === "entry" ? LineStyle.Solid : LineStyle.Dashed,
       axisLabelVisible: true,
     }),
   );
-  drawn.markers.setMarkers(markers.map((marker) => markerShape(marker, drawn.palette)));
+  drawn.markers.setMarkers(markers.map(markerShape));
 }
 
 /** The only file that touches the chart library; tests replace it, jsdom has no canvas. */
@@ -134,28 +138,29 @@ export const CandleChart = memo(function CandleChart(props: CandleChartProps) {
   // bằng effect bên dưới; đưa props vào mảng phụ thuộc ở đây là dựng lại biểu đồ mỗi 5 giây.
   useEffect(() => {
     if (!box.current) return;
-    const dark = window.matchMedia(DARK_QUERY);
-    const palette = dark.matches ? DARK : LIGHT;
     const chart = createChart(box.current, {
       autoSize: true,
-      timeScale: { timeVisible: true, secondsVisible: false, rightOffset: RIGHT_GAP_BARS },
+      timeScale: {
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: RIGHT_GAP_BARS,
+        borderColor: COLORS.axis,
+      },
       localization: { locale: "vi-VN" },
-      ...chartOptions(palette),
+      ...CHART_OPTIONS,
     });
-    const series = chart.addSeries(CandlestickSeries, candleOptions(palette));
+    const series = chart.addSeries(CandlestickSeries, CANDLE_OPTIONS);
     const markers = createSeriesMarkers<Time>(series, []);
-    const drawn: Drawn = { chart, series, markers, palette, lines: [], shows: "", lastTime: 0 };
+    const drawn: Drawn = { chart, series, markers, lines: [], shows: "", lastTime: 0 };
     drawnRef.current = drawn;
-
-    const repaint = () => {
-      drawn.palette = dark.matches ? DARK : LIGHT;
-      chart.applyOptions(chartOptions(drawn.palette));
-      series.applyOptions(candleOptions(drawn.palette));
-      showTrades(drawn, latest.current);
+    // WATCH: đọc `onHover` qua ref, vì hàm đăng ký ở đây chỉ một lần và giữ mãi props của lần đầu.
+    const report = ({ time }: { time?: Time }) => {
+      latest.current.onHover(typeof time === "number" ? time : null);
     };
-    dark.addEventListener("change", repaint);
+    chart.subscribeCrosshairMove(report);
+    chart.subscribeClick(report); // a tap moves no crosshair
+
     return () => {
-      dark.removeEventListener("change", repaint);
       drawnRef.current = null;
       chart.remove();
     };

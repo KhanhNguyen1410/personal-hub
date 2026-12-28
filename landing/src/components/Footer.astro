@@ -1,0 +1,25 @@
+---
+import { profile } from "../content/profile";
+
+const YEAR = 2026;
+---
+<footer>
+  <div class="next">
+    <p>Còn tiếp…</p>
+    <a class="pressable" href="/hub/">Vào Hub</a>
+  </div>
+  <div class="small">
+    <span>{profile.name}, {YEAR}</span>
+    <span>Muốn trò chuyện? <a href={profile.github.href} rel="noopener">{profile.github.text}</a></span>
+  </div>
+</footer>
+
+<style>
+  footer { padding: 96px var(--gutter) 40px; background: var(--ink); color: var(--white); }
+  .next, .small { max-width: 1168px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; }
+  .next { align-items: center; gap: 40px; }
+  .next p { margin: 0; font: 400 clamp(44px, 7.5vw, 108px)/1.12 var(--display); }
+  .next a { display: flex; align-items: center; min-height: 64px; padding: 0 32px; background: var(--saffron); color: var(--ink); font-weight: 800; font-size: 20px; text-decoration: none; }
+  .small { margin-top: 72px; padding-top: 24px; gap: 12px 32px; border-top: 2px solid #4a4f8c; font-size: 16px; color: #d5d7f2; }
+  .small a { display: inline-block; padding: 8px 0; color: inherit; }
+</style>

@@ -39,9 +39,19 @@ function epochSeconds(iso: string): number {
   return Math.floor(Date.parse(iso) / MS_PER_SECOND);
 }
 
+/** The candle drawn at `time`, with the strings of the API. */
+export function candleAt(candles: Candle[] | undefined, time: number | null): Candle | undefined {
+  if (time === null) return undefined;
+  return candles?.find((candle) => pointTime(candle) === time);
+}
+
+function pointTime(candle: Candle): number {
+  return chartTime(epochSeconds(candle.open_at));
+}
+
 export function candlePoints(candles: Candle[]): CandlePoint[] {
   return candles.map((candle) => ({
-    time: chartTime(epochSeconds(candle.open_at)),
+    time: pointTime(candle),
     open: Number(candle.open),
     high: Number(candle.high),
     low: Number(candle.low),
@@ -54,15 +64,18 @@ export function priceDecimals(candles: Candle[]): number {
   return candles.reduce((most, { close }) => Math.max(most, close.split(".")[1]?.length ?? 0), 0);
 }
 
-/** The entry, the stop and the target of an open position; a missing level has no line. */
-export function positionLines(position: Position | undefined): PriceLine[] {
-  if (!position) return [];
-  const levels = [
-    { kind: "entry", label: "Vào", price: position.entry_price },
-    { kind: "stop", label: "SL", price: position.stop_loss },
-    { kind: "target", label: "TP", price: position.take_profit },
+/** What a position and a signal have in common. */
+export type Levels = Pick<Position, "entry_price" | "stop_loss" | "take_profit">;
+
+/** The entry, the stop and the target; a missing level has no line. */
+export function levelLines(levels: Levels | undefined): PriceLine[] {
+  if (!levels) return [];
+  const lines = [
+    { kind: "entry", label: "Vào lệnh", price: levels.entry_price },
+    { kind: "stop", label: "Cắt lỗ", price: levels.stop_loss },
+    { kind: "target", label: "Chốt lời", price: levels.take_profit },
   ] as const;
-  return levels.flatMap(({ kind, label, price }) =>
+  return lines.flatMap(({ kind, label, price }) =>
     price === null ? [] : [{ kind, label, price: Number(price) }],
   );
 }

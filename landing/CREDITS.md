@@ -1,7 +1,10 @@
 # Credits
 
-P1 dùng **không asset bên ngoài**: cảnh 3D dựng bằng primitive của three (hộp, trụ, cầu), nhân vật và
-thành phố do dự án tự sáng tạo (không dựa trên nhân vật hay thương hiệu có bản quyền), ảnh dự phòng
-`public/fallback.webp` và `public/og.png` do script vẽ bằng Pillow.
+| Thứ                                      | Nguồn                                                                                                   | Giấy phép                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Nhân vật 3D (`src/scene/`)               | Dự án tự sáng tạo, dựng bằng code từ hình khối của `three`. Không dựa trên nhân vật hay thương hiệu nào | Của dự án                                      |
+| Ảnh trong `src/images/`, `public/og.png` | Xuất từ chính các hình khối trên, trong `docs/design/personal-hub-design`                               | Của dự án                                      |
+| Phông Dela Gothic One (`src/fonts/`)     | Google Fonts, bản woff2 chia theo bộ chữ                                                                | OFL 1.1, xem `src/fonts/OFL-DelaGothicOne.txt` |
+| Phông Be Vietnam Pro                     | Gói `@fontsource/be-vietnam-pro`                                                                        | OFL 1.1                                        |
 
-Khi sau này thêm model glTF hoặc texture, ghi nguồn và giấy phép (CC0 / CC-BY) vào đây.
+Thêm model glTF, texture hay phông thì ghi nguồn và giấy phép vào đây.

@@ -24,11 +24,16 @@ export function holdPage(): () => void {
   };
 }
 
+// A request without an answer would keep its button locked for ever.
+const TIMEOUT_MS = 30_000;
+
 function send(path: string, init: RequestInit, token: string | null): Promise<Response> {
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
   headers.set(REQUEST_ID_HEADER, newRequestId());
-  return fetch(path, { ...init, headers, credentials: "same-origin" });
+  // Mỗi lượt gửi một hạn mới: lượt thử lại sau khi refresh không bị trừ vào giờ của lượt trước.
+  const signal = init.signal ?? AbortSignal.timeout(TIMEOUT_MS);
+  return fetch(path, { ...init, headers, signal, credentials: "same-origin" });
 }
 
 /** fetch with the bearer token; on 401 refreshes once and retries. Throws ProblemError on errors. */

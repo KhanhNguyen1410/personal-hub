@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from hub_common.manifest import MenuItem, ServiceManifest
 
 MENU = [
-    MenuItem(label="Kanban", path="/hub/learning/tasks"),
+    MenuItem(label="Bảng việc", path="/hub/learning/tasks"),
     MenuItem(label="Ghi chú", path="/hub/learning/notes"),
     MenuItem(label="Tài liệu", path="/hub/learning/documents"),
 ]

@@ -1,23 +1,34 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { readEnvironment, shouldRender3D } from "./scene-gate";
+import { useEffect, useRef, useState } from "react";
+import { readEnvironment } from "./scene-gate";
+import { startHero } from "./start-hero";
 
-// LEARN: lazy() tách three (~vài trăm KB) thành chunk riêng; máy yếu không bao giờ tải nó,
-// vì cổng `shouldRender3D` chạy trước khi import.
-const Scene3D = lazy(() => import("./Scene3D"));
+interface Picture {
+  src: string;
+  width: number;
+  height: number;
+}
 
-export default function HeroScene() {
-  const [enabled, setEnabled] = useState(false);
+/** The picture of the hero is in the HTML; the drawing that moves takes its place once it runs. */
+export default function HeroScene({ still }: { still: Picture }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [live, setLive] = useState(false);
 
   useEffect(() => {
-    setEnabled(shouldRender3D(readEnvironment(window, navigator)));
+    if (!canvas.current) return;
+    const environment = readEnvironment(window, navigator);
+    return startHero(canvas.current, environment, () => import("../scene/mount"), setLive);
   }, []);
 
-  if (!enabled) return null;
   return (
-    <div className="scene" aria-hidden="true">
-      <Suspense fallback={null}>
-        <Scene3D />
-      </Suspense>
+    <div className="stage" data-live={live}>
+      {/* Ẩn bằng opacity, không bỏ khỏi trang: trình đọc màn hình vẫn đọc được mô tả. */}
+      <img
+        {...still}
+        alt="Siêu anh hùng áo xanh ngọc, áo choàng vàng, đang bay lên với nắm đấm giơ cao"
+        fetchPriority="high"
+      />
+      {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a canvas without tabindex takes no focus. */}
+      <canvas ref={canvas} aria-hidden="true" />
     </div>
   );
 }

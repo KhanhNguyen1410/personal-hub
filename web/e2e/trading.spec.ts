@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { isRunning, loggedIn, menuItem, startService, stopService } from "./support";
+import { isRunning, loggedIn, openTab, startService, stopService } from "./support";
 
 // Needs `make e2e-seed-trading`. No trading-worker: the kill switch records the halt and, with
 // Temporal stopped, the API must say that closing positions has NOT started (503).
@@ -55,11 +55,20 @@ test("trading: the chart draws the candles of the chosen pair and says it is pap
     return route.fulfill({ json: candles(symbol, query.get("interval") ?? "", close) });
   });
   await loggedIn(page);
-  await menuItem(page, "Biểu đồ").click();
+  await openTab(page, "Trading", "Biểu đồ");
 
   const btc = page.getByRole("figure", { name: /Nến 15m của BTCUSDT, giá mới nhất 50100\.5/ });
   await expect(btc.locator("canvas").first()).toBeVisible();
   await expect(page.getByText("Giả lập", { exact: true })).toBeVisible();
+
+  // The real library, a real pointer: the candle under it is read out as the service wrote it.
+  await expect(page.getByText("Chọn một nến để xem giá")).toBeVisible();
+  const box = await btc.boundingBox();
+  if (!box) throw new Error("the chart has no size");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByText(/mở 50000, cao 50200, thấp 49900, đóng 50000/)).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page.getByText("Chọn một nến để xem giá")).toBeVisible();
 
   await page.getByRole("radio", { name: "ETHUSDT" }).check();
   await expect(
@@ -69,7 +78,7 @@ test("trading: the chart draws the candles of the chosen pair and says it is pap
 
 test("trading: journal, detail, then the kill switch without Temporal", async ({ page }) => {
   await loggedIn(page);
-  await menuItem(page, "Nhật ký lệnh").click();
+  await openTab(page, "Trading", "Nhật ký lệnh");
 
   const closed = page
     .getByRole("row")
@@ -78,10 +87,10 @@ test("trading: journal, detail, then the kill switch without Temporal", async ({
   await expect(closed).toContainText("12.5");
   await closed.getByRole("button").click();
   const steps = page.getByRole("list", { name: "Các bước của lệnh" });
-  await expect(steps).toContainText("Đã thấy stop-loss");
+  await expect(steps).toContainText("Đã thấy lệnh cắt lỗ");
   await expect(steps).toContainText("Đóng vị thế");
 
-  await menuItem(page, "Tài khoản").click();
+  await openTab(page, "Trading", "Tài khoản");
   if (isRunning("temporal")) {
     stoppedTemporal = true;
     stopService("temporal");

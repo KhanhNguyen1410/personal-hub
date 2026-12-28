@@ -9,6 +9,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function serveNotes() {
+  server.use(
+    http.get("*/api/learning/v1/notes", () => HttpResponse.json({ items: [], next_cursor: null })),
+  );
+}
+
+/** The overview links to the services too, so look inside the menu. */
+async function menuLink(name: string | RegExp) {
+  return within(await screen.findByRole("navigation", { name: "Menu" })).findByRole("link", {
+    name,
+  });
+}
+
 const DEAD_DEMO: RegistryService = { ...DEMO, status: "unavailable", menu: [] };
 
 test("menu follows registry order", async () => {
@@ -25,18 +38,18 @@ test("unavailable service is shown disabled with badge", async () => {
   serve([CORE, DEAD_DEMO]);
   renderAt("/hub/core");
 
-  const item = await screen.findByRole("link", { name: /Demo/ });
+  const item = await menuLink(/Demo/);
 
   expect(item).toHaveAttribute("data-status", "unavailable");
   expect(item).toHaveAttribute("aria-disabled", "true");
-  expect(within(item).getByText("unavailable")).toBeVisible();
+  expect(within(item).getByText("Không phản hồi")).toBeVisible();
 });
 
 test("clicking an unavailable service does not navigate", async () => {
   serve([CORE, DEAD_DEMO]);
   const router = renderAt("/hub/core");
 
-  await userEvent.setup().click(await screen.findByRole("link", { name: /Demo/ }));
+  await userEvent.setup().click(await menuLink(/Demo/));
 
   expect(router.state.location.pathname).toBe("/core");
 });
@@ -45,43 +58,59 @@ test("an available service navigates to its page", async () => {
   serve([CORE, DEMO]);
   const router = renderAt("/hub/core");
 
-  await userEvent.setup().click(await screen.findByRole("link", { name: "Demo" }));
+  await userEvent.setup().click(await menuLink("Demo"));
 
   expect(router.state.location.pathname).toBe("/demo");
 });
 
-test("service with several pages shows them as sub-links", async () => {
+test("the service of the open page is marked, whichever of its pages is open", async () => {
+  serveNotes();
   serve([CORE, LEARNING]);
-  renderAt("/hub/core");
+  renderAt("/hub/learning/notes"); // the menu link itself points at /learning/tasks
 
-  const nav = await screen.findByRole("navigation", { name: "Menu" });
-  const sublist = await within(nav).findByRole("list", { name: "Học tập" });
-
-  expect(
-    within(sublist)
-      .getAllByRole("link")
-      .map((link) => link.textContent),
-  ).toEqual(["Kanban", "Ghi chú", "Tài liệu"]);
+  expect(await menuLink("Learning")).toHaveAttribute("aria-current", "page");
+  expect(await menuLink("Tổng quan")).not.toHaveAttribute("aria-current");
 });
 
-test("service with one page has no sub-list", async () => {
-  serve([CORE, DEMO]);
-  renderAt("/hub/core");
+test("a service whose name starts like another one is not marked with it", async () => {
+  serve([CORE, { ...DEMO, name: "dem", title: "Dem", menu: [{ label: "Dem", path: "/hub/dem" }] }]);
+  renderAt("/hub/demo");
 
-  const nav = await screen.findByRole("navigation", { name: "Menu" });
-  await within(nav).findByRole("link", { name: "Demo" });
-
-  expect(within(nav).queryByRole("list", { name: "Demo" })).toBeNull();
-  expect(within(nav).getAllByRole("list")).toHaveLength(1);
+  expect(await menuLink("Dem")).not.toHaveAttribute("aria-current");
 });
 
-test("a sub-link navigates to its page", async () => {
-  serve([CORE, LEARNING]);
-  const router = renderAt("/hub/core");
+test("every service has an icon, in its module's colour or the neutral one", async () => {
+  serve([CORE, LEARNING, DEMO]);
+  renderAt("/hub/core");
 
-  await userEvent.setup().click(await screen.findByRole("link", { name: "Kanban" }));
+  const known = await menuLink("Learning");
+  const unknown = await menuLink("Demo");
 
-  expect(router.state.location.pathname).toBe("/learning/tasks");
+  expect(known.querySelector("svg")).toHaveAttribute("data-tone", "sky");
+  expect(unknown.querySelector("svg")).toHaveAttribute("data-tone", "neutral");
+});
+
+test("auto engine says nothing when no approval waits", async () => {
+  serve([CORE]);
+  renderAt("/hub/core");
+
+  const item = await within(await screen.findByRole("navigation", { name: "Hub" })).findByRole(
+    "link",
+    { name: "Auto engine" },
+  );
+
+  expect(item).toHaveTextContent(/^Auto engine$/);
+});
+
+test("the foot of the sidebar names the user and leads to security", async () => {
+  serve([CORE]);
+  renderAt("/hub/demo");
+
+  const foot = await screen.findByRole("group", { name: "Tài khoản" });
+
+  expect(await within(foot).findByText("khanh")).toBeInTheDocument();
+  expect(within(foot).getByRole("link", { name: "Bảo mật" })).toBeVisible();
+  expect(within(foot).getByRole("button", { name: "Đăng xuất" })).toBeVisible();
 });
 
 test("service without frontend module shows placeholder", async () => {
@@ -95,20 +124,14 @@ test("menu updates when registry changes on next poll", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const state = serve([CORE, DEMO]);
   renderAt("/hub/core");
-  expect(await screen.findByRole("link", { name: "Demo" })).toHaveAttribute(
-    "data-status",
-    "available",
-  );
+  expect(await menuLink("Demo")).toHaveAttribute("data-status", "available");
 
   state.services = [CORE, DEAD_DEMO];
   await act(async () => {
     await vi.advanceTimersByTimeAsync(10_000);
   });
 
-  expect(await screen.findByRole("link", { name: /Demo/ })).toHaveAttribute(
-    "data-status",
-    "unavailable",
-  );
+  expect(await menuLink(/Demo/)).toHaveAttribute("data-status", "unavailable");
 });
 
 test("registry failure keeps the shell usable", async () => {
@@ -117,24 +140,4 @@ test("registry failure keeps the shell usable", async () => {
   renderAt("/hub/core");
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được menu");
-});
-
-test("core overview logs out everywhere", async () => {
-  serve([CORE]);
-  let called = false;
-  server.use(
-    http.post("*/api/core/v1/auth/logout-all", () => {
-      called = true;
-      return new HttpResponse(null, { status: 204 });
-    }),
-  );
-  const router = renderAt("/hub/core");
-
-  await userEvent
-    .setup()
-    .click(await screen.findByRole("button", { name: "Đăng xuất mọi thiết bị" }));
-
-  await screen.findByRole("button", { name: "Đăng nhập" });
-  expect(called).toBe(true);
-  expect(router.state.location.pathname).toBe("/login");
 });

@@ -1,11 +1,13 @@
 import { HttpResponse, http } from "msw";
+import type { Approval } from "../../src/hub/approvals/api";
 import type { Account, Candle, Position, Trade, TradeDetail } from "../../src/modules/trading/api";
+import { approval } from "../approvals/support";
 import { CORE, type RegistryService, serve } from "../helpers";
 import { server } from "../setup";
 
 export const TRADING: RegistryService = {
   name: "trading",
-  title: "Giao dịch",
+  title: "Trading",
   order: 30,
   status: "available",
   menu: [
@@ -99,6 +101,30 @@ export function account(
     },
     ...overrides,
   };
+}
+
+/** The request a trade waits on, with the fields `trading` puts in it (`_approval_spec`). */
+export function signal(
+  details: Record<string, unknown> = {},
+  overrides: Partial<Approval> = {},
+): Approval {
+  return approval({
+    kind: "trading.entry",
+    title: "Long BTCUSDT 0.002 @ 96400.5 · SL 95600 · TP 97600 · rsi_trend · rủi ro 1.61 USDT",
+    details: {
+      trade_id: "00000000-0000-4000-8000-000000000001",
+      symbol: "BTCUSDT",
+      side: "buy",
+      strategy: "rsi_trend",
+      entry: "96400.50",
+      stop_loss: "95600.00",
+      take_profit: "97600.00",
+      qty: "0.002",
+      risk: "1.601",
+      ...details,
+    },
+    ...overrides,
+  });
 }
 
 /** A logged-in Hub with `trading`; the account answers with whatever `state.account` holds. */

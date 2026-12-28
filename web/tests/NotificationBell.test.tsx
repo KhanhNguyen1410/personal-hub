@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { expect, test } from "vitest";
-import { notification } from "./approvals/support";
+import { APPROVAL_ID, notification } from "./approvals/support";
 import { CORE, renderAt, serve } from "./helpers";
 import { server } from "./setup";
 
@@ -54,7 +54,7 @@ test("bell shows unread count and marks a notification read on click", async () 
   expect(await screen.findByRole("button", { name: "Thông báo: 1 chưa đọc" })).toBeVisible();
 });
 
-test("a notification about an approval leads to the approvals page", async () => {
+test("a notification about an approval leads to that very request", async () => {
   serveNotifications();
   const router = renderAt("/hub/core");
   const user = userEvent.setup();
@@ -62,7 +62,8 @@ test("a notification about an approval leads to the approvals page", async () =>
   await user.click(await screen.findByRole("button", { name: /^Thông báo/ }));
   await user.click(await screen.findByRole("button", { name: /Có yêu cầu cần duyệt/ }));
 
-  await waitFor(() => expect(router.state.location.pathname).toBe("/approvals"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/engine"));
+  expect(router.state.location.search).toEqual({ approval: APPROVAL_ID });
 });
 
 test("no notification says so", async () => {

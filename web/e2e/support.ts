@@ -31,11 +31,13 @@ export async function submitLogin(page: Page, username: string, password: string
 
 /** The second step of the login: a one-time code or a recovery code. */
 export async function submitCode(page: Page, code: string): Promise<void> {
-  await page.getByLabel(/Mã xác thực/).fill(code);
-  await pressLogin(page);
+  const fill = () => page.getByLabel(/Mã xác thực/).fill(code);
+  await fill();
+  await pressLogin(page, fill);
 }
 
-async function pressLogin(page: Page): Promise<void> {
+/** `refill` types again what the page clears after a refusal: an empty field is never sent. */
+async function pressLogin(page: Page, refill?: () => Promise<void>): Promise<void> {
   const submit = page.getByRole("button", { name: "Đăng nhập" });
   await submit.click();
   // The whole suite shares one IP, and the gateway limits /auth to 30 requests a minute (burst
@@ -50,6 +52,7 @@ async function pressLogin(page: Page): Promise<void> {
     if (!limited) return;
     const seconds = Number(/(\d+) giây/.exec((await alert.textContent()) ?? "")?.[1] ?? 1);
     await page.waitForTimeout(seconds * MS_PER_SECOND + RETRY_MARGIN_MS);
+    await refill?.();
     await submit.click();
   }
 }
@@ -82,6 +85,15 @@ export async function reload(page: Page): Promise<void> {
 
 export function menuItem(page: Page, name: string) {
   return page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name });
+}
+
+/** A page of one service: the sidebar opens the service, a tab opens the page. */
+export async function openTab(page: Page, service: string, tab: string): Promise<void> {
+  await menuItem(page, service).click();
+  await page
+    .getByRole("navigation", { name: `Trong ${service}` })
+    .getByRole("link", { name: tab })
+    .click();
 }
 
 /** Docker Compose runs from the repository root, one level above `web/` where Playwright runs. */

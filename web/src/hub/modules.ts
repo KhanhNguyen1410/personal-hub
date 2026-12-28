@@ -1,4 +1,6 @@
 import type { AnyRoute } from "@tanstack/react-router";
+import type { ComponentType } from "react";
+import type { Tone } from "./ui/HexIcon";
 
 /**
  * What a service's frontend gives the Hub. Adding a service = adding a folder
@@ -6,6 +8,12 @@ import type { AnyRoute } from "@tanstack/react-router";
  */
 export interface HubModule {
   name: string;
+  /** Colour of its icon in the menu; without one it gets the neutral icon. */
+  tone?: Tone;
+  /** Its tile on the overview: a picture, and a component that writes one line of numbers. */
+  tile?: { art: string; Status: ComponentType };
+  /** A section of the overview: what this service has for today. */
+  Today?: ComponentType;
   routes: (parent: AnyRoute) => AnyRoute[];
 }
 

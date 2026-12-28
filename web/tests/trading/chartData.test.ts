@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import {
+  candleAt,
   candlePoints,
-  positionLines,
+  levelLines,
   priceDecimals,
   tradeMarkers,
 } from "../../src/modules/trading/chartData";
@@ -29,19 +30,19 @@ it("keeps as many decimals as the exchange sends", () => {
 });
 
 it("draws the entry, the stop and the target of an open position", () => {
-  expect(positionLines(position())).toEqual([
-    { kind: "entry", label: "Vào", price: 97450.5 },
-    { kind: "stop", label: "SL", price: 96900 },
-    { kind: "target", label: "TP", price: 98550 },
+  expect(levelLines(position())).toEqual([
+    { kind: "entry", label: "Vào lệnh", price: 97450.5 },
+    { kind: "stop", label: "Cắt lỗ", price: 96900 },
+    { kind: "target", label: "Chốt lời", price: 98550 },
   ]);
 });
 
 it("draws no line for a missing level, and none without a position", () => {
-  expect(positionLines(position({ stop_loss: null })).map((line) => line.kind)).toEqual([
+  expect(levelLines(position({ stop_loss: null })).map((line) => line.kind)).toEqual([
     "entry",
     "target",
   ]);
-  expect(positionLines(undefined)).toEqual([]);
+  expect(levelLines(undefined)).toEqual([]);
 });
 
 const points = [0, 1, 2, 3, 4].map((n) => ({
@@ -95,4 +96,13 @@ it("leaves out trades of another pair, without an entry, never opened or before 
 
   expect(tradeMarkers(hidden, btc15)).toEqual([]);
   expect(tradeMarkers([trade()], { ...btc15, points: [] })).toEqual([]);
+});
+
+it("finds the candle drawn at a time, with the strings of the service", () => {
+  const candles = [candle(), candle({ open_at: "2026-12-22T09:15:00Z", close: "97470.50" })];
+  const [first, second] = candlePoints(candles);
+
+  expect(candleAt(candles, second?.time ?? 0)?.close).toBe("97470.50");
+  expect(candleAt(candles, (first?.time ?? 0) + 1)).toBeUndefined();
+  expect(candleAt(candles, null)).toBeUndefined();
 });

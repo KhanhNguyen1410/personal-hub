@@ -2,6 +2,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ProblemError } from "../auth/problem";
 import { login } from "../auth/session";
+import { Button } from "../ui/Button";
+import { Logo } from "../ui/Logo";
+import hero from "./hero.webp";
+import "./login.css";
 
 const MFA_REQUIRED = "mfa-required";
 const MESSAGES: Record<string, string> = {
@@ -60,40 +64,53 @@ export function LoginPage() {
   }
 
   return (
-    <main className="login">
-      <h1>Personal Hub</h1>
-      <form onSubmit={onSubmit}>
-        <label>
-          Tên đăng nhập
-          <input name="username" autoComplete="username" required maxLength={128} />
-        </label>
-        <label>
-          Mật khẩu
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            maxLength={1024}
-          />
-        </label>
-        {askCode && (
+    <div className="login">
+      <main className="login__main">
+        <p className="login__brand">
+          <Logo />
+          Personal Hub
+        </p>
+        <form className="login__form" onSubmit={onSubmit}>
+          <h1>Vào căn cứ</h1>
           <label>
-            Mã xác thực (hoặc mã khôi phục)
+            Tên đăng nhập
+            <input name="username" autoComplete="username" required maxLength={128} />
+          </label>
+          <label>
+            Mật khẩu
             <input
-              ref={codeInput}
-              name="code"
-              autoComplete="one-time-code"
+              name="password"
+              type="password"
+              autoComplete="current-password"
               required
-              maxLength={64}
+              maxLength={1024}
             />
           </label>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>
-          Đăng nhập
-        </button>
-      </form>
-    </main>
+          {askCode && (
+            <label>
+              Mã xác thực (hoặc mã khôi phục)
+              <input
+                ref={codeInput}
+                name="code"
+                autoComplete="one-time-code"
+                required
+                maxLength={64}
+              />
+            </label>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <Button type="submit" variant="primary" disabled={busy}>
+            Đăng nhập
+          </Button>
+        </form>
+        <p className="login__guest">
+          {/* `<a>`, không phải `<Link>`: trang giới thiệu là app khác, nằm ngoài /hub. */}
+          Hub này chỉ có một tài khoản. Bạn là khách? <a href="/">Xem trang giới thiệu</a>
+        </p>
+      </main>
+      <div className="login__art">
+        <img src={hero} alt="" width="900" height="900" />
+      </div>
+    </div>
   );
 }

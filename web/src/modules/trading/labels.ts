@@ -28,7 +28,7 @@ export const EVENT_LABELS: Record<string, string> = {
   approval: "Duyệt",
   recheck: "Kiểm lại trước khi đặt",
   order: "Khớp lệnh giả lập",
-  stop_loss_verified: "Đã thấy stop-loss",
+  stop_loss_verified: "Đã thấy lệnh cắt lỗ",
   closed: "Đóng vị thế",
   alert: "Cảnh báo",
 };

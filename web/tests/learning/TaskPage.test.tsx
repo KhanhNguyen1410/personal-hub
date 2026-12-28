@@ -97,7 +97,7 @@ test("conflict keeps what I typed and offers the new version", async () => {
 
   await user.click(screen.getByRole("button", { name: "Lưu" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Task đã được sửa ở nơi khác.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Việc đã được sửa ở nơi khác.");
   expect(box).toHaveValue("bản của tôi");
 
   await user.click(screen.getByRole("button", { name: "Xem bản mới" }));
@@ -144,7 +144,7 @@ test("an unknown task says so", async () => {
   server.use(http.get(URL_OF_TASK, () => problem("not-found", 404)));
   renderAt(`/hub/learning/tasks/${ID}`);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy task.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy việc này.");
 });
 
 test("moving from one task to another shows the other task, not the old form", async () => {
@@ -205,4 +205,25 @@ test("showing the latest version tells me when it cannot be loaded", async () =>
     expect(screen.getByRole("alert")).not.toHaveTextContent("đã được sửa ở nơi khác"),
   );
   expect(box).toHaveValue("Học SQL!");
+});
+
+test("a reload that fails in the background leaves the form as I typed it", async () => {
+  serveTask();
+  renderAt(`/hub/learning/tasks/${ID}`);
+  await userEvent.setup().type(await titleBox(), " nâng cao");
+  let refused = 0;
+  server.use(
+    http.get(URL_OF_TASK, () => {
+      refused += 1;
+      return problem("upstream", 502);
+    }),
+  );
+
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+  await waitFor(() => expect(refused).toBe(1));
+  await act(() => delay(50));
+
+  expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Học SQL nâng cao");
 });

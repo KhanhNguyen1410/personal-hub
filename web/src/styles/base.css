@@ -1,0 +1,207 @@
+:root {
+  color-scheme: light;
+  font-family: var(--font);
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--white);
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.3;
+  font-weight: 700;
+}
+h1 {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: 21px;
+}
+a {
+  color: var(--link);
+}
+a:hover {
+  color: var(--ink);
+}
+code,
+pre {
+  font-family: var(--font-mono);
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* LEARN: `:where()` có độ ưu tiên 0, nên class nào cũng ghi đè được. Nhờ vậy nút và ô nhập trần của
+   các trang chưa làm lại vẫn có kiểu mới, mà không phải đi sửa từng trang. */
+:where(button:not([class])),
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+:where(button):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* Khoá vài trăm ms thì không ai cần thấy; khoá lâu hơn mới mờ đi, để nút không nháy sau mỗi cú bấm. */
+.button[aria-disabled="true"] {
+  opacity: 0.55;
+  transition: opacity 0s 0.6s;
+}
+.button--primary {
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 700;
+}
+a.button {
+  text-decoration: none;
+}
+a.button--primary:hover {
+  color: var(--white);
+}
+.button--danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--white);
+  font-weight: 700;
+}
+.button--text {
+  padding: 0 4px;
+  border-color: transparent;
+  color: var(--link);
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  min-height: var(--tap);
+  padding: 8px 14px;
+  border: 1.5px solid var(--field-line);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  /* Trang không có nút vẫn cao bằng trang có nút, để tab đứng yên khi chuyển trang. */
+  min-height: var(--tap);
+}
+.page-header__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin-bottom: 20px;
+}
+.section__head h2 {
+  margin: 0;
+}
+.section__note {
+  color: var(--muted);
+  font-size: 15px;
+}
+.tabs {
+  display: flex;
+  gap: 28px;
+  margin: 12px 0 28px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+}
+.tabs a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+.tabs a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+.tabs a:focus-visible {
+  outline-offset: -3px;
+}
+.state {
+  color: var(--muted);
+}
+.state--error {
+  color: var(--danger);
+  font-weight: 600;
+}
+.table-scroll {
+  overflow-x: auto;
+  margin-block: 1rem;
+}
+.data-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hex {
+  flex: none;
+}
+.hex[data-tone="home"] {
+  fill: var(--white);
+}
+.hex[data-tone="sky"] {
+  fill: var(--sky);
+}
+.hex[data-tone="saffron"] {
+  fill: var(--saffron);
+}
+.hex[data-tone="coral"] {
+  fill: var(--coral);
+}
+.hex[data-tone="neutral"] {
+  fill: var(--neutral);
+}

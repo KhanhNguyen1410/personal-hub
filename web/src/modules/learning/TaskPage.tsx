@@ -2,15 +2,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ProblemError } from "../../hub/auth/problem";
+import { Button } from "../../hub/ui/Button";
+import { StateMessage } from "../../hub/ui/StateMessage";
 import { deleteTask, getTask, type Task, updateTask } from "./api";
 import { errorText, taskKey } from "./board";
+import { LearningPage } from "./LearningPage";
 
-const CONFLICT = "Task đã được sửa ở nơi khác.";
+const CONFLICT = "Việc đã được sửa ở nơi khác.";
 const SAVE_FAILED = "Không lưu được.";
 const DELETE_FAILED = "Không xoá được.";
 const LOAD_FAILED = "Không tải được bản mới.";
-const NOT_FOUND = "Không tìm thấy task.";
-const CONFIRM_DELETE = "Xoá task này?";
+const NOT_FOUND = "Không tìm thấy việc này.";
+const CONFIRM_DELETE = "Xoá việc này?";
 const VERSION_CONFLICT = "version-conflict";
 
 interface Draft {
@@ -52,11 +55,24 @@ function TaskEditor({ taskId }: { taskId: string }) {
     if (task.data && draft === null) setDraft(draftOf(task.data));
   }, [task.data, draft]);
 
-  if (task.isError) {
+  // Only while there is nothing to edit: a reload that fails must not take the form away.
+  if (task.isError && !draft) {
     const gone = task.error instanceof ProblemError && task.error.status === 404;
-    return <p role="alert">{gone ? NOT_FOUND : errorText(task.error, "Không tải được task.")}</p>;
+    return (
+      <LearningPage>
+        <StateMessage kind="error">
+          {gone ? NOT_FOUND : errorText(task.error, "Không tải được việc.")}
+        </StateMessage>
+      </LearningPage>
+    );
   }
-  if (!draft) return <p>Đang tải…</p>;
+  if (!draft) {
+    return (
+      <LearningPage>
+        <StateMessage kind="loading">Đang tải…</StateMessage>
+      </LearningPage>
+    );
+  }
 
   const current = draft;
 
@@ -118,14 +134,10 @@ function TaskEditor({ taskId }: { taskId: string }) {
   }
 
   return (
-    <section>
-      <h1>Sửa task</h1>
-      {message && <p role="alert">{message}</p>}
-      {conflict && (
-        <button type="button" onClick={onShowLatest}>
-          Xem bản mới
-        </button>
-      )}
+    <LearningPage>
+      <h2>Sửa việc</h2>
+      {message && <StateMessage kind="error">{message}</StateMessage>}
+      {conflict && <Button onClick={onShowLatest}>Xem bản mới</Button>}
       <form onSubmit={onSave} className="task-form">
         <label>
           Tiêu đề
@@ -147,14 +159,14 @@ function TaskEditor({ taskId }: { taskId: string }) {
             onChange={(e) => change({ due: e.target.value })}
           />
         </label>
-        <div className="task-form__actions">
-          <button type="submit">Lưu</button>
-          <button type="button" onClick={onDelete}>
-            Xoá
-          </button>
+        <div className="form-actions">
+          <Button type="submit" variant="primary">
+            Lưu
+          </Button>
+          <Button onClick={onDelete}>Xoá</Button>
           {saved && <span role="status">Đã lưu</span>}
         </div>
       </form>
-    </section>
+    </LearningPage>
   );
 }

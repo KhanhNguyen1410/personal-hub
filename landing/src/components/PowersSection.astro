@@ -1,0 +1,58 @@
+---
+import type { ImageMetadata } from "astro";
+import { getImage } from "astro:assets";
+import { type PowerId, profile } from "../content/profile";
+import engine from "../images/engine.png";
+import learning from "../images/learning.png";
+import studio from "../images/studio.png";
+import trading from "../images/trading.png";
+import Powers from "./Powers";
+
+const pictures: Record<PowerId, ImageMetadata> = { learning, trading, studio, engine };
+const WIDTH = 760;
+const powers = await Promise.all(
+  profile.powers.map(async (power) => ({
+    ...power,
+    image: (await getImage({ src: pictures[power.id], width: WIDTH, format: "webp" })).src,
+  })),
+);
+---
+<section id="nang-luc" class="chapter">
+  <h2>Bốn năng lực</h2>
+  <p class="powers-lead">Mỗi năng lực là một dịch vụ thật chạy trong Personal Hub. Chọn một cái để xem nó làm gì.</p>
+  <Powers client:visible={{ rootMargin: "200px" }} powers={powers} />
+  <noscript>
+    <!-- Nobody can press the names then: show all four, each with its own name. -->
+    <style is:inline>
+      .powers__names { display: none !important; }
+      .power[hidden] { display: flex !important; }
+      .power + .power { border-top: 5px solid #1b1f4b; }
+      .power__name { position: static !important; width: auto !important; height: auto !important; clip-path: none !important; }
+    </style>
+  </noscript>
+</section>
+
+<style is:global>
+  #nang-luc h2 { margin: 0 0 12px; }
+  .powers-lead { margin: 0 0 40px; max-width: 620px; font-size: 20px; }
+  .powers { display: flex; flex-wrap: wrap; border: 5px solid var(--ink); }
+  .powers__names { flex: 1 1 300px; display: flex; flex-direction: column; }
+  .powers__names button { flex: 1 1 auto; min-height: 88px; display: flex; align-items: center; gap: 18px; padding: 12px 26px; border: 0; background: var(--white); color: var(--ink); font: 400 26px/1.2 var(--display); text-align: left; cursor: pointer; }
+  .powers__names button + button { border-top: 4px solid var(--ink); }
+  .powers__names button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+  .powers__names button:focus-visible { outline-offset: -8px; }
+  .powers__names path { stroke: currentColor; stroke-width: 4; fill: var(--power); }
+  [data-power="learning"] { --power: var(--sky); }
+  [data-power="trading"] { --power: var(--saffron); }
+  [data-power="studio"] { --power: var(--teal); }
+  [data-power="engine"] { --power: var(--coral); }
+
+  .power { flex: 999 1 480px; min-width: 0; min-height: 520px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 40px; padding: 40px; background: var(--power); }
+  .power[hidden] { display: none; }
+  .power img { flex: 0 1 380px; min-width: 0; height: 350px; object-fit: contain; }
+  .power__card { flex: 1 1 280px; max-width: 380px; display: flex; flex-direction: column; gap: 14px; padding: 26px; border: 4px solid var(--ink); background: var(--white); }
+  .power__card p { margin: 0; font-size: 17px; }
+  .power__card .power__line { font-size: 22px; line-height: 1.4; font-weight: 700; }
+  .power__card .power__state { font-size: 16px; font-weight: 700; }
+  .power__name { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); font: 400 26px/1.2 var(--display); }
+</style>

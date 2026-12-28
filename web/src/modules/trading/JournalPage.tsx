@@ -1,8 +1,13 @@
 import { Fragment, useState } from "react";
+import { Button } from "../../hub/ui/Button";
+import { StateMessage } from "../../hub/ui/StateMessage";
 import { type Trade, type TradeStatus, useTrade, useTrades } from "./api";
+import { BotStatus } from "./BotStatus";
 import { amount, when } from "./format";
 import { EVENT_LABELS, STATUS_LABELS } from "./labels";
-import { PaperBadge, SideText } from "./PaperBadge";
+import { Money } from "./Money";
+import { SideText } from "./PaperBadge";
+import { TradingPage } from "./TradingPage";
 
 const COLUMNS = [
   "Thời gian",
@@ -10,12 +15,13 @@ const COLUMNS = [
   "Chiều",
   "Chiến lược",
   "Trạng thái",
-  "Entry",
-  "SL",
-  "TP",
+  "Vào",
+  "Cắt lỗ",
+  "Chốt lời",
   // PnL ghi vào nhật ký đã trừ phí hai chiều; phí không tách riêng (fees luôn null).
-  "PnL ròng (đã trừ phí)",
+  "Lãi/lỗ ròng (đã trừ phí)",
 ];
+const FIRST_NUMBER = COLUMNS.indexOf("Vào");
 
 function detailText(detail: Record<string, unknown>): string {
   return Object.entries(detail)
@@ -25,14 +31,16 @@ function detailText(detail: Record<string, unknown>): string {
 
 function TradeEvents({ id }: { id: string }) {
   const trade = useTrade(id);
-  if (trade.isError && !trade.data) return <p role="alert">Không tải được chi tiết lệnh.</p>;
-  if (!trade.data) return <p role="status">Đang tải…</p>;
+  if (trade.isError && !trade.data) {
+    return <StateMessage kind="error">Không tải được chi tiết lệnh.</StateMessage>;
+  }
+  if (!trade.data) return <StateMessage kind="loading">Đang tải…</StateMessage>;
   const { qty, leverage, fees, client_order_id, reject_reason, events } = trade.data;
   return (
     <>
       <p>
         Khối lượng {amount(qty)}, đòn bẩy {leverage ?? "—"}, phí{" "}
-        {fees === null ? "đã trừ trong PnL" : amount(fees)}, mã lệnh {client_order_id ?? "—"}
+        {fees === null ? "đã trừ trong lãi/lỗ" : amount(fees)}, mã lệnh {client_order_id ?? "—"}
       </p>
       {reject_reason && <p>Lý do: {reject_reason}</p>}
       <ol className="trade-events" aria-label="Các bước của lệnh">
@@ -72,7 +80,9 @@ function TradeRow(props: { trade: Trade; open: boolean; onToggle: () => void }) 
         <td className="num">{amount(trade.entry_price)}</td>
         <td className="num">{amount(trade.stop_loss)}</td>
         <td className="num">{amount(trade.take_profit)}</td>
-        <td className="num">{amount(trade.realized_pnl)}</td>
+        <td className="num">
+          <Money value={trade.realized_pnl} />
+        </td>
       </tr>
       {open && (
         <tr>
@@ -98,13 +108,9 @@ export function JournalPage() {
     : [...pinned, ...listed.filter((trade) => !pinned.some((p) => p.id === trade.id))];
 
   return (
-    <section>
-      <div className="page-title">
-        <h1>Nhật ký lệnh</h1>
-        <PaperBadge />
-      </div>
-      <label>
-        Trạng thái{" "}
+    <TradingPage actions={<BotStatus />}>
+      <label className="journal__filter">
+        Trạng thái
         <select value={status} onChange={(e) => setStatus(e.target.value as TradeStatus | "")}>
           <option value="">Tất cả</option>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
@@ -115,14 +121,14 @@ export function JournalPage() {
         </select>
       </label>
       {(list.isError || unknown.isError) && (
-        <p role="alert">Không tải được nhật ký, số liệu có thể đã cũ.</p>
+        <StateMessage kind="error">Không tải được nhật ký, số liệu có thể đã cũ.</StateMessage>
       )}
       <div className="table-scroll">
-        <table className="data-table">
+        <table className="data-table trades trades--wide">
           <thead>
             <tr>
-              {COLUMNS.map((column) => (
-                <th key={column} scope="col">
+              {COLUMNS.map((column, index) => (
+                <th key={column} scope="col" className={index >= FIRST_NUMBER ? "num" : undefined}>
                   {column}
                 </th>
               ))}
@@ -140,16 +146,15 @@ export function JournalPage() {
           </tbody>
         </table>
       </div>
-      {list.isSuccess && rows.length === 0 && <p>Chưa có lệnh nào.</p>}
-      {list.hasNextPage && (
-        <button
-          type="button"
-          disabled={list.isFetchingNextPage}
-          onClick={() => list.fetchNextPage()}
-        >
-          Tải thêm
-        </button>
+      {list.isPending && <StateMessage kind="loading">Đang tải nhật ký…</StateMessage>}
+      {list.isSuccess && rows.length === 0 && (
+        <StateMessage kind="empty">Chưa có lệnh nào.</StateMessage>
       )}
-    </section>
+      {list.hasNextPage && (
+        <Button disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
+          Tải thêm
+        </Button>
+      )}
+    </TradingPage>
   );
 }

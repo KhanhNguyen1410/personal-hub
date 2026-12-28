@@ -4,7 +4,7 @@ import { HttpResponse, http } from "msw";
 import { expect, it } from "vitest";
 import { CORE, renderAt, serve } from "../helpers";
 import { server } from "../setup";
-import { detail, TRADES_URL, TRADING, trade } from "./support";
+import { detail, problem, TRADES_URL, TRADING, trade } from "./support";
 
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000009";
 const PATH = "/hub/trading/journal";
@@ -78,4 +78,23 @@ it("filters by status and loads the next page", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Tải thêm" }));
 
   await expect.poll(() => asked).toContain("open:next");
+});
+
+it("says that the journal could not be loaded, not that it is empty", async () => {
+  serve([CORE, TRADING]);
+  server.use(http.get(TRADES_URL, () => problem("internal", 500)));
+
+  renderAt(PATH);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được nhật ký");
+  expect(screen.queryByText("Chưa có lệnh nào.")).not.toBeInTheDocument();
+});
+
+it("says that the journal is loading", async () => {
+  serve([CORE, TRADING]);
+  server.use(http.get(TRADES_URL, () => new Promise<never>(() => undefined)));
+
+  renderAt(PATH);
+
+  expect(await screen.findByText("Đang tải nhật ký…")).toBeInTheDocument();
 });

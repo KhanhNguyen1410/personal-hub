@@ -1,6 +1,6 @@
 # Every recipe is a single command without shell syntax; logic belongs in hub_tools.
 .DEFAULT_GOAL := help
-.PHONY: web-check web-dev ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage coverage-part coverage-merge check check-static test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot pull-images obs-up obs-smoke paper-smoke obs-down obs-logs
+.PHONY: web-check web-dev web-shots ansible-check server-bootstrap server-apply vm-up vm-down vm-check help setup lint format types imports coverage coverage-part coverage-merge check check-static test test-unit build up down db-provision db-reset smoke dev-keys rotate-keys seed-dev-user seed-service-clients enroll-mfa reset-mfa age-key staging-secrets staging-recipients staging-config staging-status staging-pause staging-resume staging-maintenance staging-reinstall rollback backup-pull restore-drill restore orphan-files telegram-smoke morning-plan temporal-history engine-smoke e2e-up e2e engine-ui trading-candles backtest backtest-golden trading-signal trading-inspect trading-scan trading-resolve e2e-seed-trading grafana alert-test autopilot pull-images obs-up obs-smoke paper-smoke obs-down obs-logs
 
 COMPOSE := docker compose --env-file .env -f deploy/compose/compose.yaml
 # The overlay of the `observability` profile. Commands that stop or build everything always load it;
@@ -34,6 +34,7 @@ help:
 	@echo "vm-down    stop and delete it"
 	@echo "web-check  biome, tsc and vitest for the web workspaces"
 	@echo "web-dev    Vite dev server for the Hub SPA (proxies /api to the gateway)"
+	@echo "web-shots  screenshots of the Hub with sample data, to compare with docs/design"
 	@echo "test       run tests (s=<package> for one package)"
 	@echo "test-unit  run tests that need no Docker"
 	@echo "build      build the service images"
@@ -293,6 +294,10 @@ web-dev:
 
 e2e:
 	npm run e2e -w web
+
+# Screenshots for docs/design/shots: sample data, no stack needed.
+web-shots:
+	npm run shots -w web
 
 # Fixed journal rows for web/e2e/trading.spec.ts, written as `trading_svc`: no exchange, no worker.
 e2e-seed-trading:

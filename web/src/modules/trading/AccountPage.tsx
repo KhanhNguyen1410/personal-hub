@@ -1,9 +1,23 @@
+import { Section } from "../../hub/ui/Section";
+import { StateMessage } from "../../hub/ui/StateMessage";
 import { type Account, type Position, useAccount } from "./api";
 import { amount, NONE, percent, when } from "./format";
 import { KillSwitchPanel } from "./KillSwitchPanel";
-import { PaperBadge, SideText } from "./PaperBadge";
+import { Money } from "./Money";
+import { SideText } from "./PaperBadge";
+import { TradingPage } from "./TradingPage";
 
-const COLUMNS = ["Cặp", "Chiều", "Khối lượng", "Entry", "Mark", "SL", "TP", "Lãi/lỗ tạm tính"];
+const COLUMNS = [
+  "Cặp",
+  "Chiều",
+  "Khối lượng",
+  "Vào",
+  "Giá hiện tại",
+  "Cắt lỗ",
+  "Chốt lời",
+  "Lãi/lỗ tạm tính",
+];
+const FIRST_NUMBER = COLUMNS.indexOf("Khối lượng");
 
 /** A positive `day_loss_pct` is a loss (as the risk gate computes it); negative is a gain. */
 function lossText(fraction: string | null): string {
@@ -24,14 +38,12 @@ function PositionRow({ position }: { position: Position }) {
       <td className="num">{amount(position.entry_price)}</td>
       <td className="num">{amount(position.mark_price)}</td>
       <td className="num">
-        {position.stop_loss === null ? (
-          <strong>Thiếu stop-loss</strong>
-        ) : (
-          amount(position.stop_loss)
-        )}
+        {position.stop_loss === null ? <strong>Thiếu cắt lỗ</strong> : amount(position.stop_loss)}
       </td>
       <td className="num">{amount(position.take_profit)}</td>
-      <td className="num">{amount(position.unrealized_pnl)}</td>
+      <td className="num">
+        <Money value={position.unrealized_pnl} />
+      </td>
     </tr>
   );
 }
@@ -41,7 +53,7 @@ function AccountDetails({ account }: { account: Account }) {
   const dailyLimit = risk.limits.max_daily_loss;
   return (
     <>
-      <p>
+      <p className="chart-note">
         Tiền ảo, giá công khai của Bybit.{" "}
         {account.snapshot_at === null
           ? "Chưa có snapshot: số dư và vị thế chưa biết."
@@ -69,28 +81,33 @@ function AccountDetails({ account }: { account: Account }) {
           </dd>
         </div>
       </dl>
-      <h2>Vị thế</h2>
-      <div className="table-scroll">
-        <table className="data-table">
-          <thead>
-            <tr>
-              {COLUMNS.map((column) => (
-                <th key={column} scope="col">
-                  {column}
-                </th>
+      <Section title="Vị thế">
+        <div className="table-scroll">
+          <table className="data-table trades trades--wide">
+            <thead>
+              <tr>
+                {COLUMNS.map((column, index) => (
+                  <th
+                    key={column}
+                    scope="col"
+                    className={index >= FIRST_NUMBER ? "num" : undefined}
+                  >
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {account.positions.map((position) => (
+                <PositionRow key={`${position.symbol}-${position.side}`} position={position} />
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {account.positions.map((position) => (
-              <PositionRow key={`${position.symbol}-${position.side}`} position={position} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {account.snapshot_at !== null && account.positions.length === 0 && (
-        <p>Không có vị thế nào.</p>
-      )}
+            </tbody>
+          </table>
+        </div>
+        {account.snapshot_at !== null && account.positions.length === 0 && (
+          <StateMessage kind="empty">Không có vị thế nào.</StateMessage>
+        )}
+      </Section>
     </>
   );
 }
@@ -98,24 +115,21 @@ function AccountDetails({ account }: { account: Account }) {
 export function AccountPage() {
   const account = useAccount();
   return (
-    <section>
-      <div className="page-title">
-        <h1>Tài khoản</h1>
-        <PaperBadge />
-      </div>
+    <TradingPage>
       {account.isError && (
-        <p role="alert">
+        <StateMessage kind="error">
           {account.data
             ? "Không cập nhật được, số liệu bên dưới đã cũ."
             : "Không tải được tài khoản."}
-        </p>
+        </StateMessage>
       )}
       {/* Ngoài nhánh có dữ liệu: API đọc lỗi thì vẫn phải bấm được kill switch. */}
       <KillSwitchPanel
         halted={account.data?.risk.halted ?? false}
         haltedAt={account.data?.risk.halted_at ?? null}
       />
+      {account.isPending && <StateMessage kind="loading">Đang tải tài khoản…</StateMessage>}
       {account.data && <AccountDetails account={account.data} />}
-    </section>
+    </TradingPage>
   );
 }

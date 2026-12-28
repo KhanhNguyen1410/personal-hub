@@ -16,7 +16,7 @@ async def test_manifest_lists_the_three_pages_in_order() -> None:
     assert body["name"] == "learning"
     assert body["version"]
     assert [(m["label"], m["path"]) for m in body["menu"]] == [
-        ("Kanban", "/hub/learning/tasks"),
+        ("Bảng việc", "/hub/learning/tasks"),
         ("Ghi chú", "/hub/learning/notes"),
         ("Tài liệu", "/hub/learning/documents"),
     ]

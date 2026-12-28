@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Ghi chú – Learning</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+a{color:#3F44CF}a:hover{color:#1B1F4B}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #5A5FF0;outline-offset:2px}
+input::placeholder{color:#666A92;opacity:1}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 940px; background: #FFFFFF; color: #1B1F4B; font-family: 'Be Vietnam Pro', sans-serif; font-size: 16px; line-height: 1.55">
+  <div style="flex: 1 1 240px; background: #F4F5FB; display: flex; flex-direction: column"><dc-import name="ThanhBen" active="learning" hint-size="100%,100%" style="flex: 1; display: flex"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px clamp(20px, 3vw, 48px) 40px; display: flex; flex-direction: column; gap: 28px">
+    <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px">
+      <h1 style="margin: 0; font-size: 32px; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em">Learning</h1>
+      <button type="button" style="min-height: 46px; padding: 0 22px; border: 0; border-radius: 12px; background: #1B1F4B; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">Viết ghi chú</button>
+    </header>
+    <nav aria-label="Trong Learning" style="display: flex; gap: 28px; border-bottom: 1px solid #E3E5F1">
+      <a href="Learning.dc.html" style="display: flex; align-items: center; min-height: 48px; font-weight: 500; color: #53577F; text-decoration: none">Bảng việc</a>
+      <a href="GhiChu.dc.html" aria-current="page" style="display: flex; align-items: center; min-height: 48px; font-weight: 700; color: #1B1F4B; text-decoration: none; box-shadow: inset 0 -3px 0 #1B1F4B">Ghi chú</a>
+    </nav>
+    <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 32px 40px; align-items: stretch">
+      <section aria-label="Danh sách ghi chú" style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px">
+        <sc-for list="{{ notes }}" as="n" hint-placeholder-count="5">
+          <button type="button" onClick="{{ n.pick }}" aria-pressed="{{ n.on }}" style="padding: 12px 14px; border: 0; border-radius: 12px; background: {{ n.bg }}; color: #1B1F4B; font: inherit; text-align: left; cursor: pointer"><span style="display: block; font-weight: 600; line-height: 1.4">{{ n.name }}</span><span style="display: block; font-size: 14px; color: #4A4E78">{{ n.when }}</span></button>
+        </sc-for>
+      </section>
+      <article style="flex: 3 1 400px; min-width: 0">
+        <h2 style="margin: 0 0 6px; font-size: 28px; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em">{{ cur.name }}</h2>
+        <p style="margin: 0 0 24px; color: #53577F; font-size: 15px">Sửa {{ cur.whenLow }}</p>
+        <sc-if value="{{ isFirst }}" hint-placeholder-val="{{ true }}">
+          <div style="max-width: 640px; font-size: 17px; line-height: 1.7">
+            <p style="margin: 0 0 18px">Workflow phải cho cùng kết quả mỗi lần chạy lại, vì Temporal phát lại lịch sử để khôi phục trạng thái sau khi worker chết.</p>
+            <h3 style="margin: 28px 0 10px; font-size: 19px">Đặt việc gì vào activity</h3>
+            <ul style="margin: 0 0 20px; padding-left: 22px"><li>Gọi API ra ngoài, ví dụ lấy giá từ sàn</li><li>Đọc và ghi cơ sở dữ liệu</li><li>Bất cứ thứ gì phụ thuộc giờ hệ thống hoặc số ngẫu nhiên</li></ul>
+            <pre style="margin: 0 0 22px; padding: 18px 20px; background: #1B1F4B; color: #F1F2FC; border-radius: 14px; font-family: 'JetBrains Mono', monospace; font-size: 14px; line-height: 1.7; overflow-x: auto">@activity.defn
+async def fetch_price(symbol: str) -> float:
+    return await exchange.last_price(symbol)</pre>
+            <p style="margin: 0; background: #FFF3CF; border-radius: 12px; padding: 14px 18px">Nhớ: không gọi <code style="font-family: 'JetBrains Mono', monospace; font-size: 15px">datetime.now()</code> trực tiếp trong workflow.</p>
+          </div>
+        </sc-if>
+        <sc-if value="{{ notFirst }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; max-width: 640px; font-size: 17px; line-height: 1.7">{{ cur.body }}</p></sc-if>
+      </article>
+      <aside aria-label="Hỏi ghi chú" style="flex: 2 1 300px; min-width: 0; box-sizing: border-box; background: #EAF6FD; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700">Hỏi ghi chú</h2>
+        <p style="margin: 0; align-self: flex-end; max-width: 88%; background: #1B1F4B; color: #FFFFFF; border-radius: 16px 16px 4px 16px; padding: 12px 16px">Vì sao workflow không được gọi API trực tiếp?</p>
+        <div style="align-self: flex-start; background: #FFFFFF; border-radius: 16px 16px 16px 4px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+          <p style="margin: 0">Vì khi phát lại, API có thể trả kết quả khác và workflow rẽ sang nhánh khác. Đưa lời gọi vào activity thì kết quả được lưu trong lịch sử.</p>
+          <div style="border-top: 1px solid #E3E5F1; padding-top: 10px; font-size: 14px; color: #53577F">Lấy từ 2 ghi chú
+            <button type="button" onClick="{{ src0 }}" style="display: block; min-height: 40px; padding: 0; border: 0; background: transparent; color: #3F44CF; font: inherit; font-weight: 600; text-align: left; cursor: pointer">Workflow và activity trong Temporal</button>
+            <button type="button" onClick="{{ src1 }}" style="display: block; min-height: 40px; padding: 0; border: 0; background: transparent; color: #3F44CF; font: inherit; font-weight: 600; text-align: left; cursor: pointer">Retry và idempotency</button></div>
+        </div>
+        <form style="margin-top: auto; display: flex; gap: 8px; background: #FFFFFF; border-radius: 14px; padding: 4px 4px 4px 16px">
+          <label for="q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Câu hỏi</label>
+          <input id="q" type="text" placeholder="Hỏi tiếp" style="flex: 1; min-width: 0; height: 44px; border: 0; background: transparent; font: inherit; color: #1B1F4B">
+          <button type="button" aria-label="Gửi câu hỏi" style="width: 44px; height: 44px; border: 0; border-radius: 11px; background: #1B1F4B; display: grid; place-items: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </form>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 0 }; }
+  renderVals() {
+    const N = [['Workflow và activity trong Temporal', 'Hôm nay, 19:40'], ['Retry và idempotency', 'Hôm nay, 18:05', 'Một activity có thể chạy nhiều hơn một lần. Gắn khoá riêng cho mỗi thao tác ghi để chạy lại không tạo dữ liệu trùng.'], ['Cấu trúc playbook Ansible', 'Hôm qua', 'Inventory liệt kê máy, playbook mô tả trạng thái mong muốn, role gom các task dùng lại được.'], ['JWT: access token và refresh token', '23 tháng 12', 'Access token sống ngắn để giảm rủi ro khi lộ. Refresh token sống lâu hơn, lưu phía server để thu hồi được.'], ['Mỗi service một schema', '21 tháng 12', 'Dùng chung một PostgreSQL nhưng mỗi service chỉ đọc và ghi schema của mình. Cần dữ liệu của nhau thì gọi qua API.']];
+    const i = this.state.i, go = (k) => () => this.setState({ i: k });
+    const c = N[i];
+    return { notes: N.map((n, k) => ({ name: n[0], when: n[1], on: k === i, bg: k === i ? '#DDF2FC' : 'transparent', pick: go(k) })), cur: { name: c[0], whenLow: c[1].charAt(0).toLowerCase() + c[1].slice(1), body: c[2] || '' }, isFirst: i === 0, notFirst: i !== 0, src0: go(0), src1: go(1) };
+  }
+}
+</script>
+</body>
+</html>

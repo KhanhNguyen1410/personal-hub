@@ -2,7 +2,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { holdPage } from "../auth/api";
 import { ProblemError } from "../auth/problem";
-import { logout } from "../auth/session";
+import { logout, logoutAll } from "../auth/session";
+import { Button } from "../ui/Button";
+import { Section } from "../ui/Section";
 import {
   type DeviceSetup,
   type Proof,
@@ -11,6 +13,7 @@ import {
   useNewRecoveryCodes,
   useStartDevice,
 } from "./api";
+import "./security.css";
 
 const MESSAGES: Record<string, string> = {
   "reauthentication-failed": "Sai mật khẩu hoặc mã. Mỗi mã chỉ dùng một lần, hãy chờ mã mới.",
@@ -168,10 +171,60 @@ function RenewRecoveryCodes({ onCodes }: ActionProps) {
 
 type Action = "device" | "recovery";
 
-export function SecurityPage() {
+/** Its own part of the page: a lost phone is when one needs it, whatever the state of the 2FA. */
+function Sessions() {
   const navigate = useNavigate();
+
+  async function onLogoutAll() {
+    await logoutAll();
+    await navigate({ to: "/login" });
+  }
+  return (
+    <Section title="Phiên đăng nhập">
+      <p>Dùng khi mất máy, hoặc nghi có người khác đang dùng tài khoản.</p>
+      <Button onClick={onLogoutAll}>Đăng xuất mọi thiết bị</Button>
+    </Section>
+  );
+}
+
+function TwoFactor({ onIssued }: { onIssued: (issued: IssuedCodes) => void }) {
   const status = useMfaStatus();
   const [action, setAction] = useState<Action | null>(null);
+
+  if (status.isPending) return <p>Đang tải…</p>;
+  if (!status.data) return <p role="alert">{describe(status.error)}</p>;
+  if (!status.data.enabled) {
+    return (
+      <>
+        <p>Chưa bật xác thực hai lớp.</p>
+        <p>
+          Bật bằng lệnh <code>make enroll-mfa user=&lt;tên&gt;</code> trên máy chủ. Không bật được ở
+          đây, để người lộ được mật khẩu không tự gắn điện thoại của họ.
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <p>
+        Xác thực hai lớp đang bật. Còn {status.data.recovery_codes_left} mã khôi phục chưa dùng.
+      </p>
+      <div className="security__actions">
+        <Button onClick={() => setAction("device")}>Đổi thiết bị</Button>
+        <Button onClick={() => setAction("recovery")}>Tạo lại mã khôi phục</Button>
+      </div>
+      {action === "device" && (
+        <ChangeDevice onCodes={(codes) => onIssued({ codes, sessionEnded: true })} />
+      )}
+      {action === "recovery" && (
+        <RenewRecoveryCodes onCodes={(codes) => onIssued({ codes, sessionEnded: false })} />
+      )}
+    </>
+  );
+}
+
+export function SecurityPage() {
+  const navigate = useNavigate();
   const [issued, setIssued] = useState<IssuedCodes | null>(null);
 
   async function onSaved() {
@@ -181,52 +234,22 @@ export function SecurityPage() {
       return;
     }
     setIssued(null);
-    setAction(null);
   }
 
-  // Before anything about `status`: a failed reload of it must not take the codes away.
-  if (issued) {
-    return (
-      <section>
-        <h1>Bảo mật</h1>
-        <RecoveryCodes issued={issued} onSaved={onSaved} />
-      </section>
-    );
-  }
-  if (status.isPending) return <p>Đang tải…</p>;
-  if (!status.data) return <p role="alert">{describe(status.error)}</p>;
-  if (!status.data.enabled) {
-    return (
-      <section>
-        <h1>Bảo mật</h1>
-        <p>Chưa bật xác thực hai lớp.</p>
-        <p>
-          Bật bằng lệnh <code>make enroll-mfa user=&lt;tên&gt;</code> trên máy chủ. Không bật được ở
-          đây, để người lộ được mật khẩu không tự gắn điện thoại của họ.
-        </p>
-      </section>
-    );
-  }
   return (
-    <section>
+    <div className="security">
       <h1>Bảo mật</h1>
-      <p>
-        Xác thực hai lớp đang bật. Còn {status.data.recovery_codes_left} mã khôi phục chưa dùng.
-      </p>
-      <div className="security__actions">
-        <button type="button" onClick={() => setAction("device")}>
-          Đổi thiết bị
-        </button>
-        <button type="button" onClick={() => setAction("recovery")}>
-          Tạo lại mã khôi phục
-        </button>
-      </div>
-      {action === "device" && (
-        <ChangeDevice onCodes={(codes) => setIssued({ codes, sessionEnded: true })} />
+      {/* While the codes show, nothing else does: they are shown only once. */}
+      {issued ? (
+        <RecoveryCodes issued={issued} onSaved={onSaved} />
+      ) : (
+        <>
+          <Section title="Xác thực hai lớp">
+            <TwoFactor onIssued={setIssued} />
+          </Section>
+          <Sessions />
+        </>
       )}
-      {action === "recovery" && (
-        <RenewRecoveryCodes onCodes={(codes) => setIssued({ codes, sessionEnded: false })} />
-      )}
-    </section>
+    </div>
   );
 }

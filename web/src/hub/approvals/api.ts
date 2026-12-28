@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../auth/api";
+import { ProblemError } from "../auth/problem";
+import { isUuid } from "../ids";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired";
 export type DecisionChannel = "hub" | "telegram";
@@ -30,6 +32,8 @@ export interface HubNotification {
   read_at: string | null;
 }
 
+class NotAnId extends Error {}
+
 interface Page<T> {
   items: T[];
   next_cursor: string | null;
@@ -38,7 +42,7 @@ interface Page<T> {
 // Quyết định #3 của P3: poll 30 s, không SSE/WebSocket.
 export const POLL_MS = 30_000;
 export const NOTIFICATIONS_SHOWN = 20;
-const APPROVALS_SHOWN = 50;
+export const APPROVALS_SHOWN = 50;
 const BASE = "/api/core/v1";
 
 const POLLING = {
@@ -68,6 +72,29 @@ export function useApprovals(status?: ApprovalStatus) {
 
 export function readApproval(id: string): Promise<Approval> {
   return json<Approval>(`${BASE}/approvals/${id}`);
+}
+
+const SERVER_ERROR = 500;
+const MAX_RETRIES = 3;
+
+/** One request by its id, which may come from an address someone typed: check it before asking. */
+export function useApproval(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["approvals", "one", id],
+    queryFn: () => {
+      if (!isUuid(id)) throw new NotAnId();
+      return readApproval(id);
+    },
+    enabled,
+    // Hỏi lại chỉ có ích khi server hoặc mạng trục trặc; 404 thì hỏi mấy lần cũng vậy.
+    retry: (failures, error) => {
+      const final =
+        error instanceof NotAnId || (error instanceof ProblemError && error.status < SERVER_ERROR);
+      return !final && failures < MAX_RETRIES;
+    },
+    ...POLLING,
+    refetchInterval: ({ state }) => (state.status === "error" ? false : POLL_MS),
+  });
 }
 
 export function useDecide() {

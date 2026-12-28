@@ -24,6 +24,7 @@
 | P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | ✅ Xong, PR #17–#20 đã merge (`1c57a7e`), CI xanh; bốn tiêu chí đạt trên VPS thật (27/12/2026) | [plan-p6.md](plan-p6.md) |
+| UI: dựng lại giao diện | ✅ Xong 6 bước, PR #22 (28/12/2026) | [plan-ui.md](plan-ui.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -47,6 +48,97 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-27 · UI / Kết thúc: review cả nhánh
+- **Đã làm:** agent `reviewer` tìm ra 11 lỗi, đã sửa hết. Nặng nhất: bấm đúp "Xem yêu cầu tiếp theo" có thể duyệt luôn yêu cầu kế; lỗi mạng ngầm làm mất ghi chú đang gõ. Chi tiết: `docs/notes/ui/step-07-review.md`.
+- **File đã đổi:** `web/src` (approvals, learning, trading, `hub/auth/api.ts`), `landing/src/components`, test. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make build`, `make e2e-up`, `make e2e-seed-trading`, `make e2e`; `make web-shots`.
+- **Bằng chứng:** RED `18 failed | 89 passed (107)`, landing `2 failed | 5 passed`. Sau khi sửa: web 241 passed (97,27%), landing 30 passed (98,5%); `make e2e` `29 passed (4.5m)`, có test bấm đúp trên trình duyệt thật; `make web-shots` 10 passed, ảnh Hub không đổi.
+- **`make check` trên máy:** `make lint` đỏ vì `docs/plan-p7.md` (chưa commit, không thuộc nhánh này) chưa format; 714 file còn lại sạch. Phần test Python chưa chạy hết ở máy, CI chạy đủ trước khi merge.
+- **CI:** PR #22 xanh hết ở `7b31200` (run `52295950134`): `static`, `tests (ops)`, `tests (rest)`, `coverage`, `stack` (6m24s), `obs`, `paper` (14m54s). Sau đó gộp `main` (chỉ khác docs) nên CI chạy lại trước khi merge.
+- **CHƯA kiểm:** nhân vật 3D trên điện thoại thật; duyệt tín hiệu thật từ `trading-worker`; quyết định thật từ Telegram.
+- **Bước tiếp theo:** CI của PR xanh thì merge; staging tự cập nhật giao diện mới.
+
+### 2026-12-27 · UI / Bước 6: Landing và nhân vật 3D
+- **Đã làm:** trang giới thiệu mới kiểu truyện tranh, nhân vật 3D dựng bằng `three` trực tiếp (bỏ `@react-three/fiber`), `og.png` và favicon mới cho cả landing và Hub. Lưu ý: `docs/notes/ui/step-06-landing.md`.
+- **File đã đổi:** `landing/`, `web/` (e2e, ảnh chụp, favicon, hạn chờ của test), `docs/`. Package: landing thêm `@fontsource/be-vietnam-pro` (có trong plan).
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make build`, `make e2e-up`, `make e2e`; Lighthouse như ở `plan-p1.md` Task 13.
+- **Bằng chứng:** `make web-check` web 222 passed (97,46%), landing 29 passed (98,46%); `make e2e` `28 passed (2.8m)`; sau khi thêm favicon chạy lại landing và shell: `7 passed`. Ảnh: `docs/design/shots/step-6/`, cao 3994px và 5724px (design 4040 và 5720).
+- **Lighthouse mobile, không WebGL:** ba lượt liền Performance 99, 100, 100; Accessibility 100; SEO 100 (mục tiêu 80/90/90). Đo lúc máy đang bận thì sai lệch lớn (có lượt Performance 27, hết giờ khi tải `robots.txt`).
+- **Lighthouse mobile, có 3D:** Performance **68–71, chưa đạt 80**; Accessibility 100, SEO 100. Máy này không có GPU trong WSL nên WebGL do CPU vẽ, và phần chậm nằm ở đó. Riêng JavaScript của cảnh: dựng 16–56 ms, mỗi khung hình 0,74 ms. Cần đo lại trên máy có GPU.
+- **Lỗi gặp:** một test Biểu đồ đỏ khi chạy cùng lúc với `make build`: hạn chờ mặc định 1 giây không đủ để nạp thư viện vẽ. Nâng `asyncUtilTimeout` lên 4 giây cho cả bộ. `make web-shots` giới hạn 4 worker vì WebGL bằng CPU rất nặng.
+- **CHƯA kiểm:** nhân vật 3D trên điện thoại thật; điểm Performance có GPU.
+- **Bước tiếp theo:** review cả nhánh, mở PR.
+
+### 2026-12-27 · UI / Bước 5: Auto engine
+- **Đã làm:** trang `/engine` thay trang Duyệt: danh sách yêu cầu bên trái, chi tiết và dòng thời gian hai mốc bên phải; `/approvals` chuyển hướng sang; chuông mở đúng yêu cầu; tên trường trong `details` bằng tiếng Việt. Lưu ý: `docs/notes/ui/step-05-engine.md`.
+- **File đã đổi:** `web/` (chủ yếu `hub/approvals`, `router.tsx`), `docs/`. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make build`, `make e2e-up`, `make seed-dev-user`, `make e2e-seed-trading`, `make e2e`.
+- **Bằng chứng:** RED `28 failed | 10 passed (38)`. Sau khi viết: `make web-check` 222 passed, coverage 97,46%, landing 12 passed; `make e2e` `25 passed (1.5m)`. Sau đó sửa một luật CSS cho điện thoại, build lại và chạy lại ba spec liên quan: `6 passed`. Phá code ba chỗ (luôn mở mục đầu, không hỏi theo id, bỏ kiểm UUID) thì test tương ứng đỏ. Ảnh: `docs/design/shots/step-5/`.
+- **Khác plan:** id không có trong danh sách thì hỏi API theo id trước, rồi mới báo; yêu cầu chờ duyệt xếp theo hạn gần nhất; trên điện thoại hiện danh sách hoặc chi tiết, như trang Ghi chú.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (bước này không đụng Python); một quyết định thật từ Telegram (chỉ có test với API giả).
+- **Lưu ý:** `make web-shots` chạy cùng lúc với e2e thì có thể quá giờ chờ (một ảnh đỏ, chạy riêng 6 passed).
+- **Hạ tầng dev:** stack đang chạy để Khánh xem (`make down` để tắt), không có `trading-worker`. Kill switch vẫn **bật**.
+- **Bước tiếp theo:** Bước 6, landing với nhân vật 3D.
+
+### 2026-12-27 · UI / Bước 4: Trading
+- **Đã làm:** trang Biểu đồ có giá lớn, giá của nến dưới con trỏ, thẻ tín hiệu ("Vào lệnh giấy"/"Bỏ qua"), vị thế, năm lệnh gần nhất; nhãn trạng thái bot; Nhật ký và Tài khoản thay giao diện. Lưu ý: `docs/notes/ui/step-04-trading.md`.
+- **File đã đổi:** `web/` (chủ yếu `modules/trading`, `hub/approvals`), `docs/`. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make up profile="web learning engine trading"`, `make e2e-up`, `make seed-dev-user`, `make e2e-seed-trading`, `make e2e`.
+- **Bằng chứng:** RED `28 failed | 28 passed (56)`. Sau khi viết: `make web-check` 202 passed, coverage 97,09%, landing 12 passed; `make e2e` `24 passed (1.6m)`. Cố ý phá `onHover` và phép lọc cặp tiền thì hai test tương ứng đỏ. Ảnh: `docs/design/shots/step-4/`.
+- **Khác plan:** thêm trạng thái "Bot không phản hồi" khi quá 5 phút không đối soát (cùng ngưỡng `SyncStale`), vì worker chết thì cờ halted vẫn tắt; thẻ tín hiệu có thêm khối lượng và rủi ro; mức giá của tín hiệu được vẽ lên biểu đồ như design.
+- **Lỗi gặp trong e2e:** lượt đầu `1 failed | 23 passed`, test mã khôi phục 2FA. Hub chặn theo địa chỉ sau ba lần sai (429), helper bấm lại nhưng ô mã đã bị trang xoá. Sửa `web/e2e/support.ts`; ép ra 429 bằng một spec tạm thì helper cũ đỏ, helper mới xanh.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (bước này không đụng Python); duyệt một tín hiệu thật từ `trading-worker` (e2e không chạy worker, chỉ có test với API giả).
+- **Hạ tầng dev:** stack đang chạy để Khánh xem (`make down` để tắt), không có `trading-worker` nên nhãn không hiện "Bot đang chạy". Kill switch vẫn **bật**.
+- **Bước tiếp theo:** Bước 5 (Auto engine). PR #20 vẫn chờ đo RAM.
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | Helper đăng nhập của e2e | Không |
+
+### 2026-12-27 · UI / Bước 3: Learning
+- **Đã làm:** bảng việc ba cột màu có số lượng, nút "Bắt đầu"/"Xong" trên thẻ, "Thêm việc"; ghi chú có danh sách bên trái và trang đọc bên phải, trình soạn chuyển sang `/edit`; trang việc và Tài liệu thay giao diện. Lưu ý: `docs/notes/ui/step-03-learning.md`.
+- **File đã đổi:** `web/` (chủ yếu `modules/learning`, `hub/time.ts`), `docs/`. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make up profile="web learning engine trading"`, `make e2e-up`, `make e2e`.
+- **Bằng chứng:** RED `31 failed | 41 passed`. Sau khi viết: `make web-check` 173 passed, coverage 96,98%, landing 12 passed; `make e2e` `24 passed (1.5m)`, có hai test mới (bấm đúp chỉ chuyển một thẻ; tiêu đề 200 ký tự ở 390px). Bỏ khoá bấm đúp thì test tương ứng đỏ. Ảnh: `docs/design/shots/step-3/`.
+- **Đổi hành vi:** `/learning/notes/<id>` là trang đọc; lưu ghi chú mới xong thì mở trang đọc.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (bước này không đụng Python).
+- **Hạ tầng dev:** stack đang chạy để Khánh xem (`make down` để tắt). Kill switch vẫn **bật**.
+- **Bước tiếp theo:** Bước 4 (Trading). PR #20 vẫn chờ đo RAM (sau 09:50 UTC 27/12).
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
+
+### 2026-12-26 · UI / Bước 2: đăng nhập và Tổng quan
+- **Đã làm:** trang đăng nhập hai cột; Tổng quan có "Việc hôm nay" (đánh dấu xong, hoàn tác), "Cần bạn quyết định" và lưới dịch vụ dựng từ registry; "Đăng xuất mọi thiết bị" chuyển sang trang Bảo mật. Lưu ý: `docs/notes/ui/step-02-overview.md`.
+- **File đã đổi:** `web/` (chủ yếu `modules/core`, `modules/learning`, `hub/approvals`, `hub/shell`, `hub/security`), `docs/`. Không đổi backend, không thêm package.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; `make up profile="web learning engine trading"`, `make e2e-up`, `make e2e`.
+- **Bằng chứng:** RED `5 failed | 139 passed`, hai file test mới chưa chạy được vì chưa có `hub/time`. Sau khi viết: `make web-check` 154 passed, coverage 96,99%, landing 12 passed; `make e2e` `22 passed (1.6m)`, có một test mới. Ảnh: `docs/design/shots/step-2/`.
+- **Đã gặp:** e2e lượt đầu 1/22 đỏ, lộ lỗi có từ trước: hai tab cùng duyệt, tab thua thoáng hiện "Đã duyệt qua Hub". Đã viết test tái hiện (đỏ) rồi sửa `ApprovalCard`.
+- **Đổi hành vi:** "quá hạn" ở bảng việc giờ tính theo giờ Việt Nam, không theo giờ của máy.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (bước này không đụng Python).
+- **Hạ tầng dev:** stack đã `make down`, giữ volume. Kill switch vẫn **bật**.
+- **Bước tiếp theo:** Bước 3 (Learning), phiên mới. PR #20 vẫn chờ đo RAM (sau 09:50 UTC 27/12).
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | – | Không |
+
+### 2026-12-26 · UI / Bước 1: token, phông, thanh bên
+- **Đã làm:** thanh bên mới dựng từ registry, menu con thành tab trong trang, token màu và phông tự phục vụ, component chung ở `web/src/hub/ui/`, bỏ giao diện tối, `make web-shots`. Đổi nhãn menu theo design. Spec v1.13 (landing, mục 3 của plan). Lưu ý: `docs/notes/ui/step-01-shell.md`.
+- **File đã đổi:** `web/`, `deploy/registry*.yaml`, `manifest.py` của learning, `Makefile`, `docs/`.
+- **Lệnh để chạy / kiểm tra:** `make web-check`; `make web-shots`; bật stack kèm Temporal rồi `make e2e`.
+- **Bằng chứng:** RED `8 failed | 10 passed` (chưa có tab, "Auto engine", chân thanh bên). Sau khi viết: vitest `143 passed` 4/4 lần, coverage 96,59%; `make e2e` `21 passed (1.5m)`, gồm hai test mới (phông qua CSP thật; đăng xuất được và không cuộn ngang ở 390px). Ảnh: `docs/design/shots/step-1/`.
+- **Đã gặp:** e2e lượt đầu 3 đỏ: một tên link chưa đổi, Temporal chưa bật, một lần chạm giới hạn đăng nhập (lượt sau xanh). Vitest đỏ ngẫu nhiên vì quá nhiều worker so với RAM, code cũ cũng bị; đã giới hạn 6 worker.
+- **Lệch so với plan:** nhánh tách từ đầu PR #20 vì PR chưa merge; `tile` và `Today` của `HubModule` để sang Bước 2.
+- **CHƯA kiểm:** CI (chưa push); `make check` trọn vẹn (phần Python chỉ đổi một nhãn, đã chạy test của learning và core liên quan).
+- **Hạ tầng dev:** stack đã `make down`, giữ volume. E2e để lại dữ liệu mẫu trong DB dev, kill switch vẫn **bật** như trước.
+- **Bước tiếp theo:** Bước 2 (đăng nhập và Tổng quan), phiên mới. PR #20 vẫn chờ đo RAM (sau 09:50 UTC 27/12).
+
+| Model | Số phiên | Số lần làm lại | Nguyên nhân làm lại | Sửa gì trong harness | Chạm hạn mức? |
+|---|---|---|---|---|---|
+| Opus | 1 | 0 | – | giới hạn worker của Vitest | Không |
 
 ### 2026-12-27 · P6: đóng phase
 - **Đã làm:** PR #20 merge (`1c57a7e`), staging tự cài. Tick `plan-p6.md`, `before-going-live.md`.

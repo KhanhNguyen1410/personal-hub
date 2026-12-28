@@ -1,0 +1,42 @@
+/* Names and values: docs/design/personal-hub-design/HANDOFF.md. The only place that names a colour;
+   the chart draws on a canvas, which cannot read these, and keeps its own copy. */
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource/be-vietnam-pro/800.css";
+@import "@fontsource/jetbrains-mono/400.css";
+
+:root {
+  --ink: #1b1f4b;
+  --muted: #53577f;
+  --line: #e3e5f1;
+  --surface: #f4f5fb;
+  --white: #fff;
+  --dashed-line: #c9cce4;
+  --field-line: #8a8fb5;
+  --link: #3f44cf;
+  --focus: #5a5ff0;
+  --ray: #ff6a4f;
+  --halftone: #c93422;
+  --saffron: #ffc02a;
+  --saffron-soft: #fff3cf;
+  --sky: #8fd3f2;
+  --sky-soft: #ddf2fc;
+  --lavender-soft: #e6e7fd;
+  --coral: #f2503b;
+  --mint-soft: #dff4ee;
+  --teal: #14b3a0;
+  --neutral: #d9dbec;
+  --candle-up: #0b8f87;
+  --candle-down: #e8563f;
+  --waiting: #8a5a00;
+  --success: #0b7f7a;
+  --danger: #b93220;
+
+  --font: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* The smallest height of anything one can press. */
+  --tap: 44px;
+}
