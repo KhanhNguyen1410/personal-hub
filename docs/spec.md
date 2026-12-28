@@ -1,4 +1,4 @@
-# Personal Hub — Spec v1.13
+# Personal Hub — Spec v1.14
 
 > Trạng thái: **ĐÃ CHỐT v1.7 (16/12/2026)**, sửa v1.9 (22/12/2026: quay lại Bybit testnet), v1.11 (23/12/2026: trading chuyển sang paper trên giá công khai). Dùng làm đầu vào để lập plan P0. Các quyết định được hoãn có ghi rõ ở §15 kèm thời điểm phải quyết. Chưa có code.
 > File này là nguồn sự thật cho mọi plan và session Claude Code. Nếu code mâu thuẫn với spec thì hỏi Khánh, không tự sửa spec.
@@ -109,7 +109,7 @@ Terraform (tạo VPS 1 lần bằng tay, ghi runbook) · Molecule · mTLS nội 
 
 ### 3.4 Authentication & Authorization (tự dựng trong `core`, theo chuẩn OIDC/OAuth2)
 
-> Quyết định: **tự dựng** auth trong `core`, không dùng IdP có sẵn như Keycloak. **Claude viết toàn bộ code, Khánh học qua code đã đánh dấu.** Các service chỉ phụ thuộc vào **JWKS + claims chuẩn**, nên sau này có thể đổi sang Keycloak. Xem ADR-003.
+> Quyết định: **tự dựng** auth trong `core`, không dùng IdP có sẵn như Keycloak. **Claude viết code auth, Khánh học qua code đã đánh dấu.** Các service chỉ phụ thuộc vào **JWKS + claims chuẩn**, nên sau này có thể đổi sang Keycloak. Xem ADR-003.
 >
 > **Tài liệu học riêng cho auth** (vì đây là phần lõi): `docs/learn/p1-auth.md` gồm sơ đồ luồng login / refresh / verify / rotation; các đoạn code then chốt (ký và verify JWT, hash argon2, refresh rotation, `require_scope`) có `# LEARN:` / `# WATCH:` / `# JAVA≈:` (so với Spring Security); các lỗi bảo mật thường gặp và test nào đang chặn chúng.
 
@@ -230,8 +230,8 @@ Hết hạn → workflow timeout → mặc định **từ chối**
 - Chỉ service nào có workflow mới chạy worker.
 
 ### 5.2 Ansible
-- Cấu hình VPS (user, SSH hardening, firewall, Docker), deploy theo image tag, playbook vận hành (restart, backup/restore, rotate log). Dùng `ansible-lint`.
-- **Tự phục hồi ở P7, giới hạn quyền:** ops chạy `ansible-runner` dưới một **user riêng không có root**, chỉ được chạy các playbook nằm trong **whitelist**. Không mount Docker socket vào container ops. Restart service đi qua một script có `sudo` giới hạn đúng lệnh cho phép.
+- Cấu hình VPS (user, SSH hardening, firewall, Docker), deploy theo image tag, playbook vận hành. Whitelist của P7 chỉ có `restart_service`; backup là systemd timer (P6), log do Docker tự xoay. Dùng `ansible-lint`.
+- **Tự phục hồi ở P7, giới hạn quyền:** `ansible-runner` chạy **trên host** dưới một **user riêng không có root**, `ops` gửi yêu cầu qua Unix socket (ADR-022); chỉ được chạy các playbook nằm trong **whitelist**. Không mount Docker socket vào container ops. Restart service đi qua một script có `sudo` giới hạn đúng lệnh cho phép.
 
 ---
 
@@ -277,8 +277,8 @@ personal-hub/
   web/        src/hub/shell/  src/modules/<svc>/   tests/  e2e/
   landing/    (build tĩnh)
   deploy/     compose/ (profiles)  traefik/  monitoring/  registry.yaml
-  infra/ansible/  inventories/{dev,staging,prod}  roles/
-  secrets/    (*.enc.yaml, mã hoá bằng SOPS)
+              ansible/  inventories/  roles/
+              secrets/  (*.enc.yaml, mã hoá bằng SOPS)
   .github/workflows/
 ```
 
@@ -345,7 +345,7 @@ Mỗi phase xong khi: **CI xanh**, đạt tiêu chí bên dưới, có `docs/lea
 - Tên test mô tả hành vi, ví dụ `test_order_rejected_when_daily_loss_limit_exceeded`.
 - **Mỗi quy tắc trong spec có ít nhất 1 test** → đọc `tests/` là hiểu hệ thống.
 
-**Lưu ý theo task (`docs/notes/pX/task-NN-<tên>.md`)**: Claude viết toàn bộ code, không chừa phần cho Khánh tự viết. Đóng mỗi task thì ghi một file gồm cách dùng, những chỗ dễ sai và giới hạn còn lại.
+**Lưu ý theo task (`docs/notes/pX/task-NN-<tên>.md`)**: P0 đến P6 Claude viết toàn bộ code. P7 và P8 cùng luyện code: Khánh viết `domain/`, Claude viết test trước, review và viết phần còn lại. Đóng mỗi task thì ghi một file gồm cách dùng, những chỗ dễ sai và giới hạn còn lại.
 
 ### 10.5 Định nghĩa "xong" cho mọi task (không code qua loa)
 Một task chỉ được coi là xong khi **tất cả** đều đúng:
@@ -564,6 +564,7 @@ Mục tiêu là học cách "cầm lái" Claude Code để nó **code đúng và
 ---
 
 ## 14. Nhật ký thay đổi
+- v1.14: P7 (Khánh duyệt trong `docs/plan-p7.md`, 28/12/2026): runner chạy trên host, whitelist chỉ có `restart_service` (§5.2, ADR-022, 023, 024); sửa cây thư mục (§7); P7 và P8 Khánh viết `domain/` (§3.4, §10).
 - v1.13: landing theo design mới (Khánh duyệt trong `docs/plan-ui.md`, 26/12/2026): `three` dùng trực tiếp thay React Three Fiber + drei, nhân vật dựng bằng code thay glTF, bỏ camera bay khi cuộn. §6, §12.4.
 - v1.12: chốt staging ở P6 (§8, §12.3, §15 dòng 2): VPS Hostinger KVM 2 (8 GB), quản trị qua Tailscale, VPS tự kéo bản phát hành (23/12/2026, ADR-007, ADR-020, ADR-021).
 - v1.11: trading chuyển sang **paper trên giá công khai**; bỏ API key và đặt lệnh testnet (Khánh, 23/12/2026, ADR-019). §4, §4.1, §6, §8, §9, §10.5, §10.6.

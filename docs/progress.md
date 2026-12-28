@@ -5,7 +5,7 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P6 đã đóng (27/12/2026). Staging chạy ở `staging.ndk-studio.tech`, tự cập nhật theo `main`. Plan: [plan-p6.md](plan-p6.md). Tiếp theo: P7, cần Khánh duyệt plan.
+- **Phase:** P6 đã đóng (27/12/2026). Staging chạy ở `staging.ndk-studio.tech`, tự cập nhật theo `main`. Plan: [plan-p6.md](plan-p6.md). Đang làm: P7 trên nhánh `p7-ops`, plan duyệt 28/12/2026: [plan-p7.md](plan-p7.md). Khánh viết `domain/`.
 - **P5:** đã merge qua PR #15 (`0dcb02d`, 23/12/2026); CI của PR xanh (run `51345554265`, 20m11s) và trên `main` xanh (run `51350739159`, 18m18s), gồm lần đầu chạy bước quan sát và `make e2e` trên GitHub.
 - **P4b:** đã merge qua PR #16 (`e5d5dab`, 24/12/2026); CI của PR xanh (run `51477705871`, 35m47s), gồm `make e2e` 16 passed và `make paper-smoke` 4 passed; CI trên `main` xanh (run `51485754086`). Đã gộp vào `p6-staging`. Chạy thật cùng Khánh xong 26/12/2026, phase đã đóng. P4b thay cho nghiệm thu P4 trên sàn thật (ADR-019).
 - **Đang làm dở:** xem mục mới nhất bên dưới.
@@ -25,7 +25,8 @@
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | ✅ Xong, PR #17–#20 đã merge (`1c57a7e`), CI xanh; bốn tiêu chí đạt trên VPS thật (27/12/2026) | [plan-p6.md](plan-p6.md) |
 | UI: dựng lại giao diện | ✅ Xong 6 bước, PR #22 (28/12/2026) | [plan-ui.md](plan-ui.md) |
-| P7–P8 | ⚪ Chưa bắt đầu | – |
+| P7 Ops | 🟡 Đang làm | [plan-p7.md](plan-p7.md) |
+| P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -48,6 +49,15 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-28 · P7 / Task 0: Quyết định, ADR, spec (xong)
+- **Đã làm:** Khánh duyệt plan, Q1–Q9 theo khuyến nghị; ADR-022, 023, 024; spec v1.14; `CLAUDE.md` ghi P7 và P8 Khánh viết `domain/`; skill `python-tutor`.
+- **File đã đổi:** `docs/`, `CLAUDE.md`, `.claude/skills/python-tutor/`
+- **Lệnh để chạy / kiểm tra:** `git diff main -- docs/spec.md`; `make lint`; `make test s=hub_tools`
+- **Bằng chứng:** `All checks passed!`; `803 passed, 7 deselected in 712.83s`.
+- **Lệch so với plan:** Task 6 làm trước Task 4 và 5; thêm `domain/recovery.py`; `next_status` nhận `problem`. Lý do: `docs/notes/p7/rulings.md`.
+- **Câu hỏi mở:** số RAM 24 giờ của staging (A1), cần trước Task 12; spec §0 mục 8 còn ghi "Claude viết code".
+- **Bước tiếp theo:** Task 1
 
 ### 2026-12-27 · UI / Kết thúc: review cả nhánh
 - **Đã làm:** agent `reviewer` tìm ra 11 lỗi, đã sửa hết. Nặng nhất: bấm đúp "Xem yêu cầu tiếp theo" có thể duyệt luôn yêu cầu kế; lỗi mạng ngầm làm mất ghi chú đang gõ. Chi tiết: `docs/notes/ui/step-07-review.md`.
