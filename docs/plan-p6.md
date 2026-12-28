@@ -47,7 +47,7 @@
 - [x] Bắt buộc 2FA mà user chưa đăng ký: đăng nhập trả 403 `mfa-enrollment-required`, refresh token cũ cũng bị từ chối.
 - [x] Lệnh `enroll-mfa` hiện mã QR ngay trong terminal và 10 mã khôi phục; `reset-mfa` cho lúc mất điện thoại. Cả hai huỷ mọi phiên cũ và ghi audit log.
 - [x] Hub: ô nhập mã khi đăng nhập, trang "Bảo mật" để đổi thiết bị và tạo lại mã khôi phục (phải nhập lại mật khẩu và mã hiện tại).
-- [ ] e2e: đăng nhập có 2FA; thiếu mã thì không vào được. Bạn quét thử bằng điện thoại. *(e2e 19 passed, smoke 30 passed ngày 24/12/2026. Quét điện thoại: chờ Khánh.)*
+- [x] e2e: đăng nhập có 2FA; thiếu mã thì không vào được. Bạn quét thử bằng điện thoại. *(e2e 19 passed, smoke 30 passed ngày 24/12/2026. Khánh quét mã và thử sai mã trên VPS ngày 26/12.)*
 - [x] Gọi `reviewer` riêng cho task này. Commit `feat(core): require a second factor at login`.
 
 **Chi tiết: file**
@@ -114,7 +114,7 @@
 > Thêm ngoài plan: `deploy/compose/staging.env`, `hub_tools/staging_config.py`, `test_staging_gateway.py`, `landing/nginx.conf.template`.
 
 ## Task 4: Bí mật
-- [ ] `.sops.yaml` với hai người nhận: khoá của bạn và khoá của VPS. `deploy/secrets/staging.enc.yaml` nằm trong repo ở dạng mã hoá. *(Khung `.sops.yaml` đã có; chờ hai khoá công khai mới tạo được file thật.)*
+- [x] `.sops.yaml` với hai người nhận: khoá của bạn và khoá của VPS. `deploy/secrets/staging.enc.yaml` nằm trong repo ở dạng mã hoá. *(Đủ hai khoá, file đã merge ở PR #18.)*
 - [x] `make staging-secrets` sinh ngẫu nhiên mọi mật khẩu, khoá JWT, khoá 2FA rồi mã hoá ngay; chạy lại không đổi giá trị cũ.
 - [x] Test và gitleaks: file trong `deploy/secrets/` phải mã hoá hết giá trị; commit file chưa mã hoá bị chặn.
 - [x] Runbook xoay từng loại bí mật và cách xử lý khi lộ khoá. Thêm luật chặn Claude đọc khoá riêng age vào `.claude/settings.json` (hỏi bạn trước khi sửa).
@@ -130,8 +130,8 @@
 ## Task 5: Ansible và máy ảo thử
 - [x] `make vm-up` / `vm-down`: máy ảo Ubuntu bằng QEMU trong WSL, 3 GB RAM, dùng xong xoá được. *(25/12/2026: chạy được; đổi cổng SSH sang 22022 vì 2222 đã có chương trình khác dùng.)*
 - [x] **Việc của bạn:** cài QEMU và thêm user vào nhóm `kvm` (cần `sudo`, tôi đưa đúng lệnh).
-- [ ] Role `base` (user, tự cập nhật bản vá, swap, giờ hệ thống), `ssh` (chỉ key, cấm root và mật khẩu), `tailscale`, `firewall`, `docker`, `hub` (thư mục, `sops`, `age`, khoá của VPS, timer). *(Đã chạy trên máy ảo, kể cả swap, giờ và khởi động lại; còn Tailscale.)*
-- [ ] **Chống tự khoá mình ở ngoài:** chỉ đóng SSH công khai sau khi đã SSH thử thành công qua Tailscale. *(Cơ chế đã thử với mạng giả Tailscale; Tailscale thật thì chưa.)*
+- [x] Role `base` (user, tự cập nhật bản vá, swap, giờ hệ thống), `ssh` (chỉ key, cấm root và mật khẩu), `tailscale`, `firewall`, `docker`, `hub` (thư mục, `sops`, `age`, khoá của VPS, timer). *(Đã chạy trên máy ảo và VPS, gồm Tailscale; VPS tự khởi động lại để vá ngày 26/12 và tự lên lại.)*
+- [x] **Chống tự khoá mình ở ngoài:** chỉ đóng SSH công khai sau khi đã SSH thử thành công qua Tailscale. *(Đã chạy với Tailscale thật ngày 25/12/2026.)*
 - [x] **Docker đi vòng qua ufw:** kiểm bằng cách quét cổng từ ngoài máy ảo, không chỉ đọc luật firewall. Chỉ được thấy 80 và 443. *(25/12/2026: đã chạy trên máy ảo; VPS chờ Task 9.)*
 - [x] Chạy playbook lần hai phải báo không đổi gì; `ansible-lint` vào `make check`.
 - [x] Commit `feat(ansible): provision a hardened Docker host`.
@@ -144,8 +144,8 @@
 
 ## Task 6: Deploy tự động và rollback
 - [x] `deploy/host/hub_deploy.py` chỉ dùng thư viện chuẩn, chạy bằng systemd timer mỗi 2 phút, có khoá để không chạy chồng. *(25/12/2026: đã chạy trên máy ảo; VPS chờ Task 9.)*
-- [ ] Trình tự: thấy bản mới → kéo đủ image → giải mã bí mật vào RAM (`/run`) → backup → migration → khởi động → kiểm health qua tên miền → ghi là bản hiện tại. *(Đã chạy trên máy ảo với image thật; tên miền và chứng chỉ thật chờ VPS.)*
-- [ ] Hỏng ở bất kỳ bước nào sau khi khởi động: tự về bản trước, đánh dấu bản lỗi để không thử lại mãi, gửi tin qua **bot cảnh báo** (chỉ gửi, không nghe nên không giành tin). *(Quay về và đánh dấu: đã chạy trên máy ảo; tin Telegram thật: chưa.)*
+- [x] Trình tự: thấy bản mới → kéo đủ image → giải mã bí mật vào RAM (`/run`) → backup → migration → khởi động → kiểm health qua tên miền → ghi là bản hiện tại. *(Đã chạy trên VPS với tên miền và chứng chỉ thật.)*
+- [x] Hỏng ở bất kỳ bước nào sau khi khởi động: tự về bản trước, đánh dấu bản lỗi để không thử lại mãi, gửi tin qua **bot cảnh báo** (chỉ gửi, không nghe nên không giành tin). *(Quay về và đánh dấu: đã chạy trên máy ảo. Bot cảnh báo đã nhắn thật từ VPS, nhưng là tin về backup; tin về bản lỗi chưa thấy ngoài đời.)*
 - [x] `make staging-status`, `make rollback [to=<sha>]`, `make staging-pause`. Rollback xong thì tạm dừng tự cập nhật, nếu không 2 phút sau nó lại lên bản lỗi. *(25/12/2026: đã chạy trên máy ảo; VPS chờ Task 9.)*
 - [x] Test: image thiếu, migration hỏng, health hỏng, mất điện giữa chừng rồi chạy lại, hai lần deploy chồng nhau. Trên máy ảo: đẩy một bản lỗi có chủ ý và thấy nó tự quay về. *(25/12/2026: đã chạy trên máy ảo; VPS chờ Task 9.)*
 - [x] Commit `feat(deploy): pull releases and roll back failed ones`.
@@ -157,8 +157,8 @@
 - Trên máy ảo: đẩy bản lỗi có chủ ý, ghi lại log tự quay về.
 
 ## Task 7: Backup và khôi phục
-- [ ] Hằng ngày: `pg_dump` ba database (`hub`, `temporal`, `temporal_visibility`) rồi **mới** chép file tài liệu, để mọi dòng dữ liệu đều có file đi kèm. Mã hoá bằng age, giữ 14 bản. *(Đã chạy bằng systemd trên máy ảo; lịch hằng ngày chờ VPS.)*
-- [ ] Đích lưu là cấu hình: thư mục, hoặc S3 qua `rclone`. Máy bạn kéo về bằng `make backup-pull`; backup cũ hơn 26 giờ thì bot cảnh báo nhắn. *(Kéo qua SSH: đã chạy; chưa thử S3 và bot thật.)*
+- [x] Hằng ngày: `pg_dump` ba database (`hub`, `temporal`, `temporal_visibility`) rồi **mới** chép file tài liệu, để mọi dòng dữ liệu đều có file đi kèm. Mã hoá bằng age, giữ 14 bản. *(Lịch hằng ngày tự chạy trên VPS từ 26/12/2026. Xoá bản thứ 15: mới có test, chưa đủ ngày để thấy thật.)*
+- [x] Đích lưu là cấu hình: thư mục, hoặc S3 qua `rclone`. Máy bạn kéo về bằng `make backup-pull`; backup cũ hơn 26 giờ thì bot cảnh báo nhắn. *(Kéo qua SSH và bot thật: đã chạy. S3 thật: chưa thử, để P8.)*
 - [x] `make restore-drill`: khôi phục vào Postgres tạm, so số dòng và kiểm từng file tài liệu; đo thời gian (mục tiêu dưới 2 giờ). `make restore` thật phải gõ lại tên môi trường để xác nhận.
 - [x] Công cụ tìm file mồ côi: mặc định chỉ liệt kê, muốn xoá phải thêm cờ.
 - [x] Test: file backup hỏng, đĩa đầy, xoá đúng bản cũ thứ 15, thiếu file tài liệu thì báo đỏ.
@@ -170,7 +170,7 @@
 - Test: `test_dump_is_taken_before_the_files`, `test_fifteenth_backup_is_the_only_one_deleted`, `test_failed_upload_deletes_nothing`, `test_full_disk_leaves_no_half_backup`, `test_corrupt_backup_fails_the_drill`, `test_missing_document_fails_the_drill`, `test_restore_needs_the_environment_name_typed`, `test_orphan_files_are_only_listed_by_default`. `integration/test_restore_round_trip.py` với Postgres thật.
 
 ## Task 8: Review và điểm dừng bắt buộc
-- [ ] `docs/runbooks/security-checklist.md`, `deploy-staging.md`, `restore.md`; làm hết `before-going-live.md`.
+- [x] `docs/runbooks/security-checklist.md`, `deploy-staging.md`, `restore.md`; làm hết `before-going-live.md`. *(IPv6 từ ngoài chưa quét; các mục còn lại xem checklist.)*
 - [x] Diễn tập trọn vòng trên máy ảo: cài từ đầu → deploy → đăng nhập 2FA → rollback → khôi phục. *(25/12/2026, `docs/notes/p6/task-08-rehearsal.md`.)*
 - [x] `reviewer` và `/code-review high` trên cả nhánh; sửa mục nên sửa, ghi lý do mục không sửa. `docs/learn/p6.md`.
 - [x] **Dừng:** bạn đọc luồng deploy, bí mật và firewall, hỏi xong rồi mới đồng ý push, mở PR và merge.
@@ -182,10 +182,10 @@
 
 ## Task 9: Lên VPS thật
 - [x] **Việc của bạn:** thuê VPS, tạo SSH key và tài khoản Tailscale theo hướng dẫn, xoá bản ghi DNS cũ trỏ về VPS đã hết hạn, thêm bản ghi `A` cho `staging`.
-- [ ] Merge PR; kiểm image đã lên GHCR và để công khai (bạn bấm nếu GitHub mặc định riêng tư).
-- [ ] Chạy playbook, deploy lần đầu, tạo user và 2FA. Quét cổng từ ngoài: chỉ 80 và 443; kiểm HTTPS và header.
-- [ ] Đủ bốn tiêu chí ở "Đích" trên VPS thật: một PR nhỏ tự lên staging, một lần rollback, một lần khôi phục thử, đăng nhập thiếu mã bị từ chối.
-- [ ] Đo RAM sau 24 giờ, ghi vào `learn/harness.md` làm đầu vào cho P8. Đóng phase.
+- [x] Merge PR; kiểm image đã lên GHCR và để công khai (bạn bấm nếu GitHub mặc định riêng tư). *(Cả 6 image và bản phát hành đọc được khi không đăng nhập, kiểm 27/12/2026.)*
+- [x] Chạy playbook, deploy lần đầu, tạo user và 2FA. Quét cổng từ ngoài: chỉ 80 và 443; kiểm HTTPS và header. *(26/12/2026.)*
+- [x] Đủ bốn tiêu chí ở "Đích" trên VPS thật: một PR nhỏ tự lên staging, một lần rollback, một lần khôi phục thử, đăng nhập thiếu mã bị từ chối. *(26/12/2026. Bản khôi phục từ VPS chưa có tài liệu nào; phần tài liệu đã chứng minh trên máy ảo.)*
+- [x] Đo RAM sau 24 giờ, ghi vào `learn/harness.md` làm đầu vào cho P8. Đóng phase. *(Đo sau 17 giờ vì VPS tự khởi động lại; Khánh đồng ý đóng với số này.)*
 
 **Chi tiết**
 - Không tạo code mới. Bằng chứng ghi vào `docs/progress.md` (che IP), số RAM vào `docs/learn/harness.md`.

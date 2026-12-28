@@ -5,7 +5,7 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P6 CI/CD + staging. Phần code đã merge qua PR #17 (`62e7864`, 25/12/2026), CI trên `main` xanh (run `51688775008`), 6 image và bản phát hành đã lên GHCR. Đã diễn tập trên máy ảo; Đã deploy lên VPS, còn nghiệm thu. Plan: [plan-p6.md](plan-p6.md).
+- **Phase:** P6 đã đóng (27/12/2026). Staging chạy ở `staging.ndk-studio.tech`, tự cập nhật theo `main`. Plan: [plan-p6.md](plan-p6.md). Tiếp theo: P7, cần Khánh duyệt plan.
 - **P5:** đã merge qua PR #15 (`0dcb02d`, 23/12/2026); CI của PR xanh (run `51345554265`, 20m11s) và trên `main` xanh (run `51350739159`, 18m18s), gồm lần đầu chạy bước quan sát và `make e2e` trên GitHub.
 - **P4b:** đã merge qua PR #16 (`e5d5dab`, 24/12/2026); CI của PR xanh (run `51477705871`, 35m47s), gồm `make e2e` 16 passed và `make paper-smoke` 4 passed; CI trên `main` xanh (run `51485754086`). Đã gộp vào `p6-staging`. Chạy thật cùng Khánh xong 26/12/2026, phase đã đóng. P4b thay cho nghiệm thu P4 trên sàn thật (ADR-019).
 - **Đang làm dở:** xem mục mới nhất bên dưới.
@@ -23,7 +23,7 @@
 | P4 Trading | ✅ Code xong, PR #14 đã merge (`89d2de6`), CI xanh; chạy thật trên sàn được thay bằng P4b (ADR-019) | [plan-p4.md](plan-p4.md) |
 | P4b Paper trading | ✅ Xong, PR #16 đã merge (`e5d5dab`), CI xanh; đã chạy thật với giá thật và Telegram thật (26/12/2026) | [plan-p4b.md](plan-p4b.md) |
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
-| P6 CI/CD + staging | 🟡 Code xong, PR #17 đã merge (`62e7864`), CI xanh; đã diễn tập trên máy ảo; đã deploy lên VPS, còn nghiệm thu | [plan-p6.md](plan-p6.md) |
+| P6 CI/CD + staging | ✅ Xong, PR #17–#20 đã merge (`1c57a7e`), CI xanh; bốn tiêu chí đạt trên VPS thật (27/12/2026) | [plan-p6.md](plan-p6.md) |
 | P7–P8 | ⚪ Chưa bắt đầu | – |
 
 ---
@@ -47,6 +47,13 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2026-12-27 · P6: đóng phase
+- **Đã làm:** PR #20 merge (`1c57a7e`), staging tự cài. Tick `plan-p6.md`, `before-going-live.md`.
+- **Bằng chứng:** CI của PR 15 phút 21 (run `52119753560`), CI `main` 17 phút 01 (run `52121694981`), lần đầu các job song song đi hết đường `images` → `release`. `current: 1c57a7e`, `/` và `/hub/` 200, ba API 401. 7 image trên GHCR đọc được khi không đăng nhập.
+- **CHƯA kiểm:** khôi phục tài liệu từ backup của VPS (staging chưa có tài liệu nào), rollback qua một migration, S3 thật, IPv6 từ ngoài, tin Telegram về một bản lỗi thật, xoá backup thứ 15.
+- **Chuyển tiếp:** P7: ba API bị đẩy ra swap vì cache của kernel (`docs/learn/harness.md`). P8: backup ngoài VPS, tách role DB cho migration (ADR-004).
+- **Bước tiếp theo:** Khánh duyệt `plan-p7.md`.
 
 ### 2026-12-27 · P6 / Task 9: đo RAM trên VPS
 - **Đã làm:** đo RAM từng container, xem backup hằng ngày, gọi web một phút. Chỉ đọc, không đổi gì trên VPS.
