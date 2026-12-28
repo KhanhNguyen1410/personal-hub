@@ -50,6 +50,16 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-28 · P7 / Task 2: Khung service `ops` (xong)
+- **Đã làm:** service `ops` sau gateway (`/api/ops`), scope `ops:read`, migration gốc; nối vào Compose, Traefik, registry, CI, bản phát hành, Prometheus. `domain/` để trống cho Khánh viết.
+- **File đã đổi:** `services/ops/`, `deploy/`, `.github/workflows/ci.yml`, `Makefile`, `.importlinter`, `pyproject.toml`, `tools/hub_tools/` (danh sách image, target, test canh)
+- **Lệnh để chạy / kiểm tra:** `make test s=ops`; `make up profile="web learning engine trading ops"`; `make seed-dev-user`; `make smoke`
+- **Bằng chứng:** `ops` `13 passed`; `make smoke` `33 passed`; mypy sạch 557 file; import-linter `14 kept, 0 broken`. `hub_tools`: `281 + 368 + 130 + 29 passed` cùng `test_log_pipeline` `2 passed`. `trading` `653 + 136 passed`, `core` `361 passed`, `learning` + bot `281 passed`, `hub_common` `229 passed`. Container `ops`: 110 MiB / 192 MiB, filesystem chỉ đọc, `CapDrop=[ALL]`.
+- **Chưa chạy:** `make check` trọn một lượt (đã chạy từng phần), `make e2e`, CI của nhánh.
+- **Lệch so với plan:** không `make down` sau khi kiểm, vì stack dev đang bật sẵn trước đó. `make up` chỉ thêm `ops`; `core` được restart để đọc lại registry.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 3, Khánh viết `domain/errors.py` và `domain/playbooks.py` theo `tests/unit/test_playbooks.py`
+
 ### 2026-12-28 · P7 / Task 1: Luồng duyệt trả về cả id (xong)
 - **Đã làm:** `ask_approval` trả `ApprovalResult(id, outcome)`; `request_approval` giữ nguyên chữ ký.
 - **File đã đổi:** `libs/hub_common/src/hub_common/temporal/approval.py`, test và probe của nó

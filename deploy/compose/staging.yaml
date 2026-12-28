@@ -94,6 +94,19 @@ services:
     environment:
       HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_TRADING_WORKER:?}
 
+  ops-migrate:
+    <<: *migration
+    build: !reset null
+    image: ${HUB_IMAGE_OPS:?}
+
+  # Not `optional`: a release whose `ops` does not start is a broken release.
+  ops:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_OPS:?}
+    environment:
+      HUB_OPS_WATCHED: '["core", "learning", "trading", "learning-worker", "trading-worker"]'
+
   web:
     <<: *lasting
     build: !reset null

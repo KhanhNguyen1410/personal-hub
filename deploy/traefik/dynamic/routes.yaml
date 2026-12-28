@@ -31,6 +31,13 @@ http:
       middlewares: [api-ratelimit, strip-trading, security-headers, cors]
       service: trading
       tls: {}
+    ops-api:
+      entryPoints: [websecure]
+      rule: "PathPrefix(`/api/ops/v1`)"
+      priority: 10
+      middlewares: [api-ratelimit, strip-ops, security-headers, cors]
+      service: ops
+      tls: {}
     web:
       entryPoints: [websecure]
       rule: "PathPrefix(`/hub`)"
@@ -66,3 +73,7 @@ http:
       loadBalancer:
         servers:
           - url: "http://trading:8000"
+    ops:
+      loadBalancer:
+        servers:
+          - url: "http://ops:8000"

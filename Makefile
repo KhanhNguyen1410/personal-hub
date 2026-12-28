@@ -202,7 +202,7 @@ rotate-keys:
 
 # Runs inside the container: it has the database settings, and the credentials come from its env.
 seed-dev-user:
-	$(COMPOSE) exec -T core python -m core.adapters.cli create-user --username-env HUB_DEV_USERNAME --password-env HUB_DEV_PASSWORD --scope hub:read --scope learning:read --scope learning:write --scope approval:read --scope approval:decide --scope trading:read --scope trading:execute --scope trading:kill
+	$(COMPOSE) exec -T core python -m core.adapters.cli create-user --username-env HUB_DEV_USERNAME --password-env HUB_DEV_PASSWORD --scope hub:read --scope learning:read --scope learning:write --scope approval:read --scope approval:decide --scope trading:read --scope trading:execute --scope trading:kill --scope ops:read
 
 # Interactive (no -T): shows a QR code and waits for the code from the phone. Docs: runbooks/mfa.md.
 enroll-mfa:
@@ -282,7 +282,7 @@ e2e-up: export HUB_REGISTRY_FILE := registry.e2e.yaml
 e2e-up:
 	uv run python -m hub_tools.certs
 	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
-	$(COMPOSE) --profile web --profile learning --profile trading --profile e2e up -d --wait
+	$(COMPOSE) --profile web --profile learning --profile trading --profile ops --profile e2e up -d --wait
 
 web-check:
 	npm run lint --workspaces --if-present

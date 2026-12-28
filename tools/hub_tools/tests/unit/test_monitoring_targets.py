@@ -36,6 +36,10 @@ def test_the_trading_profile_does_not_expect_the_worker_that_holds_the_key() -> 
     assert addresses("trading") == {"core:9464", "trading:9464"}
 
 
+def test_the_ops_profile_expects_the_api() -> None:
+    assert addresses("ops") == {"core:9464", "ops:9464"}
+
+
 def test_the_telegram_profile_expects_the_bot() -> None:
     assert addresses("telegram") == {"core:9464", "telegram-bot:9464"}
 

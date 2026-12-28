@@ -11,6 +11,7 @@ members = [
     "hub-common",
     "hub-core",
     "hub-learning",
+    "hub-ops",
     "hub-telegram-bot",
     "hub-tools",
     "hub-trading",
@@ -865,6 +866,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "hub-ops"
+version = "0.1.0"
+source = { editable = "services/ops" }
+dependencies = [
+    { name = "alembic" },
+    { name = "hub-common" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", specifier = ">=1.18.0" },
+    { name = "hub-common", editable = "libs/hub_common" },
+    { name = "uvicorn", specifier = ">=0.40.0" },
+]
+
+[[package]]
 name = "hub-telegram-bot"
 version = "0.1.0"
 source = { editable = "services/telegram_bot" }
@@ -1511,6 +1529,7 @@ dev = [
     { name = "hub-common" },
     { name = "hub-core" },
     { name = "hub-learning" },
+    { name = "hub-ops" },
     { name = "hub-telegram-bot" },
     { name = "hub-tools" },
     { name = "hub-trading" },
@@ -1541,6 +1560,7 @@ dev = [
     { name = "hub-common", editable = "libs/hub_common" },
     { name = "hub-core", editable = "services/core" },
     { name = "hub-learning", editable = "services/learning" },
+    { name = "hub-ops", editable = "services/ops" },
     { name = "hub-telegram-bot", editable = "services/telegram_bot" },
     { name = "hub-tools", editable = "tools/hub_tools" },
     { name = "hub-trading", editable = "services/trading" },

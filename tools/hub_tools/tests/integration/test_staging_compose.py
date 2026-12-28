@@ -17,9 +17,15 @@ pytestmark = pytest.mark.integration
 
 ROOT: Final = Path(__file__).parents[4]
 ORIGIN: Final = hub_deploy.Config().origin
-MIGRATIONS: Final = {"core-migrate", "learning-migrate", "trading-migrate", "temporal-schema"}
+MIGRATIONS: Final = {
+    "core-migrate",
+    "learning-migrate",
+    "trading-migrate",
+    "ops-migrate",
+    "temporal-schema",
+}
 JOBS: Final = MIGRATIONS | {"temporal-namespace"}
-API: Final = {"core", "learning", "trading"}
+API: Final = {"core", "learning", "trading", "ops"}
 WORKERS: Final = {"learning-worker", "trading-worker"}
 SITES: Final = {"web", "landing", "gateway"}
 LASTING: Final = API | WORKERS | SITES | {"postgres", "temporal", "temporal-ui"}
@@ -109,6 +115,7 @@ def test_every_public_address_is_the_staging_domain(config: dict[str, Any]) -> N
     assert services["core"]["environment"]["HUB_CORE_ISSUER"] == f"{ORIGIN}/api/core"
     assert services["learning"]["environment"]["HUB_AUTH_ISSUER"] == f"{ORIGIN}/api/core"
     assert services["trading"]["environment"]["HUB_AUTH_ISSUER"] == f"{ORIGIN}/api/core"
+    assert services["ops"]["environment"]["HUB_AUTH_ISSUER"] == f"{ORIGIN}/api/core"
     assert services["gateway"]["environment"]["HUB_CORE_PUBLIC_ORIGIN"] == ORIGIN
     assert services["landing"]["environment"]["HUB_PUBLIC_ORIGIN"] == ORIGIN
     assert "localhost" not in str({n: s.get("environment") for n, s in services.items()})
@@ -138,6 +145,16 @@ def test_workers_start_after_the_namespace_exists(config: dict[str, Any]) -> Non
 
 def test_only_the_worker_that_needs_the_exchange_may_be_down(config: dict[str, Any]) -> None:
     assert hub_deploy.Services.parse(json.dumps(config)).optional == ("trading-worker",)
+
+
+def test_ops_holds_no_docker_socket_and_no_capability(services: dict[str, Any]) -> None:
+    """Whoever takes over `ops` must not get the host with it (ADR-022)."""
+    ops = services["ops"]
+
+    assert not any("docker.sock" in str(service.get("volumes")) for service in services.values())
+    assert ops["cap_drop"] == ["ALL"]
+    assert ops["security_opt"] == ["no-new-privileges:true"]
+    assert ops["read_only"] is True
 
 
 def test_the_traefik_dashboard_is_off(services: dict[str, Any]) -> None:

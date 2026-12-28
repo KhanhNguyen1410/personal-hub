@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Final
 
 REGISTRY: Final = "ghcr.io/khanhnguyen1410"
-IMAGES: Final = ("core", "learning", "trading", "telegram-bot", "web", "landing")
+IMAGES: Final = ("core", "learning", "trading", "ops", "telegram-bot", "web", "landing")
 DIGEST: Final = re.compile(r"sha256:[0-9a-f]{64}")
 COMMIT: Final = re.compile(r"[0-9a-f]{40}")
 

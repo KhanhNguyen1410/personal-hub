@@ -116,7 +116,8 @@ class Gateway:
 def network() -> Iterator[str]:
     name = f"hub-gateway-test-{uuid.uuid4().hex[:8]}"
     docker("network", "create", name)
-    aliases = [f"--network-alias={alias}" for alias in ("core", "learning", "trading", "web")]
+    upstreams = ("core", "learning", "trading", "ops", "web")
+    aliases = [f"--network-alias={alias}" for alias in upstreams]
     backend = docker(
         *("run", "--detach", "--rm", "--network", name, "--network-alias=landing", *aliases),
         *(PYTHON, "python", "-c", BACKEND),
@@ -241,7 +242,10 @@ def test_core_is_reached_when_the_path_is_allowed(staging: Gateway) -> None:
     assert (seen["port"], seen["path"]) == (CORE_PORT, "/v1/auth/login")
 
 
-@pytest.mark.parametrize("path", ["/", "/hub/", "/api/core/v1/registry", "/api/trading/v1/trades"])
+@pytest.mark.parametrize(
+    "path",
+    ["/", "/hub/", "/api/core/v1/registry", "/api/trading/v1/trades", "/api/ops/v1/health"],
+)
 @pytest.mark.parametrize(
     "host", ["other.example", "127.0.0.1", f"x.{HOST}", f"{HOST}.evil.example"]
 )

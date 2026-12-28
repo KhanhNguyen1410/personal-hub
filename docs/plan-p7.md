@@ -201,8 +201,8 @@ Chuỗi activity, signal và timer không đổi, nên không cần `workflow.pa
 **Kiểm:** `make test s=hub_common`; `uv run pytest services/learning/tests/workflow/test_replay.py services/trading/tests/workflow` xanh mà **không** đổi file history nào.
 
 ### Task 2: Khung service `ops`
-- [ ] Làm theo skill `new-service`, chép từ `services/trading`. Chưa có workflow, chưa có worker.
-- [ ] Commit `feat(ops): add the service skeleton behind the gateway`.
+- [x] Làm theo skill `new-service`, chép từ `services/trading`. Chưa có workflow, chưa có worker.
+- [x] Commit `feat(ops): add the service skeleton behind the gateway`.
 
 **Tạo:** `services/ops/` (`CLAUDE.md` ≤ 60 dòng, `pyproject.toml` tên `hub-ops`, `alembic.ini`, `migrations/versions/0001_baseline.py`, `src/ops/...`, `tests/{unit,integration,smoke,support}`).
 

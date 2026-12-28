@@ -110,7 +110,7 @@ jobs:
       # `engine` profile: Temporal and the learning worker (P3). Never `telegram`: CI has no bot token.
       # `trading` profile: the journal API and its migration only (P4). Never `trading-worker`: it
       # reads prices from the internet, and CI never calls the exchange.
-      - run: make up profile="web learning engine trading"
+      - run: make up profile="web learning engine trading ops"
       - run: make seed-dev-user
       - run: make seed-service-clients
       # LEARN: chạy lại script trên DB đã có dữ liệu, đúng đường mà máy dev dùng khi thêm service.
@@ -197,6 +197,7 @@ jobs:
             service: learning
             data_dir: /data/documents
           - { name: trading, dockerfile: deploy/docker/service.Dockerfile, service: trading }
+          - { name: ops, dockerfile: deploy/docker/service.Dockerfile, service: ops }
           - { name: telegram-bot, dockerfile: deploy/docker/service.Dockerfile, service: telegram_bot }
           - { name: web, dockerfile: web/Dockerfile }
           - { name: landing, dockerfile: landing/Dockerfile }
@@ -225,6 +226,7 @@ jobs:
       core: ${{ steps.push.outputs.core }}
       learning: ${{ steps.push.outputs.learning }}
       trading: ${{ steps.push.outputs.trading }}
+      ops: ${{ steps.push.outputs.ops }}
       telegram-bot: ${{ steps.push.outputs.telegram-bot }}
       web: ${{ steps.push.outputs.web }}
       landing: ${{ steps.push.outputs.landing }}

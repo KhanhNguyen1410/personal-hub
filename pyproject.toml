@@ -13,6 +13,7 @@ members = ["libs/*", "tools/*", "services/*"]
 hub-common = { workspace = true }
 hub-core = { workspace = true }
 hub-learning = { workspace = true }
+hub-ops = { workspace = true }
 hub-telegram-bot = { workspace = true }
 hub-tools = { workspace = true }
 hub-trading = { workspace = true }
@@ -23,6 +24,7 @@ dev = [
     "hub-common",
     "hub-core",
     "hub-learning",
+    "hub-ops",
     "hub-telegram-bot",
     "hub-tools",
     "hub-trading",
@@ -78,11 +80,11 @@ plugins = ["pydantic.mypy"]
 # LEARN: mỗi package có `tests/*/conftest.py` cùng tên; explicit_package_bases đặt tên module theo
 # đường dẫn nên không trùng. mypy_path chỉ cho nó biết thư mục `src` của từng package.
 explicit_package_bases = true
-mypy_path = ["deploy/host", "libs/hub_common/src", "libs/hub_common/tests/support", "tools/hub_tools/src", "services/core/src", "services/core/tests/support", "services/learning/src", "services/learning/tests/support", "services/telegram_bot/src", "services/telegram_bot/tests/support", "services/trading/src", "services/trading/tests/support"]
+mypy_path = ["deploy/host", "libs/hub_common/src", "libs/hub_common/tests/support", "tools/hub_tools/src", "services/core/src", "services/core/tests/support", "services/learning/src", "services/learning/tests/support", "services/ops/src", "services/ops/tests/support", "services/telegram_bot/src", "services/telegram_bot/tests/support", "services/trading/src", "services/trading/tests/support"]
 
 [tool.pytest.ini_options]
 testpaths = ["libs", "tools", "services"]
-pythonpath = ["deploy/host", "libs/hub_common/tests/support", "services/core/tests/support", "services/learning/tests/support", "services/telegram_bot/tests/support", "services/trading/tests/support"]
+pythonpath = ["deploy/host", "libs/hub_common/tests/support", "services/core/tests/support", "services/learning/tests/support", "services/ops/tests/support", "services/telegram_bot/tests/support", "services/trading/tests/support"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-p hub_tools.pytest_no_skip -q --tb=short --import-mode=importlib --strict-markers -m 'not smoke and not vm'"

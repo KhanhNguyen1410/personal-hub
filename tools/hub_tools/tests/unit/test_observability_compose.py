@@ -12,7 +12,7 @@ COMPOSE_DIR: Final = ROOT / "deploy" / "compose"
 TRAEFIK_DIR: Final = ROOT / "deploy" / "traefik"
 BUDGET_MIB: Final = 1536
 WORKERS: Final = {"learning-worker", "trading-worker"}
-PYTHON_PROCESSES: Final = {"core", "learning", "trading", "telegram-bot"} | WORKERS
+PYTHON_PROCESSES: Final = {"core", "learning", "trading", "ops", "telegram-bot"} | WORKERS
 
 
 def load(path: Path) -> dict[str, Any]:

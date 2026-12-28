@@ -4,7 +4,8 @@
     { "path": "/hub/", "status": 200 },
     { "path": "/api/core/v1/registry", "status": 401 },
     { "path": "/api/learning/v1/tasks", "status": 401 },
-    { "path": "/api/trading/v1/trades", "status": 401 }
+    { "path": "/api/trading/v1/trades", "status": 401 },
+    { "path": "/api/ops/v1/health", "status": 401 }
   ],
   "service_clients": [
     {
