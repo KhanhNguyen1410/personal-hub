@@ -1,15 +1,17 @@
 """A migrated `ops` database on a real Postgres, and the app on top of it."""
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from ops_api import DEFAULT_SCOPES, ISSUER, JWKS_URL, OpsApi
+from sqlalchemy import text
 from testcontainers.core.container import DockerContainer
 
 from hub_common.auth import AuthSettings
-from hub_common.db import DatabaseSettings
+from hub_common.db import DatabaseSettings, create_database_engine
 from hub_common.testing.tokens import TokenFactory
 from hub_tools.testing.postgres import PostgresStartError, start_postgres
 from hub_tools.testing.service_db import migrated_service_database, service_database
@@ -38,8 +40,15 @@ def ops_database(postgres: DockerContainer) -> DatabaseSettings:
 
 
 @pytest.fixture
-def migrated_database(postgres: DockerContainer) -> DatabaseSettings:
-    return migrated_service_database("ops", postgres, MIGRATIONS_DIR)
+async def migrated_database(postgres: DockerContainer) -> DatabaseSettings:
+    """The schema at head, without the rows of the test before."""
+    # In a thread: Alembic's `env.py` calls asyncio.run, which refuses a running loop.
+    database = await asyncio.to_thread(migrated_service_database, "ops", postgres, MIGRATIONS_DIR)
+    engine = create_database_engine(database)
+    async with engine.begin() as conn:
+        await conn.execute(text("TRUNCATE ops.playbook_runs, ops.incidents, ops.component_status"))
+    await engine.dispose()
+    return database
 
 
 @pytest.fixture

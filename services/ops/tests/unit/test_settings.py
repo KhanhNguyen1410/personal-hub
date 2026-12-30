@@ -31,3 +31,10 @@ def test_a_wait_of_zero_is_refused(monkeypatch: pytest.MonkeyPatch, name: str) -
 
     with pytest.raises(ValidationError):
         OpsSettings()
+
+
+def test_an_unknown_component_stops_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HUB_OPS_WATCHED", '["core", "postgres"]')
+
+    with pytest.raises(ValidationError, match="postgres"):
+        OpsSettings()

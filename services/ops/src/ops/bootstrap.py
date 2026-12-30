@@ -13,9 +13,13 @@ from hub_common.otel import ObservabilitySettings
 from hub_common.web import RequestIdMiddleware, install_problem_handlers
 from hub_common.web.health import health_router
 from hub_common.web.http_client import internal_client
+from ops.adapters.db.incidents import SqlIncidents
+from ops.adapters.db.statuses import SqlStatuses
 from ops.adapters.http.health import build_health_router
+from ops.adapters.http.incidents import build_incidents_router
 from ops.adapters.http.manifest import build_manifest_router
 from ops.adapters.http.problems import PROBLEMS
+from ops.application.queries import GetHealth
 from ops.settings import OpsSettings
 
 
@@ -64,6 +68,8 @@ def create_app(
         )
     )
     app.include_router(build_manifest_router())
-    app.include_router(build_health_router())
+    get_health = GetHealth(statuses=SqlStatuses(engine), watched=settings.watched)
+    app.include_router(build_health_router(get_health))
+    app.include_router(build_incidents_router(SqlIncidents(engine)))
     observe_app(app, engine)
     return app

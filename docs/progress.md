@@ -50,6 +50,16 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-30 · P7 / Task 3: Phát hiện worker chết (xong)
+- **Đã làm:** Khánh viết `domain/{errors,playbooks,health}.py`, và `recovery.py` của Task 6 (làm sớm). Claude viết `CheckHealth`, hai probe, ba bảng, API health và incidents.
+- **File đã đổi:** `services/ops/`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=ops`; `make lint types imports`
+- **Bằng chứng:** RED: thiếu module `ops.application.errors`, `ops.adapters.temporal`. GREEN: `ops` `88 passed` (66 unit, 17 integration, 5 workflow trên Temporal thật), coverage 98%; mypy sạch 590 file; import-linter `14 kept, 0 broken`; `test_restore_round_trip` `10 passed` với migration mới; unit của `hub_tools` `649 passed`.
+- **Chưa chạy:** không chạy trên stack dev (Temporal dev đang tắt, và chưa có worker để ghi số liệu); `make check` trọn một lượt; CI của nhánh.
+- **Lệch so với plan:** thêm `application/{components,incidents,queries,errors}.py`; xem `rulings.md`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 6, workflow phục hồi (domain đã xong)
+
 ### 2026-12-28 · P7 / Task 2: Khung service `ops` (xong)
 - **Đã làm:** service `ops` sau gateway (`/api/ops`), scope `ops:read`, migration gốc; nối vào Compose, Traefik, registry, CI, bản phát hành, Prometheus. `domain/` để trống cho Khánh viết.
 - **File đã đổi:** `services/ops/`, `deploy/`, `.github/workflows/ci.yml`, `Makefile`, `.importlinter`, `pyproject.toml`, `tools/hub_tools/` (danh sách image, target, test canh)

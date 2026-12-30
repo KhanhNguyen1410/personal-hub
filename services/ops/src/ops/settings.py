@@ -5,6 +5,8 @@ from pathlib import Path
 from pydantic import PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from ops.application.components import Component
+
 
 class OpsSettings(BaseSettings):
     """Settings of one `ops` process.
@@ -34,4 +36,4 @@ class OpsSettings(BaseSettings):
     ask_again_seconds: PositiveInt = 21_600
     # WATCH: pydantic-settings đọc tuple từ env dưới dạng JSON: `["core","learning"]`, không phải
     # danh sách cách nhau bằng dấu phẩy.
-    watched: tuple[str, ...] = ("core", "learning", "trading", "learning-worker", "trading-worker")
+    watched: tuple[Component, ...] = tuple(Component)

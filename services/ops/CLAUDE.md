@@ -4,12 +4,14 @@
 Tự phục hồi có duyệt (P7, ADR-022, 023, 024): phát hiện worker chết, xin duyệt trên Hub, nhờ host restart, ghi lại sự cố.
 **Khánh viết `domain/`**; Claude viết test trước, review, và viết phần còn lại.
 Tự verify JWT của `core` bằng `JWKSClient`; schema và role Postgres riêng (`ops`, `ops_svc`).
-Có: `/manifest`, health, `GET /v1/health` (rỗng tới Task 3).
+Có: `/manifest`, health, `GET /v1/health`, `GET /v1/incidents[/{id}]`. Chưa có worker (Task 6), nên chưa ai ghi số liệu.
 
 ## Bản đồ file
-- `domain/`: chưa có gì; Task 3 thêm `errors.py`, `playbooks.py`, `health.py`; Task 6 `recovery.py`; Task 8 `deploys.py`.
-- `adapters/http/`: `health.py`, `manifest.py`, `problems.py`. `settings.py`: `HUB_OPS_*`. `bootstrap.py`: `create_app(settings, database, auth, keys)`.
-- Test: `tests/unit`, `tests/integration` (Postgres thật), `tests/smoke` (qua gateway); helper `tests/support/ops_api.py`.
+- `domain/`: `errors.py` (`OpsError`), `playbooks.py` (whitelist, `allow`), `health.py` (`is_polling`, `next_status`), `recovery.py` (`next_step`). Task 8 thêm `deploys.py`.
+- `application/`: `components.py` (canh được gì), `check_health.py` (`CheckHealth`), `queries.py` (`GetHealth`), `incidents.py`, `ports.py`, `errors.py`, `paging.py`.
+- `adapters/`: `temporal/pollers.py`, `service_probe.py`, `db/{tables,statuses,incidents}.py`, `http/{health,incidents,paging,manifest,problems}.py`.
+- `settings.py`: `HUB_OPS_*`. `bootstrap.py`: `create_app(settings, database, auth, keys)`.
+- Test: `tests/unit`, `tests/integration` (Postgres thật), `tests/workflow` (Temporal thật), `tests/smoke` (qua gateway); helper `tests/support/`.
 
 ## Lệnh riêng
 - `make test s=ops`; `make up profile="web ops"` rồi `make smoke`.

@@ -224,8 +224,8 @@ Chuỗi activity, signal và timer không đổi, nên không cần `workflow.pa
 **Kiểm:** `make check`; `make up profile="web learning engine trading ops"`; `make seed-dev-user`; `make smoke`; `make down`.
 
 ### Task 3: Phát hiện worker chết
-- [ ] Domain trước, rồi probe, rồi DB, rồi API.
-- [ ] Commit `feat(ops): tell which services are down`.
+- [x] Domain trước, rồi probe, rồi DB, rồi API.
+- [x] Commit `feat(ops): tell which services are down`.
 
 **File:** `ops/domain/{errors,health,playbooks}.py`; `ops/application/{ports,check_health,queries,paging}.py`; `ops/adapters/temporal/pollers.py`, `ops/adapters/service_probe.py`, `ops/adapters/db/{tables,statuses,incidents}.py`, `ops/adapters/http/{health,incidents}.py`; migration `0002_health.py`.
 

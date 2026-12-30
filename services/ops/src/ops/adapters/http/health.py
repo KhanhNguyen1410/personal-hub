@@ -3,14 +3,17 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from hub_common.auth import require_scope
+from ops.application.queries import GetHealth
 
 READ = Depends(require_scope("ops:read"))
 
 
 class ComponentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     component: str
     healthy: bool
     detail: str
@@ -23,12 +26,13 @@ class HealthOut(BaseModel):
     components: list[ComponentOut]
 
 
-def build_health_router() -> APIRouter:
+def build_health_router(get_health: GetHealth) -> APIRouter:
     router = APIRouter(prefix="/v1", tags=["health"], dependencies=[READ])
 
     @router.get("/health")
     async def health() -> HealthOut:
-        # Nothing checks yet, and that is what the answer says; Task 3 reads the stored statuses.
-        return HealthOut(checked_at=None, components=[])
+        view = await get_health()
+        components = [ComponentOut.model_validate(status) for status in view.components]
+        return HealthOut(checked_at=view.checked_at, components=components)
 
     return router
