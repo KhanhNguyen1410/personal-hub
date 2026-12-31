@@ -50,6 +50,17 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-31 · P7 / Task 4: Script restart chạy bằng root (xong, chờ review cùng Task 5)
+- **Đã làm:** `hub_restart.py` tự đọc quyết định trong `core.approvals`, dùng mỗi lần duyệt một lần, restart rồi kiểm lại. `hub_deploy.py` thêm `LockedError`, `save_json`, `sync_directory`, `docker()`, `confirms()`; hành vi deploy không đổi.
+- **File đã đổi:** `deploy/host/hub_restart.py`, `deploy/host/hub_deploy.py`, `deploy/ansible/roles/hub/defaults/main.yaml`, hai file test mới, `docs/`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest tools/hub_tools/tests/unit/test_hub_restart.py tools/hub_tools/tests/integration/test_restart_round_trip.py tools/hub_tools/tests/unit/test_hub_deploy.py`; `make lint types`
+- **Bằng chứng:** RED: `No module named 'hub_restart'`. GREEN: unit `hub_tools` `696 passed`; restart với Docker và Postgres thật `11 passed`; deploy round-trip `5 passed`; mypy sạch 608 file; import-linter `14 kept, 0 broken`; `make ansible-check` xanh; script chạy được trên Python 3.12. Bốn đột biến (bỏ `O_EXCL`, `fullmatch` → `match`, bỏ so `RestartCount`, bỏ kiểm deploy dở) đều làm test đỏ.
+- **Chưa chạy:** `sudo`, systemd, máy ảo (Task 5); `make check` trọn một lượt; CI của nhánh.
+- **Lệch so với plan:** bốn điểm nhỏ, ghi ở `docs/notes/p7/rulings.md` (T4).
+- **Lưu ý:** không chạy song song nhiều tiến trình `test_deploy_round_trip.py`: mỗi tiến trình build lại image `age` cùng một tag, image của tiến trình kia mất và setup lỗi `No such image`.
+- **Câu hỏi mở:** số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12.
+- **Bước tiếp theo:** Task 5, rồi gọi `reviewer` cho cả Task 4 và 5.
+
 ### 2026-12-31 · P7 / Task 6: Workflow phục hồi (xong)
 - **Đã làm:** `ops-worker` (task queue `ops`): `HealthCheckWorkflow` mỗi phút, `RecoverWorkflow` xin duyệt, gửi restart đúng một lần, kiểm lại, ghi sự cố. Nối Compose, staging, secret, client, Prometheus. `domain/recovery.py` Khánh đã viết từ Task 3.
 - **File đã đổi:** `services/ops/`, `deploy/compose/`, `deploy/staging.json`, `Makefile`, `.env.example`, `tools/hub_tools/`, skill `temporal-testing` (sửa một ghi chú sai)

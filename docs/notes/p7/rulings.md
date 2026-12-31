@@ -15,3 +15,7 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T6): không gửi được yêu cầu duyệt (core từ chối, hay chết quá 1 giờ) thì ghi `failed` và im 6 giờ — để workflow lỗi thì mỗi phút sinh một sự cố mới — giá nếu sai: core chết lâu rồi sống lại, worker chết có thể phải chờ tới 6 giờ mới được hỏi; `hub-watch` vẫn nhắn điện thoại.
 - Ruling (T6): host trả `refused` mà worker sống lại thì ghi `recovered`, không ghi `restarted` như plan — host chắc chắn chưa làm gì, ghi `restarted` là ghi sai — giá nếu sai: đổi một dòng.
 - Ruling (T6): đã có yêu cầu đang chạy thì `RunnerSocket` trả `busy: runner-busy` — host (`MaxConnections=1`) sẽ cắt kết nối thứ hai, trông như mất câu trả lời và bị ghi `failed` oan — giá nếu sai: chờ thừa một phút.
+- Ruling (T4): `exclusive` ném `LockedError` (con của `DeployError`) khi khoá đang bị giữ — phân biệt "đang deploy, thử lại" với "không dùng được khoá"; so chữ trong thông báo thì đổi câu là sai — giá nếu sai: bỏ một class, `hub_deploy` chạy như cũ.
+- Ruling (T4): dùng `docker restart -t 10` thay cho `--time 10` của plan — Docker mới đổi tên dài thành `--timeout`, VPS cài bản mới nhất — giá nếu sai: đổi một chữ.
+- Ruling (T4): log bằng `syslog`, không dùng stderr như `hub_deploy` — stderr của script này do Ansible đọc, không vào journal — giá nếu sai: đổi một hàm.
+- Ruling (T4): `decided_at` ở tương lai cũng bị từ chối — nếu không, một dòng lệch giờ sẽ còn hiệu lực lâu hơn 15 phút — giá nếu sai: đồng hồ `core` chạy nhanh hơn Postgres thì bị từ chối oan; hai container chung một đồng hồ máy chủ.

@@ -44,6 +44,10 @@ class DeployError(Exception):
     """A step did not work. The message never holds a secret."""
 
 
+class LockedError(DeployError):
+    """Another command holds the lock. It gives the lock back by itself, so trying again helps."""
+
+
 class Outcome(enum.Enum):
     INSTALLED = "installed"
     UP_TO_DATE = "nothing new"
@@ -138,27 +142,36 @@ class StateStore:
             raise DeployError(message) from err
 
     def save(self, state: State) -> None:
-        # LEARN: ghi file tạm, fsync, rồi os.replace: mất điện lúc nào thì file cũng là bản cũ hoặc
-        # bản mới, không bao giờ là nửa file. JAVA≈: Files.move(..., ATOMIC_MOVE).
-        part = self.path.with_name(f".{self.path.name}.part")
-        document = asdict(state) | {"failed": sorted(state.failed)}
-        try:
-            with open(part, "w", encoding="utf-8", opener=_private) as out:
-                json.dump(document, out, indent=2)
-                out.flush()
-                os.fsync(out.fileno())
-            os.replace(part, self.path)
-            _sync_directory(self.path.parent)
-        except OSError as err:
-            message = f"cannot save {self.path}: {err.strerror}"
-            raise DeployError(message) from err
+        save_json(self.path, asdict(state) | {"failed": sorted(state.failed)})
+
+
+def save_json(path: Path, document: Mapping[str, object]) -> None:
+    """Replace a file that only root reads. After a power loss it is the old one or the new one.
+
+    Raises:
+        DeployError: it could not be written.
+    """
+    # LEARN: ghi file tạm, fsync, rồi os.replace: mất điện lúc nào thì file cũng là bản cũ hoặc bản
+    # mới, không bao giờ là nửa file. JAVA≈: Files.move(..., ATOMIC_MOVE).
+    part = path.with_name(f".{path.name}.part")
+    try:
+        with open(part, "w", encoding="utf-8", opener=_private) as out:
+            json.dump(document, out, indent=2)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(part, path)
+        sync_directory(path.parent)
+    except OSError as err:
+        message = f"cannot save {path}: {err.strerror}"
+        raise DeployError(message) from err
 
 
 def _private(path: str, flags: int) -> int:
     return os.open(path, flags, 0o600)
 
 
-def _sync_directory(path: Path) -> None:
+def sync_directory(path: Path) -> None:
+    """Make new names in a folder survive a power loss."""
     descriptor = os.open(path, os.O_RDONLY)
     try:
         os.fsync(descriptor)
@@ -618,7 +631,8 @@ def exclusive(
     """One deploy at a time: the timer and a command typed by hand may meet.
 
     Raises:
-        DeployError: another one still runs after `wait` seconds.
+        LockedError: another one still runs after `wait` seconds.
+        DeployError: the lock itself cannot be used.
     """
     try:
         directory.mkdir(parents=True, exist_ok=True)
@@ -633,7 +647,7 @@ def exclusive(
         while not _locked(lock):
             if waited >= wait:
                 message = "another deploy is running, try again when it is done"
-                raise DeployError(message)
+                raise LockedError(message)
             sleep(LOCK_POLL_SECONDS)
             waited += LOCK_POLL_SECONDS
         yield
@@ -1326,6 +1340,19 @@ class DockerHost:
                 document = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
                 found.update(document["images"].values())
         return found
+
+    # --- for `hub_restart.py`
+
+    def docker(self, *args: str, timeout: int = COMMAND_SECONDS) -> str:
+        return self._run(["docker", *args], timeout=timeout)
+
+    def confirms(self, question: str) -> bool:
+        """Ask the Postgres that runs a question whose answer is yes or no.
+
+        Raises:
+            DeployError: there is no such answer, which must never pass for a "yes".
+        """
+        return self._is_true(f"{self.project}-{POSTGRES}-1", question)
 
     # --- running commands
 

@@ -8,6 +8,7 @@ hub_age_checksum: "sha256:63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb3
 hub_scripts:
   - hub_backup.py
   - hub_deploy.py
+  - hub_restart.py
 hub_units:
   - hub-backup-check.service
   - hub-backup-check.timer
