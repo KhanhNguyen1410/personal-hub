@@ -1,7 +1,7 @@
 """One round of checks over everything that is watched."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -27,18 +27,32 @@ class CheckHealth:
     watched: tuple[Component, ...]
     clock: Clock
 
-    async def __call__(self) -> tuple[ComponentStatus, ...]:
+    async def __call__(self, *, since: datetime | None = None) -> tuple[ComponentStatus, ...]:
+        """Args:
+        since: When this round started. If its statuses are stored already, they are returned.
+        """
+        previous = await self.statuses.read()
+        # WATCH: Temporal chạy lại activity khi mất câu trả lời, kể cả lúc đã lưu xong. Đếm tiếp thì
+        # một lần hỏng thành hai, và worker bị coi là chết chỉ sau một lượt kiểm.
+        if since is not None and (done := self._stored_since(previous, since)):
+            return done
         now = self.clock()
         problems = await self._problems(now)
-        previous = await self.statuses.read()
         found = tuple(
             next_status(previous.get(name), component=name.value, problem=problem, now=now)
             for name, problem in problems.items()
         )
-        # WATCH: đọc rồi ghi, nên hai lượt kiểm chạy cùng lúc sẽ đếm sai `misses`. Schedule của
-        # Task 6 dùng overlap SKIP để chỉ có một lượt.
+        # WATCH: đọc rồi ghi, nên hai lượt kiểm chạy cùng lúc sẽ đếm sai `misses`. Schedule
+        # `ops.health-check` dùng overlap SKIP để chỉ có một lượt.
         await self.statuses.save(found)
         return found
+
+    def _stored_since(
+        self, previous: Mapping[str, ComponentStatus], since: datetime
+    ) -> tuple[ComponentStatus, ...]:
+        stored = [previous[name] for name in self.watched if name in previous]
+        complete = len(stored) == len(self.watched)
+        return tuple(stored) if complete and all(s.checked_at >= since for s in stored) else ()
 
     async def _problems(self, now: datetime) -> dict[Component, str | None]:
         unavailable: ExceptionGroup[ProbeUnavailable] | None = None

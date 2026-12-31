@@ -68,7 +68,7 @@ help:
 	@echo "restore    REPLACE the data of an environment (env=<name> backup=<file> [host=ssh://<user>@<server>])"
 	@echo "orphan-files  list uploaded files without a row (env=<name> [host=...]; delete=1 deletes them)"
 	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
-	@echo "seed-service-clients  register learning-worker and telegram-bot with their .env secrets"
+	@echo "seed-service-clients  register the workers and telegram-bot with their .env secrets"
 	@echo "telegram-smoke  send a real approval to Telegram (id=<uuid> sends it again)"
 	@echo "engine-smoke    P3 acceptance on a stack with profile engine (stops containers)"
 	@echo "morning-plan    start the morning-plan workflow now (ttl=<seconds> for its approval)"
@@ -262,6 +262,7 @@ rollback:
 seed-service-clients:
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id learning-worker --secret-env HUB_SERVICE_SECRET_LEARNING_WORKER --scope approval:create --scope approval:read --scope notify:send
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id trading-worker --secret-env HUB_SERVICE_SECRET_TRADING_WORKER --scope approval:create --scope approval:read --scope notify:send
+	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id ops-worker --secret-env HUB_SERVICE_SECRET_OPS_WORKER --scope approval:create --scope approval:read --scope notify:send
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id telegram-bot --secret-env HUB_SERVICE_SECRET_TELEGRAM_BOT --scope approval:read --scope approval:decide --scope trading:kill
 
 # Real Telegram round trip (after `make up profile="... telegram"`): an approval with a 120 s TTL;

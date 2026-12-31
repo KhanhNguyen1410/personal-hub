@@ -11,7 +11,7 @@ ROOT: Final = Path(__file__).parents[4]
 COMPOSE_DIR: Final = ROOT / "deploy" / "compose"
 TRAEFIK_DIR: Final = ROOT / "deploy" / "traefik"
 BUDGET_MIB: Final = 1536
-WORKERS: Final = {"learning-worker", "trading-worker"}
+WORKERS: Final = {"learning-worker", "trading-worker", "ops-worker"}
 PYTHON_PROCESSES: Final = {"core", "learning", "trading", "ops", "telegram-bot"} | WORKERS
 
 

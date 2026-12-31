@@ -50,6 +50,17 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2026-12-31 · P7 / Task 6: Workflow phục hồi (xong)
+- **Đã làm:** `ops-worker` (task queue `ops`): `HealthCheckWorkflow` mỗi phút, `RecoverWorkflow` xin duyệt, gửi restart đúng một lần, kiểm lại, ghi sự cố. Nối Compose, staging, secret, client, Prometheus. `domain/recovery.py` Khánh đã viết từ Task 3.
+- **File đã đổi:** `services/ops/`, `deploy/compose/`, `deploy/staging.json`, `Makefile`, `.env.example`, `tools/hub_tools/`, skill `temporal-testing` (sửa một ghi chú sai)
+- **Lệnh để chạy / kiểm tra:** `make test s=ops`; `make setup`; `make up profile="web learning engine trading ops ops-worker"`; `make seed-service-clients`
+- **Bằng chứng:** RED: 6 module chưa có. GREEN: `ops` `143 passed`, coverage 95%; đổi `NO_RETRY` thành `HTTP_CALL` thì `test_a_lost_answer_never_restarts_twice` đỏ. `make lint types imports` sạch (605 file, `14 kept, 0 broken`); `make smoke` `33 passed`; `hub_tools` unit `563 + 87 passed`, staging gateway `87 passed`, deploy round-trip `5 passed (6m39s)`; workflow của `learning` và `hub_common` `38 passed`.
+- **Chạy thật trên stack dev:** dừng `learning-worker` → yêu cầu duyệt sau **118 giây** → duyệt qua API → sự cố `failed`, lần chạy ghi `runner-unavailable` (máy dev không có runner) → bật lại worker → sự cố tự đóng ở lần kiểm sau. `make temporal-history` lấy được một `ops.health-check` đã `COMPLETED`. `ops-worker` dùng 126/192 MiB.
+- **Chưa chạy:** `make check` trọn một lượt (đã chạy từng phần, chưa chạy lại `core`, `trading`, FE, `ansible-check`), CI của nhánh, restart thành công thật (cần runner của Task 4, 5).
+- **Lệch so với plan:** năm điểm, ghi ở `docs/notes/p7/rulings.md` (T6).
+- **Câu hỏi mở:** số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12.
+- **Bước tiếp theo:** Task 4, script restart chạy bằng root (Opus). Stack dev đã `make down`, giữ volume.
+
 ### 2026-12-30 · P7 / Task 3: Phát hiện worker chết (xong)
 - **Đã làm:** Khánh viết `domain/{errors,playbooks,health}.py`, và `recovery.py` của Task 6 (làm sớm). Claude viết `CheckHealth`, hai probe, ba bảng, API health và incidents.
 - **File đã đổi:** `services/ops/`, `docs/`

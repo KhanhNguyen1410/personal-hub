@@ -399,7 +399,7 @@ def play_with_ansible(playbook: str, variables: Mapping[str, str]) -> Answer: ..
 **Kiểm:** `make ansible-check`; `make test s=hub_tools`; `make down` rồi `make vm-up`, `make vm-check` (gồm `test_second_run_changes_nothing`), `make vm-down`.
 
 ### Task 6: Workflow phục hồi
-- [ ] Commit `feat(ops): ask before restarting a dead worker and record what happened`.
+- [x] Commit `feat(ops): ask before restarting a dead worker and record what happened`.
 
 **Domain (Khánh viết), `ops/domain/recovery.py`**
 ```python

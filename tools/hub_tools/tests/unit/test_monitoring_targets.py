@@ -21,7 +21,12 @@ def test_core_is_always_a_target() -> None:
 
 
 @pytest.mark.parametrize(
-    ("profile", "worker"), [("engine", "learning-worker"), ("trading-worker", "trading-worker")]
+    ("profile", "worker"),
+    [
+        ("engine", "learning-worker"),
+        ("trading-worker", "trading-worker"),
+        ("ops-worker", "ops-worker"),
+    ],
 )
 def test_workers_expose_their_own_port_and_the_sdk_port(profile: str, worker: str) -> None:
     groups = [g for g in targets_for([profile]) if g["labels"]["service"] == worker]

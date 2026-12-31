@@ -2,7 +2,7 @@
 
 - **Đã làm:** `CheckHealth` hỏi Temporal và `/health/ready`, so với lần trước bằng `next_status` (Khánh viết), lưu vào Postgres.
   `GET /v1/health`, `/v1/incidents`, `/v1/incidents/{id}` đọc lại. Bài tập domain: [task-03-domain-exercises.md](task-03-domain-exercises.md).
-- **Chưa có:** chưa ai gọi `CheckHealth` định kỳ. Schedule và `ops-worker` ở Task 6, nên `/v1/health` vẫn rỗng khi chạy thật.
+- **Lúc xong Task 3** chưa ai gọi `CheckHealth` định kỳ. Schedule và `ops-worker` có từ [Task 6](task-06-recovery.md).
 - **Kiểm:** `make test s=ops`.
 
 ## Dễ sai

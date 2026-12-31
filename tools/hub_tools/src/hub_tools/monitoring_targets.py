@@ -21,6 +21,7 @@ PROCESSES: Final = {
     "trading": ("trading", APP_ONLY),
     "trading-worker": ("trading-worker", WORKER),
     "ops": ("ops", APP_ONLY),
+    "ops-worker": ("ops-worker", WORKER),
     "telegram": ("telegram-bot", APP_ONLY),
 }
 

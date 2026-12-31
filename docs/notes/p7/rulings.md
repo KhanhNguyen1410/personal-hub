@@ -10,3 +10,8 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T0): chưa có số RAM 24 giờ (A1) vẫn làm tiếp trên máy dev — không có gì lên VPS trước khi merge — giá nếu sai: phải giảm RAM hoặc đổi gói trước Task 12.
 - Ruling (T3): lỗi của use case và adapter đặt ở `application/errors.py`, không thêm vào `domain/errors.py` — file domain do Khánh viết và chỉ nên giữ lỗi của luật — giá nếu sai: chuyển bốn class sang file khác.
 - Ruling (T3): Temporal không trả lời thì cả lượt kiểm không lưu gì — trang thấy số cũ dần, đúng với cảnh báo "số liệu đã cũ" — giá nếu sai: lúc đó cũng không thấy `core` chết trên trang; `hub-watch` (Task 7) canh `core` từ host.
+- Ruling (T6): `RecoverInput` có thêm `since` — `details` của yêu cầu duyệt cần nó, workflow không tự biết worker chết từ lúc nào — giá nếu sai: bỏ một field.
+- Ruling (T6): sự cố `declined`, `expired`, `failed` giữ nguyên trạng thái khi đóng, không đổi thành `recovered` — trang cho thấy quyết định đã chọn; `closed_at` cho biết lúc nó hết — giá nếu sai: đổi một dòng trong workflow, cần `workflow.patched`.
+- Ruling (T6): không gửi được yêu cầu duyệt (core từ chối, hay chết quá 1 giờ) thì ghi `failed` và im 6 giờ — để workflow lỗi thì mỗi phút sinh một sự cố mới — giá nếu sai: core chết lâu rồi sống lại, worker chết có thể phải chờ tới 6 giờ mới được hỏi; `hub-watch` vẫn nhắn điện thoại.
+- Ruling (T6): host trả `refused` mà worker sống lại thì ghi `recovered`, không ghi `restarted` như plan — host chắc chắn chưa làm gì, ghi `restarted` là ghi sai — giá nếu sai: đổi một dòng.
+- Ruling (T6): đã có yêu cầu đang chạy thì `RunnerSocket` trả `busy: runner-busy` — host (`MaxConnections=1`) sẽ cắt kết nối thứ hai, trông như mất câu trả lời và bị ghi `failed` oan — giá nếu sai: chờ thừa một phút.

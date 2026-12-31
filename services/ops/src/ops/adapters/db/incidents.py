@@ -2,8 +2,10 @@
 
 import uuid
 from datetime import datetime
+from typing import Final
 
-from sqlalchemy import RowMapping, insert, select, tuple_
+from sqlalchemy import RowMapping, Update, func, select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -13,10 +15,28 @@ from ops.application.incidents import (
     Incident,
     IncidentDetail,
     IncidentStatus,
+    NewIncident,
     PlaybookRun,
     RunStatus,
 )
 from ops.application.paging import Keyset, Page, to_page
+
+UNDER_WAY: Final = frozenset({IncidentStatus.AWAITING_APPROVAL, IncidentStatus.RESTARTING})
+
+
+def _give_up_unanswered(incident_id: uuid.UUID) -> Update:
+    """End the runs whose answer was lost: once the outcome is known, none will come.
+
+    `finished_at` stays empty: nobody knows when the host was done.
+    """
+    return (
+        update(playbook_runs)
+        .where(
+            playbook_runs.c.incident_id == incident_id,
+            playbook_runs.c.status == RunStatus.RUNNING.value,
+        )
+        .values(status=RunStatus.FAILED.value, reason="no-answer")
+    )
 
 
 def _is_open_conflict(error: IntegrityError) -> bool:
@@ -53,18 +73,19 @@ class SqlIncidents:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def open(
-        self, *, component: str, detail: str, workflow_id: str, now: datetime
-    ) -> uuid.UUID:
-        """Start an incident that waits for a decision. Raises `IncidentAlreadyOpen`."""
-        incident_id = uuid.uuid4()
-        statement = insert(incidents).values(
-            id=incident_id,
-            component=component,
-            status=IncidentStatus.AWAITING_APPROVAL.value,
-            detail=detail,
-            workflow_id=workflow_id,
-            opened_at=now,
+    async def open(self, incident: NewIncident) -> None:
+        # Only a conflict on the id is ignored: that is this very call, made again.
+        statement = (
+            insert(incidents)
+            .values(
+                id=incident.id,
+                component=incident.component,
+                status=IncidentStatus.AWAITING_APPROVAL.value,
+                detail=incident.detail,
+                workflow_id=incident.workflow_id,
+                opened_at=incident.opened_at,
+            )
+            .on_conflict_do_nothing(index_elements=[incidents.c.id])
         )
         try:
             async with self._engine.begin() as conn:
@@ -72,9 +93,39 @@ class SqlIncidents:
         except IntegrityError as err:
             if not _is_open_conflict(err):
                 raise
-            message = f"{component} already has an open incident"
+            message = f"{incident.component} already has an open incident"
             raise IncidentAlreadyOpen(message) from err
-        return incident_id
+
+    async def abandon(self, component: str, now: datetime) -> None:
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                update(incidents)
+                .where(incidents.c.component == component, incidents.c.closed_at.is_(None))
+                .values(status=IncidentStatus.FAILED.value, closed_at=now)
+            )
+
+    async def record(
+        self,
+        incident_id: uuid.UUID,
+        status: IncidentStatus,
+        *,
+        approval_id: uuid.UUID | None,
+        closed_at: datetime | None,
+    ) -> None:
+        # The stored value comes first for `closed_at`: a retry must not move it.
+        statement = (
+            update(incidents)
+            .where(incidents.c.id == incident_id)
+            .values(
+                status=status.value,
+                approval_id=func.coalesce(approval_id, incidents.c.approval_id),
+                closed_at=func.coalesce(incidents.c.closed_at, closed_at),
+            )
+        )
+        async with self._engine.begin() as conn:
+            await conn.execute(statement)
+            if status not in UNDER_WAY:
+                await conn.execute(_give_up_unanswered(incident_id))
 
     async def list_recent(self, *, limit: int, after: Keyset | None) -> Page[Incident]:
         position = tuple_(incidents.c.opened_at, incidents.c.id)

@@ -26,7 +26,7 @@ MIGRATIONS: Final = {
 }
 JOBS: Final = MIGRATIONS | {"temporal-namespace"}
 API: Final = {"core", "learning", "trading", "ops"}
-WORKERS: Final = {"learning-worker", "trading-worker"}
+WORKERS: Final = {"learning-worker", "trading-worker", "ops-worker"}
 SITES: Final = {"web", "landing", "gateway"}
 LASTING: Final = API | WORKERS | SITES | {"postgres", "temporal", "temporal-ui"}
 
@@ -140,7 +140,7 @@ def test_every_job_says_when_it_runs(services: dict[str, Any]) -> None:
 def test_workers_start_after_the_namespace_exists(config: dict[str, Any]) -> None:
     sorted_out = hub_deploy.Services.parse(json.dumps(config))
 
-    assert set(sorted_out.after_setup) == {"learning-worker", "temporal-ui"}
+    assert set(sorted_out.after_setup) == {"learning-worker", "ops-worker", "temporal-ui"}
 
 
 def test_only_the_worker_that_needs_the_exchange_may_be_down(config: dict[str, Any]) -> None:
@@ -149,12 +149,31 @@ def test_only_the_worker_that_needs_the_exchange_may_be_down(config: dict[str, A
 
 def test_ops_holds_no_docker_socket_and_no_capability(services: dict[str, Any]) -> None:
     """Whoever takes over `ops` must not get the host with it (ADR-022)."""
-    ops = services["ops"]
-
     assert not any("docker.sock" in str(service.get("volumes")) for service in services.values())
-    assert ops["cap_drop"] == ["ALL"]
-    assert ops["security_opt"] == ["no-new-privileges:true"]
-    assert ops["read_only"] is True
+    for ops in (services["ops"], services["ops-worker"]):
+        assert ops["cap_drop"] == ["ALL"]
+        assert ops["security_opt"] == ["no-new-privileges:true"]
+        assert ops["read_only"] is True
+
+
+def test_only_the_ops_worker_reaches_the_runner(services: dict[str, Any]) -> None:
+    """Whoever reaches the socket of `hub-runner` can ask the host for a restart (ADR-022)."""
+    mounts = [
+        (name, volume["source"], volume["target"], volume.get("read_only"))
+        for name, service in services.items()
+        for volume in service.get("volumes", [])
+        if "hub-runner" in volume.get("source", "")
+    ]
+
+    # The folder, not the socket: a socket made again later is still seen by the container.
+    assert mounts == [("ops-worker", "/run/hub-runner", "/run/hub-runner", True)]
+
+
+def test_staging_watches_both_workers(services: dict[str, Any]) -> None:
+    for name in ("ops", "ops-worker"):
+        watched = json.loads(services[name]["environment"]["HUB_OPS_WATCHED"])
+
+        assert {"learning-worker", "trading-worker"} <= set(watched)
 
 
 def test_the_traefik_dashboard_is_off(services: dict[str, Any]) -> None:

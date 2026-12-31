@@ -51,6 +51,7 @@ services:
       # hub_deploy.py passes a secret to `docker exec` when it registers the client.
       HUB_SERVICE_SECRET_LEARNING_WORKER: !reset null
       HUB_SERVICE_SECRET_TRADING_WORKER: !reset null
+      HUB_SERVICE_SECRET_OPS_WORKER: !reset null
       HUB_SERVICE_SECRET_TELEGRAM_BOT: !reset null
     volumes:
       # Replaces the mount at /keys. In memory, 0400, owned by the user of the container.
@@ -105,7 +106,20 @@ services:
     build: !reset null
     image: ${HUB_IMAGE_OPS:?}
     environment:
-      HUB_OPS_WATCHED: '["core", "learning", "trading", "learning-worker", "trading-worker"]'
+      HUB_OPS_WATCHED: &ops-watched '["core", "learning", "trading", "learning-worker", "trading-worker"]'
+
+  ops-worker:
+    <<: *lasting
+    build: !reset null
+    image: ${HUB_IMAGE_OPS:?}
+    environment:
+      HUB_OPS_WATCHED: *ops-watched
+      HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_OPS_WORKER:?}
+    volumes:
+      # The socket of `hub-runner` (ADR-022): no other container may have it.
+      # WATCH: mount thư mục, không mount file socket: systemd tạo lại socket thì mount file vẫn trỏ
+      # vào socket cũ. `ro` không cản việc kết nối, chỉ cản tạo hay xoá file.
+      - /run/hub-runner:/run/hub-runner:ro
 
   web:
     <<: *lasting

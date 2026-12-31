@@ -36,6 +36,15 @@ class Incident:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class NewIncident:
+    id: uuid.UUID
+    component: str
+    detail: str
+    workflow_id: str
+    opened_at: datetime
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class PlaybookRun:
     """One request to the host. Written before it is sent, so a lost answer leaves a trace."""
 
@@ -46,6 +55,14 @@ class PlaybookRun:
     reason: str | None
     requested_at: datetime
     finished_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RunResult:
+    """What the host answered, or why there is no answer."""
+
+    status: RunStatus
+    reason: str = ""  # a slug such as "not-approved"; empty when restarted
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

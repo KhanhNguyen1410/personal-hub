@@ -113,6 +113,7 @@ services:
       # hash. Empty when .env lacks them: the CLI then refuses with a clear error (`make setup`).
       HUB_SERVICE_SECRET_LEARNING_WORKER: ${HUB_SERVICE_SECRET_LEARNING_WORKER:-}
       HUB_SERVICE_SECRET_TRADING_WORKER: ${HUB_SERVICE_SECRET_TRADING_WORKER:-}
+      HUB_SERVICE_SECRET_OPS_WORKER: ${HUB_SERVICE_SECRET_OPS_WORKER:-}
       HUB_SERVICE_SECRET_TELEGRAM_BOT: ${HUB_SERVICE_SECRET_TELEGRAM_BOT:-}
     volumes:
       # WATCH: read-only. The signing keys are created on the host by `make dev-keys`.
@@ -338,7 +339,7 @@ services:
       HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
       # WATCH: không có `trading-worker`: máy dev và CI thường không chạy nó, canh nó ở đây thì `ops`
       # xin duyệt mãi. staging.yaml thêm vào.
-      HUB_OPS_WATCHED: '["core", "learning", "trading", "learning-worker"]'
+      HUB_OPS_WATCHED: &ops-watched '["core", "learning", "trading", "learning-worker"]'
     depends_on:
       postgres:
         condition: service_healthy
@@ -354,6 +355,38 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+
+  # `ops-worker` (P7): looks every minute, asks for an approval, passes the restart on to the host.
+  # Own profile on purpose: `make engine-smoke` stops `learning-worker` and Temporal, and this one
+  # would ask about it. A dev machine has no runner: an approved restart ends `runner-unavailable`.
+  ops-worker:
+    build: *ops-build
+    image: personal-hub-ops:dev
+    command: ["python", "-m", "ops.worker"]
+    profiles: ["ops-worker"]
+    mem_limit: 192m
+    # Exits when Temporal cannot be reached at start; Compose starts it again.
+    restart: on-failure
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    environment:
+      <<: *ops-db-env
+      HUB_OPS_WATCHED: *ops-watched
+      HUB_OPS_CORE_URL: http://core:8000
+      HUB_TEMPORAL_ADDRESS: temporal:7233
+      HUB_TEMPORAL_NAMESPACE: hub
+      HUB_SERVICE_CLIENT_TOKEN_URL: http://core:8000/v1/auth/token
+      HUB_SERVICE_CLIENT_CLIENT_ID: ops-worker
+      HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_OPS_WORKER:-}
+    depends_on:
+      # `required: false`: the profile `ops-worker` alone is a valid project (like learning-worker).
+      ops-migrate:
+        condition: service_completed_successfully
+        required: false
+      temporal-namespace:
+        condition: service_completed_successfully
 
   # `telegram-bot` (profile `telegram`, ADR-011): the only holder of the bot token. Web side
   # (POST /v1/messages, health) and long polling in one process. No published port; it needs

@@ -17,6 +17,11 @@
       "client_id": "trading-worker",
       "secret_env": "HUB_SERVICE_SECRET_TRADING_WORKER",
       "scopes": ["approval:create", "approval:read", "notify:send"]
+    },
+    {
+      "client_id": "ops-worker",
+      "secret_env": "HUB_SERVICE_SECRET_OPS_WORKER",
+      "scopes": ["approval:create", "approval:read", "notify:send"]
     }
   ]
 }

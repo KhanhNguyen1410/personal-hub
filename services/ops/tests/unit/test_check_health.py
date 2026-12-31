@@ -96,6 +96,32 @@ async def test_an_unreachable_temporal_changes_no_status() -> None:
     assert world.statuses.rows == before
 
 
+async def test_a_retried_check_counts_a_miss_once() -> None:
+    """Temporal runs the activity again when its answer was lost after the save."""
+    world = World()
+    world.workers.polls = {}
+    started = world.now
+    world.now += timedelta(seconds=1)
+    first = await world.check(since=started)
+    world.now += timedelta(seconds=5)
+
+    again = await world.check(since=started)
+
+    assert again == first
+    assert world.statuses.rows["learning-worker"].misses == 1
+
+
+async def test_the_next_check_counts_again() -> None:
+    world = World()
+    world.workers.polls = {}
+    await world.check(since=world.now)
+    world.now += timedelta(minutes=1)
+
+    [_, worker] = await world.check(since=world.now)
+
+    assert (worker.misses, worker.healthy) == (2, False)
+
+
 async def test_the_page_shows_only_what_is_watched_now() -> None:
     world = World()
     await world.check()

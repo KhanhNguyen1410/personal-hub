@@ -5,9 +5,16 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Protocol
 
-from ops.application.incidents import Incident, IncidentDetail
+from ops.application.incidents import (
+    Incident,
+    IncidentDetail,
+    IncidentStatus,
+    NewIncident,
+    RunResult,
+)
 from ops.application.paging import Keyset, Page
 from ops.domain.health import ComponentStatus
+from ops.domain.playbooks import PlaybookRequest
 
 
 class WorkerProbe(Protocol):
@@ -43,4 +50,42 @@ class IncidentReader(Protocol):
 
     async def get(self, incident_id: uuid.UUID) -> IncidentDetail:
         """The incident and its runs, oldest first. Raises `IncidentNotFound`."""
+        ...
+
+
+class IncidentWriter(Protocol):
+    async def open(self, incident: NewIncident) -> None:
+        """Start an incident that waits for a decision; the same id again changes nothing.
+
+        Raises `IncidentAlreadyOpen` when the component has another open incident.
+        """
+        ...
+
+    async def abandon(self, component: str, now: datetime) -> None:
+        """Close the open incident of `component`, if any, as failed: nobody works on it."""
+        ...
+
+    async def record(
+        self,
+        incident_id: uuid.UUID,
+        status: IncidentStatus,
+        *,
+        approval_id: uuid.UUID | None,
+        closed_at: datetime | None,
+    ) -> None:
+        """Set the status; None keeps the approval and the closing time that are stored."""
+        ...
+
+
+class RunStore(Protocol):
+    async def start(
+        self, run_id: uuid.UUID, incident_id: uuid.UUID, request: PlaybookRequest, now: datetime
+    ) -> None: ...
+
+    async def finish(self, run_id: uuid.UUID, result: RunResult, now: datetime) -> None: ...
+
+
+class PlaybookRunner(Protocol):
+    async def run(self, request: PlaybookRequest) -> RunResult:
+        """Send the request to the host once. A missing or broken answer is a `failed` result."""
         ...
