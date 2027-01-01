@@ -31,6 +31,19 @@ Mặc định SSH tới tên máy Tailscale `hub-staging`; tên khác thì thêm
 | `⚠️ no update is possible (latest / pull ...)` | không tới được registry quá 30 phút | thường là GHCR hoặc mạng; kiểm package còn công khai không |
 | `⚠️ ... (decrypt ...)` | không mở được file bí mật | khoá age trên VPS, hoặc file chưa mã hoá cho khoá đó (`rotate-secrets.md`) |
 
+Tin của `hub-watch` (timer 2 phút, nhắn khi hỏng ba lần kiểm liên tiếp, tức khoảng 4–6 phút; mỗi sự cố nhắn một lần, hết thì nhắn `✅`):
+
+| Tin | Nghĩa là | Làm gì |
+|---|---|---|
+| `🔥 learning-worker` / `trading-worker ... Mở Hub, mục Duyệt.` | worker chết, `ops` đang xin restart | duyệt trên Hub. Không thấy yêu cầu: xem có tin về `ops-worker` hay `temporal` không |
+| `🔥 <service>: the container is exited / restarting / unhealthy` | container không chạy, chạy rồi chết liên tục, hoặc không khoẻ | `docker logs personal-hub-staging-<service>-1`; `docker start ...` nếu nó đã dừng |
+| `🔥 <service>: there is no container` | `core`, `gateway`, `postgres` hoặc `temporal` bị xoá mất | `make staging-status`, log của `hub-deploy` |
+| `🔥 ops-worker: no check for more than 10 minutes` | container còn chạy nhưng không kiểm gì: treo, Temporal chết, hoặc mất Schedule | xem Temporal trước, rồi `docker restart` `ops-worker` |
+| `🔥 postgres: does not answer` | container còn nhưng không trả lời | log của Postgres, đĩa đầy (`df -h`) |
+| `🔥 docker: does not answer` | Docker chết; không ai biết container ra sao | `systemctl status docker` |
+
+Log: `sudo journalctl -u hub-watch`. Đang deploy, restart hay bảo trì thì nó bỏ lượt, không nhắn.
+
 Log đầy đủ, trên VPS: `sudo journalctl -u hub-deploy -n 200`. Log của container: `docker logs personal-hub-staging-core-1`.
 
 ## Thứ tự một lần deploy

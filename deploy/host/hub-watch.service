@@ -1,0 +1,16 @@
+# Installed by Ansible (role `hub`). Settings: /etc/hub/deploy.toml, docs/runbooks/deploy-staging.md.
+# After Docker, but it does not require it: a dead Docker is one of the things to tell.
+[Unit]
+Description=Tell when a container or the worker of ops is dead
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/hub/hub_watch.py --config /etc/hub/deploy.toml
+TimeoutStartSec=3min
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/hub
+ProtectHome=read-only
+PrivateTmp=true

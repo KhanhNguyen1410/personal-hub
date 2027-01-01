@@ -437,7 +437,7 @@ Workflow gọi hàm này ở bước 4. Test: `test_a_service_that_is_back_needs
 **Kiểm:** `make check`; `make up profile="web learning engine trading ops ops-worker"`; `make seed-service-clients`; chờ 3 phút, trang `/api/ops/v1/health` có `checked_at` mới và `make temporal-history` lấy được một `ops.health-check` đã `COMPLETED`; `make down`.
 
 ### Task 7: `hub-watch`, canh từ host
-- [ ] Commit `feat(deploy): tell when a container or the ops worker is dead`.
+- [x] Commit `feat(deploy): tell when a container or the ops worker is dead`.
 
 **File:** tạo `deploy/host/hub_watch.py`, `hub-watch.{service,timer}`, `unit/test_hub_watch.py`; sửa role `hub` (`hub_scripts`, `hub_units`, `hub_timers`), `hub_deploy.py` (một phương thức public `statuses() -> dict[str, str]`), `docs/runbooks/deploy-staging.md` (bảng tin nhắn).
 

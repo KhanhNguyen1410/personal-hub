@@ -24,3 +24,8 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T5): `Server` của test máy ảo chuyển sang `hub_tools/testing/server.py`, fixture sang `tests/vm/conftest.py` — hai file test dùng chung một máy đã cài, không chạy playbook hai lần — giá nếu sai: không ảnh hưởng máy chủ.
 - Ruling (T5, sau review): giảm timeout của từng lệnh thay cho một hạn chót chung — tổng các số là trần cứng, không cần code tính giờ, và có test cộng lại — giá nếu sai: Docker chậm hơn 10 giây cho `inspect` thì bị báo `failed`; tăng số, test sẽ báo khi vượt trần.
 - Ruling (T5, sau review): lệnh gõ tay (`make rollback`) vẫn chỉ đợi khoá 10 giây, chỉ sửa câu thông báo — gõ lại là xong — giá nếu sai: tăng `LOCK_WAIT_SECONDS` của `hub_deploy`.
+- Ruling (T7): Docker không trả lời thì giữ nguyên mọi sự cố khác, Postgres chết thì giữ nguyên sự cố im lặng của `ops-worker` — không thấy lỗi không có nghĩa là đã khoẻ; plan chưa nói, làm thẳng thì nhắn "đã hết" sai — giá nếu sai: bỏ một hàm.
+- Ruling (T7): `core`, `gateway`, `postgres`, `temporal` không có container cũng là lỗi — container bị xoá không còn trong `docker ps` — giá nếu sai: bản sau bỏ một service trong bốn thì phải sửa `ALWAYS`, nếu không báo nhầm.
+- Ruling (T7): Postgres có container chạy mà không trả lời thì báo `postgres: does not answer` — plan chỉ nói tới container — giá nếu sai: bỏ hai dòng.
+- Ruling (T7): chỉ thử khoá deploy rồi nhả, không giữ suốt lượt kiểm — giữ thì chính `hub-watch` cản deploy và restart — giá nếu sai: deploy bắt đầu giữa lượt kiểm gây một lần hỏng, chưa đủ ba.
+- Ruling (T7): `statuses` nhận `timeout` bắt buộc, khác chữ ký `statuses()` của plan — mặc định 120 giây mỗi lệnh thì Docker treo làm vượt `TimeoutStartSec` — giá nếu sai: đổi chữ ký.

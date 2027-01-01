@@ -50,6 +50,17 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2027-01-01 · P7 / Task 7: `hub-watch`, canh từ host (xong)
+- **Đã làm:** `hub_watch.py` và timer 2 phút: hỏi Docker trạng thái container, hỏi Postgres lần kiểm cuối của `ops-worker`; hỏng ba lần liên tiếp thì nhắn điện thoại một lần, hết thì nhắn một lần. `hub_deploy.py` thêm `DockerHost.statuses()`, hành vi deploy không đổi.
+- **File đã đổi:** `deploy/host/hub_watch.py`, `deploy/host/hub-watch.{service,timer}`, `deploy/host/hub_deploy.py`, `deploy/ansible/roles/hub/defaults/main.yaml`, hai file test mới, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`; `make ansible-check`; `make lint types imports`
+- **Bằng chứng:** RED: `No module named 'hub_watch'`. GREEN: `make test s=hub_tools` `973 passed, 19 deselected in 1024.02s` (gồm deploy, restore, restart round-trip và `test_watch.py` với Docker, Postgres thật); import-linter `14 kept, 0 broken`; `ansible-check` exit 0. Bốn đột biến (bỏ "không biết", ghi "đã báo" dù gửi lỗi, bỏ giữ sự cố đã hết mà chưa nhắn được, vẫn hỏi Postgres đã chết) đều làm test đỏ.
+- **Chưa chạy:** timer dưới systemd thật và tin Telegram thật (máy ảo ở Task 10, VPS ở Task 12); `make check` trọn một lượt; CI của commit này.
+- **Lệch so với plan:** năm điểm, ghi ở `docs/notes/p7/rulings.md` (T7).
+- **Giới hạn đã biết:** đĩa đầy thì không ghi được bộ đếm nên không nhắn; ghi ở `docs/notes/p7/task-07-watch.md`.
+- **Câu hỏi mở:** số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12. CI của `6bdc789` (run `53139564592`) đỏ ở `test_concurrent_identical_signals_share_one_trade` của `trading`; chạy lại 5 lần trên máy dev đều xanh, chưa sửa. Nghi là race thật có sẵn trên `main`: hai lần ghi cùng một tín hiệu cùng lúc, lần sau có thể đụng unique index "một lệnh sống mỗi cặp" trước khoá idempotency, `open_signal` coi là `position_open` và huỷ luôn lệnh đang chờ duyệt. Chưa tái hiện được.
+- **Bước tiếp theo:** Task 8, lịch sử deploy.
+
 ### 2027-01-01 · P7 / Task 5: Runner không có root, socket, Ansible (xong)
 - **Đã làm:** `hub-runner.socket` nhận yêu cầu của `ops-worker`, `hub_runner.py` so với whitelist, Ansible gọi `hub_restart.py` qua `sudo`. Role `runner` cài tất cả, có `runner_enabled` để tắt khẩn cấp. Sửa sau review cho cả Task 4: timeout lồng nhau, ghi journal khi bị dừng, unit không có mạng.
 - **File đã đổi:** `deploy/host/`, `deploy/ansible/`, `Makefile`, `pyproject.toml`, `tools/hub_tools/` (test và `testing/server.py`), `docs/`

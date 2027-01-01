@@ -1,0 +1,11 @@
+[Unit]
+Description=Look for dead containers of the Hub
+
+[Timer]
+# After a boot the services need some minutes, and the deploy timer may still be at work.
+OnBootSec=5min
+OnUnitInactiveSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

@@ -10,6 +10,7 @@ hub_scripts:
   - hub_deploy.py
   - hub_restart.py
   - hub_runner.py
+  - hub_watch.py
 hub_units:
   - hub-backup-check.service
   - hub-backup-check.timer
@@ -17,10 +18,13 @@ hub_units:
   - hub-backup.timer
   - hub-deploy.service
   - hub-deploy.timer
+  - hub-watch.service
+  - hub-watch.timer
 hub_timers:
   - hub-backup-check.timer
   - hub-backup.timer
   - hub-deploy.timer
+  - hub-watch.timer
 
 # Lines of /etc/hub/deploy.toml and backup.toml that differ from the defaults of the scripts.
 hub_deploy_settings: {}

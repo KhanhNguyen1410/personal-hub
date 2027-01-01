@@ -1348,7 +1348,18 @@ class DockerHost:
                 found.update(document["images"].values())
         return found
 
-    # --- for `hub_restart.py`
+    # --- for `hub_restart.py` and `hub_watch.py`
+
+    def statuses(self, *, timeout: int) -> dict[str, str]:
+        """Service -> `<status> <health>`, like "running healthy" or "exited -". No jobs."""
+        found = self._containers(jobs=False, timeout=timeout)
+        if not found:
+            return {}
+        line = '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} '
+        line += "{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}"
+        shown = self.docker("inspect", "--format", line, *found, timeout=timeout)
+        entries = [entry.partition(" ") for entry in shown.splitlines()]
+        return {service: status for service, _, status in entries}
 
     def docker(self, *args: str, timeout: int) -> str:
         return self._run(["docker", *args], timeout=timeout)
@@ -1372,12 +1383,12 @@ class DockerHost:
     def _services(self, release: Release) -> Services:
         return Services.parse(self._compose(release, "config", "--format", "json"))
 
-    def _containers(self, *, jobs: bool) -> list[str]:
+    def _containers(self, *, jobs: bool, timeout: int = COMMAND_SECONDS) -> list[str]:
         labels = (f"project={self.project}", f"oneoff={jobs}")
         filters = [
             part for label in labels for part in ("--filter", f"label=com.docker.compose.{label}")
         ]
-        return self._run(["docker", "ps", "--all", "--quiet", *filters]).split()
+        return self._run(["docker", "ps", "--all", "--quiet", *filters], timeout=timeout).split()
 
     def _compose(
         self,
