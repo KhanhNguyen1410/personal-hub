@@ -50,6 +50,13 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2027-01-01 · P4 / sửa race ở `open_signal` của `trading` (xong)
+- **Đã làm:** cùng một tín hiệu ghi đồng thời có thể vấp `uq_trades_live_symbol` thay vì `uq_trades_signal`; code tưởng cặp tiền đã có lệnh khác và huỷ luôn lệnh hợp lệ. Giờ `open_signal` ghi lại đúng một lần trước khi kết luận. Lỗi có từ P4, nằm cả trên `main`; không đặt trùng lệnh, chỉ bỏ lỡ tín hiệu.
+- **File đã đổi:** `services/trading/src/trading/adapters/db/trades.py`, `services/trading/tests/integration/test_one_live_trade_per_symbol.py`
+- **Lệnh để chạy / kiểm tra:** `make test s=trading`; `make lint types imports`
+- **Bằng chứng:** lộ ra ở CI của `6bdc789` (run `53139564592`), chạy lại sẽ chỉ che lỗi. Ép chạm nhau bằng kết nối mở sẵn: trước `711/1660` vòng lỗi, sau `0/3942`. Test lặp 20 vòng: RED `rejected_by_risk != awaiting_approval`, 2/2 lần; GREEN sau khi sửa. Unit, integration, workflow của `trading` xanh; mypy, import-linter xanh.
+- **Câu hỏi mở:** không có
+
 ### 2027-01-01 · P7 / Task 7: `hub-watch`, canh từ host (xong)
 - **Đã làm:** `hub_watch.py` và timer 2 phút: hỏi Docker trạng thái container, hỏi Postgres lần kiểm cuối của `ops-worker`; hỏng ba lần liên tiếp thì nhắn điện thoại một lần, hết thì nhắn một lần. `hub_deploy.py` thêm `DockerHost.statuses()`, hành vi deploy không đổi.
 - **File đã đổi:** `deploy/host/hub_watch.py`, `deploy/host/hub-watch.{service,timer}`, `deploy/host/hub_deploy.py`, `deploy/ansible/roles/hub/defaults/main.yaml`, hai file test mới, `docs/`
