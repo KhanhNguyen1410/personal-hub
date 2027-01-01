@@ -193,7 +193,11 @@ def _failing(reason: str) -> Iterator[None]:
 
 # --- the server ------------------------------------------------------------------------------
 
-DOCKER_SECONDS: Final = 30
+# WATCH: cộng hết lại phải ngắn hơn thời gian Ansible chờ (`hub_runner.PLAY_SECONDS`). Bị cắt giữa
+# chừng thì mất lần duyệt và nhả khoá sớm, đúng lúc Docker đang chậm. Có test cộng các số này.
+DOCKER_SECONDS: Final = 10
+APPROVAL_SECONDS: Final = 15
+RESTART_SECONDS: Final = 45
 RESTARTS: Final = "restarts"
 
 
@@ -226,7 +230,8 @@ class HubHost:
             f" WHERE id = '{approval_id}' AND kind = '{APPROVAL_KIND}'"
             f" AND details->>'service' = '{service}'"
             " AND status = 'approved' AND decided_via IS NOT NULL AND decided_at"
-            f" BETWEEN now() - interval '{APPROVAL_MAX_AGE_SECONDS} seconds' AND now())"
+            f" BETWEEN now() - interval '{APPROVAL_MAX_AGE_SECONDS} seconds' AND now())",
+            timeout=APPROVAL_SECONDS,
         )
 
     def containers(self, service: str) -> list[str]:
@@ -270,7 +275,8 @@ class HubHost:
 
     def restart(self, container: str) -> None:
         # -t: the long name of this option is not the same in every Docker release.
-        self.server.docker("restart", "-t", str(STOP_SECONDS), container)
+        stop = ("-t", str(STOP_SECONDS))
+        self.server.docker("restart", *stop, container, timeout=RESTART_SECONDS)
 
     def wait(self, seconds: float) -> None:
         time.sleep(seconds)
@@ -312,8 +318,13 @@ def main(argv: Sequence[str]) -> int:
     """Print the result as one JSON line. Exit 2 is a wrong command line, the rest `EXIT_CODES`."""
     options = _parse(argv)
     os.umask(0o077)
-    # When the runner is stopped the lock must be given back, and the mark stays.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(hub_deploy.TERMINATED))
+
+    def stop(*_: object) -> None:
+        """When the runner is stopped the lock is given back, and a mark that was made stays."""
+        _log(f"stopped before the end: service={options.service!r} approval={options.approval!r}")
+        sys.exit(hub_deploy.TERMINATED)
+
+    signal.signal(signal.SIGTERM, stop)
     try:
         host = HubHost.from_config(options.config)
     except DeployError as err:

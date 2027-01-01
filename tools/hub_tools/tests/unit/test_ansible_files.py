@@ -95,7 +95,7 @@ def test_public_ssh_is_closed_by_the_very_last_step() -> None:
     roles = [role["role"] for role in play["roles"]]
 
     # The firewall is up before Docker can publish anything.
-    assert roles == ["base", "ssh", "tailscale", "firewall", "docker", "hub"]
+    assert roles == ["base", "ssh", "tailscale", "firewall", "docker", "hub", "runner"]
     last = play["post_tasks"][-1]["ansible.builtin.import_role"]
     assert last == {"name": "firewall", "tasks_from": "close_public_ssh"}
     others = [path for path in ROLES.glob("*/tasks/*.yaml") if path.name != "close_public_ssh.yaml"]
@@ -159,8 +159,9 @@ def test_the_server_has_the_same_sops_and_age_as_the_tools() -> None:
 
 def test_every_host_script_and_unit_is_installed() -> None:
     defaults = load(ROLES / "hub/defaults/main.yaml")
+    runner = load(ROLES / "runner/defaults/main.yaml")
 
-    installed = {*defaults["hub_scripts"], *defaults["hub_units"]}
+    installed = {*defaults["hub_scripts"], *defaults["hub_units"], *runner["runner_units"]}
     assert installed == {path.name for path in HOST.iterdir() if path.is_file()}
     timers = {path.name for path in HOST.glob("*.timer")}
     assert set(defaults["hub_timers"]) == timers

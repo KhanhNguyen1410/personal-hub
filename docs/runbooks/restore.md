@@ -58,7 +58,7 @@ Mọi lệnh chạy lại được. Mất điện hay reboot ở bất kỳ bư�
 
 | Gặp | Làm gì |
 |---|---|
-| Bước 2: `another deploy is running`, `another backup is still running`, `a service still runs` | đợi rồi chạy lại đúng lệnh đó |
+| Bước 2: `another deploy or a restart is running`, `another backup is still running`, `a service still runs` | đợi rồi chạy lại đúng lệnh đó |
 | Bước 4: `is not in maintenance` | làm bước 2. Lệnh cũng từ chối khi không hỏi được máy |
 | Bước 4: `postgres is not running` | VPS: `sudo docker start personal-hub-staging-postgres-1` |
 | Bước 4 lỗi giữa chừng, hoặc bước 5 báo `did not finish` | database đang dở: chạy lại bước 4 (được dùng file backup khác). Postgres giữ dấu `hub_restore_unfinished` tới khi một lần khôi phục xong trọn vẹn |

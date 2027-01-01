@@ -1,0 +1,11 @@
+# False keeps the door shut, also when the playbook runs again: `ops` then answers every approval with
+# `runner-unavailable`. Set it in the inventory after an emergency stop.
+runner_enabled: true
+
+# Files of deploy/host. Not in the role `hub`: a changed socket must be opened again, and that is
+# possible only after this role has made its user.
+runner_units:
+  - hub-runner.socket
+  - hub-runner@.service
+runner_playbooks:
+  - restart_service.yaml

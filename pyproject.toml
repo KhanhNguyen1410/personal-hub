@@ -82,6 +82,11 @@ plugins = ["pydantic.mypy"]
 explicit_package_bases = true
 mypy_path = ["deploy/host", "libs/hub_common/src", "libs/hub_common/tests/support", "tools/hub_tools/src", "services/core/src", "services/core/tests/support", "services/learning/src", "services/learning/tests/support", "services/ops/src", "services/ops/tests/support", "services/telegram_bot/src", "services/telegram_bot/tests/support", "services/trading/src", "services/trading/tests/support"]
 
+# Lives in a virtual environment of the server only (deploy/ansible/roles/runner).
+[[tool.mypy.overrides]]
+module = "ansible_runner"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["libs", "tools", "services"]
 pythonpath = ["deploy/host", "libs/hub_common/tests/support", "services/core/tests/support", "services/learning/tests/support", "services/ops/tests/support", "services/telegram_bot/tests/support", "services/trading/tests/support"]

@@ -115,8 +115,8 @@ imports:
 ANSIBLE := uv run --group ops
 ansible-check server-bootstrap server-apply vm-check: export ANSIBLE_CONFIG := deploy/ansible/ansible.cfg
 ansible-check:
-	$(ANSIBLE) ansible-lint --offline --config-file deploy/ansible/.ansible-lint.yaml deploy/ansible
-	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging --syntax-check deploy/ansible/bootstrap.yaml deploy/ansible/site.yaml
+	$(ANSIBLE) ansible-lint --offline --config-file deploy/ansible/.ansible-lint.yaml deploy/ansible deploy/host/playbooks
+	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging --syntax-check deploy/ansible/bootstrap.yaml deploy/ansible/site.yaml deploy/host/playbooks/restart_service.yaml
 
 # Both ask for passwords and keys, and say what to do next (docs/runbooks/deploy-staging.md).
 server-bootstrap:

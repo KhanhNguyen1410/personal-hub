@@ -19,3 +19,8 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T4): dùng `docker restart -t 10` thay cho `--time 10` của plan — Docker mới đổi tên dài thành `--timeout`, VPS cài bản mới nhất — giá nếu sai: đổi một chữ.
 - Ruling (T4): log bằng `syslog`, không dùng stderr như `hub_deploy` — stderr của script này do Ansible đọc, không vào journal — giá nếu sai: đổi một hàm.
 - Ruling (T4): `decided_at` ở tương lai cũng bị từ chối — nếu không, một dòng lệch giờ sẽ còn hiệu lực lâu hơn 15 phút — giá nếu sai: đồng hồ `core` chạy nhanh hơn Postgres thì bị từ chối oan; hai container chung một đồng hồ máy chủ.
+- Ruling (T5): unit của runner cài ở role `runner` (`runner_units`), không ở `hub_units` — đổi socket phải mở lại nó, sau khi role này tạo user — giá nếu sai: chuyển hai dòng.
+- Ruling (T5): id duyệt sai dạng trả `bad-approval-id` — plan chưa đặt tên cho trường hợp này; trùng với lý do của `hub_restart` — giá nếu sai: đổi một chữ.
+- Ruling (T5): `Server` của test máy ảo chuyển sang `hub_tools/testing/server.py`, fixture sang `tests/vm/conftest.py` — hai file test dùng chung một máy đã cài, không chạy playbook hai lần — giá nếu sai: không ảnh hưởng máy chủ.
+- Ruling (T5, sau review): giảm timeout của từng lệnh thay cho một hạn chót chung — tổng các số là trần cứng, không cần code tính giờ, và có test cộng lại — giá nếu sai: Docker chậm hơn 10 giây cho `inspect` thì bị báo `failed`; tăng số, test sẽ báo khi vượt trần.
+- Ruling (T5, sau review): lệnh gõ tay (`make rollback`) vẫn chỉ đợi khoá 10 giây, chỉ sửa câu thông báo — gõ lại là xong — giá nếu sai: tăng `LOCK_WAIT_SECONDS` của `hub_deploy`.

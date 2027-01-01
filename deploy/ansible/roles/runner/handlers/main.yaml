@@ -1,0 +1,6 @@
+- name: Open the socket again
+  ansible.builtin.systemd_service:
+    name: hub-runner.socket
+    daemon_reload: true
+    state: restarted
+  when: runner_enabled

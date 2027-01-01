@@ -17,7 +17,7 @@ Merge vào `main` → CI đăng bản phát hành → trong khoảng 2 phút VPS
 | `make staging-maintenance` | trước khi khôi phục: dừng mọi thứ trừ Postgres, không deploy, không backup, kể cả sau reboot |
 | `make staging-reinstall` | sau khi khôi phục: migration, bật bản hiện tại, hết bảo trì. `migrate=no` khi backup mới hơn bản đang cài |
 
-Mặc định SSH tới tên máy Tailscale `hub-staging`; tên khác thì thêm `host=<tên>`. Lệnh báo "another deploy is running" thì đợi rồi thử lại.
+Mặc định SSH tới tên máy Tailscale `hub-staging`; tên khác thì thêm `host=<tên>`. Lệnh báo "another deploy or a restart is running" thì đợi rồi thử lại.
 
 ## Khi bot cảnh báo nhắn
 

@@ -1,0 +1,107 @@
+# The user inside our containers (deploy/docker/service.Dockerfile), so that the socket can be theirs.
+- name: Name the user of the containers
+  ansible.builtin.user:
+    name: hub-app
+    uid: 10001
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+    groups: []
+
+- name: Create the user of the runner
+  ansible.builtin.user:
+    name: hub-runner
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+    groups: []
+
+- name: Install what makes a Python environment
+  ansible.builtin.apt:
+    name: python3-venv
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the folders of the runner
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /opt/hub-runner
+    - /usr/local/lib/hub/playbooks
+
+- name: Copy the list of packages
+  ansible.builtin.copy:
+    src: requirements.txt
+    dest: /opt/hub-runner/requirements.txt
+    owner: root
+    group: root
+    mode: "0644"
+
+# Its own environment: the Python of Ubuntu stays as it is. Every file is compared with its hash, and
+# nothing is built, so no code of a package runs as root.
+- name: Install Ansible for the runner
+  ansible.builtin.pip:
+    requirements: /opt/hub-runner/requirements.txt
+    virtualenv: /opt/hub-runner/venv
+    virtualenv_command: /usr/bin/python3 -m venv
+    extra_args: "--require-hashes --only-binary=:all:"
+    umask: "0022"
+
+- name: Install the playbooks
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../host/playbooks/{{ item }}"
+    dest: "/usr/local/lib/hub/playbooks/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ runner_playbooks }}"
+
+- name: Let the runner restart a service, and nothing else
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: /etc/sudoers.d/hub-runner
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Describe the folder of the socket
+  ansible.builtin.copy:
+    src: tmpfiles.conf
+    dest: /etc/tmpfiles.d/hub-runner.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the folder of the socket
+  ansible.builtin.file:
+    path: /run/hub-runner
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the units
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../host/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ runner_units }}"
+  notify: Open the socket again
+
+- name: Read the units before the socket starts
+  ansible.builtin.meta: flush_handlers
+
+- name: Open the socket, or keep it closed
+  ansible.builtin.systemd_service:
+    name: hub-runner.socket
+    daemon_reload: true
+    enabled: "{{ runner_enabled }}"
+    state: "{{ 'started' if runner_enabled else 'stopped' }}"

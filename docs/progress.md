@@ -50,6 +50,16 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 
 ---
 
+### 2027-01-01 · P7 / Task 5: Runner không có root, socket, Ansible (xong)
+- **Đã làm:** `hub-runner.socket` nhận yêu cầu của `ops-worker`, `hub_runner.py` so với whitelist, Ansible gọi `hub_restart.py` qua `sudo`. Role `runner` cài tất cả, có `runner_enabled` để tắt khẩn cấp. Sửa sau review cho cả Task 4: timeout lồng nhau, ghi journal khi bị dừng, unit không có mạng.
+- **File đã đổi:** `deploy/host/`, `deploy/ansible/`, `Makefile`, `pyproject.toml`, `tools/hub_tools/` (test và `testing/server.py`), `docs/`
+- **Lệnh để chạy / kiểm tra:** `make lint types imports`; `make ansible-check`; `make test s=hub_tools`; `make vm-up`, `make vm-check`, `make vm-down`
+- **Bằng chứng:** `make vm-check` `19 passed in 594.85s` (`sudo`, systemd, socket, reboot thật); deploy và restore round-trip `15 passed in 500.39s`; restart với Docker thật và playbook thật `15 passed`; unit của `hub_tools` xanh; mypy sạch 615 file; import-linter `14 kept, 0 broken`; `ansible-check` xanh. CI của PR nháp #23 xanh ở `c062b64` (Task 0–4, 6), run `52986290639`, 15m22s.
+- **Chưa chạy:** runner trên VPS thật và restart đi trọn từ workflow tới host (Task 12); `make check` trọn một lượt; CI của commit này.
+- **Lệch so với plan:** ghi ở `docs/notes/p7/rulings.md` (T5).
+- **Câu hỏi mở:** số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12. Ô "gọi `reviewer`" của Task 4 chưa tick: `rulings.md` có các sửa "sau review", nhưng chưa lưu kết quả review và chưa xác nhận đã review lại phần sửa.
+- **Bước tiếp theo:** Task 7, `hub-watch` báo khi container hoặc `ops-worker` chết.
+
 ### 2026-12-31 · P7 / Task 4: Script restart chạy bằng root (xong, chờ review cùng Task 5)
 - **Đã làm:** `hub_restart.py` tự đọc quyết định trong `core.approvals`, dùng mỗi lần duyệt một lần, restart rồi kiểm lại. `hub_deploy.py` thêm `LockedError`, `save_json`, `sync_directory`, `docker()`, `confirms()`; hành vi deploy không đổi.
 - **File đã đổi:** `deploy/host/hub_restart.py`, `deploy/host/hub_deploy.py`, `deploy/ansible/roles/hub/defaults/main.yaml`, hai file test mới, `docs/`

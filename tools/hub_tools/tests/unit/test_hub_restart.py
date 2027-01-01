@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import signal
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -339,6 +340,23 @@ def test_a_server_without_settings_answers_as_well(
 
     assert code == 1
     assert json.loads(capfd.readouterr().out)["reason"] == "bad-config"
+
+
+def test_a_script_that_is_stopped_says_so_in_the_journal(
+    server: FakeHost, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lines: list[str] = []
+    monkeypatch.setattr(hub_restart, "_log", lines.append)
+    before = signal.getsignal(signal.SIGTERM)
+    monkeypatch.setattr(server, "wait", lambda _seconds: signal.raise_signal(signal.SIGTERM))
+    try:
+        with pytest.raises(SystemExit):
+            main(command())
+    finally:
+        signal.signal(signal.SIGTERM, before)
+
+    assert any("stopped" in line and APPROVAL in line for line in lines)
+    assert server.used == {APPROVAL: None}
 
 
 def test_the_kind_is_the_one_the_workflow_asks_for() -> None:

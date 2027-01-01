@@ -22,6 +22,7 @@
     - role: firewall
     - role: docker
     - role: hub
+    - role: runner
   post_tasks:
     # WATCH: phải là bước cuối cùng. Lần chạy đầu đi qua IP công khai; đóng sớm thì các bước sau mất
     # kết nối, và server dừng ở trạng thái dở dang.

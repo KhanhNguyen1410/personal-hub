@@ -351,7 +351,7 @@ Tái dùng `DockerHost`, `StateStore`, `load_config` của `hub_deploy`. Cần g
 **Kiểm:** `uv run pytest tools/hub_tools/tests/unit/test_hub_restart.py tools/hub_tools/tests/integration/test_restart_round_trip.py tools/hub_tools/tests/unit/test_hub_deploy.py`; `make lint types`.
 
 ### Task 5: Runner không có root, socket, Ansible (Opus)
-- [ ] Commit `feat(ansible): run whitelisted playbooks as a user without root`.
+- [x] Commit `feat(ansible): run whitelisted playbooks as a user without root`.
 
 **Tạo**
 - `deploy/host/hub_runner.py`, `deploy/host/hub-runner.socket`, `deploy/host/hub-runner@.service`, `deploy/host/playbooks/restart_service.yaml`.

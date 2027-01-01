@@ -646,7 +646,7 @@ def exclusive(
         waited = 0.0
         while not _locked(lock):
             if waited >= wait:
-                message = "another deploy is running, try again when it is done"
+                message = "another deploy or a restart is running, try again when it is done"
                 raise LockedError(message)
             sleep(LOCK_POLL_SECONDS)
             waited += LOCK_POLL_SECONDS
@@ -1097,13 +1097,20 @@ class DockerHost:
             else:
                 return
 
-    def _query(self, container: str, sql: str, *, database: str = hub_backup.DATABASES[0]) -> str:
+    def _query(
+        self,
+        container: str,
+        sql: str,
+        *,
+        database: str = hub_backup.DATABASES[0],
+        timeout: int = COMMAND_SECONDS,
+    ) -> str:
         psql = ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres"]
         psql += ["-d", database, "-c", sql]
-        return self._run(["docker", "exec", container, *psql]).strip()
+        return self._run(["docker", "exec", container, *psql], timeout=timeout).strip()
 
-    def _is_true(self, container: str, question: str) -> bool:
-        answer = self._query(container, question)
+    def _is_true(self, container: str, question: str, *, timeout: int = COMMAND_SECONDS) -> bool:
+        answer = self._query(container, question, timeout=timeout)
         if answer not in {"t", "f"}:
             message = "Postgres gave an answer that is neither yes nor no"
             raise DeployError(message)
@@ -1343,16 +1350,16 @@ class DockerHost:
 
     # --- for `hub_restart.py`
 
-    def docker(self, *args: str, timeout: int = COMMAND_SECONDS) -> str:
+    def docker(self, *args: str, timeout: int) -> str:
         return self._run(["docker", *args], timeout=timeout)
 
-    def confirms(self, question: str) -> bool:
+    def confirms(self, question: str, *, timeout: int) -> bool:
         """Ask the Postgres that runs a question whose answer is yes or no.
 
         Raises:
             DeployError: there is no such answer, which must never pass for a "yes".
         """
-        return self._is_true(f"{self.project}-{POSTGRES}-1", question)
+        return self._is_true(f"{self.project}-{POSTGRES}-1", question, timeout=timeout)
 
     # --- running commands
 

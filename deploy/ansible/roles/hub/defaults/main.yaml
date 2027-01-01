@@ -9,6 +9,7 @@ hub_scripts:
   - hub_backup.py
   - hub_deploy.py
   - hub_restart.py
+  - hub_runner.py
 hub_units:
   - hub-backup-check.service
   - hub-backup-check.timer
