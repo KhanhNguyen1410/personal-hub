@@ -1,2 +1,4 @@
 # Managed by Ansible (deploy/ansible, role runner). The whole power of hub-runner: one command line, and hub_restart.py wants an approval for it.
+Defaults:hub-runner env_reset, !setenv
+Defaults:hub-runner secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
 hub-runner ALL=(root) NOPASSWD: /usr/bin/python3 ^/usr/local/lib/hub/hub_restart\.py --config /etc/hub/deploy\.toml --service (learning-worker|trading-worker) --approval [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$

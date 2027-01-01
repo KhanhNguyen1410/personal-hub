@@ -35,7 +35,9 @@ door.sendall(sys.argv[1].encode() + b"\\n")
 print(door.makefile().readline(), end="")
 """
 TABLE: Final = """\
-CREATE SCHEMA core;
+CREATE ROLE core_svc LOGIN;
+CREATE SCHEMA core AUTHORIZATION core_svc;
+SET ROLE core_svc;
 CREATE TABLE core.approvals (id uuid PRIMARY KEY, kind text, details jsonb, status text,
   decided_at timestamptz, decided_via text)
 """
@@ -191,6 +193,26 @@ def test_the_runner_user_can_do_nothing_else_with_sudo(server: Server) -> None:
     assert "sudo" not in listed
 
 
+def test_sudo_drops_the_environment_of_the_runner_user(hub: Hub) -> None:
+    """Each of them would give root another Docker, or code of somebody else."""
+    folder = "/tmp/planted"
+    planted = f"mkdir -p {folder} && echo 'raise SystemExit(99)' > {folder}/json.py"
+    hub.server.sudo(f"-u hub-runner sh -c {shlex.quote(planted)}")
+    evil = f"DOCKER_HOST=tcp://127.0.0.1:9 PYTHONPATH={folder} PATH={folder}:/usr/bin:/bin"
+    command = f"{RESTART} --service {WORKER} --approval"
+    try:
+        # It did its work, so it used the real Docker and its own modules.
+        hub.server.sudo(f"-u hub-runner env {evil} sudo -n {command} {hub.approve()}")
+        for option in ("-E", f"PYTHONPATH={folder}"):
+            kept = hub.server.ssh(
+                f"sudo -S -p '' -u hub-runner env {evil} sudo -n {option} {command} {hub.approve()}"
+            )
+            assert kept.returncode == 1, option
+            assert "not allowed to" in kept.stderr, option
+    finally:
+        hub.server.sudo(f"rm -rf {folder}")
+
+
 def test_the_runner_user_cannot_change_what_it_runs(server: Server) -> None:
     paths = "/usr/local/lib/hub /opt/hub-runner /run/hub-runner"
     find = f"cd / && find {paths} -writable ! -type l ! -type s"
@@ -213,6 +235,24 @@ def test_a_container_reaches_the_socket_through_the_mounted_folder(hub: Hub) -> 
         hub.server.sudo("docker rm --force asker")
 
     assert answer["reason"] == "bad-request"
+
+
+def test_an_emergency_stop_survives_the_playbook(server: Server) -> None:
+    def door() -> tuple[str, str]:
+        unit = "hub-runner.socket"
+        active, enabled = (
+            server.ssh(f"systemctl {ask} {unit}") for ask in ("is-active", "is-enabled")
+        )
+        return active.stdout.strip(), enabled.stdout.strip()
+
+    try:
+        # As somebody types it in a hurry: this is the text "false".
+        server.play("site.yaml", "-e", "runner_enabled=false")
+
+        assert door() == ("inactive", "disabled")
+    finally:
+        server.play("site.yaml")
+    assert door() == ("active", "enabled")
 
 
 def test_the_socket_is_back_after_a_reboot(hub: Hub) -> None:

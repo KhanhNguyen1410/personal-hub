@@ -3,4 +3,4 @@
     name: hub-runner.socket
     daemon_reload: true
     state: restarted
-  when: runner_enabled
+  when: runner_enabled | bool

@@ -103,5 +103,5 @@
   ansible.builtin.systemd_service:
     name: hub-runner.socket
     daemon_reload: true
-    enabled: "{{ runner_enabled }}"
-    state: "{{ 'started' if runner_enabled else 'stopped' }}"
+    enabled: "{{ runner_enabled | bool }}"
+    state: "{{ 'started' if runner_enabled | bool else 'stopped' }}"

@@ -299,7 +299,7 @@ class ServiceProbe(Protocol):
 
 ### Task 4: Script restart chạy bằng root (Opus, vì là cửa quyền root)
 - [x] Quyết định viết và test với host giả, rồi mới tới Docker thật.
-- [ ] Gọi `reviewer` riêng cho task này cùng Task 5.
+- [x] Gọi `reviewer` riêng cho task này cùng Task 5.
 - [x] Commit `feat(deploy): restart a service only with an approval of its own`.
 
 **Tạo:** `deploy/host/hub_restart.py`; `tools/hub_tools/tests/unit/test_hub_restart.py`; `tools/hub_tools/tests/integration/test_restart_round_trip.py`. **Sửa:** `hub_scripts` trong role `hub`.

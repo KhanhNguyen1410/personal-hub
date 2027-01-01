@@ -689,6 +689,9 @@ OPTIONAL_LABEL: Final = "hub.deploy.optional"
 # `<revision before> -> <revision>[ (head)], <title>`, from `alembic history`.
 REVISION: Final = re.compile(r"^\S.* -> (\w+)( \(head\))?,", re.MULTILINE)
 ACCOUNTS_TABLE: Final = "core.users"
+# WATCH: chỉ dùng cho câu hỏi về catalog (`pg_database`, `to_regclass`). Role service là chủ schema
+# của nó, nên thay được bảng bằng view có gọi hàm, và hàm đó chạy bằng quyền của người ĐỌC.
+SUPERUSER: Final = "postgres"
 POSTGRES: Final = "postgres"
 CORE: Final = "core"
 
@@ -914,6 +917,11 @@ def load_config(path: Path | None) -> Config:
     return config
 
 
+def owner_of(table: str) -> str:
+    """The role that owns `<schema>.<name>` (provision-db.sh: a service owns its schema)."""
+    return f"{table.partition('.')[0]}_svc"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DockerHost:
     """This server: one Compose project, run from the files of whichever release is current."""
@@ -1078,9 +1086,10 @@ class DockerHost:
         self._run(["docker", "start", container])
         self._wait_for_postgres(container)
         # No table: no migration of `core` ever ran.
-        if not self._is_true(container, f"SELECT to_regclass('{ACCOUNTS_TABLE}') IS NOT NULL"):
+        if not self.has_table(ACCOUNTS_TABLE):
             return False
-        return self._is_true(container, f"SELECT EXISTS (SELECT FROM {ACCOUNTS_TABLE})")
+        question = f"SELECT EXISTS (SELECT FROM {ACCOUNTS_TABLE})"
+        return self.confirms(question, role=owner_of(ACCOUNTS_TABLE))
 
     def _wait_for_postgres(self, container: str) -> None:
         # -h, because during the first init Postgres listens on the socket only.
@@ -1099,18 +1108,34 @@ class DockerHost:
 
     def _query(
         self,
-        container: str,
         sql: str,
         *,
+        role: str,
         database: str = hub_backup.DATABASES[0],
         timeout: int = COMMAND_SECONDS,
     ) -> str:
-        psql = ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres"]
-        psql += ["-d", database, "-c", sql]
+        # WATCH: nối thẳng bằng `role`, không phải superuser rồi SET ROLE: hàm gài sẵn gọi
+        # RESET ROLE là lấy lại quyền cũ. Socket trong container không hỏi mật khẩu.
+        psql = ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", role, "-d", database, "-c", sql]
+        container = f"{self.project}-{POSTGRES}-1"
         return self._run(["docker", "exec", container, *psql], timeout=timeout).strip()
 
-    def _is_true(self, container: str, question: str, *, timeout: int = COMMAND_SECONDS) -> bool:
-        answer = self._query(container, question, timeout=timeout)
+    def has_table(self, table: str, *, timeout: int = COMMAND_SECONDS) -> bool:
+        question = f"SELECT to_regclass('{table}') IS NOT NULL"
+        return self.confirms(question, role=SUPERUSER, timeout=timeout)
+
+    def confirms(self, question: str, *, role: str, timeout: int = COMMAND_SECONDS) -> bool:
+        """Ask the Postgres that runs a question whose answer is yes or no.
+
+        Args:
+            question: One SELECT.
+            role: Who asks: `owner_of` the table that is read.
+            timeout: Seconds.
+
+        Raises:
+            DeployError: there is no such answer, which must never pass for a "yes".
+        """
+        answer = self._query(question, role=role, timeout=timeout)
         if answer not in {"t", "f"}:
             message = "Postgres gave an answer that is neither yes nor no"
             raise DeployError(message)
@@ -1238,7 +1263,7 @@ class DockerHost:
         mark = hub_backup.RESTORE_MARK
         # Not in `hub`: that may be the very database the restore had just dropped.
         ask = f"SELECT EXISTS (SELECT FROM pg_database WHERE datname = '{mark}')"
-        if self._query(container, ask, database="postgres") != "f":
+        if self._query(ask, role=SUPERUSER, database="postgres") != "f":
             message = "the last `make restore` did not finish: run it again before `reinstall`"
             raise DeployError(message)
 
@@ -1268,10 +1293,10 @@ class DockerHost:
 
     def _revision(self, schema: str) -> str:
         """The Alembic revision of a schema, empty when no migration ever ran."""
-        container, table = f"{self.project}-{POSTGRES}-1", f"{schema}.alembic_version"
-        if not self._is_true(container, f"SELECT to_regclass('{table}') IS NOT NULL"):
+        table = f"{schema}.alembic_version"
+        if not self.has_table(table):
             return ""
-        return self._query(container, f"SELECT version_num FROM {table}")
+        return self._query(f"SELECT version_num FROM {table}", role=owner_of(table))
 
     # --- maintenance. The flag lives with the backups, because `hub_backup` must see it too.
 
@@ -1363,14 +1388,6 @@ class DockerHost:
 
     def docker(self, *args: str, timeout: int) -> str:
         return self._run(["docker", *args], timeout=timeout)
-
-    def confirms(self, question: str, *, timeout: int) -> bool:
-        """Ask the Postgres that runs a question whose answer is yes or no.
-
-        Raises:
-            DeployError: there is no such answer, which must never pass for a "yes".
-        """
-        return self._is_true(f"{self.project}-{POSTGRES}-1", question, timeout=timeout)
 
     # --- running commands
 

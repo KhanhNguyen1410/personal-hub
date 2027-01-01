@@ -29,3 +29,5 @@ Mỗi dòng: **quyết định — vì sao — giá nếu sai**.
 - Ruling (T7): Postgres có container chạy mà không trả lời thì báo `postgres: does not answer` — plan chỉ nói tới container — giá nếu sai: bỏ hai dòng.
 - Ruling (T7): chỉ thử khoá deploy rồi nhả, không giữ suốt lượt kiểm — giữ thì chính `hub-watch` cản deploy và restart — giá nếu sai: deploy bắt đầu giữa lượt kiểm gây một lần hỏng, chưa đủ ba.
 - Ruling (T7): `statuses` nhận `timeout` bắt buộc, khác chữ ký `statuses()` của plan — mặc định 120 giây mỗi lệnh thì Docker treo làm vượt `TimeoutStartSec` — giá nếu sai: đổi chữ ký.
+- Ruling (T4, T5, sau `reviewer` 01/01/2027): script root đọc bảng bằng role chủ của nó, `postgres` chỉ hỏi catalog — service bị chiếm gài view là lên superuser, tự ghi được lần duyệt — giá nếu sai: role đổi tên khác `<schema>_svc` thì `hub_restart` và `hub-watch` báo lỗi; sửa `owner_of`.
+- Ruling (T5, sau `reviewer` 01/01/2027): giữ `MaxConnections=1` dù hai yêu cầu sát nhau có thể bị cắt — xác suất rất nhỏ và chưa chứng minh — giá nếu sai: một sự cố ghi `failed: no-answer` oan, im 6 giờ; đổi thành 2.

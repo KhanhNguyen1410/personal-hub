@@ -1,13 +1,18 @@
 """The files that give `hub_runner` its place on the server, read without a server."""
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Final
 
+import pytest
 import yaml
 
 import hub_restart
 import hub_runner
+from hub_deploy import STATE, DockerHost, State, StateStore
+from hub_restart import HubHost, restart
+from ops.adapters.runner_socket import ANSWER_TIMEOUT_SECONDS
 from ops.domain.playbooks import Playbook, RestartableService
 
 ROOT: Final = Path(__file__).parents[4]
@@ -44,7 +49,7 @@ def tasks() -> list[dict[str, Any]]:
 
 def sudo_rule() -> str:
     lines = (ROLE / "templates" / "sudoers.j2").read_text(encoding="utf-8").splitlines()
-    [rule] = [line for line in lines if line and not line.startswith("#")]
+    [rule] = [line for line in lines if line.startswith("hub-runner ")]
     return rule
 
 
@@ -93,6 +98,18 @@ def test_sudoers_allow_one_command_shape() -> None:
         allowed.replace("hub_restart", "hub_deploy"),
     ):
         assert not pattern.search(other), other
+
+
+def test_sudo_takes_no_environment_from_the_runner() -> None:
+    """`hub_restart` runs as root with the PATH and the DOCKER_HOST that it finds."""
+    text = (ROLE / "templates" / "sudoers.j2").read_text(encoding="utf-8")
+    [_comment, *defaults, rule] = text.splitlines()
+
+    assert defaults == [
+        "Defaults:hub-runner env_reset, !setenv",
+        'Defaults:hub-runner secure_path="/usr/sbin:/usr/bin:/sbin:/bin"',
+    ]
+    assert rule == sudo_rule()
 
 
 def test_the_sudo_rule_is_checked_before_it_counts() -> None:
@@ -147,18 +164,45 @@ def test_the_unit_talks_through_the_socket_and_is_limited() -> None:
     assert service["ExecStart"].endswith(" /usr/local/lib/hub/hub_runner.py")
     assert service["Environment"].startswith("PATH=/opt/hub-runner/venv/bin:")
     # Ansible gives up first, then systemd, and `ops` waits longer than both.
-    assert hub_runner.PLAY_SECONDS < int(service["RuntimeMaxSec"]) < 190
+    assert hub_runner.PLAY_SECONDS < int(service["RuntimeMaxSec"]) < ANSWER_TIMEOUT_SECONDS
     assert service["MemoryMax"] == "256M"
 
 
-def test_the_script_of_root_ends_before_anybody_gives_up_on_it() -> None:
-    """Cut off in the middle, it would lose the approval and give the lock back too early."""
-    looks = 4 * hub_restart.DOCKER_SECONDS  # which container, and its status three times
-    waits = hub_restart.LOCK_WAIT_SECONDS + hub_restart.STEADY_SECONDS
-    longest = looks + waits + hub_restart.APPROVAL_SECONDS + hub_restart.RESTART_SECONDS
+class CountingHost(HubHost):
+    """The real steps, with an answer for every command, and the sum of what each may take."""
 
+    longest: float = 0
+
+    def wait(self, seconds: float) -> None:
+        type(self).longest += seconds
+
+
+def test_the_script_of_root_ends_before_anybody_gives_up_on_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cut off in the middle, it would lose the approval and give the lock back too early."""
+
+    def run(_self: DockerHost, args: Sequence[str], *, timeout: int) -> str:
+        CountingHost.longest += timeout
+        return "t" if "psql" in args else "running 0"[: 7 if "ps" in args else None]
+
+    monkeypatch.setattr(CountingHost, "longest", float(hub_restart.LOCK_WAIT_SECONDS))
+    monkeypatch.setattr(DockerHost, "_run", run)
+    (tmp_path / "backup.toml").write_text('project = "t"\n', encoding="utf-8")
+    config = tmp_path / "deploy.toml"
+    settings_of = f'state_dir = "{tmp_path}"\nbackup_config = "{tmp_path}/backup.toml"\n'
+    config.write_text(settings_of, encoding="utf-8")
+    installed = State(current="a" * 40, installed={"a" * 40: "sha256:" + "a" * 64})
+    StateStore(tmp_path / STATE).save(installed)
+
+    done = restart(
+        CountingHost.from_config(config), service="learning-worker", approval_id=APPROVAL
+    )
+
+    assert done.status is hub_restart.Status.RESTARTED  # so every step was counted
     assert hub_restart.STOP_SECONDS < hub_restart.RESTART_SECONDS
-    assert longest + 20 <= hub_runner.PLAY_SECONDS  # Ansible itself needs a few seconds too
+    # Ansible itself needs a few seconds too.
+    assert CountingHost.longest + 20 <= hub_runner.PLAY_SECONDS
 
 
 def test_the_runner_reaches_no_network() -> None:
@@ -170,9 +214,10 @@ def test_a_closed_door_stays_closed_when_the_playbook_runs_again() -> None:
     last = tasks()[-1]["ansible.builtin.systemd_service"]
 
     assert load(ROLE / "defaults" / "main.yaml")["runner_enabled"] is True
-    assert handler["when"] == "runner_enabled"
-    assert last["enabled"] == "{{ runner_enabled }}"
-    assert last["state"] == "{{ 'started' if runner_enabled else 'stopped' }}"
+    # `bool`: the value of `-e runner_enabled=false` is a text, and a text is true.
+    assert handler["when"] == "runner_enabled | bool"
+    assert last["enabled"] == "{{ runner_enabled | bool }}"
+    assert last["state"] == "{{ 'started' if runner_enabled | bool else 'stopped' }}"
 
 
 def test_only_the_containers_may_open_the_socket_one_at_a_time() -> None:

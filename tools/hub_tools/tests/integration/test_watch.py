@@ -18,6 +18,7 @@ import hub_watch
 from hub_deploy import STATE, State, StateStore
 from hub_tools.testing.postgres import postgres_container, wait_until_provisioned
 from hub_tools.testing.service_db import migrated_service_database
+from hub_tools.testing.trapped_table import trapped_table
 
 pytestmark = pytest.mark.integration
 
@@ -51,9 +52,9 @@ class Hub:
         ]
         return run("docker", "run", "--detach", *marks, *options, BUSYBOX, *command)
 
-    def sql(self, query: str) -> None:
-        psql = ["psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "hub"]
-        run("docker", "exec", f"{self.project}-postgres-1", *psql, "-c", query)
+    def sql(self, query: str) -> str:
+        psql = ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "hub"]
+        return run("docker", "exec", f"{self.project}-postgres-1", *psql, "-c", query)
 
     def checked(self, ago: str) -> None:
         self.sql(
@@ -106,6 +107,16 @@ def test_the_silence_of_ops_is_read_from_its_table(hub: Hub) -> None:
     assert server.ops_is_silent() is False
     hub.checked("11 minutes")
     assert server.ops_is_silent() is True
+
+
+def test_a_replaced_table_gets_no_more_power_than_its_owner_has(hub: Hub) -> None:
+    migrated_service_database("ops", hub.postgres, ROOT / "services" / "ops" / "migrations")
+    hub.checked("1 minute")
+
+    with trapped_table(hub.sql, "ops.component_status") as readers:
+        assert hub.server().ops_is_silent() is False
+
+        assert readers() == {"ops_svc"}
 
 
 def test_every_container_of_the_project_has_a_status(hub: Hub) -> None:

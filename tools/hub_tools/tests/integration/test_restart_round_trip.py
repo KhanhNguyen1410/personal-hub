@@ -15,6 +15,7 @@ import hub_restart
 from hub_deploy import STATE, State, StateStore
 from hub_tools.testing.postgres import postgres_container, wait_until_provisioned
 from hub_tools.testing.service_db import migrated_service_database
+from hub_tools.testing.trapped_table import trapped_table
 
 pytestmark = pytest.mark.integration
 
@@ -71,10 +72,13 @@ class Server:
             "decided_at": "now()",
             "decided_via": "'hub'",
         } | changes
-        insert = f"INSERT INTO core.approvals ({', '.join(row)}) VALUES ({', '.join(row.values())})"
-        psql = ["psql", "-Xq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "hub"]
-        run("docker", "exec", f"{self.project}-postgres-1", *psql, "-c", insert)
+        names, values = ", ".join(row), ", ".join(row.values())
+        self.sql(f"INSERT INTO core.approvals ({names}) VALUES ({values})")
         return approval_id
+
+    def sql(self, query: str) -> str:
+        psql = ["psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "hub"]
+        return run("docker", "exec", f"{self.project}-postgres-1", *psql, "-c", query)
 
     def command(self, approval_id: str) -> list[str]:
         config = str(self.directory / "deploy.toml")
@@ -215,6 +219,16 @@ def test_an_approval_of_something_else_is_refused(server: Server, changes: dict[
     assert server.restart(server.approval(**changes))["reason"] == "not-approved"
     assert server.restart(str(uuid.uuid4()))["reason"] == "not-approved"
     assert not server.is_running()
+
+
+def test_a_replaced_table_gets_no_more_power_than_its_owner_has(server: Server) -> None:
+    server.start_worker()
+    approval_id = server.approval()
+
+    with trapped_table(server.sql, "core.approvals") as readers:
+        assert server.restart(approval_id)["status"] == "restarted"
+
+        assert readers() == {"core_svc"}
 
 
 def test_two_calls_at_once_restart_once(server: Server) -> None:

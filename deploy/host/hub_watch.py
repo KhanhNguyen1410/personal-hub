@@ -205,13 +205,13 @@ class Server:
 
     def ops_is_silent(self) -> bool:
         # No table: the release that runs is older than `ops`, or its migration did not run yet.
-        exists = f"SELECT to_regclass('{HEARTBEAT_TABLE}') IS NOT NULL"
-        if not self.docker.confirms(exists, timeout=COMMAND_SECONDS):
+        if not self.docker.has_table(HEARTBEAT_TABLE, timeout=COMMAND_SECONDS):
             return False
         # An empty table counts as silence: the Schedule in Temporal is missing.
         return self.docker.confirms(
             f"SELECT coalesce(max(checked_at) < now() - interval '{HEARTBEAT_SECONDS} seconds',"
             f" true) FROM {HEARTBEAT_TABLE}",
+            role=hub_deploy.owner_of(HEARTBEAT_TABLE),
             timeout=COMMAND_SECONDS,
         )
 

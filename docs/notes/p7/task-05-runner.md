@@ -31,6 +31,9 @@
 - **Timeout phải lồng nhau:** `hub_restart` ≤ 115 giây < Ansible 150 < systemd 180 < `ops` 190. Thêm một lệnh Docker vào script là phải cộng lại.
   Docker quá chậm thì khoá deploy vẫn có thể được nhả khi daemon chưa restart xong; chấp nhận, vì deploy sau đó tự tạo lại container.
 - **Test "bị từ chối" phải kiểm lời của `sudo`,** không chỉ mã thoát: script cũng thoát 1 khi không đọc được config.
+- **`-e runner_enabled=false` là chuỗi `"false"`,** mà chuỗi không rỗng là đúng. Vì vậy role dùng `runner_enabled | bool`.
+- **`hub_restart.py` nhận `PATH` và `DOCKER_HOST` từ môi trường,** nên `sudoers.j2` ghi rõ `env_reset`, `!setenv`, `secure_path`, không dựa vào
+  mặc định của Ubuntu.
 - **Xem log:** `journalctl -u 'hub-runner@*'` (runner, có output của Ansible khi hỏng), `journalctl -t hub-restart` (script root).
 
 ## Tắt khẩn cấp

@@ -29,6 +29,7 @@ import hub_deploy
 from hub_deploy import DeployError, DockerHost, LockedError, State, StateStore
 
 SERVICES: Final = ("learning-worker", "trading-worker")
+APPROVALS_TABLE: Final = "core.approvals"
 APPROVAL_KIND: Final = "ops.restart-service"
 APPROVAL_MAX_AGE_SECONDS: Final = 900
 APPROVAL_ID: Final = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -226,11 +227,12 @@ class HubHost:
         # The clock of Postgres, for a decision that is stored in Postgres. A decision "from the
         # future" is refused too, it would stay valid for longer than it may.
         return self.server.confirms(
-            "SELECT EXISTS (SELECT FROM core.approvals"
+            f"SELECT EXISTS (SELECT FROM {APPROVALS_TABLE}"
             f" WHERE id = '{approval_id}' AND kind = '{APPROVAL_KIND}'"
             f" AND details->>'service' = '{service}'"
             " AND status = 'approved' AND decided_via IS NOT NULL AND decided_at"
             f" BETWEEN now() - interval '{APPROVAL_MAX_AGE_SECONDS} seconds' AND now())",
+            role=hub_deploy.owner_of(APPROVALS_TABLE),
             timeout=APPROVAL_SECONDS,
         )
 

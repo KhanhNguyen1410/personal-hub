@@ -32,4 +32,7 @@ Bước nào không biết chắc (Docker, Postgres, cờ bảo trì không đ�
 - **`docker restart -t`,** không dùng tên dài: Docker mới đổi `--time` thành `--timeout`.
 - **File trong `/var/lib/hub/restarts/` là dấu "đã dùng".** Xoá một file trong vòng 15 phút sau khi duyệt là cho dùng lại lần duyệt đó.
   File còn `"status": "started"` nghĩa là script bị cắt giữa chừng.
+- **Đọc bảng của service nào thì nối bằng role của service đó** (`owner_of`), không bằng `postgres`. Role service là chủ schema của mình, nên
+  thay được bảng bằng view gọi hàm, và hàm chạy bằng quyền của người đọc. `SUPERUSER` chỉ dành cho câu hỏi về catalog. `SET ROLE` không đủ: hàm
+  gài sẵn gọi `RESET ROLE`. Test `test_a_replaced_table_gets_no_more_power_than_its_owner_has` diễn lại đúng đường này.
 - **Thêm file vào `deploy/host/`** thì phải thêm vào `hub_scripts` hoặc `hub_units`, `test_ansible_files.py` canh việc đó.
