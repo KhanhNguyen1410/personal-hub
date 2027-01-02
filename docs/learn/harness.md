@@ -361,4 +361,7 @@ tạo mới và 12 mục sửa ngoài service, không thiếu mục nào so vớ
 - **Giả thuyết, chưa chứng minh:** healthcheck mỗi 5 giây khởi động một tiến trình Python mới trong container. Hai worker không có healthcheck
   kiểu đó và gần như không có `slab`. Cách thử: giãn `interval` ở staging rồi so `slab_reclaimable` sau vài giờ. Nâng `mem_limit` chỉ làm
   chậm việc chạm trần nếu giả thuyết đúng.
+- **Đo lại 02/01/2027, cũng sau 17 giờ** (khởi động lại 20:30 UTC 01/01 để cài kernel): 1415 / 7940 MB, còn trống 6525 MB, swap 223 MB, 0 OOM,
+  áp lực bộ nhớ lúc đo bằng 0. Gần như trùng lần trước, nên mức nền ổn định. Chuyện `slab` lặp lại: `core` 90, `learning` 56, `trading` 111 MB,
+  cả ba đã chạm trần và có 65–85 MB ở swap, đứng chờ bộ nhớ 2,8–4,9 giây trong 17 giờ.
 - **Cho P8:** máy còn khoảng 6,5 GB, đủ cho ước tính 4 GB của prod. Xử lý chuyện `slab` trước khi chốt `mem_limit` của prod.

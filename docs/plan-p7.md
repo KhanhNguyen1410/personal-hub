@@ -137,7 +137,7 @@ Máy dev **không có** runner: duyệt ở đó thì sự cố kết thúc `fai
 
 Tổng thêm khoảng **0,25 GB** thường trực, trần 0,38 GB.
 
-> ⚠️ **GIẢ ĐỊNH CẦN XÁC NHẬN (A1):** staging đang dùng 1,5/7,9 GB. Đây là số đo **20 phút** sau lần deploy đầu, chưa phải 24 giờ. Số đo 24 giờ có sau 16:50 ngày 27/12/2026; điền vào đây: `____`. Quá 3 GB thì dừng, xem lại trước Task 2.
+> ⚠️ **GIẢ ĐỊNH CẦN XÁC NHẬN (A1):** staging đang dùng 1,5/7,9 GB. Đây là số đo **20 phút** sau lần deploy đầu, chưa phải 24 giờ. Số đo 24 giờ có sau 16:50 ngày 27/12/2026; điền vào đây: `1415/7940 MB, swap 223 MB` (đo 02/01/2027 sau **17 giờ**, chưa đủ 24: máy khởi động lại 20:30 UTC 01/01 để cài kernel mới; lần đo 17 giờ của P6 là 1414 MB). Quá 3 GB thì dừng, xem lại trước Task 2.
 
 ---
 
