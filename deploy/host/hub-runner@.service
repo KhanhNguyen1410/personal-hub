@@ -1,0 +1,26 @@
+# Installed by Ansible (role `runner`). Started by hub-runner.socket, once for each connection.
+[Unit]
+Description=Play one whitelisted playbook for ops-worker
+CollectMode=inactive-or-failed
+
+[Service]
+User=hub-runner
+Environment=PATH=/opt/hub-runner/venv/bin:/usr/bin:/bin LANG=C.UTF-8
+ExecStart=/opt/hub-runner/venv/bin/python /usr/local/lib/hub/hub_runner.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# Longer than Ansible gives itself, shorter than `ops` waits (190 s).
+RuntimeMaxSec=180
+MemoryMax=256M
+TasksMax=64
+# WATCH: never NoNewPrivileges here, nor an option that brings it along for a service with a User=
+# (PrivateDevices, SystemCallFilter, RestrictAddressFamilies, ProtectKernel*, ...): sudo would stop
+# working. A test holds the list. What limits this user is sudoers and hub_restart.py.
+ProtectSystem=strict
+# `hub_restart.py` sees the files through this unit: the lock, the state and the used approvals.
+ReadWritePaths=/var/lib/hub
+ProtectHome=yes
+PrivateTmp=yes
+# Docker is a file here, not an address. Works by cgroup, so it leaves sudo alone.
+IPAddressDeny=any

@@ -44,8 +44,9 @@ Ví dụ: `services/trading/tests/workflow/test_trade_workflow.py`, fake ở `se
   `activity.info().current_attempt_scheduled_time` (đồng hồ của server, nhảy cùng time-skipping).
 - Fake activity ghi journal phải áp bảng chuyển trạng thái thật (`can_transition`), nếu không lỗi "đánh dấu sai trạng thái" xanh giả.
 - Chốt thứ hai ở DB: activity chuyển `placing` TRƯỚC khi gửi; lần gọi thứ hai gặp `InvalidTransition` trước khi chạm sàn.
-- Giả timeout thật của Temporal: fake ghi "lệnh đã vào" rồi `await asyncio.sleep(3600)`; time-skipping nhảy tới
-  `start_to_close` khi test đang chờ `result()`. Giả "mất câu trả lời": ném lỗi sau khi ghi.
+- Giả timeout thật của Temporal: fake ghi "lệnh đã vào" rồi `await asyncio.sleep(3600)`; server không tự
+  nhảy giờ khi có activity đang chạy (chờ `result()` là chờ đủ `start_to_close` theo giờ thật). Chạy song song
+  `env.sleep(<timeout>)` thì xong ngay: `services/ops/tests/workflow/test_recover_workflow.py` (`recover`). Giả "mất câu trả lời": ném lỗi sau khi ghi.
 - Đếm lần gọi bằng `Counter` trong fake; test "không gửi lại" parametrize qua MỌI chế độ lỗi
   (`get_args(PlaceMode)`) và assert `calls["place_entry"] == 1`.
 - **Đồng hồ chỉ nhảy khi test chờ `handle.result()`**: chờ `asyncio.Event` thì không. Bước cần tới trước (vd. đang

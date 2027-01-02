@@ -17,6 +17,9 @@ http:
     strip-trading:
       stripPrefix:
         prefixes: ["/api/trading"]
+    strip-ops:
+      stripPrefix:
+        prefixes: ["/api/ops"]
     auth-ratelimit:
       rateLimit:
         average: 30

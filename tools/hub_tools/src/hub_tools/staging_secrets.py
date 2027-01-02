@@ -33,6 +33,7 @@ GENERATED: Final = (
     "HUB_CORE_MFA_KEY",
     "HUB_SERVICE_SECRET_LEARNING_WORKER",
     "HUB_SERVICE_SECRET_TRADING_WORKER",
+    "HUB_SERVICE_SECRET_OPS_WORKER",
 )
 SECRET_BYTES: Final = 32  # core requires exactly this for the 2FA key
 RSA_KEY_SIZE: Final = 2048

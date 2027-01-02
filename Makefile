@@ -68,7 +68,7 @@ help:
 	@echo "restore    REPLACE the data of an environment (env=<name> backup=<file> [host=ssh://<user>@<server>])"
 	@echo "orphan-files  list uploaded files without a row (env=<name> [host=...]; delete=1 deletes them)"
 	@echo "seed-dev-user  create or reset the dev user from HUB_DEV_USERNAME/PASSWORD"
-	@echo "seed-service-clients  register learning-worker and telegram-bot with their .env secrets"
+	@echo "seed-service-clients  register the workers and telegram-bot with their .env secrets"
 	@echo "telegram-smoke  send a real approval to Telegram (id=<uuid> sends it again)"
 	@echo "engine-smoke    P3 acceptance on a stack with profile engine (stops containers)"
 	@echo "morning-plan    start the morning-plan workflow now (ttl=<seconds> for its approval)"
@@ -115,8 +115,8 @@ imports:
 ANSIBLE := uv run --group ops
 ansible-check server-bootstrap server-apply vm-check: export ANSIBLE_CONFIG := deploy/ansible/ansible.cfg
 ansible-check:
-	$(ANSIBLE) ansible-lint --offline --config-file deploy/ansible/.ansible-lint.yaml deploy/ansible
-	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging --syntax-check deploy/ansible/bootstrap.yaml deploy/ansible/site.yaml
+	$(ANSIBLE) ansible-lint --offline --config-file deploy/ansible/.ansible-lint.yaml deploy/ansible deploy/host/playbooks
+	$(ANSIBLE) ansible-playbook -i deploy/ansible/inventories/staging --syntax-check deploy/ansible/bootstrap.yaml deploy/ansible/site.yaml deploy/host/playbooks/restart_service.yaml
 
 # Both ask for passwords and keys, and say what to do next (docs/runbooks/deploy-staging.md).
 server-bootstrap:
@@ -202,7 +202,7 @@ rotate-keys:
 
 # Runs inside the container: it has the database settings, and the credentials come from its env.
 seed-dev-user:
-	$(COMPOSE) exec -T core python -m core.adapters.cli create-user --username-env HUB_DEV_USERNAME --password-env HUB_DEV_PASSWORD --scope hub:read --scope learning:read --scope learning:write --scope approval:read --scope approval:decide --scope trading:read --scope trading:execute --scope trading:kill
+	$(COMPOSE) exec -T core python -m core.adapters.cli create-user --username-env HUB_DEV_USERNAME --password-env HUB_DEV_PASSWORD --scope hub:read --scope learning:read --scope learning:write --scope approval:read --scope approval:decide --scope trading:read --scope trading:execute --scope trading:kill --scope ops:read
 
 # Interactive (no -T): shows a QR code and waits for the code from the phone. Docs: runbooks/mfa.md.
 enroll-mfa:
@@ -262,6 +262,7 @@ rollback:
 seed-service-clients:
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id learning-worker --secret-env HUB_SERVICE_SECRET_LEARNING_WORKER --scope approval:create --scope approval:read --scope notify:send
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id trading-worker --secret-env HUB_SERVICE_SECRET_TRADING_WORKER --scope approval:create --scope approval:read --scope notify:send
+	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id ops-worker --secret-env HUB_SERVICE_SECRET_OPS_WORKER --scope approval:create --scope approval:read --scope notify:send
 	$(COMPOSE) exec -T core python -m core.adapters.cli create-client --client-id telegram-bot --secret-env HUB_SERVICE_SECRET_TELEGRAM_BOT --scope approval:read --scope approval:decide --scope trading:kill
 
 # Real Telegram round trip (after `make up profile="... telegram"`): an approval with a 120 s TTL;
@@ -282,7 +283,7 @@ e2e-up: export HUB_REGISTRY_FILE := registry.e2e.yaml
 e2e-up:
 	uv run python -m hub_tools.certs
 	uv run python -m core.adapters.cli ensure-keys --dir var/keys/core
-	$(COMPOSE) --profile web --profile learning --profile trading --profile e2e up -d --wait
+	$(COMPOSE) --profile web --profile learning --profile trading --profile ops --profile e2e up -d --wait
 
 web-check:
 	npm run lint --workspaces --if-present

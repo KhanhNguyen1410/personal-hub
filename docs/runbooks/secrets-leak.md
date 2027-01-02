@@ -20,7 +20,7 @@ Coi như lộ **mọi** giá trị từng mã hoá cho khoá đó. Làm theo th�
 4. Xoay tất cả, vì bước 3 không làm bản cũ trong git khó đọc hơn. Khoá ký JWT chạy lệnh thứ hai để xoá hẳn khoá cũ:
 
    ```
-   make staging-secrets rotate="HUB_POSTGRES_SUPERUSER_PASSWORD HUB_DB_PASSWORD_CORE HUB_DB_PASSWORD_LEARNING HUB_DB_PASSWORD_TRADING HUB_DB_PASSWORD_OPS HUB_DB_PASSWORD_TEMPORAL HUB_CORE_MFA_KEY HUB_SERVICE_SECRET_LEARNING_WORKER HUB_SERVICE_SECRET_TRADING_WORKER core_signing_keys"
+   make staging-secrets rotate="HUB_POSTGRES_SUPERUSER_PASSWORD HUB_DB_PASSWORD_CORE HUB_DB_PASSWORD_LEARNING HUB_DB_PASSWORD_TRADING HUB_DB_PASSWORD_OPS HUB_DB_PASSWORD_TEMPORAL HUB_CORE_MFA_KEY HUB_SERVICE_SECRET_LEARNING_WORKER HUB_SERVICE_SECRET_TRADING_WORKER HUB_SERVICE_SECRET_OPS_WORKER core_signing_keys"
    make staging-secrets rotate=core_signing_keys
    ```
 

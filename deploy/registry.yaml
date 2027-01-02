@@ -4,3 +4,4 @@ services:
   - {name: learning, url: "http://learning:8000", title: "Learning", icon: book, order: 10}
   - {name: progress, url: "http://web:80", title: "Tiến độ", icon: chart, order: 20}
   - {name: trading, url: "http://trading:8000", title: "Trading", icon: chart-candle, order: 30}
+  - {name: ops, url: "http://ops:8000", title: "Vận hành", icon: server, order: 40}

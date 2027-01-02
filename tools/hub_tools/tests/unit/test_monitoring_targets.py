@@ -21,7 +21,12 @@ def test_core_is_always_a_target() -> None:
 
 
 @pytest.mark.parametrize(
-    ("profile", "worker"), [("engine", "learning-worker"), ("trading-worker", "trading-worker")]
+    ("profile", "worker"),
+    [
+        ("engine", "learning-worker"),
+        ("trading-worker", "trading-worker"),
+        ("ops-worker", "ops-worker"),
+    ],
 )
 def test_workers_expose_their_own_port_and_the_sdk_port(profile: str, worker: str) -> None:
     groups = [g for g in targets_for([profile]) if g["labels"]["service"] == worker]
@@ -34,6 +39,10 @@ def test_workers_expose_their_own_port_and_the_sdk_port(profile: str, worker: st
 
 def test_the_trading_profile_does_not_expect_the_worker_that_holds_the_key() -> None:
     assert addresses("trading") == {"core:9464", "trading:9464"}
+
+
+def test_the_ops_profile_expects_the_api() -> None:
+    assert addresses("ops") == {"core:9464", "ops:9464"}
 
 
 def test_the_telegram_profile_expects_the_bot() -> None:

@@ -175,6 +175,12 @@ def calls(tmp_path: Path) -> str:
     return (tmp_path / "calls").read_text(encoding="utf-8")
 
 
+def readers_of(tmp_path: Path, table: str) -> set[str]:
+    """The roles that have read the rows of `table`. Whether it exists is no row of it."""
+    asked = [line for line in calls(tmp_path).splitlines() if f"FROM {table}" in line]
+    return {line.partition(" -U ")[2].split()[0] for line in asked}
+
+
 def compose_model(tmp_path: Path, install: Install, services: Mapping[str, Any]) -> None:
     (tmp_path / "model.json").write_text(json.dumps({"services": services}), encoding="utf-8")
     install("docker", f'case "$*" in *" config "*) cat "{tmp_path}/model.json";; esac')
@@ -472,6 +478,7 @@ def test_postgres_says_whether_somebody_has_an_account(  # noqa: PLR0913, PLR091
     # The very container of the failed install: a new one could bring another Postgres.
     assert calls(tmp_path).splitlines()[0] == "docker start t6-postgres-1"
     assert " up " not in calls(tmp_path)
+    assert readers_of(tmp_path, "core.users") == ({"core_svc"} if table == "t" else set())
 
 
 @pytest.mark.parametrize(
@@ -779,6 +786,7 @@ def test_an_older_schema_is_noticed_and_a_newer_one_is_fine(  # noqa: PLR0913, P
         host.check_schema(release)
 
     assert "core.alembic_version" in calls(tmp_path)
+    assert readers_of(tmp_path, "core.alembic_version") == ({"core_svc"} if version else set())
 
 
 @pytest.mark.parametrize(("found", "finished"), [("f", True), ("t", False)])

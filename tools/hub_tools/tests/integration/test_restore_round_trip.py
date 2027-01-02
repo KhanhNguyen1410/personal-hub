@@ -95,7 +95,7 @@ def source() -> Iterator[Environment]:
     name = f"t7-source-{uuid.uuid4().hex[:8]}"
     try:
         target, container = start_environment(name)
-        for service in ("core", "learning", "trading"):
+        for service in ("core", "learning", "trading", "ops"):
             migrations = ROOT / "services" / service / "migrations"
             migrated_service_database(service, container, migrations)
         for file_id, data in FILES.items():

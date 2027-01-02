@@ -8,9 +8,9 @@ Hub cá nhân (học tập, trading, ops) kiểu microservices bằng Python, d�
 - Mở: đọc `docs/progress.md`, rồi task đang làm trong `docs/plan-pX.md`.
 - Đóng: chạy lệnh kiểm tra của task, cập nhật `docs/progress.md` (kèm bằng chứng) và `docs/learn/`,
   tick checkbox trong plan, commit. Không làm lấn sang task sau.
-
-- Claude viết toàn bộ code, không chừa phần cho Khánh tự viết. Mỗi task thêm một file
-  `docs/notes/pX/task-NN-<tên>.md` ghi những điều cần lưu ý.
+- P7, P8 cùng luyện code: Khánh viết `domain/`. Claude viết test trước, cho xem test fail, chờ Khánh viết rồi
+  review; bí thì gợi ý, chỉ viết hộ khi Khánh nhờ. Phần còn lại Claude viết. Không commit `TODO`.
+- Mỗi task thêm một file `docs/notes/pX/task-NN-<tên>.md` ghi những điều cần lưu ý.
 
 ## Lệnh
 

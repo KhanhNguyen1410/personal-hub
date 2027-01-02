@@ -117,27 +117,37 @@ class SqlTradeJournal:
         self._engine = engine
 
     async def open_signal(self, signal: Signal, *, now: datetime) -> uuid.UUID | Rejected:
+        # WATCH: cùng một tín hiệu ghi hai lần cùng lúc cũng có thể vấp index của cặp tiền, vì
+        # ON CONFLICT chỉ bỏ qua `uq_trades_signal`. Tin ngay là "đã có lệnh khác" thì sẽ từ chối
+        # chính lệnh vừa ghi. Postgres chỉ báo lỗi khi bên thắng đã commit, nên ghi lại một lần là
+        # thấy dòng của nó; vẫn vấp thì đúng là lệnh khác.
+        stored = await self._open(signal, now) or await self._open(signal, now)
+        if stored is None:
+            rejected = Rejected(
+                reason=RejectReason.POSITION_OPEN,
+                detail=f"{signal.symbol} already has a live trade",
+            )
+            await self.record_rejection(signal, rejected, now=now)
+            return rejected
+        # WATCH: id cũ chỉ trả lại khi dòng đó là lệnh thật. Activity chạy lại sau khi đã thua
+        # race thì gặp dòng `rejected_by_risk` cùng khoá: phải nhận lại đúng `Rejected`,
+        # không thì Task 7 xin duyệt cho một lệnh đã bị từ chối.
+        if stored.status is TradeStatus.REJECTED_BY_RISK:
+            reason = RejectReason(stored.reason or RejectReason.POSITION_OPEN)
+            return Rejected(reason=reason, detail=f"{signal.symbol} already rejected")
+        return stored.id
+
+    async def _open(self, signal: Signal, now: datetime) -> _Stored | None:
+        """Write the signal as a live trade, or return None when the pair already has one."""
+        # LEARN: mỗi lần thử là một giao dịch riêng; lỗi constraint làm hỏng cả giao dịch đang mở.
         try:
             async with self._engine.begin() as conn:
                 initial = _Initial(TradeStatus.AWAITING_APPROVAL)
-                stored = await self._insert(conn, signal, initial, now)
+                return await self._insert(conn, signal, initial, now)
         except IntegrityError as err:
             if not _is_live_conflict(err):
                 raise
-        else:
-            # WATCH: id cũ chỉ trả lại khi dòng đó là lệnh thật. Activity chạy lại sau khi đã thua
-            # race thì gặp dòng `rejected_by_risk` cùng khoá: phải nhận lại đúng `Rejected`,
-            # không thì Task 7 xin duyệt cho một lệnh đã bị từ chối.
-            if stored.status is TradeStatus.REJECTED_BY_RISK:
-                reason = RejectReason(stored.reason or RejectReason.POSITION_OPEN)
-                return Rejected(reason=reason, detail=f"{signal.symbol} already rejected")
-            return stored.id
-        # LEARN: giao dịch trên đã rollback; ghi dòng bị từ chối ở giao dịch mới.
-        rejected = Rejected(
-            reason=RejectReason.POSITION_OPEN, detail=f"{signal.symbol} already has a live trade"
-        )
-        await self.record_rejection(signal, rejected, now=now)
-        return rejected
+            return None
 
     async def record_rejection(
         self, signal: Signal, rejected: Rejected, *, now: datetime

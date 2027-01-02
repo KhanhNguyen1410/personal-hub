@@ -1,0 +1,21 @@
+# Played by hub_runner.py, which has compared both variables with its lists. `hub_restart.py` checks
+# them again, and reads the approval itself. sudo allows this command line and no other.
+- name: Restart one service of the Hub
+  hosts: localhost
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Restart the service
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -n
+          - /usr/bin/python3
+          - /usr/local/lib/hub/hub_restart.py
+          - --config
+          - /etc/hub/deploy.toml
+          - --service
+          - "{{ service }}"
+          - --approval
+          - "{{ approval_id }}"
+      changed_when: true

@@ -4,6 +4,7 @@ root_packages =
     hub_tools
     core
     learning
+    ops
     telegram_bot
     trading
 include_external_packages = True
@@ -62,6 +63,34 @@ name = learning.domain imports no framework
 type = forbidden
 source_modules =
     learning.domain
+forbidden_modules =
+    fastapi
+    starlette
+    sqlalchemy
+    httpx
+    pydantic
+    structlog
+    jwt
+    argon2
+    opentelemetry
+    prometheus_client
+
+[importlinter:contract:ops-layers]
+name = ops depends inward only
+type = layers
+layers =
+    bootstrap
+    adapters
+    application
+    domain
+containers =
+    ops
+
+[importlinter:contract:ops-domain-is-pure]
+name = ops.domain imports no framework
+type = forbidden
+source_modules =
+    ops.domain
 forbidden_modules =
     fastapi
     starlette
@@ -135,6 +164,7 @@ type = forbidden
 source_modules =
     core.application
     learning.application
+    ops.application
     telegram_bot.application
     trading.application
 forbidden_modules =
@@ -147,6 +177,7 @@ type = forbidden
 source_modules =
     core
     learning
+    ops
     telegram_bot
     trading
     hub_common.web
@@ -162,6 +193,7 @@ type = independence
 modules =
     core
     learning
+    ops
     telegram_bot
     trading
 

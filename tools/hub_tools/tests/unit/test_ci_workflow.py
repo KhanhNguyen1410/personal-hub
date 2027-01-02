@@ -45,7 +45,7 @@ def make_recipe(target: str) -> str:
 def test_ci_reprovisions_the_running_stack_before_smoke_testing_it() -> None:
     commands = run_commands("stack")
     # `profile=web` keeps the landing running, so unrouted paths answer 404 instead of 502.
-    up = 'make up profile="web learning engine trading"'
+    up = 'make up profile="web learning engine trading ops"'
 
     assert "make db-provision" in commands
     assert commands.index(up) < commands.index("make db-provision")
@@ -78,7 +78,7 @@ def test_ci_starts_the_trading_api_without_the_worker() -> None:
     commands = run_commands("stack")
     ups = [command for command in commands if command.startswith("make up ")]
 
-    assert ups == ['make up profile="web learning engine trading"']
+    assert ups == ['make up profile="web learning engine trading ops"']
     assert not any("trading-worker" in command for command in commands)
 
 

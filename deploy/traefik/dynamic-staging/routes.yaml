@@ -35,6 +35,13 @@ http:
       middlewares: [api-ratelimit, strip-trading, security-headers, cors, staging-headers]
       service: trading
       tls: *tls
+    ops-api:
+      entryPoints: [websecure]
+      rule: 'Host(`{{ env `HUB_CORE_PUBLIC_ORIGIN` | trimPrefix `https://` }}`) && PathPrefix(`/api/ops/v1`)'
+      priority: 10
+      middlewares: [api-ratelimit, strip-ops, security-headers, cors, staging-headers]
+      service: ops
+      tls: *tls
     web:
       entryPoints: [websecure]
       rule: 'Host(`{{ env `HUB_CORE_PUBLIC_ORIGIN` | trimPrefix `https://` }}`) && PathPrefix(`/hub`)'
@@ -70,3 +77,7 @@ http:
       loadBalancer:
         servers:
           - url: "http://trading:8000"
+    ops:
+      loadBalancer:
+        servers:
+          - url: "http://ops:8000"

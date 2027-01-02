@@ -113,6 +113,7 @@ services:
       # hash. Empty when .env lacks them: the CLI then refuses with a clear error (`make setup`).
       HUB_SERVICE_SECRET_LEARNING_WORKER: ${HUB_SERVICE_SECRET_LEARNING_WORKER:-}
       HUB_SERVICE_SECRET_TRADING_WORKER: ${HUB_SERVICE_SECRET_TRADING_WORKER:-}
+      HUB_SERVICE_SECRET_OPS_WORKER: ${HUB_SERVICE_SECRET_OPS_WORKER:-}
       HUB_SERVICE_SECRET_TELEGRAM_BOT: ${HUB_SERVICE_SECRET_TELEGRAM_BOT:-}
     volumes:
       # WATCH: read-only. The signing keys are created on the host by `make dev-keys`.
@@ -294,6 +295,94 @@ services:
     depends_on:
       # `required: false`: the profile `trading-worker` alone is a valid project (like learning-worker).
       trading-migrate:
+        condition: service_completed_successfully
+        required: false
+      temporal-namespace:
+        condition: service_completed_successfully
+
+  # `ops` (P7, ADR-022): what is up, incidents, deploy history. It holds no right on the host: a
+  # restart is a request to `hub-runner` there. Hence no capability and a read-only filesystem.
+  ops-migrate:
+    build: &ops-build
+      context: ../..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        SERVICE: ops
+    image: personal-hub-ops:dev
+    profiles: ["ops"]
+    command: ["alembic", "-c", "services/ops/alembic.ini", "upgrade", "head"]
+    restart: "no"
+    mem_limit: 128m
+    environment: &ops-db-env
+      HUB_DB_HOST: postgres
+      HUB_DB_PORT: "5432"
+      HUB_DB_NAME: ${HUB_DB_NAME:?}
+      HUB_DB_USER: ops_svc
+      HUB_DB_PASSWORD: ${HUB_DB_PASSWORD_OPS:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ops:
+    build: *ops-build
+    image: personal-hub-ops:dev
+    command: ["uvicorn", "ops.bootstrap:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    profiles: ["ops"]
+    mem_limit: 192m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    environment:
+      <<: *ops-db-env
+      HUB_AUTH_JWKS_URL: http://core:8000/.well-known/jwks.json
+      HUB_AUTH_ISSUER: ${HUB_CORE_ISSUER:-http://localhost}
+      # WATCH: không có `trading-worker`: máy dev và CI thường không chạy nó, canh nó ở đây thì `ops`
+      # xin duyệt mãi. staging.yaml thêm vào.
+      HUB_OPS_WATCHED: &ops-watched '["core", "learning", "trading", "learning-worker"]'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ops-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # `ops-worker` (P7): looks every minute, asks for an approval, passes the restart on to the host.
+  # Own profile on purpose: `make engine-smoke` stops `learning-worker` and Temporal, and this one
+  # would ask about it. A dev machine has no runner: an approved restart ends `runner-unavailable`.
+  ops-worker:
+    build: *ops-build
+    image: personal-hub-ops:dev
+    command: ["python", "-m", "ops.worker"]
+    profiles: ["ops-worker"]
+    mem_limit: 192m
+    # Exits when Temporal cannot be reached at start; Compose starts it again.
+    restart: on-failure
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    environment:
+      <<: *ops-db-env
+      HUB_OPS_WATCHED: *ops-watched
+      HUB_OPS_CORE_URL: http://core:8000
+      HUB_TEMPORAL_ADDRESS: temporal:7233
+      HUB_TEMPORAL_NAMESPACE: hub
+      HUB_SERVICE_CLIENT_TOKEN_URL: http://core:8000/v1/auth/token
+      HUB_SERVICE_CLIENT_CLIENT_ID: ops-worker
+      HUB_SERVICE_CLIENT_CLIENT_SECRET: ${HUB_SERVICE_SECRET_OPS_WORKER:-}
+    depends_on:
+      # `required: false`: the profile `ops-worker` alone is a valid project (like learning-worker).
+      ops-migrate:
         condition: service_completed_successfully
         required: false
       temporal-namespace:

@@ -1,0 +1,16 @@
+# Installed by Ansible (role `runner`). The door through which `ops-worker` asks for a restart
+# (ADR-022). In an emergency: `systemctl disable --now hub-runner.socket`.
+[Unit]
+Description=Requests of ops-worker for a playbook
+
+[Socket]
+ListenStream=/run/hub-runner/runner.sock
+# The uid of the containers. Which container gets here is decided by who has the folder mounted.
+SocketUser=hub-app
+SocketMode=0600
+# One process for each connection, and one at a time: a second one is closed at once.
+Accept=yes
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target

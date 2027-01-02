@@ -1,4 +1,4 @@
-"""A one-step workflow around `request_approval`, and fake approval activities for its tests."""
+"""One-step workflows around the approval functions, and fake approval activities for tests."""
 
 import asyncio
 from collections.abc import Callable
@@ -11,9 +11,11 @@ from temporalio import activity, workflow
 with workflow.unsafe.imports_passed_through():
     from hub_common.temporal.approval import (
         ApprovalOutcome,
+        ApprovalResult,
         ApprovalSpec,
         ApprovalState,
         CreateApprovalRequest,
+        ask_approval,
         request_approval,
     )
 
@@ -22,12 +24,22 @@ APPROVAL_ID = "8c4f2a5e-9d7b-4c3a-a1e0-f6b2d3c4e5f6"
 TTL = timedelta(hours=2)
 
 
+def _spec() -> ApprovalSpec:
+    return ApprovalSpec(kind="probe", title="Probe?", details={"n": "1"}, ttl=TTL)
+
+
 @workflow.defn
 class ApprovalProbeWorkflow:
     @workflow.run
     async def run(self) -> ApprovalOutcome:
-        spec = ApprovalSpec(kind="probe", title="Probe?", details={"n": "1"}, ttl=TTL)
-        return await request_approval(spec)
+        return await request_approval(_spec())
+
+
+@workflow.defn
+class ApprovalResultProbeWorkflow:
+    @workflow.run
+    async def run(self) -> ApprovalResult:
+        return await ask_approval(_spec())
 
 
 @dataclass

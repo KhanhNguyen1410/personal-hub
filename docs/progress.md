@@ -5,7 +5,7 @@
 
 ## Trạng thái hiện tại
 
-- **Phase:** P6 đã đóng (27/12/2026). Staging chạy ở `staging.ndk-studio.tech`, tự cập nhật theo `main`. Plan: [plan-p6.md](plan-p6.md). Tiếp theo: P7, cần Khánh duyệt plan.
+- **Phase:** P6 đã đóng (27/12/2026). Staging chạy ở `staging.ndk-studio.tech`, tự cập nhật theo `main`. Plan: [plan-p6.md](plan-p6.md). Đang làm: P7 trên nhánh `p7-ops`, plan duyệt 28/12/2026: [plan-p7.md](plan-p7.md). Khánh viết `domain/`.
 - **P5:** đã merge qua PR #15 (`0dcb02d`, 23/12/2026); CI của PR xanh (run `51345554265`, 20m11s) và trên `main` xanh (run `51350739159`, 18m18s), gồm lần đầu chạy bước quan sát và `make e2e` trên GitHub.
 - **P4b:** đã merge qua PR #16 (`e5d5dab`, 24/12/2026); CI của PR xanh (run `51477705871`, 35m47s), gồm `make e2e` 16 passed và `make paper-smoke` 4 passed; CI trên `main` xanh (run `51485754086`). Đã gộp vào `p6-staging`. Chạy thật cùng Khánh xong 26/12/2026, phase đã đóng. P4b thay cho nghiệm thu P4 trên sàn thật (ADR-019).
 - **Đang làm dở:** xem mục mới nhất bên dưới.
@@ -25,7 +25,8 @@
 | P5 Quan sát | ✅ Xong, PR #15 đã merge (`0dcb02d`), CI xanh | [plan-p5.md](plan-p5.md) |
 | P6 CI/CD + staging | ✅ Xong, PR #17–#20 đã merge (`1c57a7e`), CI xanh; bốn tiêu chí đạt trên VPS thật (27/12/2026) | [plan-p6.md](plan-p6.md) |
 | UI: dựng lại giao diện | ✅ Xong 6 bước, PR #22 (28/12/2026) | [plan-ui.md](plan-ui.md) |
-| P7–P8 | ⚪ Chưa bắt đầu | – |
+| P7 Ops | 🟡 Đang làm | [plan-p7.md](plan-p7.md) |
+| P8 | ⚪ Chưa bắt đầu | – |
 
 ---
 
@@ -48,6 +49,103 @@
 Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.md, skill hoặc hook), không chỉ sửa code (§11.6).
 
 ---
+
+### 2027-01-01 · P7 / Task 4, 5: sửa sau `reviewer` (xong)
+- **Đã làm:** agent `reviewer` đọc diff `3a859c5..6bdc789`, một mục chặn merge. Script root đọc `core.approvals` và `ops.component_status` bằng superuser Postgres; service bị chiếm thay bảng bằng view gọi hàm là lên superuser, tự ghi được lần duyệt. Giờ đọc bằng role chủ của bảng. Kèm: `runner_enabled | bool`, `sudoers` ghi rõ `env_reset`, `!setenv`, `secure_path`, test cộng timeout thật của từng lệnh.
+- **File đã đổi:** `deploy/host/{hub_deploy,hub_restart,hub_watch}.py`, `deploy/ansible/roles/runner/`, `tools/hub_tools/` (test và `testing/trapped_table.py`), `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`; `make lint types imports`; `make ansible-check`; `make vm-up`, `make vm-check`, `make vm-down`
+- **Bằng chứng:** RED trên Postgres thật: hàm gài chạy bằng `{'postgres'}`; GREEN: `{'core_svc'}`, `{'ops_svc'}`. `make vm-check` `21 passed in 767.72s`, có test tắt khẩn cấp và biến môi trường qua `sudo`; deploy và restore round-trip `15 passed in 675.26s`; unit của `hub_tools`, restart và watch integration, lint, types, imports, `ansible-check` xanh.
+- **Chưa chạy:** VPS thật; `make check` trọn một lượt; CI của commit này.
+- **Còn nợ:** `hub_backup.py` (P6, có trên `main`) đếm dòng mọi bảng bằng superuser. Chỉ đếm bảng thật nên phải tráo bảng đúng lúc đang đếm; chưa thử khai thác, nên sửa riêng.
+- **Bước tiếp theo:** Task 8, lịch sử deploy. Số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12.
+
+### 2027-01-01 · P4 / sửa race ở `open_signal` của `trading` (xong)
+- **Đã làm:** cùng một tín hiệu ghi đồng thời có thể vấp `uq_trades_live_symbol` thay vì `uq_trades_signal`; code tưởng cặp tiền đã có lệnh khác và huỷ luôn lệnh hợp lệ. Giờ `open_signal` ghi lại đúng một lần trước khi kết luận. Lỗi có từ P4, nằm cả trên `main`; không đặt trùng lệnh, chỉ bỏ lỡ tín hiệu.
+- **File đã đổi:** `services/trading/src/trading/adapters/db/trades.py`, `services/trading/tests/integration/test_one_live_trade_per_symbol.py`
+- **Lệnh để chạy / kiểm tra:** `make test s=trading`; `make lint types imports`
+- **Bằng chứng:** lộ ra ở CI của `6bdc789` (run `53139564592`), chạy lại sẽ chỉ che lỗi. Ép chạm nhau bằng kết nối mở sẵn: trước `711/1660` vòng lỗi, sau `0/3942`. Test lặp 20 vòng: RED `rejected_by_risk != awaiting_approval`, 2/2 lần; GREEN sau khi sửa. Unit, integration, workflow của `trading` xanh; mypy, import-linter xanh.
+- **Câu hỏi mở:** không có
+
+### 2027-01-01 · P7 / Task 7: `hub-watch`, canh từ host (xong)
+- **Đã làm:** `hub_watch.py` và timer 2 phút: hỏi Docker trạng thái container, hỏi Postgres lần kiểm cuối của `ops-worker`; hỏng ba lần liên tiếp thì nhắn điện thoại một lần, hết thì nhắn một lần. `hub_deploy.py` thêm `DockerHost.statuses()`, hành vi deploy không đổi.
+- **File đã đổi:** `deploy/host/hub_watch.py`, `deploy/host/hub-watch.{service,timer}`, `deploy/host/hub_deploy.py`, `deploy/ansible/roles/hub/defaults/main.yaml`, hai file test mới, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=hub_tools`; `make ansible-check`; `make lint types imports`
+- **Bằng chứng:** RED: `No module named 'hub_watch'`. GREEN: `make test s=hub_tools` `973 passed, 19 deselected in 1024.02s` (gồm deploy, restore, restart round-trip và `test_watch.py` với Docker, Postgres thật); import-linter `14 kept, 0 broken`; `ansible-check` exit 0. Bốn đột biến (bỏ "không biết", ghi "đã báo" dù gửi lỗi, bỏ giữ sự cố đã hết mà chưa nhắn được, vẫn hỏi Postgres đã chết) đều làm test đỏ.
+- **Chưa chạy:** timer dưới systemd thật và tin Telegram thật (máy ảo ở Task 10, VPS ở Task 12); `make check` trọn một lượt; CI của commit này.
+- **Lệch so với plan:** năm điểm, ghi ở `docs/notes/p7/rulings.md` (T7).
+- **Giới hạn đã biết:** đĩa đầy thì không ghi được bộ đếm nên không nhắn; ghi ở `docs/notes/p7/task-07-watch.md`.
+- **Câu hỏi mở:** số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12. CI của `6bdc789` (run `53139564592`) đỏ ở `test_concurrent_identical_signals_share_one_trade` của `trading`; chạy lại 5 lần trên máy dev đều xanh, chưa sửa. Nghi là race thật có sẵn trên `main`: hai lần ghi cùng một tín hiệu cùng lúc, lần sau có thể đụng unique index "một lệnh sống mỗi cặp" trước khoá idempotency, `open_signal` coi là `position_open` và huỷ luôn lệnh đang chờ duyệt. Chưa tái hiện được.
+- **Bước tiếp theo:** Task 8, lịch sử deploy.
+
+### 2027-01-01 · P7 / Task 5: Runner không có root, socket, Ansible (xong)
+- **Đã làm:** `hub-runner.socket` nhận yêu cầu của `ops-worker`, `hub_runner.py` so với whitelist, Ansible gọi `hub_restart.py` qua `sudo`. Role `runner` cài tất cả, có `runner_enabled` để tắt khẩn cấp. Sửa sau review cho cả Task 4: timeout lồng nhau, ghi journal khi bị dừng, unit không có mạng.
+- **File đã đổi:** `deploy/host/`, `deploy/ansible/`, `Makefile`, `pyproject.toml`, `tools/hub_tools/` (test và `testing/server.py`), `docs/`
+- **Lệnh để chạy / kiểm tra:** `make lint types imports`; `make ansible-check`; `make test s=hub_tools`; `make vm-up`, `make vm-check`, `make vm-down`
+- **Bằng chứng:** `make vm-check` `19 passed in 594.85s` (`sudo`, systemd, socket, reboot thật); deploy và restore round-trip `15 passed in 500.39s`; restart với Docker thật và playbook thật `15 passed`; unit của `hub_tools` xanh; mypy sạch 615 file; import-linter `14 kept, 0 broken`; `ansible-check` xanh. CI của PR nháp #23 xanh ở `c062b64` (Task 0–4, 6), run `52986290639`, 15m22s.
+- **Chưa chạy:** runner trên VPS thật và restart đi trọn từ workflow tới host (Task 12); `make check` trọn một lượt; CI của commit này.
+- **Lệch so với plan:** ghi ở `docs/notes/p7/rulings.md` (T5).
+- **Câu hỏi mở:** số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12. Ô "gọi `reviewer`" của Task 4 chưa tick: `rulings.md` có các sửa "sau review", nhưng chưa lưu kết quả review và chưa xác nhận đã review lại phần sửa.
+- **Bước tiếp theo:** Task 7, `hub-watch` báo khi container hoặc `ops-worker` chết.
+
+### 2026-12-31 · P7 / Task 4: Script restart chạy bằng root (xong, chờ review cùng Task 5)
+- **Đã làm:** `hub_restart.py` tự đọc quyết định trong `core.approvals`, dùng mỗi lần duyệt một lần, restart rồi kiểm lại. `hub_deploy.py` thêm `LockedError`, `save_json`, `sync_directory`, `docker()`, `confirms()`; hành vi deploy không đổi.
+- **File đã đổi:** `deploy/host/hub_restart.py`, `deploy/host/hub_deploy.py`, `deploy/ansible/roles/hub/defaults/main.yaml`, hai file test mới, `docs/`
+- **Lệnh để chạy / kiểm tra:** `uv run pytest tools/hub_tools/tests/unit/test_hub_restart.py tools/hub_tools/tests/integration/test_restart_round_trip.py tools/hub_tools/tests/unit/test_hub_deploy.py`; `make lint types`
+- **Bằng chứng:** RED: `No module named 'hub_restart'`. GREEN: unit `hub_tools` `696 passed`; restart với Docker và Postgres thật `11 passed`; deploy round-trip `5 passed`; mypy sạch 608 file; import-linter `14 kept, 0 broken`; `make ansible-check` xanh; script chạy được trên Python 3.12. Bốn đột biến (bỏ `O_EXCL`, `fullmatch` → `match`, bỏ so `RestartCount`, bỏ kiểm deploy dở) đều làm test đỏ.
+- **Chưa chạy:** `sudo`, systemd, máy ảo (Task 5); `make check` trọn một lượt; CI của nhánh.
+- **Lệch so với plan:** bốn điểm nhỏ, ghi ở `docs/notes/p7/rulings.md` (T4).
+- **Lưu ý:** không chạy song song nhiều tiến trình `test_deploy_round_trip.py`: mỗi tiến trình build lại image `age` cùng một tag, image của tiến trình kia mất và setup lỗi `No such image`.
+- **Câu hỏi mở:** số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12.
+- **Bước tiếp theo:** Task 5, rồi gọi `reviewer` cho cả Task 4 và 5.
+
+### 2026-12-31 · P7 / Task 6: Workflow phục hồi (xong)
+- **Đã làm:** `ops-worker` (task queue `ops`): `HealthCheckWorkflow` mỗi phút, `RecoverWorkflow` xin duyệt, gửi restart đúng một lần, kiểm lại, ghi sự cố. Nối Compose, staging, secret, client, Prometheus. `domain/recovery.py` Khánh đã viết từ Task 3.
+- **File đã đổi:** `services/ops/`, `deploy/compose/`, `deploy/staging.json`, `Makefile`, `.env.example`, `tools/hub_tools/`, skill `temporal-testing` (sửa một ghi chú sai)
+- **Lệnh để chạy / kiểm tra:** `make test s=ops`; `make setup`; `make up profile="web learning engine trading ops ops-worker"`; `make seed-service-clients`
+- **Bằng chứng:** RED: 6 module chưa có. GREEN: `ops` `143 passed`, coverage 95%; đổi `NO_RETRY` thành `HTTP_CALL` thì `test_a_lost_answer_never_restarts_twice` đỏ. `make lint types imports` sạch (605 file, `14 kept, 0 broken`); `make smoke` `33 passed`; `hub_tools` unit `563 + 87 passed`, staging gateway `87 passed`, deploy round-trip `5 passed (6m39s)`; workflow của `learning` và `hub_common` `38 passed`.
+- **Chạy thật trên stack dev:** dừng `learning-worker` → yêu cầu duyệt sau **118 giây** → duyệt qua API → sự cố `failed`, lần chạy ghi `runner-unavailable` (máy dev không có runner) → bật lại worker → sự cố tự đóng ở lần kiểm sau. `make temporal-history` lấy được một `ops.health-check` đã `COMPLETED`. `ops-worker` dùng 126/192 MiB.
+- **Chưa chạy:** `make check` trọn một lượt (đã chạy từng phần, chưa chạy lại `core`, `trading`, FE, `ansible-check`), CI của nhánh, restart thành công thật (cần runner của Task 4, 5).
+- **Lệch so với plan:** năm điểm, ghi ở `docs/notes/p7/rulings.md` (T6).
+- **Câu hỏi mở:** số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12.
+- **Bước tiếp theo:** Task 4, script restart chạy bằng root (Opus). Stack dev đã `make down`, giữ volume.
+
+### 2026-12-30 · P7 / Task 3: Phát hiện worker chết (xong)
+- **Đã làm:** Khánh viết `domain/{errors,playbooks,health}.py`, và `recovery.py` của Task 6 (làm sớm). Claude viết `CheckHealth`, hai probe, ba bảng, API health và incidents.
+- **File đã đổi:** `services/ops/`, `docs/`
+- **Lệnh để chạy / kiểm tra:** `make test s=ops`; `make lint types imports`
+- **Bằng chứng:** RED: thiếu module `ops.application.errors`, `ops.adapters.temporal`. GREEN: `ops` `88 passed` (66 unit, 17 integration, 5 workflow trên Temporal thật), coverage 98%; mypy sạch 590 file; import-linter `14 kept, 0 broken`; `test_restore_round_trip` `10 passed` với migration mới; unit của `hub_tools` `649 passed`.
+- **Chưa chạy:** không chạy trên stack dev (Temporal dev đang tắt, và chưa có worker để ghi số liệu); `make check` trọn một lượt; CI của nhánh.
+- **Lệch so với plan:** thêm `application/{components,incidents,queries,errors}.py`; xem `rulings.md`.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 6, workflow phục hồi (domain đã xong)
+
+### 2026-12-28 · P7 / Task 2: Khung service `ops` (xong)
+- **Đã làm:** service `ops` sau gateway (`/api/ops`), scope `ops:read`, migration gốc; nối vào Compose, Traefik, registry, CI, bản phát hành, Prometheus. `domain/` để trống cho Khánh viết.
+- **File đã đổi:** `services/ops/`, `deploy/`, `.github/workflows/ci.yml`, `Makefile`, `.importlinter`, `pyproject.toml`, `tools/hub_tools/` (danh sách image, target, test canh)
+- **Lệnh để chạy / kiểm tra:** `make test s=ops`; `make up profile="web learning engine trading ops"`; `make seed-dev-user`; `make smoke`
+- **Bằng chứng:** `ops` `13 passed`; `make smoke` `33 passed`; mypy sạch 557 file; import-linter `14 kept, 0 broken`. `hub_tools`: `281 + 368 + 130 + 29 passed` cùng `test_log_pipeline` `2 passed`. `trading` `653 + 136 passed`, `core` `361 passed`, `learning` + bot `281 passed`, `hub_common` `229 passed`. Container `ops`: 110 MiB / 192 MiB, filesystem chỉ đọc, `CapDrop=[ALL]`.
+- **Chưa chạy:** `make check` trọn một lượt (đã chạy từng phần), `make e2e`, CI của nhánh.
+- **Lệch so với plan:** không `make down` sau khi kiểm, vì stack dev đang bật sẵn trước đó. `make up` chỉ thêm `ops`; `core` được restart để đọc lại registry.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 3, Khánh viết `domain/errors.py` và `domain/playbooks.py` theo `tests/unit/test_playbooks.py`
+
+### 2026-12-28 · P7 / Task 1: Luồng duyệt trả về cả id (xong)
+- **Đã làm:** `ask_approval` trả `ApprovalResult(id, outcome)`; `request_approval` giữ nguyên chữ ký.
+- **File đã đổi:** `libs/hub_common/src/hub_common/temporal/approval.py`, test và probe của nó
+- **Lệnh để chạy / kiểm tra:** `uv run pytest libs/hub_common/tests/workflow/test_approval_gate.py services/trading/tests/workflow services/learning/tests/workflow/test_replay.py`
+- **Bằng chứng:** RED: lỗi import `ask_approval`. GREEN: gate `10 passed`; `hub_common` (không integration) `200 passed`; replay `16 passed`; workflow của `trading` `136 passed`; mypy `no issues found in 537 source files`.
+- **Lệch so với plan:** không. Không file history nào đổi.
+- **Câu hỏi mở:** không có
+- **Bước tiếp theo:** Task 2
+
+### 2026-12-28 · P7 / Task 0: Quyết định, ADR, spec (xong)
+- **Đã làm:** Khánh duyệt plan, Q1–Q9 theo khuyến nghị; ADR-022, 023, 024; spec v1.14; `CLAUDE.md` ghi P7 và P8 Khánh viết `domain/`; skill `python-tutor`.
+- **File đã đổi:** `docs/`, `CLAUDE.md`, `.claude/skills/python-tutor/`
+- **Lệnh để chạy / kiểm tra:** `git diff main -- docs/spec.md`; `make lint`; `make test s=hub_tools`
+- **Bằng chứng:** `All checks passed!`; `803 passed, 7 deselected in 712.83s`.
+- **Lệch so với plan:** Task 6 làm trước Task 4 và 5; thêm `domain/recovery.py`; `next_status` nhận `problem`. Lý do: `docs/notes/p7/rulings.md`.
+- **Câu hỏi mở:** số RAM 24 giờ của staging (A1), cần trước Task 12; spec §0 mục 8 còn ghi "Claude viết code".
+- **Bước tiếp theo:** Task 1
 
 ### 2026-12-27 · UI / Kết thúc: review cả nhánh
 - **Đã làm:** agent `reviewer` tìm ra 11 lỗi, đã sửa hết. Nặng nhất: bấm đúp "Xem yêu cầu tiếp theo" có thể duyệt luôn yêu cầu kế; lỗi mạng ngầm làm mất ghi chú đang gõ. Chi tiết: `docs/notes/ui/step-07-review.md`.

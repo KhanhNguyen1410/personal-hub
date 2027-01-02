@@ -67,6 +67,21 @@ services:
       <<: *observed-worker
       HUB_OBS_SERVICE_NAME: trading-worker
 
+  ops-migrate:
+    logging: *fluentd
+
+  ops:
+    logging: *fluentd
+    environment:
+      <<: *observed
+      HUB_OBS_SERVICE_NAME: ops
+
+  ops-worker:
+    logging: *fluentd
+    environment:
+      <<: *observed-worker
+      HUB_OBS_SERVICE_NAME: ops-worker
+
   telegram-bot:
     logging: *fluentd
     environment:

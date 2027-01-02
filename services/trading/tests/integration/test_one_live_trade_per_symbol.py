@@ -59,14 +59,16 @@ async def test_concurrent_signals_on_same_symbol_leave_one_live_trade(
 async def test_concurrent_identical_signals_share_one_trade(
     journal: SqlTradeJournal, engine: AsyncEngine
 ) -> None:
-    results = await asyncio.gather(
-        *(journal.open_signal(stored_signal(), now=NOW) for _ in range(5))
-    )
+    # WATCH: vòng đầu còn đang mở kết nối nên năm lần ghi lệch nhau; từ vòng hai mới chạm nhau.
+    reader = SqlTradeReader(engine)
+    for round_number in range(ROUNDS):
+        same = stored_signal(symbol=f"R{round_number}-USDT-SWAP")
 
-    assert len({r for r in results if isinstance(r, uuid.UUID)}) == 1
-    assert all(isinstance(r, uuid.UUID) for r in results)
-    page = await SqlTradeReader(engine).list_recent(limit=10, status=None, symbol=None, after=None)
-    assert len(page.items) == 1
+        results = await asyncio.gather(*(journal.open_signal(same, now=NOW) for _ in range(5)))
+
+        page = await reader.list_recent(limit=10, status=None, symbol=same.symbol, after=None)
+        assert [t.status for t in page.items] == [TradeStatus.AWAITING_APPROVAL]
+        assert results == [page.items[0].id] * 5
 
 
 async def test_symbol_is_free_again_once_the_trade_is_terminal(journal: SqlTradeJournal) -> None:
