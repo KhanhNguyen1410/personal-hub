@@ -171,7 +171,7 @@ Tổng thêm khoảng **0,25 GB** thường trực, trần 0,38 GB.
 ### Task 0: Quyết định, ADR, spec
 - [x] Ghi lựa chọn Q1–Q9 vào mục 1 và `docs/notes/p7/rulings.md` (mẫu: quyết định, vì sao, giá nếu sai).
 - [x] Viết ADR-022, 023, 024. Sửa spec **chỉ** những dòng Khánh đã đồng ý ở mục 8, thêm một dòng nhật ký thay đổi.
-- [ ] Điền số RAM 24 giờ vào A1. (Còn nợ, phải có trước Task 12.)
+- [x] Điền số RAM 24 giờ vào A1. (Đo sau 17 giờ; Khánh đồng ý chốt số này 02/01/2027.)
 - [x] Commit `docs: plan P7 and record the ops decisions`.
 
 **Kiểm:** `git diff main -- docs/spec.md` chỉ có đúng các dòng đã duyệt; `make test s=hub_tools`.

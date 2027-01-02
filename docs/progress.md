@@ -57,7 +57,7 @@ Cùng một lỗi xuất hiện lần thứ 2 thì phải sửa harness (CLAUDE.
 - **Bằng chứng:** RED trên Postgres thật: hàm gài chạy bằng `{'postgres'}`; GREEN: `{'core_svc'}`, `{'ops_svc'}`. `make vm-check` `21 passed in 767.72s`, có test tắt khẩn cấp và biến môi trường qua `sudo`; deploy và restore round-trip `15 passed in 675.26s`; unit của `hub_tools`, restart và watch integration, lint, types, imports, `ansible-check` xanh.
 - **Chưa chạy:** VPS thật; `make check` trọn một lượt; CI của commit này.
 - **Còn nợ:** `hub_backup.py` (P6, có trên `main`) đếm dòng mọi bảng bằng superuser. Chỉ đếm bảng thật nên phải tráo bảng đúng lúc đang đếm; chưa thử khai thác, nên sửa riêng.
-- **Bước tiếp theo:** Task 8, lịch sử deploy. Số RAM 24 giờ (A1) vẫn chờ, cần trước Task 12.
+- **Bước tiếp theo:** Task 8, lịch sử deploy. A1 đã chốt 02/01/2027: 1415/7940 MB sau 17 giờ, Khánh đồng ý không đợi đủ 24.
 
 ### 2027-01-01 · P4 / sửa race ở `open_signal` của `trading` (xong)
 - **Đã làm:** cùng một tín hiệu ghi đồng thời có thể vấp `uq_trades_live_symbol` thay vì `uq_trades_signal`; code tưởng cặp tiền đã có lệnh khác và huỷ luôn lệnh hợp lệ. Giờ `open_signal` ghi lại đúng một lần trước khi kết luận. Lỗi có từ P4, nằm cả trên `main`; không đặt trùng lệnh, chỉ bỏ lỡ tín hiệu.
